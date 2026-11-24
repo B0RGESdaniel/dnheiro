@@ -1,0 +1,103 @@
+import "server-only";
+import { and, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
+import { db } from "@/db";
+import { accounts, recurringExpenses, transactions } from "@/db/schema";
+import type { ReviewItem } from "@/features/recurring/match";
+import { previewRecurringMatch } from "@/features/recurring/service";
+import type { Cadence, Period } from "@/features/recurring/schedule";
+import type { IsoDate } from "@/lib/dates";
+
+/** How far from the expected date the "pick the transaction" list looks. */
+const PICKER_DAYS = 15;
+
+export type InboxExpense = { id: string; name: string; expectedAmount: number; cadence: Cadence };
+export type InboxTransaction = { id: string; date: IsoDate; amount: number; description: string; accountName: string };
+
+export type InboxItem =
+  | { key: string; kind: "ambiguous"; expense: InboxExpense; period: Period; transactions: InboxTransaction[] }
+  | { key: string; kind: "check"; reason: "amount" | "date"; expense: InboxExpense; period: Period; transaction: InboxTransaction }
+  | { key: string; kind: "missing"; expense: InboxExpense; period: Period; expected: IsoDate; candidates: InboxTransaction[] };
+
+const keyOf = (item: ReviewItem) => `${item.kind}:${item.expenseId}:${item.period}`;
+
+function shiftDays(date: IsoDate, days: number): IsoDate {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+const txColumns = {
+  id: transactions.id,
+  date: transactions.date,
+  amount: transactions.amount,
+  description: transactions.description,
+  accountName: accounts.name,
+};
+
+/** Unlinked outflows near the expected date, to pick the occurrence of a missing period by hand. */
+async function pickerCandidates(expected: IsoDate): Promise<InboxTransaction[]> {
+  return db
+    .select(txColumns)
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        lt(transactions.amount, 0),
+        isNull(transactions.recurringExpenseId),
+        gte(transactions.date, shiftDays(expected, -PICKER_DAYS)),
+        lte(transactions.date, shiftDays(expected, PICKER_DAYS)),
+      ),
+    )
+    .orderBy(transactions.date);
+}
+
+/** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. */
+export async function listInboxItems(): Promise<InboxItem[]> {
+  const { review } = await previewRecurringMatch();
+  if (review.length === 0) return [];
+
+  const txIds = review.flatMap((r) => (r.kind === "ambiguous" ? r.transactionIds : r.kind === "check" ? [r.transactionId] : []));
+  const [expenses, txs] = await Promise.all([
+    db
+      .select({
+        id: recurringExpenses.id,
+        name: recurringExpenses.name,
+        expectedAmount: recurringExpenses.expectedAmount,
+        cadence: recurringExpenses.cadence,
+      })
+      .from(recurringExpenses)
+      .where(inArray(recurringExpenses.id, [...new Set(review.map((r) => r.expenseId))])),
+    txIds.length > 0
+      ? db
+          .select(txColumns)
+          .from(transactions)
+          .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+          .where(inArray(transactions.id, txIds))
+      : Promise.resolve([]),
+  ]);
+  const expenseById = new Map(expenses.map((e) => [e.id, e]));
+  const txById = new Map(txs.map((t) => [t.id, t]));
+
+  const items = await Promise.all(
+    review.map(async (r): Promise<InboxItem | null> => {
+      const expense = expenseById.get(r.expenseId);
+      if (!expense) return null;
+      const base = { key: keyOf(r), expense, period: r.period };
+      switch (r.kind) {
+        case "ambiguous":
+          return { ...base, kind: "ambiguous", transactions: r.transactionIds.flatMap((id) => txById.get(id) ?? []) };
+        case "check": {
+          const transaction = txById.get(r.transactionId);
+          return transaction ? { ...base, kind: "check", reason: r.reason, transaction } : null;
+        }
+        case "missing":
+          return { ...base, kind: "missing", expected: r.expected, candidates: await pickerCandidates(r.expected) };
+      }
+    }),
+  );
+  return items.filter((i): i is InboxItem => i !== null).sort((a, b) => a.period.localeCompare(b.period));
+}
+
+export async function inboxCount(): Promise<number> {
+  return (await previewRecurringMatch()).review.length;
+}

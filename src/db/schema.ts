@@ -206,6 +206,19 @@ export const recurringRejections = pgTable(
   (t) => [primaryKey({ columns: [t.transactionId, t.recurringExpenseId] })],
 );
 
+// "No occurrence in this period, and that's fine": the period is neither linked nor reported missing.
+export const recurringSkips = pgTable(
+  "recurring_skips",
+  {
+    recurringExpenseId: uuid("recurring_expense_id")
+      .notNull()
+      .references(() => recurringExpenses.id, { onDelete: "cascade" }),
+    period: text("period").notNull(),
+    createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.recurringExpenseId, t.period] })],
+);
+
 // Open Finance investments, overwritten on every sync (Pluggy only reports current values).
 // Fully withdrawn ones are kept with their status, so they don't reappear as new.
 export const investments = pgTable("investments", {

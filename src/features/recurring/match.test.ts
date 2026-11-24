@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchRecurring, rejectionKey, type MatchExpense, type MatchTransaction } from "./match";
+import { matchRecurring, rejectionKey, skipKey, type MatchExpense, type MatchTransaction } from "./match";
 
 const pixFriend: MatchExpense = {
   id: "friend",
@@ -109,5 +109,17 @@ describe("matchRecurring", () => {
       matchRecurring({ expenses: [onlyC6], transactions: [tx("2026-11-05")], rejections: new Set(), today: "2026-11-24" })
         .links,
     ).toEqual([]);
+  });
+
+  it("leaves skipped periods alone: no link, no missing", () => {
+    const { links, review } = matchRecurring({
+      expenses: [pixFriend],
+      transactions: [tx("2026-09-05"), tx("2026-11-05")],
+      rejections: new Set(),
+      skips: new Set([skipKey("friend", "2026-10"), skipKey("friend", "2026-11")]),
+      today: "2026-11-24",
+    });
+    expect(links.map((l) => l.period)).toEqual(["2026-09"]);
+    expect(review).toEqual([]);
   });
 });

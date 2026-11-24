@@ -2,10 +2,10 @@ import "server-only";
 import { and, asc, eq, gte, isNull, lt, or, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
-import { recurringExpenses, recurringRejections, transactions } from "@/db/schema";
+import { recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
 import { compilePattern } from "@/features/rules/engine";
 import { todayInSaoPaulo } from "@/lib/dates";
-import { matchRecurring, NEAR_DAYS, rejectionKey, type MatchExpense, type ReviewItem } from "./match";
+import { matchRecurring, NEAR_DAYS, rejectionKey, skipKey, type MatchExpense, type ReviewItem } from "./match";
 
 function shiftDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
@@ -22,7 +22,7 @@ async function loadMatchInput() {
   if (compiled.length === 0) return null;
 
   const earliest = compiled.reduce((min, e) => (e.startDate < min ? e.startDate : min), compiled[0]!.startDate);
-  const [rows, rejected] = await Promise.all([
+  const [rows, rejected, skipped] = await Promise.all([
     db
       .select({
         id: transactions.id,
@@ -41,11 +41,13 @@ async function loadMatchInput() {
         ),
       ),
     db.select().from(recurringRejections),
+    db.select().from(recurringSkips),
   ]);
   return {
     expenses: compiled,
     transactions: rows,
     rejections: new Set(rejected.map((r) => rejectionKey(r.transactionId, r.recurringExpenseId))),
+    skips: new Set(skipped.map((s) => skipKey(s.recurringExpenseId, s.period))),
     today: todayInSaoPaulo(),
   };
 }

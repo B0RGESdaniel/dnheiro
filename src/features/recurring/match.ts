@@ -37,10 +37,13 @@ export type MatchInput = {
   transactions: MatchTransaction[];
   /** `${transactionId}:${expenseId}` pairs the user said are not occurrences. */
   rejections: ReadonlySet<string>;
+  /** `${expenseId}:${period}` periods the user said had no occurrence. */
+  skips?: ReadonlySet<string>;
   today: IsoDate;
 };
 
 export const rejectionKey = (transactionId: string, expenseId: string) => `${transactionId}:${expenseId}`;
+export const skipKey = (expenseId: string, period: Period) => `${expenseId}:${period}`;
 
 /**
  * One occurrence per period. A period with exactly one outflow matching pattern, amount
@@ -48,7 +51,7 @@ export const rejectionKey = (transactionId: string, expenseId: string) => `${tra
  * window, go to review; nothing at all after the window is "missing". Once a period is
  * linked, other matching outflows are one-offs and nothing is asked.
  */
-export function matchRecurring({ expenses, transactions, rejections, today }: MatchInput): {
+export function matchRecurring({ expenses, transactions, rejections, skips = new Set(), today }: MatchInput): {
   links: RecurringLink[];
   review: ReviewItem[];
 } {
@@ -70,7 +73,7 @@ export function matchRecurring({ expenses, transactions, rejections, today }: Ma
     );
 
     for (const period of duePeriods(expense, today)) {
-      if (linked.has(period)) continue;
+      if (linked.has(period) || skips.has(skipKey(expense.id, period))) continue;
       const expected = expectedDate(expense, period);
       const distance = (t: MatchTransaction) => Math.abs(daysBetween(expected, t.date));
       const free = matching.filter((t) => !used.has(t.id));

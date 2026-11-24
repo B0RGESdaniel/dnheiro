@@ -1,0 +1,167 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  endBeforePeriod,
+  linkOccurrence,
+  rejectOccurrences,
+  skipPeriod,
+  type ActionResult,
+} from "@/features/recurring/actions";
+import { formatIsoDate, formatYearMonth } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
+import type { InboxItem, InboxTransaction } from "../queries";
+
+const periodLabel = (period: string) => (period.length === 4 ? period : formatYearMonth(period));
+
+function TxLine({ tx, children }: { tx: InboxTransaction; children?: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-1.5 text-sm">
+      <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(tx.date)}</span>
+      <span className="min-w-0 flex-1 truncate" title={tx.description}>
+        {tx.description}
+        <span className="ml-2 text-xs text-zinc-500">{tx.accountName}</span>
+      </span>
+      <span className="w-24 text-right tabular-nums">{formatBRL(tx.amount)}</span>
+      {children}
+    </li>
+  );
+}
+
+export function InboxItemCard({ item }: { item: InboxItem }) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const { expense, period } = item;
+
+  function run(action: () => Promise<ActionResult>) {
+    setError(null);
+    startTransition(async () => {
+      const result = await action();
+      if (!result.ok) setError(result.message);
+    });
+  }
+  const link = (txId: string, updateAmount = false) =>
+    run(() => linkOccurrence(txId, expense.id, period, { updateAmount }));
+
+  const title = (
+    <p className="text-sm">
+      <span className="font-medium">{expense.name}</span>
+      <span className="text-zinc-500">
+        {" "}
+        · {periodLabel(period)} · esperado {formatBRL(expense.expectedAmount)}
+      </span>
+    </p>
+  );
+
+  return (
+    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+      {title}
+
+      {item.kind === "ambiguous" && (
+        <>
+          <p className="text-sm text-zinc-600">Mais de uma transação bate. Qual é a deste período?</p>
+          <ul className="divide-y divide-zinc-100">
+            {item.transactions.map((tx) => (
+              <TxLine key={tx.id} tx={tx}>
+                <Button size="sm" variant="outline" disabled={pending} onClick={() => link(tx.id)}>
+                  É esta
+                </Button>
+              </TxLine>
+            ))}
+          </ul>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => run(() => rejectOccurrences(item.transactions.map((t) => t.id), expense.id))}
+          >
+            Nenhuma é (são avulsas)
+          </Button>
+        </>
+      )}
+
+      {item.kind === "check" && (
+        <>
+          <p className="text-sm text-zinc-600">
+            {item.reason === "amount"
+              ? `No dia, mas com valor diferente de ${formatBRL(expense.expectedAmount)}. É a deste período?`
+              : "Valor bate, mas fora da margem de dias. É a deste período?"}
+          </p>
+          <ul>
+            <TxLine tx={item.transaction} />
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            {item.reason === "amount" ? (
+              <>
+                <Button size="sm" disabled={pending} onClick={() => link(item.transaction.id, true)}>
+                  Sim, o valor mudou
+                </Button>
+                <Button size="sm" variant="outline" disabled={pending} onClick={() => link(item.transaction.id)}>
+                  Sim, só este período
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" disabled={pending} onClick={() => link(item.transaction.id)}>
+                Sim, é esta
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => run(() => rejectOccurrences([item.transaction.id], expense.id))}
+            >
+              Não, é avulsa
+            </Button>
+          </div>
+        </>
+      )}
+
+      {item.kind === "missing" && (
+        <>
+          <p className="text-sm text-zinc-600">
+            Não apareceu em {formatIsoDate(item.expected)} (nem perto disso, com o padrão e o valor esperados).
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={pending} onClick={() => setPicking((p) => !p)}>
+              Escolher a transação
+            </Button>
+            <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => skipPeriod(expense.id, period))}>
+              Não teve neste período
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => {
+                if (window.confirm(`Encerrar "${expense.name}"? Ela deixa de ser esperada a partir de ${periodLabel(period)}.`)) {
+                  run(() => endBeforePeriod(expense.id, period));
+                }
+              }}
+            >
+              Foi cancelada
+            </Button>
+          </div>
+          {picking &&
+            (item.candidates.length === 0 ? (
+              <p className="text-sm text-zinc-500">Nenhuma saída sem vínculo perto dessa data.</p>
+            ) : (
+              <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto">
+                {item.candidates.map((tx) => (
+                  <TxLine key={tx.id} tx={tx}>
+                    <Button size="sm" variant="outline" disabled={pending} onClick={() => link(tx.id)}>
+                      É esta
+                    </Button>
+                  </TxLine>
+                ))}
+              </ul>
+            ))}
+        </>
+      )}
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </li>
+  );
+}

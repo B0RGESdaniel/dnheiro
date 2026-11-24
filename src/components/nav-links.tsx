@@ -3,6 +3,7 @@
 import {
   ArrowLeftRight,
   CalendarDays,
+  Inbox,
   Landmark,
   Repeat,
   Tags,
@@ -12,11 +13,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
@@ -24,7 +27,8 @@ import {
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
 
-const GROUPS: { label: string; items: NavItem[] }[] = [
+const GROUPS: { label: string | null; items: NavItem[] }[] = [
+  { label: null, items: [{ href: "/inbox", label: "Inbox", icon: Inbox }] },
   {
     label: "Visão",
     items: [
@@ -54,12 +58,15 @@ function isActive(pathname: string | null, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Badges next to items, by href (e.g. the Inbox count, streamed from the server). */
+export type NavBadges = Partial<Record<string, ReactNode>>;
+
 /** Without a pathname (the Suspense fallback while prerendering), nothing is highlighted. */
-export function NavLinks({ pathname }: { pathname: string | null }) {
+export function NavLinks({ pathname, badges = {} }: { pathname: string | null; badges?: NavBadges }) {
   const { isMobile, setOpenMobile } = useSidebar();
   return GROUPS.map((group) => (
-    <SidebarGroup key={group.label}>
-      <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+    <SidebarGroup key={group.label ?? "top"}>
+      {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
       <SidebarGroupContent>
         <SidebarMenu>
           {group.items.map((item) => (
@@ -70,6 +77,7 @@ export function NavLinks({ pathname }: { pathname: string | null }) {
                   <span>{item.label}</span>
                 </Link>
               </SidebarMenuButton>
+              {badges[item.href] && <SidebarMenuBadge>{badges[item.href]}</SidebarMenuBadge>}
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
@@ -79,6 +87,6 @@ export function NavLinks({ pathname }: { pathname: string | null }) {
 }
 
 /** Reads the pathname, which suspends on routes with dynamic params (Cache Components). */
-export function ActiveNavLinks() {
-  return <NavLinks pathname={usePathname()} />;
+export function ActiveNavLinks({ badges }: { badges?: NavBadges }) {
+  return <NavLinks pathname={usePathname()} badges={badges} />;
 }

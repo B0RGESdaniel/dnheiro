@@ -4,11 +4,12 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { recurringExpenses, recurringRejections, transactions } from "@/db/schema";
+import { isUniqueViolation } from "@/db/errors";
+import { recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
 import { validatePattern } from "@/features/rules/engine";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
-import { nearestPeriod } from "./schedule";
+import { expectedDate, nearestPeriod } from "./schedule";
 import { recurringInputSchema, type RecurringInput } from "./schema";
 import { runRecurringMatch } from "./service";
 import { draftFromOccurrences, type RecurringDraft } from "./suggest";
@@ -158,6 +159,105 @@ export async function unlinkOccurrence(transactionId: string): Promise<ActionRes
       .where(eq(transactions.id, txId.data)),
   ]);
   await runRecurringMatch();
+  refresh();
+  return { ok: true };
+}
+
+const periodSchema = z.string().regex(/^\d{4}(-\d{2})?$/);
+
+/**
+ * Inbox: "this one is the occurrence of that period". With `updateAmount`, the expense's
+ * expected amount becomes this one's (a price change).
+ */
+export async function linkOccurrence(
+  transactionId: string,
+  expenseId: string,
+  period: string,
+  { updateAmount = false }: { updateAmount?: boolean } = {},
+): Promise<ActionResult> {
+  await requireSession();
+  const input = z
+    .object({ transactionId: z.uuid(), expenseId: z.uuid(), period: periodSchema })
+    .safeParse({ transactionId, expenseId, period });
+  if (!input.success) return { ok: false, message: "Dados inválidos" };
+  const [tx] = await db
+    .select({ amount: transactions.amount, recurringExpenseId: transactions.recurringExpenseId })
+    .from(transactions)
+    .where(eq(transactions.id, input.data.transactionId));
+  const [expense] = await db
+    .select({ categoryId: recurringExpenses.categoryId })
+    .from(recurringExpenses)
+    .where(eq(recurringExpenses.id, input.data.expenseId));
+  if (!tx || !expense) return { ok: false, message: "Não encontrado" };
+  if (tx.amount >= 0) return { ok: false, message: "Só saídas podem ser despesas fixas" };
+  if (tx.recurringExpenseId) return { ok: false, message: "Essa transação já é de uma despesa fixa" };
+
+  const link = db
+    .update(transactions)
+    .set({
+      recurringExpenseId: input.data.expenseId,
+      recurringPeriod: input.data.period,
+      categoryId: sql`coalesce(${transactions.categoryId}, ${expense.categoryId}::uuid)`,
+    })
+    .where(and(eq(transactions.id, input.data.transactionId), isNull(transactions.recurringExpenseId)));
+  try {
+    if (updateAmount) {
+      await db.batch([
+        link,
+        db
+          .update(recurringExpenses)
+          .set({ expectedAmount: Math.abs(tx.amount) })
+          .where(eq(recurringExpenses.id, input.data.expenseId)),
+      ]);
+    } else {
+      await link;
+    }
+  } catch (error) {
+    if (isUniqueViolation(error)) return { ok: false, message: "Esse período já tem uma ocorrência" };
+    throw error;
+  }
+  await runRecurringMatch();
+  refresh();
+  return { ok: true };
+}
+
+/** Inbox: "none of these is the occurrence" (one-offs). Remembered per expense. */
+export async function rejectOccurrences(transactionIds: string[], expenseId: string): Promise<ActionResult> {
+  await requireSession();
+  const input = z.object({ ids: idsSchema, expenseId: z.uuid() }).safeParse({ ids: transactionIds, expenseId });
+  if (!input.success) return { ok: false, message: "Dados inválidos" };
+  await db
+    .insert(recurringRejections)
+    .values(input.data.ids.map((transactionId) => ({ transactionId, recurringExpenseId: input.data.expenseId })))
+    .onConflictDoNothing();
+  await runRecurringMatch();
+  refresh();
+  return { ok: true };
+}
+
+/** Inbox: "no occurrence this period, and that's fine". */
+export async function skipPeriod(expenseId: string, period: string): Promise<ActionResult> {
+  await requireSession();
+  const input = z.object({ expenseId: z.uuid(), period: periodSchema }).safeParse({ expenseId, period });
+  if (!input.success) return { ok: false, message: "Dados inválidos" };
+  await db.insert(recurringSkips).values({ recurringExpenseId: input.data.expenseId, period: input.data.period }).onConflictDoNothing();
+  refresh();
+  return { ok: true };
+}
+
+/** Inbox: the subscription ended before this period was due. */
+export async function endBeforePeriod(expenseId: string, period: string): Promise<ActionResult> {
+  await requireSession();
+  const input = z.object({ expenseId: z.uuid(), period: periodSchema }).safeParse({ expenseId, period });
+  if (!input.success) return { ok: false, message: "Dados inválidos" };
+  const [expense] = await db.select().from(recurringExpenses).where(eq(recurringExpenses.id, input.data.expenseId));
+  if (!expense) return { ok: false, message: "Não encontrada" };
+  const due = new Date(`${expectedDate(expense, input.data.period)}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() - 1);
+  await db
+    .update(recurringExpenses)
+    .set({ endedAt: due.toISOString().slice(0, 10) })
+    .where(eq(recurringExpenses.id, input.data.expenseId));
   refresh();
   return { ok: true };
 }

@@ -13,6 +13,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { inboxCount } from "@/features/inbox/queries";
 import { lastSyncAt } from "@/features/sync/queries";
 import { requireSession } from "@/lib/session";
 
@@ -24,6 +25,14 @@ const syncedAt = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
 });
 
+const badges = {
+  "/inbox": (
+    <Suspense>
+      <InboxBadge />
+    </Suspense>
+  ),
+};
+
 export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
@@ -33,8 +42,8 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent>
-        <Suspense fallback={<NavLinks pathname={null} />}>
-          <ActiveNavLinks />
+        <Suspense fallback={<NavLinks pathname={null} badges={badges} />}>
+          <ActiveNavLinks badges={badges} />
         </Suspense>
       </SidebarContent>
       <SidebarFooter>
@@ -80,4 +89,10 @@ async function SidebarAccount() {
       </SidebarMenuItem>
     </SidebarMenu>
   );
+}
+
+async function InboxBadge() {
+  await requireSession();
+  const count = await inboxCount();
+  return count > 0 ? <span className="tabular-nums">{count}</span> : null;
 }
