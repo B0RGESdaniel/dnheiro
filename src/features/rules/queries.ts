@@ -2,7 +2,7 @@ import "server-only";
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, categoryRules } from "@/db/schema";
-import { compileRules, type CompiledRule, type MatchType } from "./engine";
+import { compileRules, type CompiledRule, type MatchType, type RuleAction } from "./engine";
 
 export async function loadCompiledRules(): Promise<CompiledRule[]> {
   return compileRules(await db.select().from(categoryRules));
@@ -13,9 +13,10 @@ export type RuleListItem = {
   matchType: MatchType;
   pattern: string;
   priority: number;
-  categoryId: string;
-  categoryName: string;
-  categoryColor: string;
+  action: RuleAction;
+  categoryId: string | null;
+  categoryName: string | null;
+  categoryColor: string | null;
 };
 
 /** In evaluation order: priority desc, then oldest first (same as compileRules). */
@@ -26,11 +27,12 @@ export async function listRules(): Promise<RuleListItem[]> {
       matchType: categoryRules.matchType,
       pattern: categoryRules.pattern,
       priority: categoryRules.priority,
+      action: categoryRules.action,
       categoryId: categoryRules.categoryId,
       categoryName: categories.name,
       categoryColor: categories.color,
     })
     .from(categoryRules)
-    .innerJoin(categories, eq(categories.id, categoryRules.categoryId))
+    .leftJoin(categories, eq(categories.id, categoryRules.categoryId))
     .orderBy(desc(categoryRules.priority), asc(categoryRules.createdAt));
 }

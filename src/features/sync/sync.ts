@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, gte, inArray, min, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, bills, transactions, type Account } from "@/db/schema";
+import { autoLinkBillPayments, findBillPaymentLinks } from "@/features/bills/auto-link-service";
 import { prepareTransactions, type PreparedTransaction } from "@/features/import/prepare";
 import { loadCompiledRules } from "@/features/rules/queries";
 import { addMonths, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
@@ -155,6 +156,13 @@ async function syncAccount(account: Account, dryRun: boolean): Promise<AccountSy
     return summary;
   }
 
+  if (result.balance !== undefined) {
+    await db
+      .update(accounts)
+      .set({ balance: result.balance, balanceUpdatedAt: new Date() })
+      .where(eq(accounts.id, account.id));
+  }
+
   const billIds = account.type === "credit" ? await upsertBills(account) : new Map<string, string>();
   summary.bills = billIds.size;
 
@@ -212,8 +220,17 @@ async function syncAccount(account: Account, dryRun: boolean): Promise<AccountSy
   return summary;
 }
 
-/** Syncs every account connected to Open Finance. Errors are reported per account. */
-export async function syncConnectedAccounts({ dryRun }: { dryRun: boolean }): Promise<AccountSyncResult[]> {
+export type SyncRun = {
+  accounts: AccountSyncResult[];
+  /** Bill payments linked automatically (preview: currently linkable among stored data). */
+  linkedPayments: number;
+};
+
+/**
+ * Syncs every account connected to Open Finance, then links bill payments.
+ * Errors are reported per account.
+ */
+export async function syncConnectedAccounts({ dryRun }: { dryRun: boolean }): Promise<SyncRun> {
   const connected = await db.select().from(accounts).where(eq(accounts.source, "pluggy"));
   const results: AccountSyncResult[] = [];
   for (const account of connected) {
@@ -223,5 +240,6 @@ export async function syncConnectedAccounts({ dryRun }: { dryRun: boolean }): Pr
       results.push({ ...emptyResult(account), error: error instanceof Error ? error.message : String(error) });
     }
   }
-  return results;
+  const linkedPayments = dryRun ? (await findBillPaymentLinks()).length : await autoLinkBillPayments();
+  return { accounts: results, linkedPayments };
 }

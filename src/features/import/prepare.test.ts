@@ -14,8 +14,8 @@ const raw = (description: string, overrides: Partial<RawTransaction> = {}): RawT
 
 describe("prepareTransactions", () => {
   const rules = compileRules([
-    { id: "r1", matchType: "contains", pattern: "uber", categoryId: "transport", priority: 0, createdAt: new Date(0) },
-    { id: "r2", matchType: "contains", pattern: "pagamento", categoryId: "other", priority: 0, createdAt: new Date(0) },
+    { id: "r1", matchType: "contains", pattern: "uber", action: "categorize", categoryId: "transport", priority: 0, createdAt: new Date(0) },
+    { id: "r2", matchType: "contains", pattern: "pagamento", action: "categorize", categoryId: "other", priority: 0, createdAt: new Date(0) },
   ]);
 
   it("normalizes, assigns ids and categorizes", () => {
@@ -43,6 +43,16 @@ describe("prepareTransactions", () => {
   it("does not flag payments on statements", () => {
     const [tx] = prepareTransactions([raw("Pagamento de fatura", { amount: -1290 })], rules, "statement");
     expect(tx).toMatchObject({ isTransfer: false, categoryId: "other" });
+  });
+});
+
+describe("transfer rules", () => {
+  it("mark matching transactions as uncategorized transfers", () => {
+    const rules = compileRules([
+      { id: "t", matchType: "contains", pattern: "aplicacao", action: "transfer", categoryId: null, priority: 0, createdAt: new Date(0) },
+    ]);
+    const [tx] = prepareTransactions([raw("Aplicação RDB", { amount: -100000 })], rules, "statement");
+    expect(tx).toMatchObject({ isTransfer: true, categoryId: null });
   });
 });
 

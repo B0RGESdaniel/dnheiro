@@ -10,7 +10,8 @@ const idle: SyncState = { status: "idle" };
 export function SyncPanel() {
   const [state, dispatch, pending] = useActionState(runSync, idle);
   const [intent, setIntent] = useState<"preview" | "sync">("preview");
-  const results = state.status === "preview" || state.status === "done" ? state.results : null;
+  const run = state.status === "preview" || state.status === "done" ? state.run : null;
+  const results = run?.accounts ?? null;
   const totalNew = results?.reduce((n, r) => n + r.newCount, 0) ?? 0;
 
   return (
@@ -48,9 +49,17 @@ export function SyncPanel() {
 
       {state.status === "error" && !pending && <p className="text-sm text-red-600">{state.message}</p>}
       {state.status === "done" && !pending && (
-        <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Sincronizado: {totalNew} transações novas.</p>
+        <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
+          Sincronizado: {totalNew} transações novas
+          {run && run.linkedPayments > 0 && ` · ${run.linkedPayments} pagamentos de fatura vinculados`}.
+        </p>
       )}
 
+      {state.status === "preview" && !pending && run && run.linkedPayments > 0 && (
+        <p className="text-sm text-zinc-600">
+          {run.linkedPayments} pagamentos de fatura já importados serão vinculados às faturas.
+        </p>
+      )}
       {results && !pending && (
         <ul className="divide-y divide-zinc-100 text-sm">
           {results.map((r) => (

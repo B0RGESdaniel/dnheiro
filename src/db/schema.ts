@@ -22,6 +22,7 @@ export const transactionSourceEnum = pgEnum("transaction_source", [
   "manual",
 ]);
 export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]);
+export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -38,6 +39,9 @@ export const accounts = pgTable(
     // Credit cards only: day of month the bill closes / is due. Used to prefill bills on import.
     closingDay: integer("closing_day"),
     dueDay: integer("due_day"),
+    // Open Finance accounts: balance reported by the bank at the last sync (cents).
+    balance: integer("balance"),
+    balanceUpdatedAt: timestamp("balance_updated_at", { withTimezone: true }),
     createdAt,
   },
   (t) => [
@@ -119,14 +123,20 @@ export const categoryRules = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     matchType: ruleMatchTypeEnum("match_type").notNull(),
     pattern: text("pattern").notNull(),
-    categoryId: uuid("category_id")
-      .notNull()
-      .references(() => categories.id, { onDelete: "cascade" }),
+    action: ruleActionEnum("action").notNull().default("categorize"),
+    // Required for "categorize", absent for "transfer".
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "cascade" }),
     // Higher wins; ties broken by oldest first.
     priority: integer("priority").notNull().default(0),
     createdAt,
   },
-  (t) => [index("category_rules_priority_idx").on(t.priority)],
+  (t) => [
+    index("category_rules_priority_idx").on(t.priority),
+    check(
+      "category_rules_action_ck",
+      sql`(${t.action} = 'categorize' AND ${t.categoryId} IS NOT NULL) OR (${t.action} = 'transfer' AND ${t.categoryId} IS NULL)`,
+    ),
+  ],
 );
 
 export type Account = typeof accounts.$inferSelect;

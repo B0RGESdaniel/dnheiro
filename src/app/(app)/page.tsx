@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { CategoryBars } from "@/features/month/components/category-bars";
+import { NowPanel } from "@/features/month/components/now-panel";
+import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
 import { getMonthSummary } from "@/features/month/queries";
 import { UNCATEGORIZED } from "@/features/transactions/filters";
 import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
@@ -25,7 +27,7 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   await requireSession();
   const { m } = await searchParams;
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
-  const summary = await getMonthSummary(month);
+  const [summary, balances, cards] = await Promise.all([getMonthSummary(month), listBalances(), listCardOverviews()]);
 
   return (
     <div className="space-y-10">
@@ -38,6 +40,8 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
           →
         </Link>
       </header>
+
+      <NowPanel balances={balances} cards={cards} />
 
       <section aria-label="Resumo">
         <dl className="grid gap-3 sm:grid-cols-3">

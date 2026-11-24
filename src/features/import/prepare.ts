@@ -1,4 +1,4 @@
-import { categorize, type CompiledRule } from "@/features/rules/engine";
+import { applyRules, type CompiledRule } from "@/features/rules/engine";
 import { assignExternalIds } from "./external-id";
 import { normalizeDescription } from "./normalize";
 import type { FileKind, RawTransaction } from "./types";
@@ -26,13 +26,10 @@ export function prepareTransactions(
 ): PreparedTransaction[] {
   return assignExternalIds(rows).map((tx) => {
     const normalizedDescription = normalizeDescription(tx.description);
-    const isTransfer = kind === "bill" && isCardPaymentCredit(normalizedDescription, tx.amount);
-    return {
-      ...tx,
-      normalizedDescription,
-      isTransfer,
+    if (kind === "bill" && isCardPaymentCredit(normalizedDescription, tx.amount)) {
       // Transfers stay uncategorized: they don't count anywhere.
-      categoryId: isTransfer ? null : categorize(normalizedDescription, rules),
-    };
+      return { ...tx, normalizedDescription, isTransfer: true, categoryId: null };
+    }
+    return { ...tx, normalizedDescription, ...applyRules(normalizedDescription, rules) };
   });
 }

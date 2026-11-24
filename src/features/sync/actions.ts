@@ -9,7 +9,7 @@ import { accounts } from "@/db/schema";
 import { requireSession } from "@/lib/session";
 import { pluggySource } from "@/sources/pluggy/source";
 import type { ProviderAccount } from "@/sources/types";
-import { syncConnectedAccounts, type AccountSyncResult } from "./sync";
+import { syncConnectedAccounts, type SyncRun } from "./sync";
 
 export type ProviderAccountOption = ProviderAccount & { linkedTo: string | null };
 
@@ -83,17 +83,17 @@ export async function disconnectAccount(accountId: string): Promise<ConnectResul
 export type SyncState =
   | { status: "idle" }
   | { status: "error"; message: string }
-  | { status: "preview" | "done"; results: AccountSyncResult[] };
+  | { status: "preview" | "done"; run: SyncRun };
 
 export async function runSync(_prev: SyncState, formData: FormData): Promise<SyncState> {
   await requireSession();
   if (!pluggySource.isConfigured()) return { status: "error", message: "Pluggy não configurada" };
   const dryRun = formData.get("intent") !== "sync";
   try {
-    const results = await syncConnectedAccounts({ dryRun });
-    if (results.length === 0) return { status: "error", message: "Nenhuma conta conectada ao Open Finance" };
+    const run = await syncConnectedAccounts({ dryRun });
+    if (run.accounts.length === 0) return { status: "error", message: "Nenhuma conta conectada ao Open Finance" };
     if (!dryRun) refresh();
-    return { status: dryRun ? "preview" : "done", results };
+    return { status: dryRun ? "preview" : "done", run };
   } catch (error) {
     return { status: "error", message: messageOf(error) };
   }

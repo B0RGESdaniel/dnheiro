@@ -1,15 +1,21 @@
 import { normalizeDescription } from "@/features/import/normalize";
 
 export type MatchType = "contains" | "regex";
+/** A rule either puts the transaction in a category or marks it as a transfer. */
+export type RuleAction = "categorize" | "transfer";
 
 export type RuleInput = {
   id: string;
   matchType: MatchType;
   pattern: string;
-  categoryId: string;
+  action: RuleAction;
+  /** Set for "categorize", null for "transfer". */
+  categoryId: string | null;
   priority: number;
   createdAt: Date;
 };
+
+export type RuleOutcome = { categoryId: string | null; isTransfer: boolean };
 
 export type CompiledRule = RuleInput & { test: (normalizedDescription: string) => boolean };
 
@@ -58,6 +64,13 @@ export function matchRule(normalizedDescription: string, rules: CompiledRule[]):
   return rules.find((rule) => rule.test(normalizedDescription)) ?? null;
 }
 
+/** The winning rule decides: a category, a transfer (no category), or nothing. */
+export function applyRules(normalizedDescription: string, rules: CompiledRule[]): RuleOutcome {
+  const rule = matchRule(normalizedDescription, rules);
+  if (!rule) return { categoryId: null, isTransfer: false };
+  return rule.action === "transfer" ? { categoryId: null, isTransfer: true } : { categoryId: rule.categoryId, isTransfer: false };
+}
+
 export function categorize(normalizedDescription: string, rules: CompiledRule[]): string | null {
-  return matchRule(normalizedDescription, rules)?.categoryId ?? null;
+  return applyRules(normalizedDescription, rules).categoryId;
 }

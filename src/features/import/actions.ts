@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { accounts, bills, categories, transactions, type Account } from "@/db/schema";
+import { autoLinkBillPayments } from "@/features/bills/auto-link-service";
 import { loadCompiledRules } from "@/features/rules/queries";
 import { isValidIsoDate } from "@/lib/dates";
 import { parseMoney } from "@/lib/money";
@@ -206,6 +207,7 @@ async function confirmImport(formData: FormData): Promise<ImportState> {
       inserted += rows.filter((r) => r.isNew).length;
     }
 
+    await autoLinkBillPayments();
     refresh();
     return { status: "done", inserted, skipped: prepared.length - inserted, linkedToBill: billId !== null };
   } catch (error) {

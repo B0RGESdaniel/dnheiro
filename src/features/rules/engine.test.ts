@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeDescription } from "@/features/import/normalize";
-import { categorize, compileRules, matchRule, validatePattern, type RuleInput } from "./engine";
+import { applyRules, categorize, compileRules, matchRule, validatePattern, type RuleInput } from "./engine";
 import { suggestPattern } from "./suggest-pattern";
 
 let seq = 0;
@@ -10,6 +10,7 @@ function rule(overrides: Partial<RuleInput>): RuleInput {
     id: `r${seq}`,
     matchType: "contains",
     pattern: "X",
+    action: "categorize",
     categoryId: "cat",
     priority: 0,
     createdAt: new Date(2026, 0, seq),
@@ -72,6 +73,27 @@ describe("categorize", () => {
     const ids = input.map((r) => r.id);
     compileRules(input);
     expect(input.map((r) => r.id)).toEqual(ids);
+  });
+});
+
+describe("applyRules", () => {
+  it("marks transfers without a category", () => {
+    const rules = compileRules([rule({ pattern: "APLICACAO", action: "transfer", categoryId: null })]);
+    expect(applyRules(d("Aplicação RDB"), rules)).toEqual({ categoryId: null, isTransfer: true });
+    expect(categorize(d("Aplicação RDB"), rules)).toBeNull();
+  });
+
+  it("lets priority decide between a transfer and a category", () => {
+    const rules = compileRules([
+      rule({ pattern: "DANIEL LOPES BORGES", action: "transfer", categoryId: null, priority: 0 }),
+      rule({ matchType: "regex", pattern: "^TRANSFERENCIA RECEBIDA$", categoryId: "salary", priority: 10 }),
+    ]);
+    expect(applyRules("TRANSFERENCIA RECEBIDA", rules)).toEqual({ categoryId: "salary", isTransfer: false });
+    expect(applyRules("TRANSFERENCIA RECEBIDA - DANIEL LOPES BORGES", rules)).toEqual({ categoryId: null, isTransfer: true });
+  });
+
+  it("returns nothing when no rule matches", () => {
+    expect(applyRules("X", [])).toEqual({ categoryId: null, isTransfer: false });
   });
 });
 

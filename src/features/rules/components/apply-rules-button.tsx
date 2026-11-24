@@ -13,7 +13,8 @@ export function ApplyRulesButton() {
       </button>
       {result && !pending && (
         <span className="text-sm text-zinc-600">
-          {result.categorized} categorizadas · {result.remaining} continuam sem categoria
+          {result.categorized} categorizadas · {result.transfers} marcadas como transferência · {result.remaining}{" "}
+          continuam sem categoria
         </span>
       )}
     </form>

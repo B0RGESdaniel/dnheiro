@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { createRule, testPattern, updateRule } from "../actions";
 import type { MatchType } from "../engine";
 import type { RuleListItem } from "../queries";
-import { MATCH_TYPE_LABELS, type PatternTestResult, type RuleFormState } from "../schema";
+import { MATCH_TYPE_LABELS, TRANSFER_OPTION, type PatternTestResult, type RuleFormState } from "../schema";
 
 const initialState: RuleFormState = { ok: false };
 const TEST_DEBOUNCE_MS = 300;
@@ -87,16 +87,24 @@ export function RuleForm({ categories, rule, defaults, onDone }: Props) {
             className="input font-mono"
           />
         </Field>
-        <Field label="Categoria" error={errors?.categoryId}>
-          <select name="categoryId" defaultValue={rule?.categoryId ?? defaults?.categoryId ?? ""} required className="input">
+        <Field label="Ação" error={errors?.target}>
+          <select
+            name="target"
+            defaultValue={rule ? (rule.action === "transfer" ? TRANSFER_OPTION : (rule.categoryId ?? "")) : (defaults?.categoryId ?? "")}
+            required
+            className="input"
+          >
             <option value="" disabled>
               Escolha…
             </option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            <option value={TRANSFER_OPTION}>⇄ Marcar como transferência</option>
+            <optgroup label="Categorizar em">
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </Field>
         <Field label="Prioridade" error={errors?.priority}>

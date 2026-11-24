@@ -2,7 +2,7 @@ import "server-only";
 import { PluggyClient } from "pluggy-sdk";
 import { env } from "@/lib/env";
 import type { ProviderAccount, SourceResult, SyncableSource } from "../types";
-import { mapBill, mapTransaction, type PluggyAccountKind } from "./map";
+import { mapBill, mapTransaction, toCents, type PluggyAccountKind } from "./map";
 
 export class PluggyNotConfiguredError extends Error {
   constructor() {
@@ -56,6 +56,7 @@ export const pluggySource: SyncableSource = {
       kind: kind === "credit" ? "bill" : "statement",
       bank: "generic",
       transactions: transactions.map((t) => mapTransaction(t, kind)),
+      balance: kind === "checking" ? toCents(account.balance) : undefined,
     };
   },
 

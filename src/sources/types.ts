@@ -11,6 +11,8 @@ export type SourceResult = {
   bank: Bank;
   /** Not yet normalized, without ids or categories: prepareTransactions() handles that. */
   transactions: RawTransaction[];
+  /** Current balance reported by the provider, in cents (checking accounts). */
+  balance?: number;
 };
 
 /**

@@ -2,12 +2,15 @@ import { z } from "zod";
 import { validatePattern } from "./engine";
 
 export const MATCH_TYPE_LABELS = { contains: "Contém", regex: "Regex" } as const;
+/** Value of the "categoria" select that means "mark as transfer" instead of a category. */
+export const TRANSFER_OPTION = "transfer";
 
 export const ruleInputSchema = z
   .object({
     matchType: z.enum(["contains", "regex"], { error: "Escolha o tipo" }),
     pattern: z.string().trim(),
-    categoryId: z.uuid({ error: "Escolha a categoria" }),
+    // One select: a category id, or TRANSFER_OPTION.
+    target: z.union([z.literal(TRANSFER_OPTION), z.uuid()], { error: "Escolha a categoria ou transferência" }),
     priority: z.coerce
       .number({ error: "Prioridade inválida" })
       .int("Use um número inteiro")
@@ -17,9 +20,14 @@ export const ruleInputSchema = z
   .superRefine((rule, ctx) => {
     const result = validatePattern(rule.matchType, rule.pattern);
     if (!result.ok) ctx.addIssue({ code: "custom", path: ["pattern"], message: result.error });
-  });
+  })
+  .transform(({ target, ...rule }) => ({
+    ...rule,
+    action: target === TRANSFER_OPTION ? ("transfer" as const) : ("categorize" as const),
+    categoryId: target === TRANSFER_OPTION ? null : target,
+  }));
 
-export type RuleFormInput = z.infer<typeof ruleInputSchema>;
+export type RuleFormInput = z.input<typeof ruleInputSchema>;
 
 export type RuleFormState = {
   ok: boolean;
