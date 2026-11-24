@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, desc, eq, gte, ilike, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, categories, transactions } from "@/db/schema";
+import { accounts, categories, recurringExpenses, transactions } from "@/db/schema";
 import { normalizeDescription } from "@/features/import/normalize";
 import { escapeLike, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
 
@@ -18,6 +18,8 @@ export type TransactionListItem = {
   installment: string | null;
   accountName: string;
   categoryId: string | null;
+  /** Name of the fixed expense this transaction is an occurrence of. */
+  recurringName: string | null;
 };
 
 export type TransactionTotals = { income: number; expense: number; count: number };
@@ -50,9 +52,11 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
       installmentTotal: transactions.installmentTotal,
       accountName: accounts.name,
       categoryId: transactions.categoryId,
+      recurringName: recurringExpenses.name,
     })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .leftJoin(recurringExpenses, eq(recurringExpenses.id, transactions.recurringExpenseId))
     .where(transactionsWhere(f))
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
     .limit(PAGE_SIZE)

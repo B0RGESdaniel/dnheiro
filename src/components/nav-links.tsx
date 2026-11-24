@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   CalendarDays,
   Landmark,
+  Repeat,
   Tags,
   Upload,
   Wallet,
@@ -28,6 +29,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Visão",
     items: [
       { href: "/", label: "Mês", icon: CalendarDays },
+      { href: "/recurring", label: "Fixos", icon: Repeat },
       { href: "/net-worth", label: "Patrimônio", icon: Landmark },
     ],
   },

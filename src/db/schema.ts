@@ -8,6 +8,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -24,6 +25,7 @@ export const transactionSourceEnum = pgEnum("transaction_source", [
 ]);
 export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]);
 export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer"]);
+export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yearly"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -79,6 +81,47 @@ export const bills = pgTable(
   (t) => [uniqueIndex("bills_account_due_date_uq").on(t.accountId, t.dueDate)],
 );
 
+// Fixed expenses and subscriptions. A transaction is an occurrence when it matches the
+// pattern (same syntax as category rules), the amount and the expected date; at most one
+// per period (YYYY-MM, or YYYY for yearly ones).
+export const recurringExpenses = pgTable(
+  "recurring_expenses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    matchType: ruleMatchTypeEnum("match_type").notNull(),
+    pattern: text("pattern").notNull(),
+    // Only this account's transactions count, when set.
+    accountId: uuid("account_id").references(() => accounts.id, { onDelete: "cascade" }),
+    // Cents, positive.
+    expectedAmount: integer("expected_amount").notNull(),
+    // Accepted deviation from expectedAmount, in percent (0 = exact).
+    tolerancePct: integer("tolerance_pct").notNull().default(0),
+    cadence: recurringCadenceEnum("cadence").notNull(),
+    // Expected day; clamped to the month's length (31 → 30/28).
+    day: integer("day").notNull(),
+    // Yearly only: expected month (1–12).
+    month: integer("month"),
+    // Days around the expected date that still count as on time.
+    windowDays: integer("window_days").notNull().default(2),
+    // Applied to linked transactions that have no category.
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    // First period considered (calendar date; its period is the first one).
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    // Cancelled: no new occurrences expected from this date on.
+    endedAt: date("ended_at", { mode: "string" }),
+    createdAt,
+  },
+  (t) => [
+    check(
+      "recurring_expenses_schedule_ck",
+      sql`${t.day} BETWEEN 1 AND 31 AND ${t.windowDays} BETWEEN 0 AND 15 AND ${t.tolerancePct} BETWEEN 0 AND 100
+        AND ${t.expectedAmount} > 0
+        AND ((${t.cadence} = 'monthly' AND ${t.month} IS NULL) OR (${t.cadence} = 'yearly' AND ${t.month} BETWEEN 1 AND 12))`,
+    ),
+  ],
+);
+
 export const transactions = pgTable(
   "transactions",
   {
@@ -105,6 +148,10 @@ export const transactions = pgTable(
     // Open Finance card purchases not yet posted (until the bill closes). Replaced or
     // removed by later syncs when the bank posts them.
     isPending: boolean("is_pending").notNull().default(false),
+    // Occurrence of a fixed expense, and the period it pays (YYYY-MM or YYYY). The link is
+    // the expense id: a period left behind by ON DELETE SET NULL means nothing.
+    recurringExpenseId: uuid("recurring_expense_id").references(() => recurringExpenses.id, { onDelete: "set null" }),
+    recurringPeriod: text("recurring_period"),
     source: transactionSourceEnum("source").notNull(),
     createdAt,
   },
@@ -115,6 +162,10 @@ export const transactions = pgTable(
     index("transactions_category_idx").on(t.categoryId),
     index("transactions_bill_idx").on(t.billId),
     index("transactions_payment_for_bill_idx").on(t.paymentForBillId),
+    // One occurrence per period of a fixed expense.
+    uniqueIndex("transactions_recurring_period_uq")
+      .on(t.recurringExpenseId, t.recurringPeriod)
+      .where(sql`${t.recurringExpenseId} IS NOT NULL`),
   ],
 );
 
@@ -138,6 +189,21 @@ export const categoryRules = pgTable(
       sql`(${t.action} = 'categorize' AND ${t.categoryId} IS NOT NULL) OR (${t.action} = 'transfer' AND ${t.categoryId} IS NULL)`,
     ),
   ],
+);
+
+// "This transaction is not an occurrence of that fixed expense": matching never proposes it again.
+export const recurringRejections = pgTable(
+  "recurring_rejections",
+  {
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    recurringExpenseId: uuid("recurring_expense_id")
+      .notNull()
+      .references(() => recurringExpenses.id, { onDelete: "cascade" }),
+    createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.transactionId, t.recurringExpenseId] })],
 );
 
 // Open Finance investments, overwritten on every sync (Pluggy only reports current values).
@@ -186,3 +252,5 @@ export type CategoryRule = typeof categoryRules.$inferSelect;
 export type Investment = typeof investments.$inferSelect;
 export type NewInvestment = typeof investments.$inferInsert;
 export type NetWorthSnapshot = typeof netWorthSnapshots.$inferSelect;
+export type RecurringExpense = typeof recurringExpenses.$inferSelect;
+export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;

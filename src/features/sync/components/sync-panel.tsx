@@ -52,6 +52,7 @@ export function SyncPanel() {
         <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
           Sincronizado: {totalNew} transações novas
           {run && run.linkedPayments > 0 && ` · ${run.linkedPayments} pagamentos de fatura vinculados`}
+          {run && run.linkedRecurring > 0 && ` · ${run.linkedRecurring} despesas fixas reconhecidas`}
           {run && !run.investments.error && ` · ${run.investments.active} investimentos (${formatBRL(run.investments.total)})`}.
         </p>
       )}

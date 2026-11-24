@@ -43,6 +43,13 @@
       "when": 1795550301063,
       "tag": "0005_investments_net_worth",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795554301907,
+      "tag": "0006_recurring_expenses",
+      "breakpoints": true
     }
   ]
 }

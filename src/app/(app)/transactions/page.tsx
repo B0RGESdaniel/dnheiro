@@ -64,6 +64,7 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
           key={filtersToSearch(filters)}
           rows={rows}
           categories={categories}
+          accounts={accounts.map(({ id, name }) => ({ id, name }))}
           total={totals.count}
           search={filtersToSearch(filters, { page: 1 })}
         />

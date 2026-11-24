@@ -60,6 +60,11 @@ function DescriptionCell({ tx }: { tx: TransactionListItem }) {
           pendente
         </span>
       )}
+      {tx.recurringName && (
+        <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800" title="Ocorrência de uma despesa fixa">
+          fixo · {tx.recurringName}
+        </span>
+      )}
       {isTransfer && (
         <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">
           {tx.paysBill ? "pagamento de fatura" : "transferência"}

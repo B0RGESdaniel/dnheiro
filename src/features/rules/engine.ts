@@ -39,16 +39,21 @@ export function validatePattern(matchType: MatchType, pattern: string): PatternV
   }
 }
 
-function compile(rule: RuleInput): CompiledRule | null {
-  if (!validatePattern(rule.matchType, rule.pattern).ok) return null;
-
-  if (rule.matchType === "contains") {
+/** A tester for normalized descriptions, or null when the pattern is invalid. Also used by fixed expenses. */
+export function compilePattern(matchType: MatchType, pattern: string): ((normalizedDescription: string) => boolean) | null {
+  if (!validatePattern(matchType, pattern).ok) return null;
+  if (matchType === "contains") {
     // Same normalization as the descriptions, so "Padaria São José" matches "PADARIA SAO JOSE".
-    const needle = normalizeDescription(rule.pattern);
-    return { ...rule, test: (d) => d.includes(needle) };
+    const needle = normalizeDescription(pattern);
+    return (d) => d.includes(needle);
   }
-  const regex = new RegExp(rule.pattern, "i");
-  return { ...rule, test: (d) => regex.test(d) };
+  const regex = new RegExp(pattern, "i");
+  return (d) => regex.test(d);
+}
+
+function compile(rule: RuleInput): CompiledRule | null {
+  const test = compilePattern(rule.matchType, rule.pattern);
+  return test ? { ...rule, test } : null;
 }
 
 /** Sorts by priority (higher first), then oldest first; drops invalid rules. */

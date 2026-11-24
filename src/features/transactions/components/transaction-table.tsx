@@ -3,6 +3,10 @@
 import { useTable, type ReactTable, type RowSelectionState } from "@tanstack/react-table";
 import { useCallback, useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { createRecurring, draftRecurring } from "@/features/recurring/actions";
+import { RecurringForm } from "@/features/recurring/components/recurring-form";
+import type { RecurringInput } from "@/features/recurring/schema";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
 import { RuleForm } from "@/features/rules/components/rule-form";
@@ -29,6 +33,7 @@ import {
 type Props = {
   rows: TransactionListItem[];
   categories: CategoryOption[];
+  accounts: { id: string; name: string }[];
   /** Matching transactions on every page. */
   total: number;
   /** Current filters as a query string, for "select all matching". */
@@ -38,7 +43,7 @@ type Props = {
 const getRowId = (tx: TransactionListItem) => tx.id;
 
 /** Key it by filters and page: the selection never outlives the rows it was made on. */
-export function TransactionTable({ rows, categories, total, search }: Props) {
+export function TransactionTable({ rows, categories, accounts, total, search }: Props) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [allMatching, setAllMatching] = useState(false);
   const table = useTable({
@@ -68,6 +73,8 @@ export function TransactionTable({ rows, categories, total, search }: Props) {
         target={allMatching ? { kind: "filters", search } : { kind: "ids", ids: selectedIds }}
         total={total}
         categories={categories}
+        accounts={accounts}
+        selectedRows={rows.filter((r) => rowSelection[r.id])}
         onDone={clear}
       />
 
@@ -201,13 +208,30 @@ type BulkBarProps = {
   target: BulkTarget;
   total: number;
   categories: CategoryOption[];
+  accounts: { id: string; name: string }[];
+  /** Selected rows on this page (empty in "all matching" mode). */
+  selectedRows: TransactionListItem[];
   onDone: () => void;
 };
 
-function BulkBar({ count, target, total, categories, onDone }: BulkBarProps) {
+function BulkBar({ count, target, total, categories, accounts, selectedRows, onDone }: BulkBarProps) {
   const [categoryId, setCategoryId] = useState("");
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
+  const [draft, setDraft] = useState<RecurringInput | null>(null);
+
+  function makeRecurring() {
+    if (target.kind !== "ids") return;
+    setMessage(null);
+    startTransition(async () => {
+      const result = await draftRecurring(target.ids);
+      if (!result.ok) return setMessage({ text: result.message, error: true });
+      // The selection's category when they all share one.
+      const shared = new Set(selectedRows.map((r) => r.categoryId));
+      const [only] = shared;
+      setDraft({ ...result.draft, windowDays: 2, categoryId: shared.size === 1 ? (only ?? null) : null });
+    });
+  }
 
   function apply(change: BulkChange) {
     if (target.kind === "filters" && !window.confirm(`Aplicar a todas as ${total} transações do filtro, em todas as páginas?`)) {
@@ -264,6 +288,17 @@ function BulkBar({ count, target, total, categories, onDone }: BulkBarProps) {
           <Button size="sm" variant="outline" onClick={() => apply({ kind: "transfer", isTransfer: false })} disabled={pending}>
             Desmarcar transferência
           </Button>
+          {target.kind === "ids" && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={makeRecurring}
+              disabled={pending}
+              title="Criar uma despesa fixa a partir destas ocorrências"
+            >
+              Tornar fixa
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={onDone} disabled={pending} className="ml-auto">
             Limpar seleção
           </Button>
@@ -272,6 +307,33 @@ function BulkBar({ count, target, total, categories, onDone }: BulkBarProps) {
         <p className="text-xs text-zinc-500">Marque linhas para alterar várias de uma vez. Shift+clique seleciona um intervalo.</p>
       )}
       {message && <p className={`text-sm ${message.error ? "text-red-600" : "text-green-700"}`}>{message.text}</p>}
+
+      <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Nova despesa fixa</DialogTitle>
+            <DialogDescription>
+              Preenchido a partir das {target.kind === "ids" ? target.ids.length : 0} transações selecionadas. As
+              outras ocorrências do histórico são reconhecidas ao salvar.
+            </DialogDescription>
+          </DialogHeader>
+          {draft && target.kind === "ids" && (
+            <RecurringForm
+              defaults={draft}
+              accounts={accounts}
+              categories={categories}
+              submitLabel="Criar despesa fixa"
+              onSubmit={(input) => createRecurring(input, target.ids)}
+              onDone={() => {
+                setDraft(null);
+                onDone();
+                setMessage({ text: "Despesa fixa criada. Veja em Fixos.", error: false });
+              }}
+              onCancel={() => setDraft(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
