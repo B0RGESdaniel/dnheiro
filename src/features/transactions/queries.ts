@@ -11,6 +11,8 @@ export type TransactionListItem = {
   description: string;
   amount: number;
   isTransfer: boolean;
+  /** Linked as the payment of a card bill (managed on the bills page). */
+  paysBill: boolean;
   installment: string | null;
   accountName: string;
   categoryId: string | null;
@@ -19,7 +21,9 @@ export type TransactionListItem = {
 export type TransactionTotals = { income: number; expense: number; count: number };
 
 function whereClause(f: TransactionFilters): SQL | undefined {
-  const conditions: SQL[] = [gte(transactions.date, f.from), lt(transactions.date, f.to)];
+  const conditions: SQL[] = f.billId
+    ? [eq(transactions.billId, f.billId)]
+    : [gte(transactions.date, f.from), lt(transactions.date, f.to)];
   if (f.accountId) conditions.push(eq(transactions.accountId, f.accountId));
   if (f.categoryId === UNCATEGORIZED) conditions.push(isNull(transactions.categoryId));
   else if (f.categoryId) conditions.push(eq(transactions.categoryId, f.categoryId));
@@ -37,6 +41,7 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
       description: transactions.description,
       amount: transactions.amount,
       isTransfer: transactions.isTransfer,
+      paysBill: sql<boolean>`${transactions.paymentForBillId} is not null`,
       installmentNumber: transactions.installmentNumber,
       installmentTotal: transactions.installmentTotal,
       accountName: accounts.name,

@@ -12,6 +12,7 @@ describe("parseFilters", () => {
       to: "2026-12-01",
       accountId: null,
       categoryId: null,
+      billId: null,
       q: "",
       page: 1,
     });
@@ -55,6 +56,7 @@ describe("filtersToSearch", () => {
     for (const params of [
       { m: "2026-10", q: "uber", page: "2" },
       { from: "2026-10-05", to: "2026-10-20", account: ACCOUNT, category: UNCATEGORIZED },
+      { m: "2026-10", bill: ACCOUNT },
     ]) {
       const filters = parseFilters(params, now);
       const again = parseFilters(Object.fromEntries(new URLSearchParams(filtersToSearch(filters))), now);

@@ -18,8 +18,6 @@ import type { ParsedFile } from "./types";
 // Server Actions accept up to 1 MB by default; bank exports are a few KB.
 const MAX_FILE_BYTES = 900 * 1024;
 const INSERT_CHUNK = 500;
-// Payment of the previous bill shows up in the next one; it is not part of the amount owed.
-const BILL_PAYMENT = /^PAGAMENTO/;
 
 class ImportError extends Error {}
 
@@ -52,7 +50,7 @@ async function load(formData: FormData): Promise<Loaded> {
     throw new ImportError(`Este arquivo é um extrato, mas "${account.name}" é um cartão`);
   }
 
-  return { account, file, parsed, prepared: prepareTransactions(parsed.transactions, await loadCompiledRules()) };
+  return { account, file, parsed, prepared: prepareTransactions(parsed.transactions, await loadCompiledRules(), parsed.kind) };
 }
 
 async function existingIds(accountId: string, prepared: PreparedTransaction[]): Promise<Set<string>> {
@@ -63,8 +61,9 @@ async function existingIds(accountId: string, prepared: PreparedTransaction[]): 
   return new Set(rows.map((r) => r.externalId));
 }
 
+/** Amount owed: everything on the bill except the previous bill's payment. */
 function defaultBillTotal(prepared: PreparedTransaction[]): number {
-  const net = prepared.filter((t) => !BILL_PAYMENT.test(t.normalizedDescription)).reduce((sum, t) => sum + t.amount, 0);
+  const net = prepared.filter((t) => !t.isTransfer).reduce((sum, t) => sum + t.amount, 0);
   return -net;
 }
 
@@ -107,6 +106,7 @@ async function previewImport(formData: FormData): Promise<ImportState> {
           amount: t.amount,
           installment: t.installment ? `${t.installment.number}/${t.installment.total}` : null,
           categoryName: t.categoryId ? (categoryNames.get(t.categoryId) ?? null) : null,
+          isTransfer: t.isTransfer,
           exists: existing.has(t.externalId),
         }))
         .sort((a, b) => a.date.localeCompare(b.date)),
@@ -152,7 +152,7 @@ async function confirmImport(formData: FormData): Promise<ImportState> {
       // between leaves at most an empty bill, and re-running the import completes it.
       const [row] = await db
         .insert(bills)
-        .values({ accountId: account.id, ...bill.data, status: "closed" })
+        .values({ accountId: account.id, ...bill.data })
         .onConflictDoUpdate({
           target: [bills.accountId, bills.dueDate],
           set: { closeDate: bill.data.closeDate, totalAmount: bill.data.totalAmount },
@@ -171,6 +171,7 @@ async function confirmImport(formData: FormData): Promise<ImportState> {
         description: t.description,
         normalizedDescription: t.normalizedDescription,
         categoryId: t.categoryId,
+        isTransfer: t.isTransfer,
         billId,
         installmentNumber: t.installment?.number ?? null,
         installmentTotal: t.installment?.total ?? null,

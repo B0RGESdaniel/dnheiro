@@ -21,7 +21,6 @@ export const transactionSourceEnum = pgEnum("transaction_source", [
   "pluggy",
   "manual",
 ]);
-export const billStatusEnum = pgEnum("bill_status", ["open", "closed", "paid"]);
 export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -70,7 +69,6 @@ export const bills = pgTable(
     dueDate: date("due_date", { mode: "string" }).notNull(),
     // Cents. Positive = amount owed.
     totalAmount: integer("total_amount").notNull(),
-    status: billStatusEnum("status").notNull().default("closed"),
     createdAt,
   },
   (t) => [uniqueIndex("bills_account_due_date_uq").on(t.accountId, t.dueDate)],
@@ -91,7 +89,10 @@ export const transactions = pgTable(
     description: text("description").notNull(),
     normalizedDescription: text("normalized_description").notNull(),
     categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    // Card purchases: the bill this transaction belongs to.
     billId: uuid("bill_id").references(() => bills.id, { onDelete: "set null" }),
+    // Checking outflows: the bill this payment pays (also marked isTransfer).
+    paymentForBillId: uuid("payment_for_bill_id").references(() => bills.id, { onDelete: "set null" }),
     installmentNumber: integer("installment_number"),
     installmentTotal: integer("installment_total"),
     // Transfers between own accounts and bill payments: excluded from income/expense totals.
@@ -105,6 +106,7 @@ export const transactions = pgTable(
     index("transactions_account_date_idx").on(t.accountId, t.date),
     index("transactions_category_idx").on(t.categoryId),
     index("transactions_bill_idx").on(t.billId),
+    index("transactions_payment_for_bill_idx").on(t.paymentForBillId),
   ],
 );
 

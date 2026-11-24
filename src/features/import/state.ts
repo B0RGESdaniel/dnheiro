@@ -8,6 +8,7 @@ export type PreviewRow = {
   amount: number;
   installment: string | null;
   categoryName: string | null;
+  isTransfer: boolean;
   exists: boolean;
 };
 

@@ -181,6 +181,9 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
                 <td className="py-1.5 pr-3 whitespace-nowrap">{formatIsoDate(row.date)}</td>
                 <td className="py-1.5 pr-3">
                   {row.description}
+                  {row.isTransfer && (
+                    <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">transferência</span>
+                  )}
                   {row.exists && <span className="ml-2 text-xs">(já existe)</span>}
                 </td>
                 <td className="py-1.5 pr-3">{row.installment ?? ""}</td>

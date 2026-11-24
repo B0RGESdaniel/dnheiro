@@ -48,7 +48,9 @@ export function TransactionRow({ tx, categories }: { tx: TransactionListItem; ca
           {tx.description}
           {tx.installment && <span className="ml-2 text-xs text-zinc-500">{tx.installment}</span>}
           {isTransfer && (
-            <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">transferência</span>
+            <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">
+              {tx.paysBill ? "pagamento de fatura" : "transferência"}
+            </span>
           )}
           {error && <span className="ml-2 text-xs text-red-600">{error}</span>}
         </td>
@@ -80,8 +82,14 @@ export function TransactionRow({ tx, categories }: { tx: TransactionListItem; ca
           <button
             type="button"
             onClick={toggleTransfer}
-            disabled={pending}
-            title={isTransfer ? "Desmarcar transferência" : "Marcar como transferência (não conta nos totais)"}
+            disabled={pending || tx.paysBill}
+            title={
+              tx.paysBill
+                ? "Vinculado a uma fatura: desvincule na página de faturas do cartão"
+                : isTransfer
+                  ? "Desmarcar transferência"
+                  : "Marcar como transferência (não conta nos totais)"
+            }
             className="rounded px-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
           >
             ⇄

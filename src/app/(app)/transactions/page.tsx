@@ -33,11 +33,20 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
 
   return (
     <>
-      <FilterBar
-        filters={filters}
-        accounts={accounts.map(({ id, name }) => ({ id, name }))}
-        categories={categoryOptions}
-      />
+      {filters.billId ? (
+        <p className="flex flex-wrap items-center gap-3 rounded-md bg-zinc-50 px-3 py-2 text-sm">
+          Mostrando os lançamentos de uma fatura, de todos os meses.
+          <Link href="/transactions" className="underline">
+            Ver todas as transações
+          </Link>
+        </p>
+      ) : (
+        <FilterBar
+          filters={filters}
+          accounts={accounts.map(({ id, name }) => ({ id, name }))}
+          categories={categoryOptions}
+        />
+      )}
 
       <dl className="grid grid-cols-3 gap-3 text-sm sm:max-w-xl">
         <Total label="Entradas" value={totals.income} className="text-green-700" />

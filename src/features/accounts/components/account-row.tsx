@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useCallback, useState } from "react";
 import { deleteAccount } from "../actions";
 import type { AccountListItem } from "../queries";
@@ -34,6 +35,11 @@ export function AccountRow({ account }: { account: AccountListItem }) {
         <p className="font-medium">{account.name}</p>
         <p className="text-zinc-500">{details.join(" · ")}</p>
       </div>
+      {account.type === "credit" && (
+        <Link href={`/accounts/${account.id}/bills`} className="btn-secondary">
+          Faturas
+        </Link>
+      )}
       <button type="button" onClick={() => setEditing(true)} className="btn-secondary">
         Editar
       </button>
