@@ -1,3 +1,84 @@
-export default function MonthPage() {
-  return <h1 className="text-2xl font-semibold">Visão do mês</h1>;
+import Link from "next/link";
+import { Suspense } from "react";
+import { CategoryBars } from "@/features/month/components/category-bars";
+import { getMonthSummary } from "@/features/month/queries";
+import { UNCATEGORIZED } from "@/features/transactions/filters";
+import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
+import { requireSession } from "@/lib/session";
+
+export default function MonthPage({ searchParams }: PageProps<"/">) {
+  return (
+    <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <MonthView searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+function transactionsHref(month: YearMonth, categoryId?: string | null): string {
+  const params = new URLSearchParams({ m: month });
+  if (categoryId !== undefined) params.set("category", categoryId ?? UNCATEGORIZED);
+  return `/transactions?${params}`;
+}
+
+async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  await requireSession();
+  const { m } = await searchParams;
+  const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
+  const summary = await getMonthSummary(month);
+
+  return (
+    <div className="space-y-10">
+      <header className="flex items-center gap-3">
+        <Link href={`/?m=${shiftYearMonth(month, -1)}`} className="btn-secondary" aria-label="Mês anterior">
+          ←
+        </Link>
+        <h1 className="min-w-52 text-center text-2xl font-semibold capitalize">{formatYearMonth(month)}</h1>
+        <Link href={`/?m=${shiftYearMonth(month, 1)}`} className="btn-secondary" aria-label="Próximo mês">
+          →
+        </Link>
+      </header>
+
+      <section aria-label="Resumo">
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Tile label="Entradas" value={summary.income} />
+          <Tile label="Saídas" value={summary.expense} />
+          <Tile label="Saldo" value={summary.balance} emphasis />
+        </dl>
+        <p className="mt-2 text-xs text-zinc-500">
+          Transferências entre contas e pagamentos de fatura não entram.{" "}
+          <Link href={transactionsHref(month)} className="underline">
+            Ver transações do mês
+          </Link>
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Gastos por categoria</h2>
+        <CategoryBars
+          items={summary.spending}
+          hrefFor={(id) => transactionsHref(month, id)}
+          empty="Nenhum gasto neste mês."
+        />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Entradas por categoria</h2>
+        <CategoryBars
+          items={summary.earnings}
+          hrefFor={(id) => transactionsHref(month, id)}
+          empty="Nenhuma entrada neste mês."
+        />
+      </section>
+    </div>
+  );
+}
+
+function Tile({ label, value, emphasis = false }: { label: string; value: number; emphasis?: boolean }) {
+  return (
+    <div className="rounded-lg border border-zinc-200 px-4 py-3">
+      <dt className="text-sm text-zinc-500">{label}</dt>
+      <dd className={`text-2xl tabular-nums ${emphasis ? "font-semibold" : ""}`}>{formatBRL(value)}</dd>
+    </div>
+  );
 }
