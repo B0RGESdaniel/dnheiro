@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -9,6 +9,7 @@ import { matchRule } from "@/features/rules/engine";
 import { loadCompiledRules } from "@/features/rules/queries";
 import { suggestPattern } from "@/features/rules/suggest-pattern";
 import { requireSession } from "@/lib/session";
+import { unpairTransfers } from "@/features/transfers/service";
 import { parseFilters } from "./filters";
 import { transactionsWhere } from "./queries";
 
@@ -48,6 +49,8 @@ export async function setTransactionTransfer(id: string, isTransfer: boolean): P
   const input = z.object({ id: z.uuid(), isTransfer: z.boolean() }).safeParse({ id, isTransfer });
   if (!input.success) return { ok: false };
 
+  // A detected pair is undone on both legs and not detected again.
+  if (!input.data.isTransfer) await unpairTransfers([input.data.id]);
   const updated = await db
     .update(transactions)
     .set({ isTransfer: input.data.isTransfer })
@@ -97,11 +100,20 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
           .set({ categoryId: c.categoryId })
           .where(scope)
           .returning({ id: transactions.id })
-      : await db
-          .update(transactions)
-          .set({ isTransfer: c.isTransfer })
-          .where(and(scope, isNull(transactions.paymentForBillId)))
-          .returning({ id: transactions.id });
+      : await (async () => {
+          if (!c.isTransfer) {
+            const paired = await db
+              .select({ id: transactions.id })
+              .from(transactions)
+              .where(and(scope, isNotNull(transactions.transferPeerId)));
+            await unpairTransfers(paired.map((p) => p.id));
+          }
+          return db
+            .update(transactions)
+            .set({ isTransfer: c.isTransfer })
+            .where(and(scope, isNull(transactions.paymentForBillId)))
+            .returning({ id: transactions.id });
+        })();
   refresh();
   return { ok: true, updated: updated.length };
 }

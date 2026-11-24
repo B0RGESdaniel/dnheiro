@@ -1,11 +1,20 @@
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { CategoryBars } from "@/features/month/components/category-bars";
 import { NowPanel } from "@/features/month/components/now-panel";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
 import { getMonthSummary } from "@/features/month/queries";
+import { listRecurringExpenses } from "@/features/recurring/queries";
+import { summarizeRecurring } from "@/features/recurring/summary";
 import { UNCATEGORIZED } from "@/features/transactions/filters";
-import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
+import {
+  currentYearMonth,
+  formatYearMonth,
+  isValidYearMonth,
+  shiftYearMonth,
+  todayInSaoPaulo,
+  type YearMonth,
+} from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
@@ -27,7 +36,15 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   await requireSession();
   const { m } = await searchParams;
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
-  const [summary, balances, cards] = await Promise.all([getMonthSummary(month), listBalances(), listCardOverviews()]);
+  const isCurrent = month === currentYearMonth();
+  const [summary, balances, cards, recurring] = await Promise.all([
+    getMonthSummary(month),
+    listBalances(),
+    listCardOverviews(),
+    isCurrent ? listRecurringExpenses() : Promise.resolve([]),
+  ]);
+  const stillDue = isCurrent ? summarizeRecurring(recurring, todayInSaoPaulo()).stillDue : 0;
+  const variable = summary.expense - summary.fixedExpense;
 
   return (
     <div className="space-y-10">
@@ -46,7 +63,25 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
       <section aria-label="Resumo">
         <dl className="grid gap-3 sm:grid-cols-3">
           <Tile label="Entradas" value={summary.income} />
-          <Tile label="Saídas" value={summary.expense} />
+          <Tile
+            label="Saídas"
+            value={summary.expense}
+            detail={
+              summary.fixedExpense !== 0 || stillDue > 0 ? (
+                <>
+                  Fixas {formatBRL(summary.fixedExpense)} · Variáveis {formatBRL(variable)}
+                  {stillDue > 0 && (
+                    <>
+                      <br />
+                      <Link href="/recurring" className="underline">
+                        + {formatBRL(stillDue)} de fixos ainda previstos
+                      </Link>
+                    </>
+                  )}
+                </>
+              ) : undefined
+            }
+          />
           <Tile label="Saldo" value={summary.balance} emphasis />
         </dl>
         <p className="mt-2 text-xs text-zinc-500">
@@ -78,11 +113,22 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   );
 }
 
-function Tile({ label, value, emphasis = false }: { label: string; value: number; emphasis?: boolean }) {
+function Tile({
+  label,
+  value,
+  emphasis = false,
+  detail,
+}: {
+  label: string;
+  value: number;
+  emphasis?: boolean;
+  detail?: ReactNode;
+}) {
   return (
     <div className="rounded-lg border border-zinc-200 px-4 py-3">
       <dt className="text-sm text-zinc-500">{label}</dt>
       <dd className={`text-2xl tabular-nums ${emphasis ? "font-semibold" : ""}`}>{formatBRL(value)}</dd>
+      {detail && <dd className="mt-1 text-xs text-zinc-500 tabular-nums">{detail}</dd>}
     </div>
   );
 }

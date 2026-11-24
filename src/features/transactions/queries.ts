@@ -1,5 +1,6 @@
 import "server-only";
 import { and, count, desc, eq, gte, ilike, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { accounts, categories, recurringExpenses, transactions } from "@/db/schema";
 import { normalizeDescription } from "@/features/import/normalize";
@@ -20,7 +21,12 @@ export type TransactionListItem = {
   categoryId: string | null;
   /** Name of the fixed expense this transaction is an occurrence of. */
   recurringName: string | null;
+  /** Detected own-account transfer: the account of the other leg. */
+  peerAccountName: string | null;
 };
+
+const peer = alias(transactions, "peer");
+const peerAccount = alias(accounts, "peer_account");
 
 export type TransactionTotals = { income: number; expense: number; count: number };
 
@@ -53,10 +59,13 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
       accountName: accounts.name,
       categoryId: transactions.categoryId,
       recurringName: recurringExpenses.name,
+      peerAccountName: peerAccount.name,
     })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(recurringExpenses, eq(recurringExpenses.id, transactions.recurringExpenseId))
+    .leftJoin(peer, eq(peer.id, transactions.transferPeerId))
+    .leftJoin(peerAccount, eq(peerAccount.id, peer.accountId))
     .where(transactionsWhere(f))
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
     .limit(PAGE_SIZE)

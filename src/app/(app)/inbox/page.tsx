@@ -8,6 +8,7 @@ const SECTIONS: { kind: InboxItem["kind"]; title: string }[] = [
   { kind: "ambiguous", title: "Qual é a do período?" },
   { kind: "check", title: "Confirmar ocorrência" },
   { kind: "missing", title: "Não apareceram" },
+  { kind: "transfer", title: "Transferências entre contas" },
 ];
 
 export default function InboxPage() {
@@ -33,7 +34,8 @@ async function InboxView() {
   if (items.length === 0) {
     return (
       <p className="text-sm text-zinc-600">
-        Nada pendente. As <Link href="/recurring" className="underline">despesas fixas</Link> estão em dia.
+        Nada pendente. As <Link href="/recurring" className="underline">despesas fixas</Link> estão em dia e não há
+        transferências para confirmar.
       </p>
     );
   }

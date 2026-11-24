@@ -6,6 +6,7 @@ import { autoLinkBillPayments, findBillPaymentLinks } from "@/features/bills/aut
 import { prepareTransactions, type PreparedTransaction } from "@/features/import/prepare";
 import { syncInvestments, takeNetWorthSnapshot, type InvestmentSyncResult } from "@/features/net-worth/sync";
 import { previewRecurringMatch, runRecurringMatch } from "@/features/recurring/service";
+import { previewTransferMatch, runTransferMatch } from "@/features/transfers/service";
 import { loadCompiledRules } from "@/features/rules/queries";
 import { addMonths, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { pluggySource } from "@/sources/pluggy/source";
@@ -226,6 +227,8 @@ export type SyncRun = {
   accounts: AccountSyncResult[];
   /** Bill payments linked automatically (preview: currently linkable among stored data). */
   linkedPayments: number;
+  /** Own-account transfers paired (preview: pairable among stored data). */
+  pairedTransfers: number;
   /** Occurrences of fixed expenses linked (preview: linkable among stored data). */
   linkedRecurring: number;
   investments: InvestmentSyncResult;
@@ -246,8 +249,9 @@ export async function syncConnectedAccounts({ dryRun }: { dryRun: boolean }): Pr
     }
   }
   const linkedPayments = dryRun ? (await findBillPaymentLinks()).length : await autoLinkBillPayments();
+  const pairedTransfers = dryRun ? (await previewTransferMatch()).pairs : await runTransferMatch();
   const linkedRecurring = dryRun ? (await previewRecurringMatch()).links : await runRecurringMatch();
   const investments = await syncInvestments({ dryRun });
   if (!dryRun) await takeNetWorthSnapshot();
-  return { accounts: results, linkedPayments, linkedRecurring, investments };
+  return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments };
 }

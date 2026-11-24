@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { RecurringCard } from "@/features/recurring/components/recurring-card";
 import { listRecurringExpenses } from "@/features/recurring/queries";
-import { currentStatus, periodOf } from "@/features/recurring/schedule";
+import { summarizeRecurring } from "@/features/recurring/summary";
 import { listCategoryOptions } from "@/features/transactions/queries";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -23,19 +23,8 @@ export default function RecurringPage() {
 async function RecurringView() {
   await requireSession();
   const [items, accounts, categories] = await Promise.all([listRecurringExpenses(), listAccounts(), listCategoryOptions()]);
-  const today = todayInSaoPaulo();
-  const withStatus = items.map((item) => {
-    const period = periodOf(item.cadence, today);
-    const paid = item.occurrences.find((o) => o.period === period);
-    return { item, status: currentStatus(item, today, paid ? { date: paid.date, amount: paid.amount } : null) };
-  });
-
-  const active = withStatus.filter(({ status }) => status.kind !== "ended");
-  const monthly = active.filter(({ item }) => item.cadence === "monthly");
-  const yearly = active.filter(({ item }) => item.cadence === "yearly");
-  const monthlyTotal = monthly.reduce((s, { item }) => s + item.expectedAmount, 0);
-  const remaining = monthly.filter(({ status }) => status.kind !== "paid").reduce((s, { item }) => s + item.expectedAmount, 0);
-  const late = monthly.filter(({ status }) => status.kind === "late").length;
+  const overview = summarizeRecurring(items, todayInSaoPaulo());
+  const withStatus = overview.items;
   const options = {
     accounts: accounts.map(({ id, name }) => ({ id, name })),
     categories: categories.map(({ id, name }) => ({ id, name })),
@@ -58,16 +47,16 @@ async function RecurringView() {
     <>
       <section aria-label="Resumo">
         <dl className="grid gap-3 sm:grid-cols-3">
-          <Tile label="Fixos por mês" value={formatBRL(monthlyTotal)} detail={`${monthly.length} despesas`} />
+          <Tile label="Fixos por mês" value={formatBRL(overview.monthlyTotal)} detail={`${overview.monthlyCount} despesas`} />
           <Tile
             label="Ainda vai sair este mês"
-            value={formatBRL(remaining)}
-            detail={late > 0 ? `${late} não apareceram no dia` : undefined}
+            value={formatBRL(overview.stillDue)}
+            detail={overview.lateCount > 0 ? `${overview.lateCount} não apareceram no dia` : undefined}
           />
           <Tile
             label="Anuais"
-            value={formatBRL(yearly.reduce((s, { item }) => s + item.expectedAmount, 0))}
-            detail={yearly.length > 0 ? `${yearly.length} por ano, fora do total mensal` : "nenhuma"}
+            value={formatBRL(overview.yearlyTotal)}
+            detail={overview.yearlyCount > 0 ? `${overview.yearlyCount} por ano, fora do total mensal` : "nenhuma"}
           />
         </dl>
       </section>

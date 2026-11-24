@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { accounts, bills, categories, transactions, type Account } from "@/db/schema";
 import { autoLinkBillPayments } from "@/features/bills/auto-link-service";
 import { runRecurringMatch } from "@/features/recurring/service";
+import { runTransferMatch } from "@/features/transfers/service";
 import { loadCompiledRules } from "@/features/rules/queries";
 import { isValidIsoDate } from "@/lib/dates";
 import { parseMoney } from "@/lib/money";
@@ -209,6 +210,7 @@ async function confirmImport(formData: FormData): Promise<ImportState> {
     }
 
     await autoLinkBillPayments();
+    await runTransferMatch();
     await runRecurringMatch();
     refresh();
     return { status: "done", inserted, skipped: prepared.length - inserted, linkedToBill: billId !== null };

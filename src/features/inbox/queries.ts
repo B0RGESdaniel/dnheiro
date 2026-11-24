@@ -4,11 +4,14 @@ import { db } from "@/db";
 import { accounts, recurringExpenses, transactions } from "@/db/schema";
 import type { ReviewItem } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
+import { previewTransferMatch } from "@/features/transfers/service";
 import type { Cadence, Period } from "@/features/recurring/schedule";
-import type { IsoDate } from "@/lib/dates";
+import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 
 /** How far from the expected date the "pick the transaction" list looks. */
 const PICKER_DAYS = 15;
+/** Older ambiguous transfers aren't worth asking about (they'd flood the first run). */
+const TRANSFER_REVIEW_DAYS = 60;
 
 export type InboxExpense = { id: string; name: string; expectedAmount: number; cadence: Cadence };
 export type InboxTransaction = { id: string; date: IsoDate; amount: number; description: string; accountName: string };
@@ -16,7 +19,8 @@ export type InboxTransaction = { id: string; date: IsoDate; amount: number; desc
 export type InboxItem =
   | { key: string; kind: "ambiguous"; expense: InboxExpense; period: Period; transactions: InboxTransaction[] }
   | { key: string; kind: "check"; reason: "amount" | "date"; expense: InboxExpense; period: Period; transaction: InboxTransaction }
-  | { key: string; kind: "missing"; expense: InboxExpense; period: Period; expected: IsoDate; candidates: InboxTransaction[] };
+  | { key: string; kind: "missing"; expense: InboxExpense; period: Period; expected: IsoDate; candidates: InboxTransaction[] }
+  | { key: string; kind: "transfer"; period: Period; outflow: InboxTransaction; inflows: InboxTransaction[] };
 
 const keyOf = (item: ReviewItem) => `${item.kind}:${item.expenseId}:${item.period}`;
 
@@ -51,10 +55,36 @@ async function pickerCandidates(expected: IsoDate): Promise<InboxTransaction[]> 
     .orderBy(transactions.date);
 }
 
+async function transferReview() {
+  const since = shiftDays(todayInSaoPaulo(), -TRANSFER_REVIEW_DAYS);
+  const { review } = await previewTransferMatch();
+  if (review.length === 0) return [];
+  const ids = [...new Set(review.flatMap((r) => [r.outflowId, ...r.inflowIds]))];
+  const rows = await db
+    .select(txColumns)
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(inArray(transactions.id, ids));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return review.flatMap((r): InboxItem[] => {
+    const outflow = byId.get(r.outflowId);
+    if (!outflow || outflow.date < since) return [];
+    return [
+      {
+        key: `transfer:${r.outflowId}`,
+        kind: "transfer",
+        period: outflow.date.slice(0, 7),
+        outflow,
+        inflows: r.inflowIds.flatMap((id) => byId.get(id) ?? []),
+      },
+    ];
+  });
+}
+
 /** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. */
 export async function listInboxItems(): Promise<InboxItem[]> {
-  const { review } = await previewRecurringMatch();
-  if (review.length === 0) return [];
+  const [{ review }, transfers] = await Promise.all([previewRecurringMatch(), transferReview()]);
+  if (review.length === 0) return transfers;
 
   const txIds = review.flatMap((r) => (r.kind === "ambiguous" ? r.transactionIds : r.kind === "check" ? [r.transactionId] : []));
   const [expenses, txs] = await Promise.all([
@@ -95,9 +125,9 @@ export async function listInboxItems(): Promise<InboxItem[]> {
       }
     }),
   );
-  return items.filter((i): i is InboxItem => i !== null).sort((a, b) => a.period.localeCompare(b.period));
+  return [...items.filter((i): i is InboxItem => i !== null), ...transfers].sort((a, b) => a.period.localeCompare(b.period));
 }
 
 export async function inboxCount(): Promise<number> {
-  return (await previewRecurringMatch()).review.length;
+  return (await listInboxItems()).length;
 }

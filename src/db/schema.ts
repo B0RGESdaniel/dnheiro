@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -152,6 +153,8 @@ export const transactions = pgTable(
     // the expense id: a period left behind by ON DELETE SET NULL means nothing.
     recurringExpenseId: uuid("recurring_expense_id").references(() => recurringExpenses.id, { onDelete: "set null" }),
     recurringPeriod: text("recurring_period"),
+    // Own-account transfers detected automatically: the other leg (set on both sides).
+    transferPeerId: uuid("transfer_peer_id").references((): AnyPgColumn => transactions.id, { onDelete: "set null" }),
     source: transactionSourceEnum("source").notNull(),
     createdAt,
   },
@@ -217,6 +220,21 @@ export const recurringSkips = pgTable(
     createdAt,
   },
   (t) => [primaryKey({ columns: [t.recurringExpenseId, t.period] })],
+);
+
+// "These two are not a transfer between my accounts": detection never pairs them again.
+export const transferRejections = pgTable(
+  "transfer_rejections",
+  {
+    outflowId: uuid("outflow_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    inflowId: uuid("inflow_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.outflowId, t.inflowId] })],
 );
 
 // Open Finance investments, overwritten on every sync (Pluggy only reports current values).

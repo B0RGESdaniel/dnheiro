@@ -67,7 +67,11 @@ function DescriptionCell({ tx }: { tx: TransactionListItem }) {
       )}
       {isTransfer && (
         <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">
-          {tx.paysBill ? "pagamento de fatura" : "transferência"}
+          {tx.paysBill
+            ? "pagamento de fatura"
+            : tx.peerAccountName
+              ? `transferência ${tx.amount < 0 ? "→" : "←"} ${tx.peerAccountName}`
+              : "transferência"}
         </span>
       )}
       {error && <span className="ml-2 text-xs text-red-600">{error}</span>}

@@ -1,0 +1,78 @@
+import "server-only";
+import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { db } from "@/db";
+import { accounts, transactions, transferRejections } from "@/db/schema";
+import { matchTransfers, pairKey, type TransferReview } from "./match";
+
+async function loadInput() {
+  const [candidates, rejected] = await Promise.all([
+    db
+      .select({ id: transactions.id, accountId: transactions.accountId, date: transactions.date, amount: transactions.amount })
+      .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .where(
+        and(
+          eq(accounts.type, "checking"),
+          eq(transactions.isTransfer, false),
+          eq(transactions.isPending, false),
+          isNull(transactions.paymentForBillId),
+          isNull(transactions.recurringExpenseId),
+          ne(transactions.amount, 0),
+        ),
+      ),
+    db.select().from(transferRejections),
+  ]);
+  return { candidates, rejections: new Set(rejected.map((r) => pairKey(r.outflowId, r.inflowId))) };
+}
+
+export async function previewTransferMatch(): Promise<{ pairs: number; review: TransferReview[] }> {
+  const { candidates, rejections } = await loadInput();
+  const { pairs, review } = matchTransfers(candidates, rejections);
+  return { pairs: pairs.length, review };
+}
+
+/** Marks both legs as a transfer, pointing at each other; skipped if either was taken meanwhile. */
+export async function pairLegs(outflowId: string, inflowId: string): Promise<boolean> {
+  const free = await db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(and(inArray(transactions.id, [outflowId, inflowId]), eq(transactions.isTransfer, false)));
+  if (free.length !== 2) return false;
+  await db.batch([
+    db.update(transactions).set({ isTransfer: true, transferPeerId: inflowId }).where(eq(transactions.id, outflowId)),
+    db.update(transactions).set({ isTransfer: true, transferPeerId: outflowId }).where(eq(transactions.id, inflowId)),
+  ]);
+  return true;
+}
+
+/** Pairs own-account transfers found unambiguously. Returns how many pairs. */
+export async function runTransferMatch(): Promise<number> {
+  const { candidates, rejections } = await loadInput();
+  let paired = 0;
+  for (const pair of matchTransfers(candidates, rejections).pairs) {
+    if (await pairLegs(pair.outflowId, pair.inflowId)) paired++;
+  }
+  return paired;
+}
+
+/**
+ * Undoes detected pairs among `ids` (either leg): both legs stop being transfers and the
+ * pair is remembered as rejected. Rows without a peer are left to the caller.
+ */
+export async function unpairTransfers(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const legs = await db
+    .select({ id: transactions.id, amount: transactions.amount, peerId: transactions.transferPeerId })
+    .from(transactions)
+    .where(and(inArray(transactions.id, ids), isNotNull(transactions.transferPeerId)));
+  if (legs.length === 0) return;
+  const pairs = legs.map((l) => (l.amount < 0 ? { outflowId: l.id, inflowId: l.peerId! } : { outflowId: l.peerId!, inflowId: l.id }));
+  const all = [...new Set(pairs.flatMap((p) => [p.outflowId, p.inflowId]))];
+  await db.batch([
+    db.insert(transferRejections).values(pairs).onConflictDoNothing(),
+    db
+      .update(transactions)
+      .set({ isTransfer: false, transferPeerId: null })
+      .where(or(inArray(transactions.id, all), inArray(transactions.transferPeerId, all))),
+  ]);
+}

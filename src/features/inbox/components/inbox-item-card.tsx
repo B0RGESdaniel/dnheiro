@@ -11,6 +11,7 @@ import {
 } from "@/features/recurring/actions";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
+import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import type { InboxItem, InboxTransaction } from "../queries";
 
 const periodLabel = (period: string) => (period.length === 4 ? period : formatYearMonth(period));
@@ -30,11 +31,12 @@ function TxLine({ tx, children }: { tx: InboxTransaction; children?: React.React
 }
 
 export function InboxItemCard({ item }: { item: InboxItem }) {
+  return item.kind === "transfer" ? <TransferCard item={item} /> : <RecurringItemCard item={item} />;
+}
+
+function useAction() {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
-  const { expense, period } = item;
-
   function run(action: () => Promise<ActionResult>) {
     setError(null);
     startTransition(async () => {
@@ -42,6 +44,53 @@ export function InboxItemCard({ item }: { item: InboxItem }) {
       if (!result.ok) setError(result.message);
     });
   }
+  return { pending, error, run };
+}
+
+function TransferCard({ item }: { item: Extract<InboxItem, { kind: "transfer" }> }) {
+  const { pending, error, run } = useAction();
+  const { outflow, inflows } = item;
+  return (
+    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+      <p className="text-sm">
+        <span className="font-medium">Transferência entre suas contas?</span>
+        <span className="text-zinc-500">
+          {" "}
+          · {formatBRL(-outflow.amount)} saiu de {outflow.accountName}
+        </span>
+      </p>
+      <ul>
+        <TxLine tx={outflow} />
+      </ul>
+      <p className="text-sm text-zinc-600">
+        {inflows.length > 1 ? "Entrou o mesmo valor em mais de uma conta. Qual é a outra ponta?" : "A mesma entrada combina com outra saída. É esta a outra ponta?"}
+      </p>
+      <ul className="divide-y divide-zinc-100">
+        {inflows.map((tx) => (
+          <TxLine key={tx.id} tx={tx}>
+            <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => pairTransfer(outflow.id, tx.id))}>
+              É esta
+            </Button>
+          </TxLine>
+        ))}
+      </ul>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={pending}
+        onClick={() => run(() => rejectTransfer(outflow.id, inflows.map((t) => t.id)))}
+      >
+        Não é transferência
+      </Button>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </li>
+  );
+}
+
+function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfer" }> }) {
+  const { pending, error, run } = useAction();
+  const [picking, setPicking] = useState(false);
+  const { expense, period } = item;
   const link = (txId: string, updateAmount = false) =>
     run(() => linkOccurrence(txId, expense.id, period, { updateAmount }));
 
