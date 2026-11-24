@@ -1,0 +1,89 @@
+import {
+  currentYearMonth,
+  isValidIsoDate,
+  isValidYearMonth,
+  monthRange,
+  type IsoDate,
+  type YearMonth,
+} from "@/lib/dates";
+
+export const PAGE_SIZE = 100;
+export const UNCATEGORIZED = "none";
+
+export type TransactionFilters = {
+  /** Set when browsing a whole month (the default); null for a custom range. */
+  month: YearMonth | null;
+  from: IsoDate;
+  /** Exclusive. */
+  to: IsoDate;
+  accountId: string | null;
+  /** A category id, UNCATEGORIZED, or null for all. */
+  categoryId: string | null;
+  q: string;
+  page: number;
+};
+
+type RawParams = Record<string, string | string[] | undefined>;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function first(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+}
+
+function nextDay(date: IsoDate): IsoDate {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Parses URL search params leniently: anything invalid falls back to the default. */
+export function parseFilters(params: RawParams, now: Date = new Date()): TransactionFilters {
+  const from = first(params.from);
+  const to = first(params.to);
+  const m = first(params.m);
+  const account = first(params.account);
+  const category = first(params.category);
+  const page = Number(first(params.page));
+
+  const base = {
+    accountId: UUID.test(account) ? account : null,
+    categoryId: category === UNCATEGORIZED || UUID.test(category) ? category : null,
+    q: first(params.q).slice(0, 100),
+    page: Number.isInteger(page) && page > 1 ? page : 1,
+  };
+
+  // Custom range: both ends given, valid and ordered. `to` is inclusive in the URL.
+  if (isValidIsoDate(from) && isValidIsoDate(to) && from <= to) {
+    return { ...base, month: null, from, to: nextDay(to) };
+  }
+
+  const month = isValidYearMonth(m) ? m : currentYearMonth(now);
+  const range = monthRange(month);
+  return { ...base, month, from: range.start, to: range.end };
+}
+
+/** Builds a query string, dropping defaults. `to` is written back as inclusive. */
+export function filtersToSearch(filters: TransactionFilters, overrides: Partial<TransactionFilters> = {}): string {
+  const f = { ...filters, ...overrides };
+  const params = new URLSearchParams();
+  if (f.month) {
+    params.set("m", f.month);
+  } else {
+    const inclusiveTo = new Date(`${f.to}T00:00:00Z`);
+    inclusiveTo.setUTCDate(inclusiveTo.getUTCDate() - 1);
+    params.set("from", f.from);
+    params.set("to", inclusiveTo.toISOString().slice(0, 10));
+  }
+  if (f.accountId) params.set("account", f.accountId);
+  if (f.categoryId) params.set("category", f.categoryId);
+  if (f.q) params.set("q", f.q);
+  if (f.page > 1) params.set("page", String(f.page));
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+/** Escapes LIKE wildcards so user input matches literally. */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}

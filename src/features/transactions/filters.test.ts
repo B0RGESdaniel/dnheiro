@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { escapeLike, filtersToSearch, parseFilters, UNCATEGORIZED } from "./filters";
+
+const now = new Date("2026-11-24T15:00:00Z");
+const ACCOUNT = "6abe3250-2c87-4186-af6b-aefa0bba2a68";
+
+describe("parseFilters", () => {
+  it("defaults to the current month in São Paulo", () => {
+    expect(parseFilters({}, now)).toEqual({
+      month: "2026-11",
+      from: "2026-11-01",
+      to: "2026-12-01",
+      accountId: null,
+      categoryId: null,
+      q: "",
+      page: 1,
+    });
+  });
+
+  it("reads a month", () => {
+    expect(parseFilters({ m: "2026-10" }, now)).toMatchObject({ month: "2026-10", from: "2026-10-01", to: "2026-11-01" });
+  });
+
+  it("reads an inclusive custom range", () => {
+    expect(parseFilters({ from: "2026-10-05", to: "2026-10-20" }, now)).toMatchObject({
+      month: null,
+      from: "2026-10-05",
+      to: "2026-10-21",
+    });
+  });
+
+  it("falls back to the month for invalid or reversed ranges", () => {
+    expect(parseFilters({ from: "2026-10-20", to: "2026-10-05" }, now).month).toBe("2026-11");
+    expect(parseFilters({ from: "2026-02-30", to: "2026-03-01" }, now).month).toBe("2026-11");
+    expect(parseFilters({ m: "2026-13" }, now).month).toBe("2026-11");
+  });
+
+  it("accepts uuids, the uncategorized marker, and sane pages only", () => {
+    const f = parseFilters({ account: ACCOUNT, category: UNCATEGORIZED, page: "3", q: "  uber " }, now);
+    expect(f).toMatchObject({ accountId: ACCOUNT, categoryId: UNCATEGORIZED, page: 3, q: "uber" });
+    expect(parseFilters({ account: "x'; drop", category: "abc", page: "-2" }, now)).toMatchObject({
+      accountId: null,
+      categoryId: null,
+      page: 1,
+    });
+  });
+
+  it("takes the first value of repeated params", () => {
+    expect(parseFilters({ m: ["2026-09", "2026-10"] }, now).month).toBe("2026-09");
+  });
+});
+
+describe("filtersToSearch", () => {
+  it("round-trips through parseFilters", () => {
+    for (const params of [
+      { m: "2026-10", q: "uber", page: "2" },
+      { from: "2026-10-05", to: "2026-10-20", account: ACCOUNT, category: UNCATEGORIZED },
+    ]) {
+      const filters = parseFilters(params, now);
+      const again = parseFilters(Object.fromEntries(new URLSearchParams(filtersToSearch(filters))), now);
+      expect(again).toEqual(filters);
+    }
+  });
+
+  it("applies overrides, e.g. to reset the page", () => {
+    const filters = parseFilters({ m: "2026-10", page: "4" }, now);
+    expect(filtersToSearch(filters, { page: 1 })).toBe("?m=2026-10");
+  });
+});
+
+describe("escapeLike", () => {
+  it("escapes wildcards", () => {
+    expect(escapeLike("100%_a\\b")).toBe("100\\%\\_a\\\\b");
+  });
+});

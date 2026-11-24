@@ -1,0 +1,76 @@
+import "server-only";
+import { and, count, desc, eq, gte, ilike, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { db } from "@/db";
+import { accounts, categories, transactions } from "@/db/schema";
+import { normalizeDescription } from "@/features/import/normalize";
+import { escapeLike, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
+
+export type TransactionListItem = {
+  id: string;
+  date: string;
+  description: string;
+  amount: number;
+  isTransfer: boolean;
+  installment: string | null;
+  accountName: string;
+  categoryId: string | null;
+};
+
+export type TransactionTotals = { income: number; expense: number; count: number };
+
+function whereClause(f: TransactionFilters): SQL | undefined {
+  const conditions: SQL[] = [gte(transactions.date, f.from), lt(transactions.date, f.to)];
+  if (f.accountId) conditions.push(eq(transactions.accountId, f.accountId));
+  if (f.categoryId === UNCATEGORIZED) conditions.push(isNull(transactions.categoryId));
+  else if (f.categoryId) conditions.push(eq(transactions.categoryId, f.categoryId));
+  const q = normalizeDescription(f.q);
+  // Searching the normalized column: accents and case don't matter.
+  if (q) conditions.push(ilike(transactions.normalizedDescription, `%${escapeLike(q)}%`));
+  return and(...conditions);
+}
+
+export async function listTransactions(f: TransactionFilters): Promise<TransactionListItem[]> {
+  const rows = await db
+    .select({
+      id: transactions.id,
+      date: transactions.date,
+      description: transactions.description,
+      amount: transactions.amount,
+      isTransfer: transactions.isTransfer,
+      installmentNumber: transactions.installmentNumber,
+      installmentTotal: transactions.installmentTotal,
+      accountName: accounts.name,
+      categoryId: transactions.categoryId,
+    })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(whereClause(f))
+    .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
+    .limit(PAGE_SIZE)
+    .offset((f.page - 1) * PAGE_SIZE);
+
+  return rows.map(({ installmentNumber, installmentTotal, ...row }) => ({
+    ...row,
+    installment: installmentNumber && installmentTotal ? `${installmentNumber}/${installmentTotal}` : null,
+  }));
+}
+
+/** Totals for everything matching the filters (all pages). Transfers don't count. */
+export async function sumTransactions(f: TransactionFilters): Promise<TransactionTotals> {
+  const [row] = await db
+    .select({
+      income: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} > 0 and not ${transactions.isTransfer}), 0)::bigint`,
+      expense: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} < 0 and not ${transactions.isTransfer}), 0)::bigint`,
+      count: count(),
+    })
+    .from(transactions)
+    .where(whereClause(f));
+  return { income: Number(row?.income ?? 0), expense: Number(row?.expense ?? 0), count: row?.count ?? 0 };
+}
+
+export async function listCategoryOptions() {
+  return db
+    .select({ id: categories.id, name: categories.name, color: categories.color })
+    .from(categories)
+    .orderBy(categories.name);
+}
