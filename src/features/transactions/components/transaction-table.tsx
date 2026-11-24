@@ -1,12 +1,30 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { bulkUpdateTransactions, type BulkChange, type BulkTarget } from "../actions";
+import { useTable, type ReactTable, type RowSelectionState } from "@tanstack/react-table";
+import { useCallback, useOptimistic, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
+import { RuleForm } from "@/features/rules/components/rule-form";
+import {
+  bulkUpdateTransactions,
+  setTransactionCategory,
+  setTransactionTransfer,
+  type BulkChange,
+  type BulkTarget,
+  type RuleSuggestion,
+} from "../actions";
 import type { TransactionListItem } from "../queries";
-import { emptySelection, togglePage, toggleRow, type Selection } from "../selection";
-import { TransactionRow } from "./transaction-row";
-
-type CategoryOption = { id: string; name: string };
+import {
+  CategoryDot,
+  COLUMN_CLASS,
+  columns,
+  features,
+  RowStateContext,
+  type CategoryOption,
+  type Features,
+  type TransactionTableRow,
+} from "./transaction-columns";
 
 type Props = {
   rows: TransactionListItem[];
@@ -17,88 +35,41 @@ type Props = {
   search: string;
 };
 
+const getRowId = (tx: TransactionListItem) => tx.id;
+
 /** Key it by filters and page: the selection never outlives the rows it was made on. */
 export function TransactionTable({ rows, categories, total, search }: Props) {
-  const [selection, setSelection] = useState<Selection>(emptySelection);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [allMatching, setAllMatching] = useState(false);
-  const [categoryId, setCategoryId] = useState("");
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const [pending, startTransition] = useTransition();
+  const table = useTable({
+    features,
+    columns,
+    data: rows,
+    getRowId,
+    state: { rowSelection },
+    onRowSelectionChange: (updater) => {
+      setAllMatching(false);
+      setRowSelection(updater);
+    },
+  });
 
-  const visibleIds = rows.map((r) => r.id);
-  const pageSelected = visibleIds.length > 0 && visibleIds.every((id) => selection.ids.has(id));
-  const count = allMatching ? total : selection.ids.size;
+  const selectedIds = table.getSelectedRowIds();
+  const pageSelected = table.getIsAllRowsSelected();
 
   function clear() {
-    setSelection(emptySelection);
     setAllMatching(false);
-  }
-
-  function apply(change: BulkChange) {
-    const target: BulkTarget = allMatching ? { kind: "filters", search } : { kind: "ids", ids: [...selection.ids] };
-    if (allMatching && !window.confirm(`Aplicar a todas as ${total} transações do filtro, em todas as páginas?`)) return;
-    setMessage(null);
-    startTransition(async () => {
-      const result = await bulkUpdateTransactions(target, change);
-      if (!result.ok) return setMessage({ text: result.message, error: true });
-      clear();
-      setMessage({ text: `${result.updated} ${result.updated === 1 ? "transação atualizada" : "transações atualizadas"}.`, error: false });
-    });
+    setRowSelection({});
   }
 
   return (
     <div className="space-y-2">
-      {count > 0 ? (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm">
-          <span className="font-medium">
-            {count} {count === 1 ? "selecionada" : "selecionadas"}
-          </span>
-          <select
-            aria-label="Categoria para as selecionadas"
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            disabled={pending}
-            className="input w-48 py-1"
-          >
-            <option value="">Sem categoria</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => apply({ kind: "category", categoryId: categoryId || null })}
-            disabled={pending}
-            className="btn-primary py-1"
-          >
-            Definir categoria
-          </button>
-          <button
-            type="button"
-            onClick={() => apply({ kind: "transfer", isTransfer: true })}
-            disabled={pending}
-            className="btn-secondary py-1"
-            title="Não contam nos totais. Pagamentos de fatura não são alterados."
-          >
-            Marcar transferência
-          </button>
-          <button
-            type="button"
-            onClick={() => apply({ kind: "transfer", isTransfer: false })}
-            disabled={pending}
-            className="btn-secondary py-1"
-          >
-            Desmarcar transferência
-          </button>
-          <button type="button" onClick={clear} disabled={pending} className="ml-auto text-zinc-500 hover:text-zinc-800">
-            Limpar seleção
-          </button>
-        </div>
-      ) : (
-        <p className="text-xs text-zinc-500">Marque linhas para alterar várias de uma vez. Shift+clique seleciona um intervalo.</p>
-      )}
+      <BulkBar
+        count={allMatching ? total : selectedIds.length}
+        target={allMatching ? { kind: "filters", search } : { kind: "ids", ids: selectedIds }}
+        total={total}
+        categories={categories}
+        onDone={clear}
+      />
 
       {pageSelected && total > rows.length && (
         <p className="rounded-md bg-zinc-50 px-3 py-2 text-sm">
@@ -120,50 +91,187 @@ export function TransactionTable({ rows, categories, total, search }: Props) {
         </p>
       )}
 
-      {message && <p className={`text-sm ${message.error ? "text-red-600" : "text-green-700"}`}>{message.text}</p>}
-
-      <div className={`overflow-x-auto ${pending ? "opacity-60" : ""}`}>
-        <table className="w-full text-sm">
-          <thead className="border-b border-zinc-200 text-left text-zinc-500">
-            <tr>
-              <th className="w-8 py-2 pr-2">
-                <input
-                  type="checkbox"
-                  aria-label="Selecionar a página"
-                  checked={pageSelected}
-                  ref={(el) => {
-                    if (el) el.indeterminate = !pageSelected && selection.ids.size > 0;
-                  }}
-                  onChange={() => {
-                    setAllMatching(false);
-                    setSelection((s) => togglePage(s, visibleIds));
-                  }}
-                />
-              </th>
-              <th className="py-2 pr-3 font-medium">Data</th>
-              <th className="py-2 pr-3 font-medium">Descrição</th>
-              <th className="py-2 pr-3 font-medium">Conta</th>
-              <th className="w-48 py-2 pr-3 font-medium">Categoria</th>
-              <th className="py-2 pr-3 text-right font-medium">Valor</th>
-              <th className="py-2" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {rows.map((tx) => (
-              <TransactionRow
-                key={tx.id}
-                tx={tx}
-                categories={categories}
-                selected={allMatching || selection.ids.has(tx.id)}
-                onSelect={(shift) => {
-                  setAllMatching(false);
-                  setSelection((s) => toggleRow(allMatching ? { ids: new Set(visibleIds), anchor: null } : s, visibleIds, tx.id, shift));
-                }}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((group) => (
+            <TableRow key={group.id}>
+              {group.headers.map((header) => (
+                <TableHead key={header.id} className={COLUMN_CLASS[header.column.id]}>
+                  {header.isPlaceholder ? null : <table.FlexRender header={header} />}
+                </TableHead>
+              ))}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <TransactionRow key={row.id} table={table} row={row} categories={categories} />
+          ))}
+        </TableBody>
+      </Table>
     </div>
+  );
+}
+
+type Panel = { stage: "suggest"; suggestion: RuleSuggestion } | { stage: "apply" } | null;
+
+function TransactionRow({
+  table,
+  row,
+  categories,
+}: {
+  table: ReactTable<Features, TransactionListItem>;
+  row: TransactionTableRow;
+  categories: CategoryOption[];
+}) {
+  const tx = row.original;
+  const [pending, startTransition] = useTransition();
+  const [panel, setPanel] = useState<Panel>(null);
+  const [error, setError] = useState<string | null>(null);
+  // Show the new value right away; the server refresh replaces it with the real one.
+  const [categoryId, setOptimisticCategory] = useOptimistic(tx.categoryId);
+  const [isTransfer, setOptimisticTransfer] = useOptimistic(tx.isTransfer);
+  const showApply = useCallback(() => setPanel({ stage: "apply" }), []);
+
+  function changeCategory(nextCategoryId: string) {
+    setError(null);
+    startTransition(async () => {
+      setOptimisticCategory(nextCategoryId || null);
+      const result = await setTransactionCategory(tx.id, nextCategoryId || null);
+      if (!result.ok) return setError(result.message);
+      setPanel(result.suggestion ? { stage: "suggest", suggestion: result.suggestion } : null);
+    });
+  }
+
+  function toggleTransfer() {
+    startTransition(async () => {
+      setOptimisticTransfer(!isTransfer);
+      await setTransactionTransfer(tx.id, !isTransfer);
+    });
+  }
+
+  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? "";
+
+  return (
+    <RowStateContext
+      value={{ categories, pending, categoryId, isTransfer, error, changeCategory, toggleTransfer }}
+    >
+      <TableRow data-state={row.getIsSelected() ? "selected" : undefined} className={pending ? "opacity-60" : undefined}>
+        {row.getAllCells().map((cell) => (
+          <TableCell key={cell.id} className={`py-1.5 ${COLUMN_CLASS[cell.column.id] ?? ""}`}>
+            <table.FlexRender cell={cell} />
+          </TableCell>
+        ))}
+      </TableRow>
+
+      {panel && (
+        <TableRow className="hover:bg-transparent">
+          <TableCell colSpan={row.getAllCells().length} className="bg-zinc-50 px-3 py-3 whitespace-normal">
+            {panel.stage === "suggest" ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <p>
+                    Criar regra para <strong>{categoryName(panel.suggestion.categoryId)}</strong>? Ajuste o padrão se
+                    quiser.
+                  </p>
+                  <button type="button" onClick={() => setPanel(null)} className="btn-secondary">
+                    Agora não
+                  </button>
+                </div>
+                <RuleForm categories={categories} defaults={panel.suggestion} onDone={showApply} />
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <span>Regra criada.</span>
+                <ApplyRulesButton />
+                <button type="button" onClick={() => setPanel(null)} className="btn-secondary">
+                  Fechar
+                </button>
+              </div>
+            )}
+          </TableCell>
+        </TableRow>
+      )}
+    </RowStateContext>
+  );
+}
+
+type BulkBarProps = {
+  count: number;
+  target: BulkTarget;
+  total: number;
+  categories: CategoryOption[];
+  onDone: () => void;
+};
+
+function BulkBar({ count, target, total, categories, onDone }: BulkBarProps) {
+  const [categoryId, setCategoryId] = useState("");
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function apply(change: BulkChange) {
+    if (target.kind === "filters" && !window.confirm(`Aplicar a todas as ${total} transações do filtro, em todas as páginas?`)) {
+      return;
+    }
+    setMessage(null);
+    startTransition(async () => {
+      const result = await bulkUpdateTransactions(target, change);
+      if (!result.ok) return setMessage({ text: result.message, error: true });
+      onDone();
+      setMessage({
+        text: `${result.updated} ${result.updated === 1 ? "transação atualizada" : "transações atualizadas"}.`,
+        error: false,
+      });
+    });
+  }
+
+  return (
+    <>
+      {count > 0 ? (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm">
+          <span className="font-medium">
+            {count} {count === 1 ? "selecionada" : "selecionadas"}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <CategoryDot color={categories.find((c) => c.id === categoryId)?.color ?? null} />
+            <select
+              aria-label="Categoria para as selecionadas"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              disabled={pending}
+              className="input w-48 py-1"
+            >
+              <option value="">Sem categoria</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </span>
+          <Button size="sm" onClick={() => apply({ kind: "category", categoryId: categoryId || null })} disabled={pending}>
+            Definir categoria
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => apply({ kind: "transfer", isTransfer: true })}
+            disabled={pending}
+            title="Não contam nos totais. Pagamentos de fatura não são alterados."
+          >
+            Marcar transferência
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => apply({ kind: "transfer", isTransfer: false })} disabled={pending}>
+            Desmarcar transferência
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onDone} disabled={pending} className="ml-auto">
+            Limpar seleção
+          </Button>
+        </div>
+      ) : (
+        <p className="text-xs text-zinc-500">Marque linhas para alterar várias de uma vez. Shift+clique seleciona um intervalo.</p>
+      )}
+      {message && <p className={`text-sm ${message.error ? "text-red-600" : "text-green-700"}`}>{message.text}</p>}
+    </>
   );
 }
