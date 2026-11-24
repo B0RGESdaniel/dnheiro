@@ -1,0 +1,42 @@
+export type DecimalSeparator = "," | ".";
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+/**
+ * Parses a decimal money string into integer cents without going through floats.
+ * Accepts "1.234,56", "- 12,90", "-2715.44", "R$ 10,00", "(5,00)" (negative).
+ */
+export function parseMoney(input: string, decimal: DecimalSeparator): number {
+  const thousands = decimal === "," ? "." : ",";
+  let s = input.trim().replace(/^R\$\s*/i, "");
+
+  let negative = false;
+  if (/^\(.*\)$/.test(s)) {
+    negative = true;
+    s = s.slice(1, -1);
+  }
+  s = s.replace(/\s+/g, "");
+  if (s.startsWith("-")) {
+    negative = !negative;
+    s = s.slice(1);
+  } else if (s.startsWith("+")) {
+    s = s.slice(1);
+  }
+
+  s = s.split(thousands).join("");
+  const parts = s.split(decimal);
+  const [intPart = "", fracPart = ""] = parts;
+  if (parts.length > 2 || !/^\d+$/.test(intPart) || !/^\d{0,2}$/.test(fracPart)) {
+    throw new Error(`Invalid money value: "${input}"`);
+  }
+
+  const cents = Number(intPart) * 100 + Number(fracPart.padEnd(2, "0"));
+  if (!Number.isSafeInteger(cents)) {
+    throw new Error(`Money value out of range: "${input}"`);
+  }
+  return negative && cents !== 0 ? -cents : cents;
+}
+
+export function formatBRL(cents: number): string {
+  return brl.format(cents / 100);
+}
