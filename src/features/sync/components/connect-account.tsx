@@ -1,0 +1,79 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { connectAccount, disconnectAccount, listProviderAccounts, type ProviderAccountOption } from "../actions";
+
+type Props = { accountId: string; accountType: "checking" | "credit"; connected: boolean };
+
+export function ConnectAccount({ accountId, accountType, connected }: Props) {
+  const [pending, startTransition] = useTransition();
+  const [options, setOptions] = useState<ProviderAccountOption[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  function open() {
+    setError(null);
+    startTransition(async () => {
+      const result = await listProviderAccounts();
+      if (!result.ok) return setError(result.message);
+      setOptions(result.accounts.filter((a) => a.type === accountType));
+    });
+  }
+
+  function connect(externalId: string) {
+    startTransition(async () => {
+      const result = await connectAccount(accountId, externalId);
+      if (!result.ok) return setError(result.message);
+      setOptions(null);
+    });
+  }
+
+  function disconnect() {
+    if (!confirm("Desconectar do Open Finance? O histórico fica; novos dados viriam de importação de arquivos.")) return;
+    startTransition(async () => {
+      await disconnectAccount(accountId);
+    });
+  }
+
+  if (connected) {
+    return (
+      <button type="button" onClick={disconnect} disabled={pending} className="btn-secondary">
+        Desconectar
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {options === null ? (
+        <button type="button" onClick={open} disabled={pending} className="btn-secondary">
+          {pending ? "Buscando…" : "Conectar ao Open Finance"}
+        </button>
+      ) : (
+        <>
+          <select
+            aria-label="Conta no Open Finance"
+            defaultValue=""
+            disabled={pending}
+            onChange={(e) => e.target.value && connect(e.target.value)}
+            className="input w-auto"
+          >
+            <option value="" disabled>
+              {options.length === 0 ? "Nenhuma conta desse tipo" : "Escolha a conta…"}
+            </option>
+            {options.map((a) => (
+              <option key={a.externalId} value={a.externalId} disabled={a.linkedTo !== null}>
+                {a.name}
+                {a.name !== a.institution ? ` (${a.institution})` : ""}
+                {a.linkedTo ? ` · ligada a ${a.linkedTo}` : ""}
+              </option>
+            ))}
+          </select>
+          <button type="button" onClick={() => setOptions(null)} className="text-xs text-zinc-500 underline">
+            cancelar
+          </button>
+        </>
+      )}
+      {error && <span className="w-full text-xs text-red-600">{error}</span>}
+    </div>
+  );
+}

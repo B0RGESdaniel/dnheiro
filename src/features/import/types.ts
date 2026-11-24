@@ -13,6 +13,10 @@ export type RawTransaction = {
   /** Original description, as shown by the bank. */
   description: string;
   installment: Installment | null;
+  /** Provider's bill id for card purchases (Pluggy), to link them to `bills`. */
+  externalBillId?: string | null;
+  /** Not yet posted by the bank (Pluggy); may change or disappear on the next sync. */
+  isPending?: boolean;
 };
 
 export type FileKind = "statement" | "bill";

@@ -5,6 +5,7 @@ import { useActionState, useCallback, useState } from "react";
 import { deleteAccount } from "../actions";
 import type { AccountListItem } from "../queries";
 import type { AccountFormState } from "../schema";
+import { ConnectAccount } from "@/features/sync/components/connect-account";
 import { AccountForm } from "./account-form";
 
 const initialState: AccountFormState = { ok: false };
@@ -32,9 +33,19 @@ export function AccountRow({ account }: { account: AccountListItem }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{account.name}</p>
+        <p className="font-medium">
+          {account.name}
+          <span
+            className={`ml-2 rounded px-1.5 py-0.5 text-xs font-normal ${
+              account.source === "pluggy" ? "bg-sky-50 text-sky-800" : "bg-zinc-100 text-zinc-600"
+            }`}
+          >
+            {account.source === "pluggy" ? "Open Finance" : "Manual"}
+          </span>
+        </p>
         <p className="text-zinc-500">{details.join(" · ")}</p>
       </div>
+      <ConnectAccount accountId={account.id} accountType={account.type} connected={account.source === "pluggy"} />
       {account.type === "credit" && (
         <Link href={`/accounts/${account.id}/bills`} className="btn-secondary">
           Faturas

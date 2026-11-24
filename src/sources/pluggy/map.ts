@@ -1,0 +1,99 @@
+import type { RawTransaction } from "@/features/import/types";
+import { addMonths, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
+
+/** The subset of Pluggy's Transaction we rely on (keeps the mapping testable). */
+export type PluggyTransactionLike = {
+  id: string;
+  date: Date | string;
+  description: string;
+  amount: number;
+  status?: string;
+  creditCardMetadata: {
+    installmentNumber?: number;
+    totalInstallments?: number;
+    purchaseDate?: Date | string;
+    billId?: string;
+  } | null;
+};
+
+export type PluggyBillLike = {
+  id: string;
+  dueDate: Date | string;
+  billClosingDate: Date | string | null;
+  totalAmount: number;
+};
+
+export type PluggyAccountKind = "checking" | "credit";
+
+export const PLUGGY_ID_PREFIX = "pluggy:";
+
+/** Reais (float, sometimes with 4 decimals) → integer cents. */
+export function toCents(amount: number): number {
+  return Math.round(amount * 100);
+}
+
+/**
+ * Pluggy dates are instants in UTC. A real timestamp is converted to the São Paulo
+ * calendar day (01:57Z is 22:57 of the previous day there); a bare date (midnight UTC,
+ * used for due/purchase dates) is taken as is.
+ */
+export function pluggyDate(value: Date | string): IsoDate {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) throw new Error(`Invalid Pluggy date: ${String(value)}`);
+  const iso = date.toISOString();
+  return iso.endsWith("T00:00:00.000Z") ? iso.slice(0, 10) : todayInSaoPaulo(date);
+}
+
+/** "Transferência enviada pelo Pix|FULANO" → "Transferência enviada pelo Pix - FULANO". */
+export function cleanDescription(description: string): string {
+  return description
+    .split("|")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" - ")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Card amounts come with purchases positive and get flipped. Pending transactions are
+ * kept but flagged: once posted they may change description, amount and even id.
+ */
+export function mapTransaction(tx: PluggyTransactionLike, kind: PluggyAccountKind): RawTransaction {
+  const meta = tx.creditCardMetadata;
+  const installment =
+    meta?.installmentNumber && meta.totalInstallments && meta.totalInstallments > 1
+      ? { number: meta.installmentNumber, total: meta.totalInstallments }
+      : null;
+  // Same rule as file imports: each installment counts in the month it falls.
+  const date =
+    installment && meta?.purchaseDate
+      ? addMonths(pluggyDate(meta.purchaseDate), installment.number - 1)
+      : pluggyDate(tx.date);
+
+  const cents = toCents(tx.amount);
+  return {
+    externalId: `${PLUGGY_ID_PREFIX}${tx.id}`,
+    date,
+    amount: kind === "credit" ? -cents : cents,
+    description: cleanDescription(tx.description),
+    installment,
+    externalBillId: meta?.billId ? `${PLUGGY_ID_PREFIX}${meta.billId}` : null,
+    isPending: tx.status === "PENDING",
+  };
+}
+
+export type MappedBill = { externalId: string; dueDate: IsoDate; closeDate: IsoDate; totalAmount: number };
+
+/** Bills without a closing date assume it a week before the due date. */
+export function mapBill(bill: PluggyBillLike): MappedBill {
+  const dueDate = pluggyDate(bill.dueDate);
+  let closeDate: IsoDate;
+  if (bill.billClosingDate) {
+    closeDate = pluggyDate(bill.billClosingDate);
+  } else {
+    const d = new Date(`${dueDate}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 7);
+    closeDate = d.toISOString().slice(0, 10);
+  }
+  return { externalId: `${PLUGGY_ID_PREFIX}${bill.id}`, dueDate, closeDate, totalAmount: toCents(bill.totalAmount) };
+}

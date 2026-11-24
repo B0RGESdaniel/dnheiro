@@ -47,6 +47,14 @@ export function TransactionRow({ tx, categories }: { tx: TransactionListItem; ca
         <td className="py-1.5 pr-3">
           {tx.description}
           {tx.installment && <span className="ml-2 text-xs text-zinc-500">{tx.installment}</span>}
+          {tx.isPending && (
+            <span
+              className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800"
+              title="Ainda não confirmada pelo banco: pode mudar até a fatura fechar"
+            >
+              pendente
+            </span>
+          )}
           {isTransfer && (
             <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">
               {tx.paysBill ? "pagamento de fatura" : "transferência"}

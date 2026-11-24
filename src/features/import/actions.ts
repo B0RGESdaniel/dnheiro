@@ -11,6 +11,8 @@ import { parseMoney } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 import { fileSource } from "@/sources/file-source";
 import type { SourceResult } from "@/sources/types";
+import { splitByCutover } from "@/features/sync/cutover";
+import { latestDate } from "@/features/sync/queries";
 import { inferBillDates } from "./bill-dates";
 import { CsvFormatError, OfxFormatError } from "./parsers";
 import { prepareTransactions, type PreparedTransaction } from "./prepare";
@@ -22,7 +24,13 @@ const INSERT_CHUNK = 500;
 
 class ImportError extends Error {}
 
-type Loaded = { account: Account; file: File; parsed: SourceResult; prepared: PreparedTransaction[] };
+type Loaded = {
+  account: Account;
+  file: File;
+  parsed: SourceResult;
+  prepared: PreparedTransaction[];
+  skippedByCutover: number;
+};
 
 async function load(formData: FormData): Promise<Loaded> {
   const accountId = z.uuid().safeParse(formData.get("accountId"));
@@ -50,8 +58,14 @@ async function load(formData: FormData): Promise<Loaded> {
   if (parsed.kind === "statement" && account.type !== "checking") {
     throw new ImportError(`Este arquivo é um extrato, mas "${account.name}" é um cartão`);
   }
+  if (account.source === "pluggy") {
+    throw new ImportError(`"${account.name}" está conectada ao Open Finance; desconecte para importar arquivos`);
+  }
 
-  return { account, file, parsed, prepared: prepareTransactions(parsed.transactions, await loadCompiledRules(), parsed.kind) };
+  const all = prepareTransactions(parsed.transactions, await loadCompiledRules(), parsed.kind);
+  // Period already covered by Open Finance (account connected before) is not imported again.
+  const { kept, skipped } = splitByCutover(all, await latestDate(account.id, "pluggy"));
+  return { account, file, parsed, prepared: kept, skippedByCutover: skipped };
 }
 
 async function existingIds(accountId: string, prepared: PreparedTransaction[]): Promise<Set<string>> {
@@ -75,7 +89,7 @@ function toErrorState(error: unknown): ImportState {
 
 async function previewImport(formData: FormData): Promise<ImportState> {
   try {
-    const { account, file, parsed, prepared } = await load(formData);
+    const { account, file, parsed, prepared, skippedByCutover } = await load(formData);
     const [existing, categoryRows] = await Promise.all([
       existingIds(account.id, prepared),
       db.select({ id: categories.id, name: categories.name }).from(categories),
@@ -99,6 +113,7 @@ async function previewImport(formData: FormData): Promise<ImportState> {
       accountName: account.name,
       newCount: prepared.filter((t) => !existing.has(t.externalId)).length,
       existingCount: prepared.filter((t) => existing.has(t.externalId)).length,
+      skippedByCutover,
       rows: prepared
         .map((t) => ({
           key: t.externalId,

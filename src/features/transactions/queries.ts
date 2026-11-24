@@ -13,6 +13,8 @@ export type TransactionListItem = {
   isTransfer: boolean;
   /** Linked as the payment of a card bill (managed on the bills page). */
   paysBill: boolean;
+  /** Open Finance card purchase not posted yet. */
+  isPending: boolean;
   installment: string | null;
   accountName: string;
   categoryId: string | null;
@@ -42,6 +44,7 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
       amount: transactions.amount,
       isTransfer: transactions.isTransfer,
       paysBill: sql<boolean>`${transactions.paymentForBillId} is not null`,
+      isPending: transactions.isPending,
       installmentNumber: transactions.installmentNumber,
       installmentTotal: transactions.installmentTotal,
       accountName: accounts.name,

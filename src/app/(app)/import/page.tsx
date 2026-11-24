@@ -22,7 +22,19 @@ export default function ImportPage() {
 
 async function ImportFormLoader() {
   await requireSession();
-  const accounts = await listAccounts();
+  const all = await listAccounts();
+  const accounts = all.filter((a) => a.source === "manual");
+  if (all.length > 0 && accounts.length === 0) {
+    return (
+      <p className="text-sm text-zinc-600">
+        Todas as contas estão conectadas ao Open Finance e são sincronizadas em{" "}
+        <Link href="/accounts" className="underline">
+          Contas e cartões
+        </Link>
+        . Para importar arquivos, desconecte a conta.
+      </p>
+    );
+  }
   if (accounts.length === 0) {
     return (
       <p className="text-sm text-zinc-600">

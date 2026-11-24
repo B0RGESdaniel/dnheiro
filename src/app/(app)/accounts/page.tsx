@@ -3,6 +3,7 @@ import { AccountForm } from "@/features/accounts/components/account-form";
 import { AccountRow } from "@/features/accounts/components/account-row";
 import { listAccounts } from "@/features/accounts/queries";
 import type { AccountType } from "@/features/accounts/schema";
+import { SyncPanel } from "@/features/sync/components/sync-panel";
 import { requireSession } from "@/lib/session";
 
 const SECTIONS: { type: AccountType; title: string; addLabel: string; empty: string }[] = [
@@ -13,6 +14,7 @@ const SECTIONS: { type: AccountType; title: string; addLabel: string; empty: str
 export default function AccountsPage() {
   return (
     <div className="space-y-12">
+      <SyncPanel />
       {SECTIONS.map((section) => (
         <section key={section.type} className="space-y-4">
           <h1 className="text-2xl font-semibold">{section.title}</h1>

@@ -19,6 +19,8 @@ export type ImportPreview = {
   accountName: string;
   newCount: number;
   existingCount: number;
+  /** Rows dropped because Open Finance already covers that period. */
+  skippedByCutover: number;
   rows: PreviewRow[];
   bill: { closeDate: IsoDate | ""; dueDate: IsoDate | ""; totalAmount: number } | null;
 };

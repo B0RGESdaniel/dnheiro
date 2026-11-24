@@ -38,7 +38,12 @@ export type SyncInput = {
   to: IsoDate;
 };
 
+export type ProviderBill = { externalId: string; dueDate: IsoDate; closeDate: IsoDate; totalAmount: number };
+
 /** A source that can be polled on a schedule, without a user uploading anything. */
 export interface SyncableSource extends TransactionSource<SyncInput> {
+  isConfigured(): boolean;
   listAccounts(): Promise<ProviderAccount[]>;
+  /** Credit cards only. */
+  fetchBills(externalAccountId: string): Promise<ProviderBill[]>;
 }

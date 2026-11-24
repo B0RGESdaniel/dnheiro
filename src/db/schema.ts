@@ -97,6 +97,9 @@ export const transactions = pgTable(
     installmentTotal: integer("installment_total"),
     // Transfers between own accounts and bill payments: excluded from income/expense totals.
     isTransfer: boolean("is_transfer").notNull().default(false),
+    // Open Finance card purchases not yet posted (until the bill closes). Replaced or
+    // removed by later syncs when the bank posts them.
+    isPending: boolean("is_pending").notNull().default(false),
     source: transactionSourceEnum("source").notNull(),
     createdAt,
   },

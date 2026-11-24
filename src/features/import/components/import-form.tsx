@@ -134,6 +134,11 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
         </h2>
         <p className="text-sm text-zinc-600">
           <strong>{preview.newCount}</strong> novas, <strong>{preview.existingCount}</strong> já existentes
+          {preview.skippedByCutover > 0 && (
+            <>
+              , <strong>{preview.skippedByCutover}</strong> ignoradas (já vieram do Open Finance)
+            </>
+          )}
         </p>
       </div>
 

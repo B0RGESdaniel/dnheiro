@@ -1,16 +1,33 @@
+import { syncConnectedAccounts } from "@/features/sync/sync";
 import { hasBearerToken } from "@/lib/bearer";
 import { env } from "@/lib/env";
+import { pluggySource } from "@/sources/pluggy/source";
 
 /**
- * Scheduled sync entry point (e.g. a Vercel Schedule calling it with CRON_SECRET).
+ * Scheduled sync entry point (e.g. a daily Vercel Schedule calling it with CRON_SECRET).
  * Outside the auth proxy: it authenticates itself with the bearer token.
- * Stub until the Pluggy source is implemented.
  */
 async function handle(request: Request): Promise<Response> {
   if (!hasBearerToken(request.headers.get("authorization"), env.CRON_SECRET)) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
-  return Response.json({ error: "not_implemented", message: "Sincronização com a Pluggy ainda não implementada" }, { status: 501 });
+  if (!pluggySource.isConfigured()) {
+    return Response.json({ error: "not_configured" }, { status: 503 });
+  }
+  const results = await syncConnectedAccounts({ dryRun: false });
+  const failed = results.filter((r) => r.error);
+  return Response.json(
+    {
+      accounts: results.map(({ accountName, newCount, existingCount, bills, error }) => ({
+        accountName,
+        newCount,
+        existingCount,
+        bills,
+        error,
+      })),
+    },
+    { status: failed.length > 0 ? 207 : 200 },
+  );
 }
 
 export { handle as GET, handle as POST };
