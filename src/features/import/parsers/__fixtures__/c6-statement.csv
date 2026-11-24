@@ -1,0 +1,16 @@
+﻿EXTRATO DE CONTA CORRENTE C6 BANK
+
+Agência: 1 / Conta: 000000001
+Extrato gerado em 01/11/2026 - as 10:00:00
+
+Extrato de 01/10/2026 a 31/10/2026
+
+
+Data Lançamento,Data Contábil,Título,Descrição,Entrada(R$),Saída(R$),Saldo do Dia(R$)
+02/10/2026,02/10/2026,Pix recebido de Fulano Teste,Pix recebido de Fulano Teste,1500.00,0.00,1500.00
+03/10/2026,03/10/2026,ACADEMIA EXEMPLO,Plano Mensal Academia,0.00,99.90,1400.10
+05/10/2026,06/10/2026,Pix recusado,Pix recusado,0.00,30.00,1400.10
+05/10/2026,06/10/2026,Pix estornado,Pix estornado,30.00,0.00,1400.10
+05/10/2026,06/10/2026,Pix recusado,Pix recusado,0.00,30.00,1400.10
+05/10/2026,06/10/2026,Pix estornado,Pix estornado,30.00,0.00,1400.10
+10/10/2026,10/10/2026,"PADARIA, CAFE E CIA",Compra debito,0.00,12.50,1387.60
