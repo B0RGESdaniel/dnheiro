@@ -12,7 +12,15 @@ type CategoryOption = { id: string; name: string };
 
 type Panel = { stage: "suggest"; suggestion: RuleSuggestion } | { stage: "apply" } | null;
 
-export function TransactionRow({ tx, categories }: { tx: TransactionListItem; categories: CategoryOption[] }) {
+type Props = {
+  tx: TransactionListItem;
+  categories: CategoryOption[];
+  selected: boolean;
+  /** `shift`: extend the selection from the last clicked row. */
+  onSelect: (shift: boolean) => void;
+};
+
+export function TransactionRow({ tx, categories, selected, onSelect }: Props) {
   const [pending, startTransition] = useTransition();
   const [panel, setPanel] = useState<Panel>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +50,16 @@ export function TransactionRow({ tx, categories }: { tx: TransactionListItem; ca
 
   return (
     <>
-      <tr className={pending ? "opacity-60" : undefined}>
+      <tr className={`${pending ? "opacity-60" : ""} ${selected ? "bg-zinc-50" : ""}`}>
+        <td className="py-1.5 pr-2">
+          <input
+            type="checkbox"
+            aria-label={`Selecionar ${tx.description}`}
+            checked={selected}
+            // Checkbox changes come from a click (also for the keyboard), which carries shiftKey.
+            onChange={(e) => onSelect((e.nativeEvent as MouseEvent).shiftKey)}
+          />
+        </td>
         <td className="py-1.5 pr-3 whitespace-nowrap">{formatIsoDate(tx.date)}</td>
         <td className="py-1.5 pr-3">
           {tx.description}
@@ -107,7 +124,7 @@ export function TransactionRow({ tx, categories }: { tx: TransactionListItem; ca
 
       {panel && (
         <tr>
-          <td colSpan={6} className="bg-zinc-50 px-3 py-3">
+          <td colSpan={7} className="bg-zinc-50 px-3 py-3">
             {panel.stage === "suggest" ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3 text-sm">

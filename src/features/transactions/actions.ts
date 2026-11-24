@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -9,6 +9,8 @@ import { matchRule } from "@/features/rules/engine";
 import { loadCompiledRules } from "@/features/rules/queries";
 import { suggestPattern } from "@/features/rules/suggest-pattern";
 import { requireSession } from "@/lib/session";
+import { parseFilters } from "./filters";
+import { transactionsWhere } from "./queries";
 
 export type RuleSuggestion = { pattern: string; categoryId: string };
 
@@ -53,4 +55,53 @@ export async function setTransactionTransfer(id: string, isTransfer: boolean): P
     .returning({ id: transactions.id });
   refresh();
   return { ok: updated.length > 0 };
+}
+
+/** Max rows picked one by one (a page has 100); "all matching" goes through the filters. */
+const MAX_BULK_IDS = 1000;
+
+const bulkSchema = z.object({
+  target: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("ids"), ids: z.array(z.uuid()).min(1).max(MAX_BULK_IDS) }),
+    // The transactions page query string; parsed here with the same rules as the page.
+    z.object({ kind: z.literal("filters"), search: z.string().max(2000) }),
+  ]),
+  change: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("category"), categoryId: z.uuid().nullable() }),
+    z.object({ kind: z.literal("transfer"), isTransfer: z.boolean() }),
+  ]),
+});
+
+export type BulkTarget = z.infer<typeof bulkSchema>["target"];
+export type BulkChange = z.infer<typeof bulkSchema>["change"];
+export type BulkResult = { ok: true; updated: number } | { ok: false; message: string };
+
+/**
+ * Applies one change to many transactions. Bill payments keep their transfer flag: it is
+ * managed on the bills page, as in the single-row toggle.
+ */
+export async function bulkUpdateTransactions(target: BulkTarget, change: BulkChange): Promise<BulkResult> {
+  await requireSession();
+  const input = bulkSchema.safeParse({ target, change });
+  if (!input.success) return { ok: false, message: "Dados inválidos" };
+  const { target: t, change: c } = input.data;
+
+  const scope =
+    t.kind === "ids"
+      ? inArray(transactions.id, t.ids)
+      : transactionsWhere(parseFilters(Object.fromEntries(new URLSearchParams(t.search))));
+  const updated =
+    c.kind === "category"
+      ? await db
+          .update(transactions)
+          .set({ categoryId: c.categoryId })
+          .where(scope)
+          .returning({ id: transactions.id })
+      : await db
+          .update(transactions)
+          .set({ isTransfer: c.isTransfer })
+          .where(and(scope, isNull(transactions.paymentForBillId)))
+          .returning({ id: transactions.id });
+  refresh();
+  return { ok: true, updated: updated.length };
 }

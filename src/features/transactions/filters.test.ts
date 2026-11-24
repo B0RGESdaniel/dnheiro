@@ -75,3 +75,15 @@ describe("escapeLike", () => {
     expect(escapeLike("100%_a\\b")).toBe("100\\%\\_a\\\\b");
   });
 });
+
+describe("filters round trip (bulk actions on all matching)", () => {
+  it.each([
+    { m: "2026-10", q: "ifood", category: "none" },
+    { from: "2026-09-01", to: "2026-09-30", account: "0b6e2a4e-9c1a-4c55-8f0e-3f1d2c3b4a5d" },
+    { bill: "0b6e2a4e-9c1a-4c55-8f0e-3f1d2c3b4a5d", page: "3" },
+  ])("parses back the same filters, from page 1: %o", (params) => {
+    const filters = parseFilters(params);
+    const search = filtersToSearch(filters, { page: 1 });
+    expect(parseFilters(Object.fromEntries(new URLSearchParams(search)))).toEqual({ ...filters, page: 1 });
+  });
+});

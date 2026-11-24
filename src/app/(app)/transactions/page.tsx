@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { FilterBar } from "@/features/transactions/components/filter-bar";
-import { TransactionRow } from "@/features/transactions/components/transaction-row";
+import { TransactionTable } from "@/features/transactions/components/transaction-table";
 import { filtersToSearch, PAGE_SIZE, parseFilters } from "@/features/transactions/filters";
 import { listCategoryOptions, listTransactions, sumTransactions } from "@/features/transactions/queries";
 import { formatBRL } from "@/lib/money";
@@ -60,25 +60,13 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
       {rows.length === 0 ? (
         <p className="text-sm text-zinc-500">Nenhuma transação encontrada.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-zinc-200 text-left text-zinc-500">
-              <tr>
-                <th className="py-2 pr-3 font-medium">Data</th>
-                <th className="py-2 pr-3 font-medium">Descrição</th>
-                <th className="py-2 pr-3 font-medium">Conta</th>
-                <th className="w-48 py-2 pr-3 font-medium">Categoria</th>
-                <th className="py-2 pr-3 text-right font-medium">Valor</th>
-                <th className="py-2" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {rows.map((tx) => (
-                <TransactionRow key={tx.id} tx={tx} categories={categoryOptions} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TransactionTable
+          key={filtersToSearch(filters)}
+          rows={rows}
+          categories={categoryOptions}
+          total={totals.count}
+          search={filtersToSearch(filters, { page: 1 })}
+        />
       )}
 
       {lastPage > 1 && (

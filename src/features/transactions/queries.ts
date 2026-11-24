@@ -22,7 +22,8 @@ export type TransactionListItem = {
 
 export type TransactionTotals = { income: number; expense: number; count: number };
 
-function whereClause(f: TransactionFilters): SQL | undefined {
+/** Everything matching the filters, on every page. Only touches `transactions` columns. */
+export function transactionsWhere(f: TransactionFilters): SQL | undefined {
   const conditions: SQL[] = f.billId
     ? [eq(transactions.billId, f.billId)]
     : [gte(transactions.date, f.from), lt(transactions.date, f.to)];
@@ -52,7 +53,7 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
     })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-    .where(whereClause(f))
+    .where(transactionsWhere(f))
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
     .limit(PAGE_SIZE)
     .offset((f.page - 1) * PAGE_SIZE);
@@ -72,7 +73,7 @@ export async function sumTransactions(f: TransactionFilters): Promise<Transactio
       count: count(),
     })
     .from(transactions)
-    .where(whereClause(f));
+    .where(transactionsWhere(f));
   return { income: Number(row?.income ?? 0), expense: Number(row?.expense ?? 0), count: row?.count ?? 0 };
 }
 
