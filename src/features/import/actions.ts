@@ -9,11 +9,12 @@ import { loadCompiledRules } from "@/features/rules/queries";
 import { isValidIsoDate } from "@/lib/dates";
 import { parseMoney } from "@/lib/money";
 import { requireSession } from "@/lib/session";
+import { fileSource } from "@/sources/file-source";
+import type { SourceResult } from "@/sources/types";
 import { inferBillDates } from "./bill-dates";
-import { CsvFormatError, OfxFormatError, parseStatementFile } from "./parsers";
+import { CsvFormatError, OfxFormatError } from "./parsers";
 import { prepareTransactions, type PreparedTransaction } from "./prepare";
 import type { ImportPreview, ImportState } from "./state";
-import type { ParsedFile } from "./types";
 
 // Server Actions accept up to 1 MB by default; bank exports are a few KB.
 const MAX_FILE_BYTES = 900 * 1024;
@@ -21,7 +22,7 @@ const INSERT_CHUNK = 500;
 
 class ImportError extends Error {}
 
-type Loaded = { account: Account; file: File; parsed: ParsedFile; prepared: PreparedTransaction[] };
+type Loaded = { account: Account; file: File; parsed: SourceResult; prepared: PreparedTransaction[] };
 
 async function load(formData: FormData): Promise<Loaded> {
   const accountId = z.uuid().safeParse(formData.get("accountId"));
@@ -34,9 +35,9 @@ async function load(formData: FormData): Promise<Loaded> {
   const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId.data));
   if (!account) throw new ImportError("Conta não encontrada");
 
-  let parsed: ParsedFile;
+  let parsed: SourceResult;
   try {
-    parsed = parseStatementFile(new Uint8Array(await file.arrayBuffer()));
+    parsed = await fileSource.fetchTransactions({ bytes: new Uint8Array(await file.arrayBuffer()) });
   } catch (error) {
     if (error instanceof CsvFormatError || error instanceof OfxFormatError) throw new ImportError(error.message);
     throw error;
@@ -175,7 +176,7 @@ async function confirmImport(formData: FormData): Promise<ImportState> {
         billId,
         installmentNumber: t.installment?.number ?? null,
         installmentTotal: t.installment?.total ?? null,
-        source: parsed.format,
+        source: parsed.origin,
       }));
       const insert = db.insert(transactions).values(values);
       // Existing rows are never overwritten (manual categories stay); a bill import only links them.

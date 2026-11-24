@@ -1,0 +1,44 @@
+import type { Bank, FileKind, RawTransaction } from "@/features/import/types";
+import type { IsoDate } from "@/lib/dates";
+
+/** Where a batch of transactions came from; stored as `transactions.source`. */
+export type TransactionOrigin = "ofx" | "csv" | "pluggy";
+
+export type SourceResult = {
+  origin: TransactionOrigin;
+  /** Statement (checking account) or bill (credit card). */
+  kind: FileKind;
+  bank: Bank;
+  /** Not yet normalized, without ids or categories: prepareTransactions() handles that. */
+  transactions: RawTransaction[];
+};
+
+/**
+ * Anything that yields raw transactions. OFX/CSV files and Pluggy (Open Finance)
+ * are interchangeable: their output goes through the same pipeline
+ * (prepareTransactions → upsert by (accountId, externalId)).
+ */
+export interface TransactionSource<Input> {
+  readonly name: string;
+  fetchTransactions(input: Input): Promise<SourceResult>;
+}
+
+/** An account as a provider sees it, to be matched to `accounts.externalId`. */
+export type ProviderAccount = {
+  externalId: string;
+  name: string;
+  type: "checking" | "credit";
+  institution: string;
+};
+
+export type SyncInput = {
+  /** Provider account id (`accounts.externalId` where source = 'pluggy'). */
+  externalAccountId: string;
+  from: IsoDate;
+  to: IsoDate;
+};
+
+/** A source that can be polled on a schedule, without a user uploading anything. */
+export interface SyncableSource extends TransactionSource<SyncInput> {
+  listAccounts(): Promise<ProviderAccount[]>;
+}
