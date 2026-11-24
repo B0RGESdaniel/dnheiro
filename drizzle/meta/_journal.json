@@ -8,6 +8,13 @@
       "when": 1795534502287,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795541214488,
+      "tag": "0001_account_card_days",
+      "breakpoints": true
     }
   ]
 }

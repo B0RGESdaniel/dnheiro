@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -34,9 +36,19 @@ export const accounts = pgTable(
     name: text("name").notNull(),
     type: accountTypeEnum("type").notNull(),
     institution: text("institution").notNull(),
+    // Credit cards only: day of month the bill closes / is due. Used to prefill bills on import.
+    closingDay: integer("closing_day"),
+    dueDay: integer("due_day"),
     createdAt,
   },
-  (t) => [uniqueIndex("accounts_source_external_id_uq").on(t.source, t.externalId)],
+  (t) => [
+    uniqueIndex("accounts_source_external_id_uq").on(t.source, t.externalId),
+    check(
+      "accounts_card_days_ck",
+      sql`(${t.type} = 'checking' AND ${t.closingDay} IS NULL AND ${t.dueDay} IS NULL)
+        OR (${t.type} = 'credit' AND ${t.closingDay} BETWEEN 1 AND 31 AND ${t.dueDay} BETWEEN 1 AND 31)`,
+    ),
+  ],
 );
 
 export const categories = pgTable("categories", {

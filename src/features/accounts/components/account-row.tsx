@@ -1,0 +1,59 @@
+"use client";
+
+import { useActionState, useCallback, useState } from "react";
+import { deleteAccount } from "../actions";
+import type { AccountListItem } from "../queries";
+import type { AccountFormState } from "../schema";
+import { AccountForm } from "./account-form";
+
+const initialState: AccountFormState = { ok: false };
+
+export function AccountRow({ account }: { account: AccountListItem }) {
+  const [editing, setEditing] = useState(false);
+  const [deleteState, deleteAction, deleting] = useActionState(deleteAccount, initialState);
+  const stopEditing = useCallback(() => setEditing(false), []);
+  const hasTransactions = account.transactionCount > 0;
+
+  if (editing) {
+    return (
+      <li className="py-3">
+        <AccountForm type={account.type} account={account} onDone={stopEditing} />
+      </li>
+    );
+  }
+
+  const details = [
+    account.institution,
+    account.type === "credit" ? `fecha dia ${account.closingDay}, vence dia ${account.dueDay}` : null,
+    `${account.transactionCount} transações`,
+  ].filter(Boolean);
+
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{account.name}</p>
+        <p className="text-zinc-500">{details.join(" · ")}</p>
+      </div>
+      <button type="button" onClick={() => setEditing(true)} className="btn-secondary">
+        Editar
+      </button>
+      <form
+        action={deleteAction}
+        onSubmit={(e) => {
+          if (!confirm(`Excluir "${account.name}"?`)) e.preventDefault();
+        }}
+      >
+        <input type="hidden" name="id" value={account.id} />
+        <button
+          type="submit"
+          disabled={deleting || hasTransactions}
+          title={hasTransactions ? "Não é possível excluir porque há transações" : undefined}
+          className="btn-secondary text-red-600 disabled:text-zinc-400"
+        >
+          Excluir
+        </button>
+      </form>
+      {deleteState.message && !deleteState.ok && <p className="w-full text-red-600">{deleteState.message}</p>}
+    </li>
+  );
+}

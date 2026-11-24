@@ -8,7 +8,7 @@ const NAV = [
   { href: "/transactions", label: "Transações" },
   { href: "/import", label: "Importar" },
   { href: "/categories", label: "Categorias" },
-  { href: "/accounts", label: "Contas" },
+  { href: "/accounts", label: "Contas e cartões" },
 ] as const;
 
 // Static shell; the session is read inside Suspense boundaries (Cache Components).
