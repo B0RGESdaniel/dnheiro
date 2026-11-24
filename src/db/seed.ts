@@ -15,6 +15,10 @@ const DEFAULT_CATEGORIES = [
   { name: "Compras", color: "#a855f7" },
   { name: "Tarifas", color: "#64748b" },
   { name: "Salário", color: "#22c55e" },
+  { name: "Renda extra", color: "#10b981" },
+  { name: "Reembolsos", color: "#06b6d4" },
+  { name: "Rendimentos", color: "#3b82f6" },
+  { name: "Outras receitas", color: "#4ade80" },
   { name: "Outros", color: "#94a3b8" },
 ];
 
