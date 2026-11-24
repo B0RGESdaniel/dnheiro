@@ -97,3 +97,53 @@ export function mapBill(bill: PluggyBillLike): MappedBill {
   }
   return { externalId: `${PLUGGY_ID_PREFIX}${bill.id}`, dueDate, closeDate, totalAmount: toCents(bill.totalAmount) };
 }
+
+/** The subset of Pluggy's Investment we rely on. */
+export type PluggyInvestmentLike = {
+  id: string;
+  name: string;
+  type: string;
+  subtype: string | null;
+  status: string | null;
+  issuer: string | null;
+  balance: number;
+  amount: number | null;
+  amountOriginal: number | null;
+  dueDate: Date | string | null;
+  rate: number | null;
+  rateType: string | null;
+};
+
+export type MappedInvestment = {
+  externalId: string;
+  name: string;
+  type: string;
+  subtype: string | null;
+  status: string | null;
+  issuer: string | null;
+  balance: number;
+  grossAmount: number | null;
+  investedAmount: number | null;
+  dueDate: IsoDate | null;
+  rate: number | null;
+  rateType: string | null;
+};
+
+const cents = (amount: number | null) => (amount === null ? null : toCents(amount));
+
+export function mapInvestment(inv: PluggyInvestmentLike): MappedInvestment {
+  return {
+    externalId: `${PLUGGY_ID_PREFIX}${inv.id}`,
+    name: inv.name.trim().replace(/\s+/g, " "),
+    type: inv.type,
+    subtype: inv.subtype,
+    status: inv.status,
+    issuer: inv.issuer?.trim() || null,
+    balance: toCents(inv.balance),
+    grossAmount: cents(inv.amount),
+    investedAmount: cents(inv.amountOriginal),
+    dueDate: inv.dueDate ? pluggyDate(inv.dueDate) : null,
+    rate: inv.rate,
+    rateType: inv.rateType,
+  };
+}

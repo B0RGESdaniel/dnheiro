@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/session";
 const NAV = [
   { href: "/", label: "Mês" },
   { href: "/transactions", label: "Transações" },
+  { href: "/net-worth", label: "Patrimônio" },
   { href: "/import", label: "Importar" },
   { href: "/categories", label: "Categorias" },
   { href: "/accounts", label: "Contas e cartões" },

@@ -2,13 +2,16 @@ import "server-only";
 import { PluggyClient } from "pluggy-sdk";
 import { env } from "@/lib/env";
 import type { ProviderAccount, SourceResult, SyncableSource } from "../types";
-import { mapBill, mapTransaction, toCents, type PluggyAccountKind } from "./map";
+import { mapBill, mapInvestment, mapTransaction, toCents, type PluggyAccountKind } from "./map";
 
 export class PluggyNotConfiguredError extends Error {
   constructor() {
     super("Pluggy não configurada (PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET, PLUGGY_ITEM_IDS)");
   }
 }
+
+/** Pluggy's maximum page size. */
+const INVESTMENTS_PAGE_SIZE = 500;
 
 let client: PluggyClient | null = null;
 
@@ -63,5 +66,16 @@ export const pluggySource: SyncableSource = {
   async fetchBills(externalAccountId) {
     const { results } = await getClient().fetchCreditCardBills(externalAccountId);
     return results.map(mapBill);
+  },
+
+  async fetchInvestments() {
+    const pluggy = getClient();
+    const perItem = await Promise.all(
+      env.PLUGGY_ITEM_IDS.map((itemId) => pluggy.fetchInvestments(itemId, undefined, { pageSize: INVESTMENTS_PAGE_SIZE })),
+    );
+    return perItem.flatMap((page) => {
+      if (page.totalPages > 1) throw new Error(`Mais de ${INVESTMENTS_PAGE_SIZE} investimentos num item: paginação não suportada`);
+      return page.results.map(mapInvestment);
+    });
   },
 };

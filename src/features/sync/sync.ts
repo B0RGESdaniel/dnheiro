@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { accounts, bills, transactions, type Account } from "@/db/schema";
 import { autoLinkBillPayments, findBillPaymentLinks } from "@/features/bills/auto-link-service";
 import { prepareTransactions, type PreparedTransaction } from "@/features/import/prepare";
+import { syncInvestments, takeNetWorthSnapshot, type InvestmentSyncResult } from "@/features/net-worth/sync";
 import { loadCompiledRules } from "@/features/rules/queries";
 import { addMonths, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { pluggySource } from "@/sources/pluggy/source";
@@ -224,11 +225,12 @@ export type SyncRun = {
   accounts: AccountSyncResult[];
   /** Bill payments linked automatically (preview: currently linkable among stored data). */
   linkedPayments: number;
+  investments: InvestmentSyncResult;
 };
 
 /**
- * Syncs every account connected to Open Finance, then links bill payments.
- * Errors are reported per account.
+ * Syncs every account connected to Open Finance, links bill payments, refreshes
+ * investments and records today's net worth. Errors are reported per account.
  */
 export async function syncConnectedAccounts({ dryRun }: { dryRun: boolean }): Promise<SyncRun> {
   const connected = await db.select().from(accounts).where(eq(accounts.source, "pluggy"));
@@ -241,5 +243,7 @@ export async function syncConnectedAccounts({ dryRun }: { dryRun: boolean }): Pr
     }
   }
   const linkedPayments = dryRun ? (await findBillPaymentLinks()).length : await autoLinkBillPayments();
-  return { accounts: results, linkedPayments };
+  const investments = await syncInvestments({ dryRun });
+  if (!dryRun) await takeNetWorthSnapshot();
+  return { accounts: results, linkedPayments, investments };
 }

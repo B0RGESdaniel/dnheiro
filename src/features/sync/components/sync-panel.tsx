@@ -51,7 +51,16 @@ export function SyncPanel() {
       {state.status === "done" && !pending && (
         <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
           Sincronizado: {totalNew} transações novas
-          {run && run.linkedPayments > 0 && ` · ${run.linkedPayments} pagamentos de fatura vinculados`}.
+          {run && run.linkedPayments > 0 && ` · ${run.linkedPayments} pagamentos de fatura vinculados`}
+          {run && !run.investments.error && ` · ${run.investments.active} investimentos (${formatBRL(run.investments.total)})`}.
+        </p>
+      )}
+      {run && run.investments.error && !pending && (
+        <p className="text-sm text-red-600">Investimentos: {run.investments.error}</p>
+      )}
+      {state.status === "preview" && !pending && run && !run.investments.error && (
+        <p className="text-sm text-zinc-600">
+          {run.investments.active} investimentos com saldo, total {formatBRL(run.investments.total)}.
         </p>
       )}
 

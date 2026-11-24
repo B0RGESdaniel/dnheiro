@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { cleanDescription, mapBill, mapTransaction, pluggyDate, toCents, type PluggyTransactionLike } from "./map";
+import {
+  cleanDescription,
+  mapBill,
+  mapInvestment,
+  mapTransaction,
+  pluggyDate,
+  toCents,
+  type PluggyInvestmentLike,
+  type PluggyTransactionLike,
+} from "./map";
 
 const tx = (overrides: Partial<PluggyTransactionLike> = {}): PluggyTransactionLike => ({
   id: "abc",
@@ -114,5 +123,47 @@ describe("mapBill", () => {
     expect(mapBill({ id: "b2", dueDate: "2026-11-09T00:00:00.000Z", billClosingDate: null, totalAmount: 1 }).closeDate).toBe(
       "2026-11-02",
     );
+  });
+});
+
+describe("mapInvestment", () => {
+  const inv = (overrides: Partial<PluggyInvestmentLike> = {}): PluggyInvestmentLike => ({
+    id: "inv1",
+    name: "CDB - NU FINANCEIRA  S.A. ",
+    type: "FIXED_INCOME",
+    subtype: "CDB",
+    status: "ACTIVE",
+    issuer: null,
+    balance: 597.69,
+    amount: 599.87,
+    amountOriginal: 595.33,
+    dueDate: "2027-11-03T00:00:00.000Z",
+    rate: 115,
+    rateType: "CDI",
+    ...overrides,
+  });
+
+  it("maps amounts to cents and the due date to a calendar day", () => {
+    expect(mapInvestment(inv())).toEqual({
+      externalId: "pluggy:inv1",
+      name: "CDB - NU FINANCEIRA S.A.",
+      type: "FIXED_INCOME",
+      subtype: "CDB",
+      status: "ACTIVE",
+      issuer: null,
+      balance: 59769,
+      grossAmount: 59987,
+      investedAmount: 59533,
+      dueDate: "2027-11-03",
+      rate: 115,
+      rateType: "CDI",
+    });
+  });
+
+  it("keeps missing optional values null (equities)", () => {
+    const mapped = mapInvestment(
+      inv({ name: "VALE3", type: "EQUITY", subtype: "STOCK", amountOriginal: null, dueDate: null, rate: null, rateType: null }),
+    );
+    expect(mapped).toMatchObject({ investedAmount: null, dueDate: null, rate: null, rateType: null });
   });
 });

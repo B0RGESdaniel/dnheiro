@@ -14,11 +14,12 @@ async function handle(request: Request): Promise<Response> {
   if (!pluggySource.isConfigured()) {
     return Response.json({ error: "not_configured" }, { status: 503 });
   }
-  const { accounts: results, linkedPayments } = await syncConnectedAccounts({ dryRun: false });
-  const failed = results.filter((r) => r.error);
+  const { accounts: results, linkedPayments, investments } = await syncConnectedAccounts({ dryRun: false });
+  const failed = results.filter((r) => r.error).length + (investments.error ? 1 : 0);
   return Response.json(
     {
       linkedPayments,
+      investments,
       accounts: results.map(({ accountName, newCount, existingCount, bills, error }) => ({
         accountName,
         newCount,
@@ -27,7 +28,7 @@ async function handle(request: Request): Promise<Response> {
         error,
       })),
     },
-    { status: failed.length > 0 ? 207 : 200 },
+    { status: failed > 0 ? 207 : 200 },
   );
 }
 

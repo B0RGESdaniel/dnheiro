@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   index,
   integer,
   pgEnum,
@@ -139,9 +140,49 @@ export const categoryRules = pgTable(
   ],
 );
 
+// Open Finance investments, overwritten on every sync (Pluggy only reports current values).
+// Fully withdrawn ones are kept with their status, so they don't reappear as new.
+export const investments = pgTable("investments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  externalId: text("external_id").notNull().unique(),
+  name: text("name").notNull(),
+  // Pluggy's InvestmentType / subtype / status, e.g. FIXED_INCOME / CDB / ACTIVE.
+  type: text("type").notNull(),
+  subtype: text("subtype"),
+  status: text("status"),
+  issuer: text("issuer"),
+  // Cents. Net of taxes: what a withdrawal would yield today.
+  balance: integer("balance").notNull(),
+  // Cents, before taxes.
+  grossAmount: integer("gross_amount"),
+  // Cents. Amount originally invested (usually fixed income only).
+  investedAmount: integer("invested_amount"),
+  dueDate: date("due_date", { mode: "string" }),
+  // e.g. 115 with rateType CDI = 115% do CDI.
+  rate: doublePrecision("rate"),
+  rateType: text("rate_type"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  createdAt,
+});
+
+// One row per São Paulo day, taken on sync (the last sync of the day wins). Net worth =
+// cash + investments − cardDebt. History starts at the first snapshot; nothing is estimated.
+export const netWorthSnapshots = pgTable("net_worth_snapshots", {
+  date: date("date", { mode: "string" }).primaryKey(),
+  // Cents. Open Finance checking balances.
+  cash: integer("cash").notNull(),
+  investments: integer("investments").notNull(),
+  // Cents, positive: unpaid bills plus the open bill of every card.
+  cardDebt: integer("card_debt").notNull(),
+  takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
+});
+
 export type Account = typeof accounts.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Bill = typeof bills.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
 export type CategoryRule = typeof categoryRules.$inferSelect;
+export type Investment = typeof investments.$inferSelect;
+export type NewInvestment = typeof investments.$inferInsert;
+export type NetWorthSnapshot = typeof netWorthSnapshots.$inferSelect;
