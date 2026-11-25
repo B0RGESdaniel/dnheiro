@@ -70,14 +70,31 @@ export const categories = pgTable("categories", {
 });
 
 // Groups transactions across categories (a side job, a trip); a transaction belongs to at most one.
-export const projects = pgTable("projects", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull().unique(),
-  color: text("color").notNull(),
-  // Done: kept with its transactions, out of the pickers.
-  archived: boolean("archived").notNull().default(false),
-  createdAt,
-});
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull().unique(),
+    color: text("color").notNull(),
+    // Done: kept with its transactions, out of the pickers.
+    archived: boolean("archived").notNull().default(false),
+    // Optional Inbox rule: transactions without a project that match (same syntax as category
+    // rules), from matchSince on, are asked about. Never assigned automatically.
+    matchType: ruleMatchTypeEnum("match_type"),
+    pattern: text("pattern"),
+    // Which sign of transaction is asked about; null = both.
+    matchDirection: recurringDirectionEnum("match_direction"),
+    matchSince: date("match_since", { mode: "string" }),
+    createdAt,
+  },
+  (t) => [
+    check(
+      "projects_rule_ck",
+      sql`(${t.matchType} IS NULL AND ${t.pattern} IS NULL AND ${t.matchDirection} IS NULL AND ${t.matchSince} IS NULL)
+        OR (${t.matchType} IS NOT NULL AND ${t.pattern} IS NOT NULL AND ${t.matchSince} IS NOT NULL)`,
+    ),
+  ],
+);
 
 export const bills = pgTable(
   "bills",
@@ -333,6 +350,21 @@ export const savingsGoals = pgTable(
       sql`${t.targetAmount} > 0 AND ${t.savedAmount} >= 0 AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
     ),
   ],
+);
+
+// "This transaction is not part of that project": its Inbox rule never asks about it again.
+export const projectRejections = pgTable(
+  "project_rejections",
+  {
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.transactionId, t.projectId] })],
 );
 
 export type Account = typeof accounts.$inferSelect;
