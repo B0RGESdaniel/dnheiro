@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { savingsGoals } from "@/db/schema";
+import { investmentGoals, savingsGoals } from "@/db/schema";
 import { requireSession } from "@/lib/session";
 import { savedAmountSchema, savingsInputSchema, type SavingsField, type SavingsFormState } from "./schema";
 
@@ -14,7 +14,7 @@ function parseForm(formData: FormData) {
   return savingsInputSchema.safeParse({
     name: formData.get("name"),
     targetAmount: formData.get("targetAmount"),
-    targetMonth: formData.get("targetMonth"),
+    targetMonth: formData.get("targetMonth") ?? "",
     savedAmount: formData.get("savedAmount") || "0",
   });
 }
@@ -80,4 +80,20 @@ export async function deleteSavingsGoal(_prev: SavingsFormState, formData: FormD
   await db.delete(savingsGoals).where(eq(savingsGoals.id, id.data));
   refresh();
   return { ok: true, message: "Excluído" };
+}
+
+export type ActionResult = { ok: true } | { ok: false; message: string };
+
+/** Which goal an investment belongs to; null records "not for any goal" (the Inbox stops asking). */
+export async function setInvestmentGoal(investmentId: string, goalId: string | null): Promise<ActionResult> {
+  await requireSession();
+  const input = z.object({ investmentId: z.uuid(), goalId: z.uuid().nullable() }).safeParse({ investmentId, goalId });
+  if (!input.success) return { ok: false, message: "Dados inválidos" };
+  const values = { investmentId: input.data.investmentId, savingsGoalId: input.data.goalId };
+  await db
+    .insert(investmentGoals)
+    .values(values)
+    .onConflictDoUpdate({ target: investmentGoals.investmentId, set: { savingsGoalId: values.savingsGoalId } });
+  refresh();
+  return { ok: true };
 }

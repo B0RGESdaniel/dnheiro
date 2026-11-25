@@ -8,7 +8,6 @@ import type { SavingsFormState } from "../schema";
 
 const initialState: SavingsFormState = { ok: false };
 
-
 type Props = { goal?: SavingsGoalItem; onDone?: () => void };
 
 export function SavingsForm({ goal, onDone }: Props) {
@@ -25,7 +24,7 @@ export function SavingsForm({ goal, onDone }: Props) {
     <form
       ref={formRef}
       action={formAction}
-      className="grid gap-3 sm:grid-cols-[1fr_9rem_10rem_9rem_auto] sm:items-start"
+      className="grid gap-3 sm:grid-cols-[1fr_9rem_10rem_11rem_auto] sm:items-start"
     >
       {goal && <input type="hidden" name="id" value={goal.id} />}
       <Field label="Objetivo" error={state.fieldErrors?.name}>
@@ -48,14 +47,14 @@ export function SavingsForm({ goal, onDone }: Props) {
           required
         />
       </Field>
-      <Field label="Até (mês)" error={state.fieldErrors?.targetMonth}>
-        <input name="targetMonth" type="month" defaultValue={goal?.targetMonth} className="input" required />
+      <Field label="Até (mês, opcional)" error={state.fieldErrors?.targetMonth}>
+        <input name="targetMonth" type="month" defaultValue={goal?.targetMonth ?? undefined} className="input" />
       </Field>
-      <Field label="Já separado (R$)" error={state.fieldErrors?.savedAmount}>
+      <Field label="Fora dos investimentos (R$)" error={state.fieldErrors?.savedAmount}>
         <input
           name="savedAmount"
           inputMode="decimal"
-          defaultValue={goal ? toReais(goal.savedAmount) : undefined}
+          defaultValue={goal ? toReais(goal.manualAmount) : undefined}
           placeholder="0,00"
           className="input tabular-nums"
         />

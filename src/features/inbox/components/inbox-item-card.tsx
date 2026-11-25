@@ -14,6 +14,8 @@ import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { linkDebtPayment, rejectDebtSuggestion, setDebtClosed, setDebtDueDate } from "@/features/debts/actions";
+import { setInvestmentGoal } from "@/features/goals/savings-actions";
+import { investmentLabel } from "@/features/goals/savings";
 import { acceptProjectSuggestion, rejectProjectSuggestion } from "@/features/projects/actions";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import type { InboxItem, InboxTransaction } from "../queries";
@@ -39,6 +41,7 @@ export function InboxItemCard({ item }: { item: InboxItem }) {
   if (item.kind === "project") return <ProjectCard item={item} />;
   if (item.kind === "debt") return <DebtPaymentCard item={item} />;
   if (item.kind === "debt-overdue") return <DebtOverdueCard item={item} />;
+  if (item.kind === "investment") return <InvestmentCard item={item} />;
   return <RecurringItemCard item={item} />;
 }
 
@@ -127,6 +130,35 @@ function ProjectCard({ item }: { item: Extract<InboxItem, { kind: "project" }> }
           onClick={() => run(() => rejectProjectSuggestion(tx.id, projects.map((p) => p.id)))}
         >
           {single ? "Não é" : "Nenhum"}
+        </Button>
+      </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </li>
+  );
+}
+
+function InvestmentCard({ item }: { item: Extract<InboxItem, { kind: "investment" }> }) {
+  const { pending, error, run } = useAction();
+  const { investment: inv, goals } = item;
+  return (
+    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+      <p className="text-sm">
+        <span className="font-medium">{investmentLabel(inv)}</span>
+        <span className="text-zinc-500">
+          {" "}
+          · saldo {formatBRL(inv.balance)}
+          {inv.investedAmount !== null && ` · aplicado ${formatBRL(inv.investedAmount)}`} · apareceu em {formatIsoDate(inv.firstSeen)}
+        </span>
+      </p>
+      <p className="text-sm text-zinc-600">Investimento novo. É de qual caixinha/objetivo?</p>
+      <div className="flex flex-wrap gap-2">
+        {goals.map((g) => (
+          <Button key={g.id} size="sm" variant="outline" disabled={pending} onClick={() => run(() => setInvestmentGoal(inv.id, g.id))}>
+            {g.name}
+          </Button>
+        ))}
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => setInvestmentGoal(inv.id, null))}>
+          Nenhum
         </Button>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -227,7 +259,7 @@ function DebtOverdueCard({ item }: { item: Extract<InboxItem, { kind: "debt-over
   );
 }
 
-function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfer" | "project" | "debt" | "debt-overdue" }> }) {
+function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfer" | "project" | "debt" | "debt-overdue" | "investment" }> }) {
   const { pending, error, run } = useAction();
   const [picking, setPicking] = useState(false);
   const { expense, period } = item;

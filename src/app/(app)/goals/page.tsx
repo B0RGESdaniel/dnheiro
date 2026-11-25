@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { InvestmentLinks } from "@/features/goals/components/investment-links";
 import { SavingsForm } from "@/features/goals/components/savings-form";
 import { SavingsRow } from "@/features/goals/components/savings-row";
 import { listSavingsGoals } from "@/features/goals/savings-queries";
@@ -25,8 +26,8 @@ async function GoalsView() {
 
       <section className="space-y-3">
         <p className="text-sm text-zinc-500">
-          Juntar um valor até um mês. Você diz quanto do que já está investido é de cada objetivo e atualiza quando
-          aportar.
+          Juntar um valor até um mês. O guardado é o saldo dos investimentos vinculados (as caixinhas, que chegam como um
+          CDB por depósito) mais um valor fora deles, atualizado à mão.
         </p>
         <p className={`text-sm tabular-nums ${allocation.overAllocated ? "text-red-700" : "text-zinc-600"}`}>
           Investido {formatBRL(allocation.invested)} · separado nos objetivos {formatBRL(allocation.allocated)} · livre{" "}
@@ -44,6 +45,17 @@ async function GoalsView() {
         )}
         <SavingsForm />
       </section>
+
+      {savings.goals.length > 0 && savings.investments.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Investimentos nos objetivos</h2>
+          <p className="text-sm text-zinc-500">
+            Cada depósito numa caixinha vira um CDB separado, sem o nome da caixinha. Diga de qual objetivo é cada um;
+            os novos aparecem no Inbox.
+          </p>
+          <InvestmentLinks investments={savings.investments} goals={savings.goals.map(({ id, name }) => ({ id, name }))} />
+        </section>
+      )}
     </div>
   );
 }

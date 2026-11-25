@@ -328,8 +328,8 @@ export const categoryGoals = pgTable(
   (t) => [check("category_goals_amount_ck", sql`${t.amount} > 0`)],
 );
 
-// Saving toward an amount by a month. The user says how much of what is already invested
-// belongs to each goal (one CDB per deposit makes linking to investments unworkable).
+// Saving toward an amount by a month. Saved = balances of the investments linked to it
+// (investment_goals) + an amount the user keeps by hand (money outside those investments).
 export const savingsGoals = pgTable(
   "savings_goals",
   {
@@ -337,9 +337,9 @@ export const savingsGoals = pgTable(
     name: text("name").notNull(),
     // Cents, positive.
     targetAmount: integer("target_amount").notNull(),
-    // YYYY-MM: the goal is due by the end of this month.
-    targetMonth: text("target_month").notNull(),
-    // Cents set aside so far, updated by hand.
+    // YYYY-MM: the goal is due by the end of this month. Null = no deadline (e.g. emergency fund).
+    targetMonth: text("target_month"),
+    // Cents set aside outside linked investments, updated by hand.
     savedAmount: integer("saved_amount").notNull().default(0),
     savedUpdatedAt: timestamp("saved_updated_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt,
@@ -347,10 +347,21 @@ export const savingsGoals = pgTable(
   (t) => [
     check(
       "savings_goals_values_ck",
-      sql`${t.targetAmount} > 0 AND ${t.savedAmount} >= 0 AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+      sql`${t.targetAmount} > 0 AND ${t.savedAmount} >= 0 AND (${t.targetMonth} IS NULL OR ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`,
     ),
   ],
 );
+
+// Which savings goal an investment (e.g. one CDB of a Nubank "caixinha") belongs to. A row with
+// no goal records "not for any goal", so the Inbox doesn't ask again. Cascades both ways: a
+// goal's deletion or the investment leaving Pluggy brings the question back or drops it.
+export const investmentGoals = pgTable("investment_goals", {
+  investmentId: uuid("investment_id")
+    .primaryKey()
+    .references(() => investments.id, { onDelete: "cascade" }),
+  savingsGoalId: uuid("savings_goal_id").references(() => savingsGoals.id, { onDelete: "cascade" }),
+  createdAt,
+});
 
 // "This transaction is not part of that project": its Inbox rule never asks about it again.
 export const projectRejections = pgTable(
@@ -445,3 +456,4 @@ export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
 export type CategoryGoal = typeof categoryGoals.$inferSelect;
 export type SavingsGoal = typeof savingsGoals.$inferSelect;
+export type InvestmentGoal = typeof investmentGoals.$inferSelect;

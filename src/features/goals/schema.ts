@@ -36,7 +36,12 @@ export type GoalFormState = {
 export const savingsInputSchema = z.object({
   name: z.string().trim().min(1, "Dê um nome").max(60, "Nome muito longo"),
   targetAmount: money(),
-  targetMonth: z.string().refine(isValidYearMonth, "Informe o mês"),
+  // Empty = no deadline.
+  targetMonth: z
+    .string()
+    .trim()
+    .transform((v) => v || null)
+    .refine((v) => v === null || isValidYearMonth(v), "Mês inválido"),
   savedAmount: money({ allowZero: true }),
 });
 

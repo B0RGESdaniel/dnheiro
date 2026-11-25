@@ -13,10 +13,13 @@ const initialState: SavingsFormState = { ok: false };
 const updatedAt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
 function paceText({ pace, targetMonth }: SavingsGoalItem): string {
+  if (targetMonth === null) return pace.status === "reached" ? "atingido · sem prazo" : `faltam ${formatBRL(pace.remaining)} · sem prazo`;
   const until = formatYearMonth(targetMonth);
   switch (pace.status) {
     case "reached":
       return "atingido";
+    case "open":
+      return `faltam ${formatBRL(pace.remaining)}`;
     case "overdue":
       return `prazo era ${until} · faltam ${formatBRL(pace.remaining)}`;
     case "active":
@@ -24,6 +27,14 @@ function paceText({ pace, targetMonth }: SavingsGoalItem): string {
         pace.monthsLeft === 1 ? " (último mês)" : ` por ${pace.monthsLeft} meses`
       }`;
   }
+}
+
+function sourceText({ linked, manualAmount, savedUpdatedAt }: SavingsGoalItem): string {
+  const manual = `${formatBRL(manualAmount)} à mão (atualizado em ${updatedAt.format(savedUpdatedAt)})`;
+  if (linked.length === 0) return manual;
+  const invested = linked.reduce((sum, i) => sum + i.balance, 0);
+  const inInvestments = `${formatBRL(invested)} em ${linked.length} ${linked.length === 1 ? "investimento" : "investimentos"}`;
+  return manualAmount > 0 ? `${inInvestments} + ${manual}` : inInvestments;
 }
 
 export function SavingsRow({ goal }: { goal: SavingsGoalItem }) {
@@ -51,16 +62,17 @@ export function SavingsRow({ goal }: { goal: SavingsGoalItem }) {
         <span className="tabular-nums">
           {formatBRL(goal.savedAmount)} <span className="text-zinc-500">de {formatBRL(goal.targetAmount)}</span>
         </span>
-        <form action={savedAction} className="flex items-center gap-1" key={goal.savedAmount}>
+        <form action={savedAction} className="flex items-center gap-1" key={goal.manualAmount}>
           <input type="hidden" name="id" value={goal.id} />
           <label className="sr-only" htmlFor={`saved-${goal.id}`}>
-            Valor separado
+            Valor fora dos investimentos
           </label>
           <input
             id={`saved-${goal.id}`}
             name="savedAmount"
             inputMode="decimal"
-            defaultValue={toReais(goal.savedAmount)}
+            title="Valor fora dos investimentos vinculados"
+            defaultValue={toReais(goal.manualAmount)}
             className="input h-8 w-28 tabular-nums"
           />
           <button type="submit" disabled={saving} className="btn-secondary">
@@ -90,7 +102,7 @@ export function SavingsRow({ goal }: { goal: SavingsGoalItem }) {
       </div>
       <p className={`text-xs ${tone}`}>
         {paceText(goal)}
-        <span className="text-zinc-400"> · atualizado em {updatedAt.format(goal.savedUpdatedAt)}</span>
+        <span className="text-zinc-400"> · {sourceText(goal)}</span>
       </p>
       {savedState.fieldErrors?.savedAmount && <p className="text-xs text-red-600">{savedState.fieldErrors.savedAmount}</p>}
     </li>

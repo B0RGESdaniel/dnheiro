@@ -1,12 +1,13 @@
 import type { YearMonth } from "@/lib/dates";
 
-export type SavingsStatus = "reached" | "overdue" | "active";
+/** "open": no deadline, so no monthly pace. */
+export type SavingsStatus = "reached" | "overdue" | "active" | "open";
 
 export type SavingsPace = {
   remaining: number;
-  /** From the current month to the target one, both included (this month still counts). */
-  monthsLeft: number;
-  /** What to set aside per month to get there (rounded up); 0 when reached or overdue. */
+  /** From the current month to the target one, both included (this month still counts); null without a deadline. */
+  monthsLeft: number | null;
+  /** What to set aside per month to get there (rounded up); 0 when reached, overdue or open. */
   perMonth: number;
   status: SavingsStatus;
 };
@@ -14,10 +15,13 @@ export type SavingsPace = {
 const monthIndex = (ym: YearMonth) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1;
 
 export function savingsPace(
-  goal: { targetAmount: number; targetMonth: YearMonth; savedAmount: number },
+  goal: { targetAmount: number; targetMonth: YearMonth | null; savedAmount: number },
   currentMonth: YearMonth,
 ): SavingsPace {
   const remaining = Math.max(0, goal.targetAmount - goal.savedAmount);
+  if (goal.targetMonth === null) {
+    return { remaining, monthsLeft: null, perMonth: 0, status: remaining === 0 ? "reached" : "open" };
+  }
   const monthsLeft = Math.max(0, monthIndex(goal.targetMonth) - monthIndex(currentMonth) + 1);
   if (remaining === 0) return { remaining, monthsLeft, perMonth: 0, status: "reached" };
   if (monthsLeft === 0) return { remaining, monthsLeft, perMonth: 0, status: "overdue" };
@@ -37,4 +41,28 @@ export type Allocation = {
 export function allocation(invested: number, savedAmounts: number[]): Allocation {
   const allocated = savedAmounts.reduce((sum, v) => sum + v, 0);
   return { invested, allocated, free: invested - allocated, overAllocated: allocated > invested };
+}
+
+/** Balance of each investment linked to the goal plus what the user keeps by hand. */
+export function goalSaved(manualAmount: number, linkedBalances: number[]): number {
+  return linkedBalances.reduce((sum, v) => sum + v, manualAmount);
+}
+
+/**
+ * Investments the Inbox asks a goal for: fixed income (caixinhas, CDBs) still holding money and
+ * never decided. Fully withdrawn ones are history, not worth a question.
+ */
+export function undecidedInvestments<T extends { id: string; type: string; balance: number }>(
+  investments: T[],
+  decidedIds: Set<string>,
+): T[] {
+  return investments.filter((i) => i.type === "FIXED_INCOME" && i.balance > 0 && !decidedIds.has(i.id));
+}
+
+/** Short name for an investment: "CDB 115% do CDI" instead of the issuer's full legal name. */
+export function investmentLabel(i: { name: string; rate: number | null; rateType: string | null }): string {
+  const name = (i.name.split(" - ")[0] ?? i.name).trim();
+  if (i.rate === null || !i.rateType) return name;
+  const rate = i.rate.toLocaleString("pt-BR");
+  return i.rateType === "CDI" ? `${name} ${rate}% do CDI` : `${name} ${rate}% ${i.rateType}`;
 }

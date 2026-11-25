@@ -35,4 +35,9 @@ describe("savingsInputSchema", () => {
     expect(savingsInputSchema.safeParse({ ...base, targetMonth: "2027-13" }).success).toBe(false);
     expect(savingsInputSchema.safeParse({ ...base, savedAmount: "-1" }).success).toBe(false);
   });
+
+  it("takes an empty month as no deadline", () => {
+    const base = { name: "Reserva", targetAmount: "30.000", targetMonth: "", savedAmount: "0" };
+    expect(savingsInputSchema.parse(base).targetMonth).toBeNull();
+  });
 });

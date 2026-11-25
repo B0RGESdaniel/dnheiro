@@ -1,0 +1,3 @@
+ALTER TABLE "savings_goals" DROP CONSTRAINT "savings_goals_values_ck";--> statement-breakpoint
+ALTER TABLE "savings_goals" ALTER COLUMN "target_month" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "savings_goals" ADD CONSTRAINT "savings_goals_values_ck" CHECK ("savings_goals"."target_amount" > 0 AND "savings_goals"."saved_amount" >= 0 AND ("savings_goals"."target_month" IS NULL OR "savings_goals"."target_month" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'));

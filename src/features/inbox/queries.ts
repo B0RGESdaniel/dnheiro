@@ -5,6 +5,7 @@ import { accounts, projects, recurringExpenses, transactions } from "@/db/schema
 import { isOverdue } from "@/features/debts/debts";
 import { listOpenDebts } from "@/features/debts/queries";
 import { previewDebtSuggestions } from "@/features/debts/service";
+import { listUndecidedInvestments, type LinkedInvestment } from "@/features/goals/savings-queries";
 import { previewProjectSuggestions } from "@/features/projects/service";
 import type { ReviewItem } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
@@ -34,9 +35,11 @@ export type InboxItem =
   | { key: string; kind: "transfer"; period: Period; outflow: InboxTransaction; inflows: InboxTransaction[] }
   | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] }
   | { key: string; kind: "debt"; period: Period; transaction: InboxTransaction; debts: InboxDebt[] }
-  | { key: string; kind: "debt-overdue"; period: Period; debt: InboxDebt & { dueDate: IsoDate } };
+  | { key: string; kind: "debt-overdue"; period: Period; debt: InboxDebt & { dueDate: IsoDate } }
+  | { key: string; kind: "investment"; period: Period; investment: LinkedInvestment; goals: InboxGoal[] };
 
 export type InboxProject = { id: string; name: string; color: string };
+export type InboxGoal = { id: string; name: string };
 export type InboxDebt = { id: string; name: string; direction: Direction; amount: number; remaining: number };
 
 const keyOf = (item: ReviewItem) => `${item.kind}:${item.expenseId}:${item.period}`;
@@ -170,15 +173,27 @@ async function debtReview(): Promise<InboxItem[]> {
   return [...payments, ...overdue];
 }
 
+async function investmentReview(): Promise<InboxItem[]> {
+  const { investments, goals } = await listUndecidedInvestments();
+  return investments.map((investment) => ({
+    key: `investment:${investment.id}`,
+    kind: "investment",
+    period: investment.firstSeen.slice(0, 7),
+    investment,
+    goals,
+  }));
+}
+
 /** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. */
 export async function listInboxItems(): Promise<InboxItem[]> {
-  const [{ review }, transfers, projectItems, debtItems] = await Promise.all([
+  const [{ review }, transfers, projectItems, debtItems, investmentItems] = await Promise.all([
     previewRecurringMatch(),
     transferReview(),
     projectReview(),
     debtReview(),
+    investmentReview(),
   ]);
-  const others = [...transfers, ...projectItems, ...debtItems];
+  const others = [...transfers, ...projectItems, ...debtItems, ...investmentItems];
   if (review.length === 0) return others.sort((a, b) => a.period.localeCompare(b.period));
 
   const txIds = review.flatMap((r) => (r.kind === "ambiguous" ? r.transactionIds : r.kind === "check" ? [r.transactionId] : []));

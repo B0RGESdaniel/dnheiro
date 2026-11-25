@@ -113,6 +113,20 @@
       "when": 1795615987190,
       "tag": "0015_debts",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795627719308,
+      "tag": "0016_investment_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795629885755,
+      "tag": "0017_optional_goal_month",
+      "breakpoints": true
     }
   ]
 }
