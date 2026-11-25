@@ -47,13 +47,8 @@ export const debtInputSchema = z
     pattern: pattern || null,
   }));
 
-export type DebtField = "direction" | "name" | "amount" | "matchType" | "pattern" | "dueDate" | "startDate";
+export type DebtFormValues = z.input<typeof debtInputSchema>;
 
-export type DebtFormState = {
-  ok: boolean;
-  message?: string;
-  fieldErrors?: Partial<Record<DebtField, string>>;
-};
-
-export const manualPaymentSchema = z.object({ debtId: z.uuid(), amount: money, date: isoDate });
+export const manualPaymentSchema = z.object({ amount: money, date: isoDate });
+export type ManualPaymentValues = z.input<typeof manualPaymentSchema>;
 

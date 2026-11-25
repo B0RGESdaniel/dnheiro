@@ -1,92 +1,137 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useState, type ReactNode } from "react";
+import { SelectField, TextField } from "@/components/form-fields";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { FieldError, FieldGroup } from "@/components/ui/field";
 import { toReais } from "@/lib/money";
-import { createDebt, updateDebt } from "../actions";
+import { useActionForm } from "@/lib/use-action-form";
+import { addManualPayment, saveDebt } from "../actions";
 import type { DebtListItem } from "../queries";
-import type { DebtFormState } from "../schema";
+import { debtInputSchema, manualPaymentSchema } from "../schema";
 
-const initialState: DebtFormState = { ok: false };
+type DebtDialogProps = { debt?: DebtListItem; today: string; trigger: ReactNode };
 
-type Props = { debt?: DebtListItem; today: string; onDone?: () => void };
+/** Create (no `debt`) or edit a debt. The form mounts fresh each time it opens. */
+export function DebtDialog({ debt, today, trigger }: DebtDialogProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{debt ? "Editar pendência" : "Nova pendência"}</DialogTitle>
+          <DialogDescription>
+            Com o nome no extrato, qualquer transação dessa pessoa no sentido certo vai para o Inbox (aceita pagamento parcial). Sem
+            nome, só uma transação no valor exato do que falta.
+          </DialogDescription>
+        </DialogHeader>
+        {open && <DebtForm debt={debt} today={today} onDone={() => setOpen(false)} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-export function DebtForm({ debt, today, onDone }: Props) {
-  const [state, formAction, pending] = useActionState(debt ? updateDebt : createDebt, initialState);
-  const formRef = useRef<HTMLFormElement>(null);
-  const errors = state.fieldErrors ?? {};
-
-  useEffect(() => {
-    if (!state.ok) return;
-    if (!debt) formRef.current?.reset();
-    onDone?.();
-  }, [state, debt, onDone]);
+function DebtForm({ debt, today, onDone }: { debt?: DebtListItem; today: string; onDone: () => void }) {
+  const { form, submit, pending } = useActionForm({
+    schema: debtInputSchema,
+    defaultValues: {
+      direction: debt?.direction ?? "in",
+      name: debt?.name ?? "",
+      amount: debt ? toReais(debt.amount) : "",
+      matchType: debt?.matchType ?? "contains",
+      pattern: debt?.pattern ?? "",
+      dueDate: debt?.dueDate ?? "",
+      startDate: debt?.startDate ?? today,
+    },
+    action: (values) => saveDebt(values, debt?.id),
+    onSuccess: onDone,
+  });
+  const { control } = form;
+  const rootError = form.formState.errors.root?.message;
 
   return (
-    <form ref={formRef} action={formAction} className="grid gap-3 text-sm sm:grid-cols-6">
-      {debt && <input type="hidden" name="id" value={debt.id} />}
-      <label className="flex flex-col gap-1 sm:col-span-1">
-        <span className="text-zinc-600">Tipo</span>
-        <select name="direction" defaultValue={debt?.direction ?? "in"} className="input">
-          <option value="in">A receber</option>
-          <option value="out">A pagar</option>
-        </select>
-      </label>
-      <label className="flex flex-col gap-1 sm:col-span-3">
-        <span className="text-zinc-600">Descrição</span>
-        <input name="name" defaultValue={debt?.name} required maxLength={60} placeholder="Fulano – jantar" className="input" />
-        {errors.name && <span className="text-red-600">{errors.name}</span>}
-      </label>
-      <label className="flex flex-col gap-1 sm:col-span-1">
-        <span className="text-zinc-600">Valor</span>
-        <input
-          name="amount"
-          inputMode="decimal"
-          defaultValue={debt ? toReais(debt.amount) : undefined}
-          required
-          placeholder="0,00"
-          className="input"
-        />
-        {errors.amount && <span className="text-red-600">{errors.amount}</span>}
-      </label>
-      <label className="flex flex-col gap-1 sm:col-span-1">
-        <span className="text-zinc-600">Vencimento</span>
-        <input name="dueDate" type="date" defaultValue={debt?.dueDate ?? ""} className="input" />
-        {errors.dueDate && <span className="text-red-600">{errors.dueDate}</span>}
-      </label>
+    <form onSubmit={submit} className="space-y-6">
+      <FieldGroup className="gap-4">
+        <div className="grid grid-cols-[9rem_1fr] gap-3">
+          <SelectField control={control} name="direction" label="Tipo">
+            <option value="in">A receber</option>
+            <option value="out">A pagar</option>
+          </SelectField>
+          <TextField control={control} name="name" label="Descrição" maxLength={60} placeholder="Fulano – jantar" />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <TextField control={control} name="amount" label="Valor (R$)" inputMode="decimal" placeholder="0,00" className="tabular-nums" />
+          <TextField control={control} name="dueDate" label="Vencimento (opcional)" type="date" />
+        </div>
+        <div className="grid grid-cols-[9rem_1fr] gap-3">
+          <SelectField control={control} name="matchType" label="Nome no extrato">
+            <option value="contains">Contém</option>
+            <option value="regex">Regex</option>
+          </SelectField>
+          <TextField control={control} name="pattern" label="Padrão (opcional)" maxLength={200} placeholder="FULANO DE TAL" className="font-mono" />
+        </div>
+        <TextField control={control} name="startDate" label="Procurar a partir de" type="date" className="w-44" />
+      </FieldGroup>
+      {rootError && <FieldError>{rootError}</FieldError>}
+      <DialogFooter>
+        <Button type="submit" disabled={pending}>
+          {debt ? "Salvar" : "Criar pendência"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
 
-      <label className="flex flex-col gap-1 sm:col-span-1">
-        <span className="text-zinc-600">Nome no extrato</span>
-        <select name="matchType" defaultValue={debt?.matchType ?? "contains"} className="input">
-          <option value="contains">Contém</option>
-          <option value="regex">Regex</option>
-        </select>
-      </label>
-      <label className="flex flex-col gap-1 sm:col-span-3">
-        <span className="text-zinc-600">Padrão (opcional)</span>
-        <input name="pattern" defaultValue={debt?.pattern ?? ""} maxLength={200} placeholder="FULANO DE TAL" className="input" />
-        {errors.pattern && <span className="text-red-600">{errors.pattern}</span>}
-      </label>
-      <label className="flex flex-col gap-1 sm:col-span-2">
-        <span className="text-zinc-600">Procurar a partir de</span>
-        <input name="startDate" type="date" defaultValue={debt?.startDate ?? today} required className="input" />
-        {errors.startDate && <span className="text-red-600">{errors.startDate}</span>}
-      </label>
+type PaymentDialogProps = { debt: DebtListItem; today: string; trigger: ReactNode };
 
-      <p className="text-xs text-zinc-500 sm:col-span-6">
-        Com o nome, qualquer transação dessa pessoa no sentido certo vai para o Inbox (aceita pagamento parcial). Sem nome, só uma
-        transação no valor exato do que falta.
-      </p>
-      <div className="flex gap-2 sm:col-span-6">
-        <button type="submit" disabled={pending} className="btn-primary">
-          {debt ? "Salvar" : "Adicionar"}
-        </button>
-        {debt && onDone && (
-          <button type="button" onClick={onDone} className="btn-secondary">
-            Cancelar
-          </button>
-        )}
-      </div>
-      {state.message && !state.ok && <p className="text-red-600 sm:col-span-6">{state.message}</p>}
+/** A payment without a transaction: cash, or an account outside the app. */
+export function ManualPaymentDialog({ debt, today, trigger }: PaymentDialogProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Pagamento à mão</DialogTitle>
+          <DialogDescription>Dinheiro ou conta fora do app, abatendo de &ldquo;{debt.name}&rdquo;.</DialogDescription>
+        </DialogHeader>
+        {open && <ManualPaymentForm debt={debt} today={today} onDone={() => setOpen(false)} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ManualPaymentForm({ debt, today, onDone }: { debt: DebtListItem; today: string; onDone: () => void }) {
+  const { form, submit, pending } = useActionForm({
+    schema: manualPaymentSchema,
+    defaultValues: { amount: toReais(debt.remaining), date: today },
+    action: (values) => addManualPayment(debt.id, values),
+    onSuccess: onDone,
+  });
+  const rootError = form.formState.errors.root?.message;
+
+  return (
+    <form onSubmit={submit} className="space-y-6">
+      <FieldGroup className="gap-4">
+        <TextField control={form.control} name="amount" label="Valor (R$)" inputMode="decimal" className="tabular-nums" />
+        <TextField control={form.control} name="date" label="Data" type="date" />
+      </FieldGroup>
+      {rootError && <FieldError>{rootError}</FieldError>}
+      <DialogFooter>
+        <Button type="submit" disabled={pending}>
+          Registrar
+        </Button>
+      </DialogFooter>
     </form>
   );
 }

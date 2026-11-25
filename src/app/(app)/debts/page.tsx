@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { DebtForm } from "@/features/debts/components/debt-form";
+import { DebtDialog } from "@/features/debts/components/debt-form";
 import { DebtRow } from "@/features/debts/components/debt-row";
 import { listDebts, type DebtListItem } from "@/features/debts/queries";
 import { todayInSaoPaulo } from "@/lib/dates";
@@ -32,13 +32,17 @@ async function DebtsView() {
 
   return (
     <>
+      <DebtDialog
+        today={today}
+        trigger={
+          <button type="button" className="btn-primary">
+            Nova pendência
+          </button>
+        }
+      />
       <Section title="A receber" debts={open.filter((d) => d.direction === "in")} today={today} />
       <Section title="A pagar" debts={open.filter((d) => d.direction === "out")} today={today} />
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Nova pendência</h2>
-        <DebtForm today={today} />
-      </section>
 
       {done.length > 0 && (
         <details className="space-y-2">

@@ -8,59 +8,35 @@ import { isUniqueViolation } from "@/db/errors";
 import { accounts, debtPayments, debtRejections, debts, transactions } from "@/db/schema";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
-import { debtInputSchema, manualPaymentSchema, optionalDate, type DebtFormState } from "./schema";
+import { zodFailure, type ActionResult as FormResult } from "@/lib/action-result";
+import {
+  debtInputSchema,
+  manualPaymentSchema,
+  optionalDate,
+  type DebtFormValues,
+  type ManualPaymentValues,
+} from "./schema";
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
 
 const INVALID: ActionResult = { ok: false, message: "Dados inválidos" };
 
-function parseForm(formData: FormData) {
-  return debtInputSchema.safeParse({
-    direction: formData.get("direction"),
-    name: formData.get("name"),
-    amount: formData.get("amount"),
-    matchType: formData.get("matchType"),
-    pattern: formData.get("pattern") ?? "",
-    dueDate: formData.get("dueDate") ?? "",
-    startDate: formData.get("startDate"),
-  });
-}
-
-function errorState(error: z.ZodError<z.output<typeof debtInputSchema>>): DebtFormState {
-  const { fieldErrors } = z.flattenError(error);
-  return {
-    ok: false,
-    fieldErrors: {
-      direction: fieldErrors.direction?.[0],
-      name: fieldErrors.name?.[0],
-      amount: fieldErrors.amount?.[0],
-      matchType: fieldErrors.matchType?.[0],
-      pattern: fieldErrors.pattern?.[0],
-      dueDate: fieldErrors.dueDate?.[0],
-      startDate: fieldErrors.startDate?.[0],
-    },
-  };
-}
-
-export async function createDebt(_prev: DebtFormState, formData: FormData): Promise<DebtFormState> {
+/** Creates a debt, or updates the one with `id`. */
+export async function saveDebt(values: DebtFormValues, id?: string): Promise<FormResult<keyof DebtFormValues>> {
   await requireSession();
-  const parsed = parseForm(formData);
-  if (!parsed.success) return errorState(parsed.error);
-  await db.insert(debts).values(parsed.data);
-  refresh();
-  return { ok: true, message: "Pendência criada" };
-}
+  const parsed = debtInputSchema.safeParse(values);
+  if (!parsed.success) return zodFailure(parsed.error);
+  const target = id === undefined ? null : z.uuid().safeParse(id);
+  if (target && !target.success) return { ok: false, message: "Pendência inválida" };
 
-export async function updateDebt(_prev: DebtFormState, formData: FormData): Promise<DebtFormState> {
-  await requireSession();
-  const id = z.uuid().safeParse(formData.get("id"));
-  if (!id.success) return { ok: false, message: "Pendência inválida" };
-  const parsed = parseForm(formData);
-  if (!parsed.success) return errorState(parsed.error);
-  const updated = await db.update(debts).set(parsed.data).where(eq(debts.id, id.data)).returning({ id: debts.id });
-  if (updated.length === 0) return { ok: false, message: "Pendência não encontrada" };
+  if (target) {
+    const updated = await db.update(debts).set(parsed.data).where(eq(debts.id, target.data)).returning({ id: debts.id });
+    if (updated.length === 0) return { ok: false, message: "Pendência não encontrada" };
+  } else {
+    await db.insert(debts).values(parsed.data);
+  }
   refresh();
-  return { ok: true, message: "Pendência atualizada" };
+  return { ok: true };
 }
 
 /** Its payments go with it; the transactions stay. */
@@ -97,11 +73,16 @@ export async function setDebtDueDate(debtId: string, dueDate: string): Promise<A
 }
 
 /** A payment without a transaction (cash, or one outside the connected accounts). */
-export async function addManualPayment(debtId: string, amount: string, date: string): Promise<ActionResult> {
+export async function addManualPayment(
+  debtId: string,
+  values: ManualPaymentValues,
+): Promise<FormResult<keyof ManualPaymentValues>> {
   await requireSession();
-  const input = manualPaymentSchema.safeParse({ debtId, amount, date });
-  if (!input.success) return { ok: false, message: input.error.issues[0]?.message ?? "Dados inválidos" };
-  await db.insert(debtPayments).values(input.data);
+  const id = z.uuid().safeParse(debtId);
+  if (!id.success) return INVALID;
+  const input = manualPaymentSchema.safeParse(values);
+  if (!input.success) return zodFailure(input.error);
+  await db.insert(debtPayments).values({ ...input.data, debtId: id.data });
   refresh();
   return { ok: true };
 }

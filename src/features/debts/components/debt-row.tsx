@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import {
-  addManualPayment,
   deleteDebt,
   linkDebtPayment,
   listDebtCandidates,
@@ -17,9 +16,9 @@ import {
 } from "../actions";
 import { isOverdue } from "../debts";
 import type { DebtListItem } from "../queries";
-import { DebtForm } from "./debt-form";
+import { DebtDialog, ManualPaymentDialog } from "./debt-form";
 
-type Panel = "edit" | "manual" | "link" | null;
+type Panel = "link" | null;
 
 function useAction() {
   const [pending, startTransition] = useTransition();
@@ -38,10 +37,8 @@ function useAction() {
 /** `today` comes from the server (São Paulo). */
 export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) {
   const [panel, setPanel] = useState<Panel>(null);
-  const [manual, setManual] = useState({ amount: "", date: today });
   const [candidates, setCandidates] = useState<DebtCandidate[] | null>(null);
   const { pending, error, setError, startTransition, run } = useAction();
-  const close = useCallback(() => setPanel(null), []);
   const open = debt.status === "open";
   const overdue = isOverdue(debt, today);
   const progress = Math.min(100, Math.round((debt.paid / debt.amount) * 100));
@@ -55,14 +52,6 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
       if (!result.ok) return setError(result.message);
       setCandidates(result.candidates);
     });
-  }
-
-  if (panel === "edit") {
-    return (
-      <li className="py-3">
-        <DebtForm debt={debt} today={today} onDone={close} />
-      </li>
-    );
   }
 
   return (
@@ -141,14 +130,26 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
             <Button size="sm" variant="outline" disabled={pending} onClick={openLink}>
               Vincular transação
             </Button>
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => setPanel(panel === "manual" ? null : "manual")}>
-              Pagamento à mão
-            </Button>
+            <ManualPaymentDialog
+              debt={debt}
+              today={today}
+              trigger={
+                <Button size="sm" variant="outline" disabled={pending}>
+                  Pagamento à mão
+                </Button>
+              }
+            />
           </>
         )}
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => setPanel("edit")}>
-          Editar
-        </Button>
+        <DebtDialog
+          debt={debt}
+          today={today}
+          trigger={
+            <Button size="sm" variant="ghost" disabled={pending}>
+              Editar
+            </Button>
+          }
+        />
         {debt.status !== "settled" && (
           <Button
             size="sm"
@@ -174,39 +175,6 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
           Excluir
         </Button>
       </div>
-
-      {panel === "manual" && (
-        <form
-          className="flex flex-wrap items-end gap-2 rounded-md bg-zinc-50 p-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(() => addManualPayment(debt.id, manual.amount, manual.date), () => {
-              setManual({ amount: "", date: today });
-              setPanel(null);
-            });
-          }}
-        >
-          <label className="flex flex-col gap-1">
-            <span className="text-xs text-zinc-600">Valor</span>
-            <input
-              inputMode="decimal"
-              required
-              placeholder="0,00"
-              value={manual.amount}
-              onChange={(e) => setManual({ ...manual, amount: e.target.value })}
-              className="input w-32"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs text-zinc-600">Data</span>
-            <input type="date" required value={manual.date} onChange={(e) => setManual({ ...manual, date: e.target.value })} className="input" />
-          </label>
-          <Button type="submit" size="sm" disabled={pending}>
-            Registrar
-          </Button>
-          <span className="text-xs text-zinc-500">Dinheiro ou conta fora do app.</span>
-        </form>
-      )}
 
       {panel === "link" && (
         <div className="space-y-2 rounded-md bg-zinc-50 p-3">
