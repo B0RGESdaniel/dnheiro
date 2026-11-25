@@ -8,9 +8,12 @@ import type { ActionResult } from "./action-result";
 
 type Options<TValues extends FieldValues, TOutput> = {
   schema: z.ZodType<TOutput, TValues>;
-  defaultValues: DefaultValues<TValues>;
-  /** Receives the raw values (the server validates them again with the same schema). */
-  action: (values: TValues) => Promise<ActionResult<Extract<keyof TValues, string>>>;
+  defaultValues: NoInfer<DefaultValues<TValues>>;
+  /**
+   * Receives the raw values (for the server to validate again with the same schema) and the
+   * schema's output, for actions that take the parsed shape.
+   */
+  action: (values: NoInfer<TValues>, parsed: NoInfer<TOutput>) => Promise<ActionResult<Extract<keyof TValues, string>>>;
   onSuccess?: () => void;
 };
 
@@ -30,9 +33,9 @@ export function useActionForm<TValues extends FieldValues, TOutput>({
   });
   const [pending, startTransition] = useTransition();
 
-  const submit = form.handleSubmit(() =>
+  const submit = form.handleSubmit((parsed) =>
     startTransition(async () => {
-      const result = await action(form.getValues());
+      const result = await action(form.getValues(), parsed);
       if (result.ok) {
         onSuccess?.();
         return;

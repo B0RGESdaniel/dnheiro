@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { AccountForm } from "@/features/accounts/components/account-form";
+import { AccountDialog } from "@/features/accounts/components/account-form";
 import { AccountRow } from "@/features/accounts/components/account-row";
 import { listAccounts } from "@/features/accounts/queries";
 import type { AccountType } from "@/features/accounts/schema";
@@ -15,14 +15,20 @@ export default function AccountsPage() {
     <div className="space-y-12">
       {SECTIONS.map((section) => (
         <section key={section.type} className="space-y-4">
-          <h1 className="text-2xl font-semibold">{section.title}</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="flex-1 text-2xl font-semibold">{section.title}</h1>
+            <AccountDialog
+              type={section.type}
+              trigger={
+                <button type="button" className="btn-primary">
+                  {section.addLabel}
+                </button>
+              }
+            />
+          </div>
           <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
             <AccountList type={section.type} empty={section.empty} />
           </Suspense>
-          <div className="space-y-2">
-            <h2 className="text-sm font-medium text-zinc-500">{section.addLabel}</h2>
-            <AccountForm type={section.type} />
-          </div>
         </section>
       ))}
     </div>

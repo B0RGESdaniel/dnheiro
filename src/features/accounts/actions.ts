@@ -6,21 +6,14 @@ import { z } from "zod";
 import { db } from "@/db";
 import { accounts, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/session";
-import { accountInputSchema, type AccountField, type AccountFormState, type AccountInput } from "./schema";
-
-const FIELDS: AccountField[] = ["name", "institution", "color", "closingDay", "dueDay"];
-
-function parseForm(formData: FormData) {
-  return accountInputSchema.safeParse(Object.fromEntries(formData));
-}
-
-function errorState(error: z.ZodError): AccountFormState {
-  const { fieldErrors } = z.flattenError(error) as { fieldErrors: Record<string, string[] | undefined> };
-  return {
-    ok: false,
-    fieldErrors: Object.fromEntries(FIELDS.map((field) => [field, fieldErrors[field]?.[0]])),
-  };
-}
+import { zodFailure, type ActionResult } from "@/lib/action-result";
+import {
+  accountInputSchema,
+  type AccountField,
+  type AccountFormState,
+  type AccountFormValues,
+  type AccountInput,
+} from "./schema";
 
 function toRow(input: AccountInput) {
   return {
@@ -33,32 +26,26 @@ function toRow(input: AccountInput) {
   };
 }
 
-export async function createAccount(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
+/** Creates a manual account or card, or updates the one with `id` (its type never changes). */
+export async function saveAccount(values: AccountFormValues, id?: string): Promise<ActionResult<AccountField>> {
   await requireSession();
-  const parsed = parseForm(formData);
-  if (!parsed.success) return errorState(parsed.error);
+  const parsed = accountInputSchema.safeParse(values);
+  if (!parsed.success) return zodFailure(parsed.error);
+  const target = id === undefined ? null : z.uuid().safeParse(id);
+  if (target && !target.success) return { ok: false, message: "Conta inválida" };
 
-  await db.insert(accounts).values({ ...toRow(parsed.data), source: "manual" });
+  if (target) {
+    const updated = await db
+      .update(accounts)
+      .set(toRow(parsed.data))
+      .where(and(eq(accounts.id, target.data), eq(accounts.type, parsed.data.type)))
+      .returning({ id: accounts.id });
+    if (updated.length === 0) return { ok: false, message: "Conta não encontrada" };
+  } else {
+    await db.insert(accounts).values({ ...toRow(parsed.data), source: "manual" });
+  }
   refresh();
-  return { ok: true, message: parsed.data.type === "credit" ? "Cartão criado" : "Conta criada" };
-}
-
-export async function updateAccount(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
-  await requireSession();
-  const id = z.uuid().safeParse(formData.get("id"));
-  if (!id.success) return { ok: false, message: "Conta inválida" };
-  const parsed = parseForm(formData);
-  if (!parsed.success) return errorState(parsed.error);
-
-  // The type is fixed after creation: an account never turns into a card or vice versa.
-  const updated = await db
-    .update(accounts)
-    .set(toRow(parsed.data))
-    .where(and(eq(accounts.id, id.data), eq(accounts.type, parsed.data.type)))
-    .returning({ id: accounts.id });
-  if (updated.length === 0) return { ok: false, message: "Conta não encontrada" };
-  refresh();
-  return { ok: true, message: "Alterações salvas" };
+  return { ok: true };
 }
 
 export async function deleteAccount(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {

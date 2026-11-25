@@ -1,127 +1,160 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef } from "react";
-import { createAccount, updateAccount } from "../actions";
+import { useId, useState, type ReactNode } from "react";
+import { Controller } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { useActionForm } from "@/lib/use-action-form";
+import { saveAccount } from "../actions";
 import type { AccountListItem } from "../queries";
-import type { AccountFormState, AccountType } from "../schema";
+import { accountInputSchema, type AccountType } from "../schema";
 
 const INSTITUTIONS = ["C6 Bank", "Nubank"];
-const initialState: AccountFormState = { ok: false };
 const DEFAULT_COLOR = "#71717a";
 
-type Props = {
-  type: AccountType;
-  account?: AccountListItem;
-  onDone?: () => void;
-};
+type Props = { type: AccountType; account?: AccountListItem; trigger: ReactNode };
 
-export function AccountForm({ type, account, onDone }: Props) {
-  const [state, formAction, pending] = useActionState(account ? updateAccount : createAccount, initialState);
-  const formRef = useRef<HTMLFormElement>(null);
+/** Create (no `account`) or edit an account or card. The form mounts fresh each time it opens. */
+export function AccountDialog({ type, account, trigger }: Props) {
+  const [open, setOpen] = useState(false);
   const isCard = type === "credit";
-  const institutionsId = useId();
-
-  useEffect(() => {
-    if (!state.ok) return;
-    if (!account) formRef.current?.reset();
-    onDone?.();
-  }, [state, account, onDone]);
-
   return (
-    <form
-      ref={formRef}
-      action={formAction}
-      className={`grid gap-3 sm:items-start ${isCard ? "sm:grid-cols-[auto_1fr_1fr_7rem_7rem_auto]" : "sm:grid-cols-[auto_1fr_1fr_auto]"}`}
-    >
-      <input type="hidden" name="type" value={type} />
-      {account && <input type="hidden" name="id" value={account.id} />}
-
-      <Field label="Cor" error={state.fieldErrors?.color}>
-        <input
-          name="color"
-          type="color"
-          defaultValue={account?.color ?? DEFAULT_COLOR}
-          className="h-9 w-12 cursor-pointer rounded-md border border-zinc-300 bg-white p-1"
-        />
-      </Field>
-
-      <Field label="Nome" error={state.fieldErrors?.name}>
-        <input
-          name="name"
-          defaultValue={account?.name}
-          placeholder={isCard ? "Ex.: Cartão Nubank" : "Ex.: Nubank corrente"}
-          className="input"
-          required
-          maxLength={60}
-        />
-      </Field>
-
-      <Field label="Instituição" error={state.fieldErrors?.institution}>
-        <input
-          name="institution"
-          defaultValue={account?.institution}
-          list={institutionsId}
-          placeholder="Ex.: Nubank"
-          className="input"
-          required
-          maxLength={60}
-        />
-        <datalist id={institutionsId}>
-          {INSTITUTIONS.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-      </Field>
-
-      {isCard && (
-        <>
-          <Field label="Fechamento (dia)" error={state.fieldErrors?.closingDay}>
-            <input
-              name="closingDay"
-              type="number"
-              min={1}
-              max={31}
-              defaultValue={account?.closingDay ?? undefined}
-              className="input"
-              required
-            />
-          </Field>
-          <Field label="Vencimento (dia)" error={state.fieldErrors?.dueDay}>
-            <input
-              name="dueDay"
-              type="number"
-              min={1}
-              max={31}
-              defaultValue={account?.dueDay ?? undefined}
-              className="input"
-              required
-            />
-          </Field>
-        </>
-      )}
-
-      <div className="flex gap-2 sm:pt-6">
-        <button type="submit" disabled={pending} className="btn-primary">
-          {account ? "Salvar" : "Adicionar"}
-        </button>
-        {onDone && account && (
-          <button type="button" onClick={onDone} className="btn-secondary">
-            Cancelar
-          </button>
-        )}
-      </div>
-
-      {state.message && !state.ok && <p className="text-sm text-red-600 sm:col-span-full">{state.message}</p>}
-    </form>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {account ? (isCard ? "Editar cartão" : "Editar conta") : isCard ? "Novo cartão" : "Nova conta"}
+          </DialogTitle>
+          <DialogDescription>
+            {isCard
+              ? "Os dias de fechamento e vencimento preenchem as faturas ao importar."
+              : "Conta corrente. Para trazer dados do Open Finance, conecte-a depois de criada."}
+          </DialogDescription>
+        </DialogHeader>
+        {open && <AccountForm type={type} account={account} onDone={() => setOpen(false)} />}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+function AccountForm({ type, account, onDone }: { type: AccountType; account?: AccountListItem; onDone: () => void }) {
+  const isCard = type === "credit";
+  const institutionsId = useId();
+  const { form, submit, pending } = useActionForm({
+    schema: accountInputSchema,
+    defaultValues: {
+      type,
+      name: account?.name ?? "",
+      institution: account?.institution ?? "",
+      color: account?.color ?? DEFAULT_COLOR,
+      closingDay: account?.closingDay != null ? String(account.closingDay) : "",
+      dueDay: account?.dueDay != null ? String(account.dueDay) : "",
+    },
+    action: (values) => saveAccount(values, account?.id),
+    onSuccess: onDone,
+  });
+  const rootError = form.formState.errors.root?.message;
+
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="text-zinc-600">{label}</span>
-      {children}
-      {error && <span className="text-red-600">{error}</span>}
-    </label>
+    <form onSubmit={submit} className="space-y-6">
+      <FieldGroup>
+        <Controller
+          name="name"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={field.name}>Nome</FieldLabel>
+              <Input
+                {...field}
+                id={field.name}
+                aria-invalid={fieldState.invalid}
+                placeholder={isCard ? "Ex.: Cartão Nubank" : "Ex.: Nubank corrente"}
+                maxLength={60}
+                autoComplete="off"
+              />
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
+        <Controller
+          name="institution"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={field.name}>Instituição</FieldLabel>
+              <Input
+                {...field}
+                id={field.name}
+                aria-invalid={fieldState.invalid}
+                list={institutionsId}
+                placeholder="Ex.: Nubank"
+                maxLength={60}
+                autoComplete="off"
+              />
+              <datalist id={institutionsId}>
+                {INSTITUTIONS.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
+        {isCard && (
+          <div className="grid grid-cols-2 gap-4">
+            {(["closingDay", "dueDay"] as const).map((name) => (
+              <Controller
+                key={name}
+                name={name}
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor={field.name}>{name === "closingDay" ? "Fechamento (dia)" : "Vencimento (dia)"}</FieldLabel>
+                    <Input
+                      {...field}
+                      value={field.value ?? ""}
+                      id={field.name}
+                      type="number"
+                      min={1}
+                      max={31}
+                      aria-invalid={fieldState.invalid}
+                    />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+            ))}
+          </div>
+        )}
+        <Controller
+          name="color"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={field.name}>Cor</FieldLabel>
+              <Input {...field} id={field.name} type="color" aria-invalid={fieldState.invalid} className="w-16 cursor-pointer p-1" />
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
+      </FieldGroup>
+      {rootError && <FieldError>{rootError}</FieldError>}
+      <DialogFooter>
+        <Button type="submit" disabled={pending}>
+          {account ? "Salvar" : isCard ? "Criar cartão" : "Criar conta"}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

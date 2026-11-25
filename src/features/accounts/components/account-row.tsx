@@ -1,30 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useCallback, useState } from "react";
+import { useActionState } from "react";
 import { deleteAccount } from "../actions";
 import type { AccountListItem } from "../queries";
 import type { AccountFormState } from "../schema";
 import { ConnectAccount } from "@/features/sync/components/connect-account";
 import { formatDateTime } from "@/lib/dates";
-import { AccountForm } from "./account-form";
+import { AccountDialog } from "./account-form";
 import { AccountName } from "./account-name";
 
 const initialState: AccountFormState = { ok: false };
 
 export function AccountRow({ account }: { account: AccountListItem }) {
-  const [editing, setEditing] = useState(false);
   const [deleteState, deleteAction, deleting] = useActionState(deleteAccount, initialState);
-  const stopEditing = useCallback(() => setEditing(false), []);
   const hasTransactions = account.transactionCount > 0;
-
-  if (editing) {
-    return (
-      <li className="py-3">
-        <AccountForm type={account.type} account={account} onDone={stopEditing} />
-      </li>
-    );
-  }
 
   const details = [
     account.institution,
@@ -56,9 +46,15 @@ export function AccountRow({ account }: { account: AccountListItem }) {
           Faturas
         </Link>
       )}
-      <button type="button" onClick={() => setEditing(true)} className="btn-secondary">
-        Editar
-      </button>
+      <AccountDialog
+        type={account.type}
+        account={account}
+        trigger={
+          <button type="button" className="btn-secondary">
+            Editar
+          </button>
+        }
+      />
       <form
         action={deleteAction}
         onSubmit={(e) => {
