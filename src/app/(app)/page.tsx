@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { DEFAULT_HORIZON } from "@/features/cash-flow/projection";
+import { getCashFlow } from "@/features/cash-flow/queries";
 import { CategoryBars } from "@/features/month/components/category-bars";
 import { NowPanel } from "@/features/month/components/now-panel";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
@@ -37,11 +39,12 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   const { m } = await searchParams;
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
   const isCurrent = month === currentYearMonth();
-  const [summary, balances, cards, recurring] = await Promise.all([
+  const [summary, balances, cards, recurring, cashFlow] = await Promise.all([
     getMonthSummary(month),
     listBalances(),
     listCardOverviews(),
     isCurrent ? listRecurringExpenses() : Promise.resolve([]),
+    getCashFlow(DEFAULT_HORIZON),
   ]);
   const stillDue = isCurrent ? summarizeRecurring(recurring, todayInSaoPaulo()).stillDue : 0;
   const variable = summary.expense - summary.fixedExpense;
@@ -58,7 +61,7 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         </Link>
       </header>
 
-      <NowPanel balances={balances} cards={cards} />
+      <NowPanel balances={balances} cards={cards} cashFlow={cashFlow} />
 
       <section aria-label="Resumo">
         <dl className="grid gap-3 sm:grid-cols-3">

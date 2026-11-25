@@ -2,6 +2,7 @@
 
 import {
   ArrowLeftRight,
+  CalendarClock,
   CalendarDays,
   Inbox,
   Landmark,
@@ -33,6 +34,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: "Visão",
     items: [
       { href: "/", label: "Mês", icon: CalendarDays },
+      { href: "/cash-flow", label: "Fluxo de caixa", icon: CalendarClock },
       { href: "/recurring", label: "Fixos", icon: Repeat },
       { href: "/net-worth", label: "Patrimônio", icon: Landmark },
     ],

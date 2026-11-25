@@ -1,5 +1,6 @@
 import "server-only";
 import { asc, desc, eq, isNotNull } from "drizzle-orm";
+import { cache } from "react";
 import { db } from "@/db";
 import { accounts, categories, recurringExpenses, transactions } from "@/db/schema";
 
@@ -13,7 +14,8 @@ export type RecurringListItem = typeof recurringExpenses.$inferSelect & {
   occurrences: Occurrence[];
 };
 
-export async function listRecurringExpenses(): Promise<RecurringListItem[]> {
+/** Deduped per request: the month page and the cash-flow projection both read it. */
+export const listRecurringExpenses = cache(async (): Promise<RecurringListItem[]> => {
   const [expenses, linked] = await Promise.all([
     db
       .select({
@@ -46,4 +48,4 @@ export async function listRecurringExpenses(): Promise<RecurringListItem[]> {
     byExpense.set(expenseId, [...(byExpense.get(expenseId) ?? []), { ...occurrence, period }]);
   }
   return expenses.map(({ expense, ...rest }) => ({ ...expense, ...rest, occurrences: byExpense.get(expense.id) ?? [] }));
-}
+});

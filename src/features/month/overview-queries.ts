@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, eq, gt, isNull, max, sql } from "drizzle-orm";
+import { cache } from "react";
 import { db } from "@/db";
 import { accounts, bills, transactions } from "@/db/schema";
 import { listBills } from "@/features/bills/queries";
@@ -8,8 +9,8 @@ import { nextOnDayOfMonth, type UnpaidBill } from "./overview";
 
 export type AccountBalance = { id: string; name: string; color: string; balance: number; updatedAt: Date };
 
-/** Current balances of Open Finance checking accounts (manual ones have none). */
-export async function listBalances(): Promise<AccountBalance[]> {
+/** Current balances of Open Finance checking accounts (manual ones have none). Deduped per request. */
+export const listBalances = cache(async (): Promise<AccountBalance[]> => {
   const rows = await db
     .select({
       id: accounts.id,
@@ -22,12 +23,14 @@ export async function listBalances(): Promise<AccountBalance[]> {
     .where(and(eq(accounts.type, "checking"), eq(accounts.source, "pluggy")))
     .orderBy(asc(accounts.name));
   return rows.flatMap((r) => (r.balance !== null && r.updatedAt ? [{ ...r, balance: r.balance, updatedAt: r.updatedAt }] : []));
-}
+});
 
 export type CardOverview = {
   id: string;
   name: string;
   color: string;
+  closingDay: number | null;
+  dueDay: number | null;
   /** Purchases after the last closed bill, not billed yet (positive cents). */
   openAmount: number;
   pendingCount: number;
@@ -35,10 +38,17 @@ export type CardOverview = {
   unpaid: UnpaidBill[];
 };
 
-export async function listCardOverviews(): Promise<CardOverview[]> {
+/** Deduped per request: the month page and the cash-flow projection both read it. */
+export const listCardOverviews = cache(async (): Promise<CardOverview[]> => {
   const today = todayInSaoPaulo();
   const cards = await db
-    .select({ id: accounts.id, name: accounts.name, color: accounts.color, closingDay: accounts.closingDay })
+    .select({
+      id: accounts.id,
+      name: accounts.name,
+      color: accounts.color,
+      closingDay: accounts.closingDay,
+      dueDay: accounts.dueDay,
+    })
     .from(accounts)
     .where(eq(accounts.type, "credit"))
     .orderBy(asc(accounts.name));
@@ -78,6 +88,8 @@ export async function listCardOverviews(): Promise<CardOverview[]> {
         id: card.id,
         name: card.name,
         color: card.color,
+        closingDay: card.closingDay,
+        dueDay: card.dueDay,
         openAmount: -Number(open?.total ?? 0),
         pendingCount: open?.pending ?? 0,
         expectedClose: card.closingDay ? nextOnDayOfMonth(today, card.closingDay) : null,
@@ -85,4 +97,4 @@ export async function listCardOverviews(): Promise<CardOverview[]> {
       };
     }),
   );
-}
+});

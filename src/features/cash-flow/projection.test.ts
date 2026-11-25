@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectCashFlow, type ProjectionInput, type ProjectionRecurring } from "./projection";
+import { parseHorizon, projectCashFlow, type ProjectionInput, type ProjectionRecurring } from "./projection";
 
 const accounts: ProjectionInput["accounts"] = [
   { id: "c6", name: "C6 corrente", color: "#111111", type: "checking" },
@@ -118,5 +118,11 @@ describe("projectCashFlow", () => {
       recurring: [fixed({ name: "Spotify", accountId: "nu-card", day: 1, expectedAmount: 2190, settledPeriods: new Set(["2026-11"]) })],
     });
     expect(p.events.map((e) => [e.date, e.kind, e.amount])).toEqual([["2026-12-10", "open-bill", -2190]]);
+  });
+});
+
+describe("parseHorizon", () => {
+  it("accepts 30, 60 and 90, else 60", () => {
+    expect(["30", "60", "90", "45", undefined, ["30"]].map(parseHorizon)).toEqual([30, 60, 90, 60, 60, 60]);
   });
 });

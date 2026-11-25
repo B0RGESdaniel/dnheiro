@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
+import type { CashFlow } from "@/features/cash-flow/queries";
 import type { AccountBalance, CardOverview } from "../overview-queries";
 
 const updatedAt = new Intl.DateTimeFormat("pt-BR", {
@@ -13,7 +14,15 @@ const updatedAt = new Intl.DateTimeFormat("pt-BR", {
 });
 
 /** Current state, independent of the month being browsed: balances and card bills. */
-export function NowPanel({ balances, cards }: { balances: AccountBalance[]; cards: CardOverview[] }) {
+export function NowPanel({
+  balances,
+  cards,
+  cashFlow,
+}: {
+  balances: AccountBalance[];
+  cards: CardOverview[];
+  cashFlow: Pick<CashFlow, "horizon" | "committed" | "free" | "shortfall">;
+}) {
   const total = balances.reduce((sum, b) => sum + b.balance, 0);
 
   return (
@@ -39,6 +48,15 @@ export function NowPanel({ balances, cards }: { balances: AccountBalance[]; card
                 <span className="tabular-nums">{formatBRL(total)}</span>
               </p>
             )}
+            <p className="text-xs text-zinc-500">
+              <Link href="/cash-flow" className="hover:underline">
+                Comprometido em {cashFlow.horizon} dias {formatBRL(-cashFlow.committed)} · livre{" "}
+                <span className={cashFlow.free < 0 ? "text-red-700" : ""}>{formatBRL(cashFlow.free)}</span>
+                {cashFlow.shortfall && (
+                  <span className="text-red-700"> · negativo em {formatIsoDate(cashFlow.shortfall)}</span>
+                )}
+              </Link>
+            </p>
           </>
         )}
       </div>
