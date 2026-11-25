@@ -10,9 +10,9 @@ import {
   HandCoins,
   Inbox,
   Landmark,
+  RefreshCw,
   Repeat,
   Tags,
-  Upload,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -54,12 +54,15 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     ],
   },
   {
-    label: "Ajustes",
+    label: "Gerenciar",
     items: [
-      { href: "/import", label: "Importar", icon: Upload },
       { href: "/accounts", label: "Contas e cartões", icon: Wallet },
-      { href: "/categories", label: "Categorias", icon: Tags },
+      { href: "/categories", label: "Categorias e regras", icon: Tags },
     ],
+  },
+  {
+    label: "Dados",
+    items: [{ href: "/data", label: "Sincronizar e importar", icon: RefreshCw }],
   },
 ];
 

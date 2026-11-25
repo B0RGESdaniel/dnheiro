@@ -178,7 +178,7 @@ async function CardDetail({ card }: { card: CardOverview }) {
         {bills.length === 0 ? (
           <p className="text-sm text-zinc-500">
             Nenhuma fatura ainda. Importe uma em{" "}
-            <Link href="/import" className="underline">
+            <Link href="/data" className="underline">
               Importar
             </Link>
             .
