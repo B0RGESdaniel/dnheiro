@@ -17,7 +17,7 @@ async function handle(request: Request): Promise<Response> {
   const { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments } = await syncConnectedAccounts({
     dryRun: false,
   });
-  const failed = results.filter((r) => r.error).length + (investments.error ? 1 : 0);
+  const failed = results.filter((r) => r.error).length + (investments?.error ? 1 : 0);
   return Response.json(
     {
       linkedPayments,

@@ -159,10 +159,12 @@ async function syncAccount(account: Account, dryRun: boolean): Promise<AccountSy
     return summary;
   }
 
-  if (result.balance !== undefined) {
+  const balance = result.balance !== undefined ? { balance: result.balance, balanceUpdatedAt: new Date() } : {};
+  const providerUpdatedAt = result.providerUpdatedAt ? { providerUpdatedAt: result.providerUpdatedAt } : {};
+  if (result.balance !== undefined || result.providerUpdatedAt) {
     await db
       .update(accounts)
-      .set({ balance: result.balance, balanceUpdatedAt: new Date() })
+      .set({ ...balance, ...providerUpdatedAt })
       .where(eq(accounts.id, account.id));
   }
 
@@ -231,27 +233,46 @@ export type SyncRun = {
   pairedTransfers: number;
   /** Occurrences of fixed expenses linked (preview: linkable among stored data). */
   linkedRecurring: number;
-  investments: InvestmentSyncResult;
+  /** Null when the run was cancelled before reaching investments. */
+  investments: InvestmentSyncResult | null;
+  /** Stopped early: the accounts listed were processed in full, the rest were left untouched. */
+  cancelled: boolean;
 };
 
 /**
  * Syncs every account connected to Open Finance, links bill payments, refreshes
  * investments and records today's net worth. Errors are reported per account.
+ *
+ * An aborted `signal` stops between accounts, never in the middle of one. The automatic links
+ * still run over what was written; investments and the net-worth snapshot are skipped, since
+ * the balances would be partly stale.
  */
-export async function syncConnectedAccounts({ dryRun }: { dryRun: boolean }): Promise<SyncRun> {
+export async function syncConnectedAccounts({
+  dryRun,
+  signal,
+}: {
+  dryRun: boolean;
+  signal?: AbortSignal;
+}): Promise<SyncRun> {
   const connected = await db.select().from(accounts).where(eq(accounts.source, "pluggy"));
   const results: AccountSyncResult[] = [];
   for (const account of connected) {
+    if (signal?.aborted) break;
     try {
       results.push(await syncAccount(account, dryRun));
     } catch (error) {
       results.push({ ...emptyResult(account), error: error instanceof Error ? error.message : String(error) });
     }
   }
+  const cancelled = signal?.aborted ?? false;
+  if (cancelled && dryRun) {
+    return { accounts: results, linkedPayments: 0, pairedTransfers: 0, linkedRecurring: 0, investments: null, cancelled };
+  }
   const linkedPayments = dryRun ? (await findBillPaymentLinks()).length : await autoLinkBillPayments();
   const pairedTransfers = dryRun ? (await previewTransferMatch()).pairs : await runTransferMatch();
   const linkedRecurring = dryRun ? (await previewRecurringMatch()).links : await runRecurringMatch();
+  if (cancelled) return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments: null, cancelled };
   const investments = await syncInvestments({ dryRun });
   if (!dryRun) await takeNetWorthSnapshot();
-  return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments };
+  return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments, cancelled };
 }

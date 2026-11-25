@@ -1,21 +1,52 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { runSync, type SyncState } from "../actions";
+import type { SyncIntent, SyncState } from "../state";
 
-const idle: SyncState = { status: "idle" };
+type PanelState = SyncState | { status: "cancelled"; intent: SyncIntent };
 
 export function SyncPanel() {
-  const [state, dispatch, pending] = useActionState(runSync, idle);
-  const [intent, setIntent] = useState<"preview" | "sync">("preview");
+  const router = useRouter();
+  const [state, setState] = useState<PanelState>({ status: "idle" });
+  const [pending, setPending] = useState(false);
+  const [intent, setIntent] = useState<SyncIntent>("preview");
+  const controller = useRef<AbortController | null>(null);
   const run = state.status === "preview" || state.status === "done" ? state.run : null;
   const results = run?.accounts ?? null;
   const totalNew = results?.reduce((n, r) => n + r.newCount, 0) ?? 0;
 
+  async function start(next: SyncIntent) {
+    const abort = new AbortController();
+    controller.current = abort;
+    setIntent(next);
+    setPending(true);
+    try {
+      const response = await fetch("/api/data/sync", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ intent: next }),
+        signal: abort.signal,
+      });
+      setState((await response.json()) as SyncState);
+      if (next === "sync") router.refresh();
+    } catch (error) {
+      if (abort.signal.aborted) {
+        setState({ status: "cancelled", intent: next });
+        if (next === "sync") router.refresh();
+      } else {
+        setState({ status: "error", message: error instanceof Error ? error.message : "Erro ao sincronizar" });
+      }
+    } finally {
+      controller.current = null;
+      setPending(false);
+    }
+  }
+
   return (
-    <form action={dispatch} className="space-y-3 rounded-lg border border-zinc-200 p-4">
+    <div className="space-y-3 rounded-lg border border-zinc-200 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
           <h2 className="font-semibold">Open Finance</h2>
@@ -23,44 +54,50 @@ export function SyncPanel() {
             O Meu Pluggy atualiza os bancos a cada 24h. Sincronizar traz o que for novo; repetir não duplica.
           </p>
         </div>
-        <button
-          type="submit"
-          name="intent"
-          value="preview"
-          onClick={() => setIntent("preview")}
-          disabled={pending}
-          className="btn-secondary"
-        >
-          {pending && intent === "preview" ? "Consultando…" : "Pré-visualizar"}
-        </button>
-        {state.status === "preview" && (
-          <button
-            type="submit"
-            name="intent"
-            value="sync"
-            onClick={() => setIntent("sync")}
-            disabled={pending}
-            className="btn-primary"
-          >
-            {pending && intent === "sync" ? "Sincronizando…" : `Sincronizar (${totalNew} novas)`}
-          </button>
+        {pending ? (
+          <>
+            <span className="text-sm text-zinc-500">
+              {intent === "preview" ? "Consultando…" : "Sincronizando…"}
+            </span>
+            <button type="button" onClick={() => controller.current?.abort()} className="btn-secondary">
+              Cancelar
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => start("preview")} className="btn-secondary">
+              Pré-visualizar
+            </button>
+            {state.status === "preview" && (
+              <button type="button" onClick={() => start("sync")} className="btn-primary">
+                Sincronizar ({totalNew} novas)
+              </button>
+            )}
+          </>
         )}
       </div>
 
+      {state.status === "cancelled" && !pending && (
+        <p className="text-sm text-zinc-600">
+          {state.intent === "preview"
+            ? "Prévia cancelada."
+            : "Sincronização cancelada. As contas já processadas foram gravadas; a que estava em andamento termina de ser gravada inteira."}
+        </p>
+      )}
       {state.status === "error" && !pending && <p className="text-sm text-red-600">{state.message}</p>}
       {state.status === "done" && !pending && (
         <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
-          Sincronizado: {totalNew} transações novas
+          {run?.cancelled ? "Sincronização interrompida" : "Sincronizado"}: {totalNew} transações novas
           {run && run.linkedPayments > 0 && ` · ${run.linkedPayments} pagamentos de fatura vinculados`}
           {run && run.pairedTransfers > 0 && ` · ${run.pairedTransfers} transferências entre contas detectadas`}
           {run && run.linkedRecurring > 0 && ` · ${run.linkedRecurring} despesas fixas reconhecidas`}
-          {run && !run.investments.error && ` · ${run.investments.active} investimentos (${formatBRL(run.investments.total)})`}.
+          {run?.investments && !run.investments.error && ` · ${run.investments.active} investimentos (${formatBRL(run.investments.total)})`}.
         </p>
       )}
-      {run && run.investments.error && !pending && (
+      {run?.investments?.error && !pending && (
         <p className="text-sm text-red-600">Investimentos: {run.investments.error}</p>
       )}
-      {state.status === "preview" && !pending && run && !run.investments.error && (
+      {state.status === "preview" && !pending && run?.investments && !run.investments.error && (
         <p className="text-sm text-zinc-600">
           {run.investments.active} investimentos com saldo, total {formatBRL(run.investments.total)}.
         </p>
@@ -114,6 +151,6 @@ export function SyncPanel() {
           ))}
         </ul>
       )}
-    </form>
+    </div>
   );
 }
