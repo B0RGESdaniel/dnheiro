@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { DEFAULT_HORIZON } from "@/features/cash-flow/projection";
 import { getCashFlow } from "@/features/cash-flow/queries";
-import { CategoryBars } from "@/features/month/components/category-bars";
+import { listMonthGoals } from "@/features/goals/queries";
+import { CategoryBars, type BarGoal } from "@/features/month/components/category-bars";
 import { NowPanel } from "@/features/month/components/now-panel";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
 import { getMonthSummary } from "@/features/month/queries";
@@ -39,13 +40,22 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   const { m } = await searchParams;
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
   const isCurrent = month === currentYearMonth();
-  const [summary, balances, cards, recurring, cashFlow] = await Promise.all([
+  const [summary, balances, cards, recurring, cashFlow, goals] = await Promise.all([
     getMonthSummary(month),
     listBalances(),
     listCardOverviews(),
     isCurrent ? listRecurringExpenses() : Promise.resolve([]),
     getCashFlow(DEFAULT_HORIZON),
+    listMonthGoals(month),
   ]);
+  const goalsOf = (kind: "cap" | "target") =>
+    new Map<string, BarGoal>(
+      goals
+        .filter((g) => g.kind === kind)
+        .map((g) => [g.categoryId, { amount: g.amount, missed: g.progress.status === "over" }]),
+    );
+  const over = goals.filter((g) => g.progress.status === "over").length;
+  const willExceed = goals.filter((g) => g.progress.status === "will-exceed").length;
   const stillDue = isCurrent ? summarizeRecurring(recurring, todayInSaoPaulo()).stillDue : 0;
   const variable = summary.expense - summary.fixedExpense;
 
@@ -93,6 +103,18 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
             Ver transações do mês
           </Link>
         </p>
+        {over + willExceed > 0 && (
+          <p className="mt-2 text-sm">
+            <Link href={`/goals?m=${month}`} className="text-red-700 underline">
+              {[
+                over > 0 && `${over} ${over === 1 ? "meta estourada" : "metas estouradas"}`,
+                willExceed > 0 && `${willExceed} ${willExceed === 1 ? "vai estourar" : "vão estourar"}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Link>
+          </p>
+        )}
       </section>
 
       <section className="space-y-3">
@@ -101,6 +123,7 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
           items={summary.spending}
           hrefFor={(id) => transactionsHref(month, id)}
           empty="Nenhum gasto neste mês."
+          goals={goalsOf("cap")}
         />
       </section>
 
@@ -110,6 +133,7 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
           items={summary.earnings}
           hrefFor={(id) => transactionsHref(month, id)}
           empty="Nenhuma entrada neste mês."
+          goals={goalsOf("target")}
         />
       </section>
     </div>
