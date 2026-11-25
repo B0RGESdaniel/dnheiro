@@ -69,9 +69,14 @@ export function SyncPanel() {
               Pré-visualizar
             </button>
             {state.status === "preview" && (
-              <button type="button" onClick={() => start("sync")} className="btn-primary">
-                Sincronizar ({totalNew} novas)
-              </button>
+              <>
+                <button type="button" onClick={() => setState({ status: "idle" })} className="btn-secondary">
+                  Descartar prévia
+                </button>
+                <button type="button" onClick={() => start("sync")} className="btn-primary">
+                  Sincronizar ({totalNew} novas)
+                </button>
+              </>
             )}
           </>
         )}
