@@ -2,6 +2,9 @@ import "server-only";
 import { and, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, projects, recurringExpenses, transactions } from "@/db/schema";
+import { isOverdue } from "@/features/debts/debts";
+import { listOpenDebts } from "@/features/debts/queries";
+import { previewDebtSuggestions } from "@/features/debts/service";
 import { previewProjectSuggestions } from "@/features/projects/service";
 import type { ReviewItem } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
@@ -29,9 +32,12 @@ export type InboxItem =
   | { key: string; kind: "check"; reason: "amount" | "date"; expense: InboxExpense; period: Period; transaction: InboxTransaction }
   | { key: string; kind: "missing"; expense: InboxExpense; period: Period; expected: IsoDate; candidates: InboxTransaction[] }
   | { key: string; kind: "transfer"; period: Period; outflow: InboxTransaction; inflows: InboxTransaction[] }
-  | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] };
+  | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] }
+  | { key: string; kind: "debt"; period: Period; transaction: InboxTransaction; debts: InboxDebt[] }
+  | { key: string; kind: "debt-overdue"; period: Period; debt: InboxDebt & { dueDate: IsoDate } };
 
 export type InboxProject = { id: string; name: string; color: string };
+export type InboxDebt = { id: string; name: string; direction: Direction; amount: number; remaining: number };
 
 const keyOf = (item: ReviewItem) => `${item.kind}:${item.expenseId}:${item.period}`;
 
@@ -124,10 +130,55 @@ async function projectReview(): Promise<InboxItem[]> {
   });
 }
 
+async function debtReview(): Promise<InboxItem[]> {
+  const [open, suggestions] = await Promise.all([listOpenDebts(), previewDebtSuggestions()]);
+  const today = todayInSaoPaulo();
+  const view = ({ id, name, direction, amount, remaining }: (typeof open)[number]): InboxDebt => ({
+    id,
+    name,
+    direction,
+    amount,
+    remaining,
+  });
+  const overdue = open.flatMap((d): InboxItem[] =>
+    d.dueDate && isOverdue(d, today)
+      ? [{ key: `debt-overdue:${d.id}`, kind: "debt-overdue", period: d.dueDate.slice(0, 7), debt: { ...view(d), dueDate: d.dueDate } }]
+      : [],
+  );
+  if (suggestions.length === 0) return overdue;
+
+  const txs = await db
+    .select(txColumns)
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(inArray(transactions.id, suggestions.map((s) => s.transactionId)));
+  const txById = new Map(txs.map((t) => [t.id, t]));
+  const debtById = new Map(open.map((d) => [d.id, view(d)]));
+  const payments = suggestions.flatMap((s): InboxItem[] => {
+    const transaction = txById.get(s.transactionId);
+    if (!transaction) return [];
+    return [
+      {
+        key: `debt:${s.transactionId}`,
+        kind: "debt",
+        period: transaction.date.slice(0, 7),
+        transaction,
+        debts: s.debtIds.flatMap((id) => debtById.get(id) ?? []),
+      },
+    ];
+  });
+  return [...payments, ...overdue];
+}
+
 /** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. */
 export async function listInboxItems(): Promise<InboxItem[]> {
-  const [{ review }, transfers, projectItems] = await Promise.all([previewRecurringMatch(), transferReview(), projectReview()]);
-  const others = [...transfers, ...projectItems];
+  const [{ review }, transfers, projectItems, debtItems] = await Promise.all([
+    previewRecurringMatch(),
+    transferReview(),
+    projectReview(),
+    debtReview(),
+  ]);
+  const others = [...transfers, ...projectItems, ...debtItems];
   if (review.length === 0) return others.sort((a, b) => a.period.localeCompare(b.period));
 
   const txIds = review.flatMap((r) => (r.kind === "ambiguous" ? r.transactionIds : r.kind === "check" ? [r.transactionId] : []));

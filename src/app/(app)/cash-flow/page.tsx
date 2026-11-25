@@ -61,13 +61,32 @@ async function CashFlowView({ searchParams }: Pick<PageProps<"/cash-flow">, "sea
               <Tile label={`Comprometido até ${formatIsoDate(flow.end)}`} value={-flow.committed} />
               <Tile label="Livre, se nada entrar" value={flow.free} negative={flow.free < 0} />
             </dl>
+            {(flow.receivable > 0 || flow.undatedPayable > 0) && (
+              <p className="text-sm text-zinc-600">
+                {flow.receivable > 0 && (
+                  <>
+                    <span className="text-green-700 tabular-nums">+{formatBRL(flow.receivable)}</span> a receber até{" "}
+                    {formatIsoDate(flow.end)} (não entra no saldo).{" "}
+                  </>
+                )}
+                {flow.undatedPayable > 0 && (
+                  <>
+                    <span className="tabular-nums">{formatBRL(flow.undatedPayable)}</span> a pagar sem data, fora da projeção.{" "}
+                  </>
+                )}
+                <Link href="/debts" className="underline">
+                  Ver pendências
+                </Link>
+              </p>
+            )}
             {flow.shortfall && (
               <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
                 Se nada entrar, o saldo fica negativo em {formatIsoDate(flow.shortfall)}.
               </p>
             )}
             <p className="text-xs text-zinc-500">
-              Faturas a pagar, a fatura atual, as parcelas que faltam e os fixos de saída ainda não pagos. Entradas (salário) não entram: variam
+              Faturas a pagar, a fatura atual, as parcelas que faltam, os fixos de saída ainda não pagos e o que você
+              deve com data. Entradas (salário) não entram: variam
               demais para prever, então isto mostra até onde o saldo de hoje vai. Gastos variáveis futuros também não
               entram.
             </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +13,7 @@ import {
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
+import { linkDebtPayment, rejectDebtSuggestion, setDebtClosed, setDebtDueDate } from "@/features/debts/actions";
 import { acceptProjectSuggestion, rejectProjectSuggestion } from "@/features/projects/actions";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import type { InboxItem, InboxTransaction } from "../queries";
@@ -35,6 +37,8 @@ function TxLine({ tx, children }: { tx: InboxTransaction; children?: React.React
 export function InboxItemCard({ item }: { item: InboxItem }) {
   if (item.kind === "transfer") return <TransferCard item={item} />;
   if (item.kind === "project") return <ProjectCard item={item} />;
+  if (item.kind === "debt") return <DebtPaymentCard item={item} />;
+  if (item.kind === "debt-overdue") return <DebtOverdueCard item={item} />;
   return <RecurringItemCard item={item} />;
 }
 
@@ -130,7 +134,100 @@ function ProjectCard({ item }: { item: Extract<InboxItem, { kind: "project" }> }
   );
 }
 
-function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfer" | "project" }> }) {
+const debtLabel = (direction: "in" | "out") => (direction === "in" ? "a receber" : "a pagar");
+
+function DebtPaymentCard({ item }: { item: Extract<InboxItem, { kind: "debt" }> }) {
+  const { pending, error, run } = useAction();
+  const { transaction: tx, debts } = item;
+  const paid = Math.abs(tx.amount);
+  const single = debts.length === 1 ? debts[0] : undefined;
+  const effect = (remaining: number) =>
+    paid >= remaining ? "quita" : `abate ${formatBRL(paid)}, ficam ${formatBRL(remaining - paid)}`;
+  return (
+    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+      <p className="text-sm">
+        <span className="font-medium">
+          {single ? `É pagamento de "${single.name}"?` : "É pagamento de alguma destas pendências?"}
+        </span>
+        {single && (
+          <span className="text-zinc-500">
+            {" "}
+            · {debtLabel(single.direction)} · falta {formatBRL(single.remaining)} de {formatBRL(single.amount)} · {effect(single.remaining)}
+          </span>
+        )}
+      </p>
+      <ul>
+        <TxLine tx={tx} />
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        {debts.map((d) => (
+          <Button
+            key={d.id}
+            size="sm"
+            variant={single ? "default" : "outline"}
+            disabled={pending}
+            title={single ? undefined : `Falta ${formatBRL(d.remaining)}: ${effect(d.remaining)}`}
+            onClick={() => run(() => linkDebtPayment(d.id, tx.id))}
+          >
+            {single ? "Sim, é pagamento" : d.name}
+          </Button>
+        ))}
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => rejectDebtSuggestion(tx.id, debts.map((d) => d.id)))}>
+          {single ? "Não é" : "Nenhuma"}
+        </Button>
+      </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </li>
+  );
+}
+
+function DebtOverdueCard({ item }: { item: Extract<InboxItem, { kind: "debt-overdue" }> }) {
+  const { pending, error, run } = useAction();
+  const [dueDate, setDueDate] = useState("");
+  const { debt } = item;
+  return (
+    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+      <p className="text-sm">
+        <span className="font-medium">{debt.name}</span>
+        <span className="text-zinc-500">
+          {" "}
+          · {debtLabel(debt.direction)} · venceu em {formatIsoDate(debt.dueDate)} · falta {formatBRL(debt.remaining)}
+        </span>
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="date"
+          aria-label="Novo vencimento"
+          value={dueDate}
+          onChange={(e) => setDueDate(e.target.value)}
+          className="input w-40 py-1"
+        />
+        <Button size="sm" variant="outline" disabled={pending || !dueDate} onClick={() => run(() => setDebtDueDate(debt.id, dueDate))}>
+          Adiar
+        </Button>
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => setDebtDueDate(debt.id, ""))}>
+          Tirar a data
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => {
+            if (window.confirm(`Encerrar "${debt.name}" com ${formatBRL(debt.remaining)} em aberto?`)) run(() => setDebtClosed(debt.id, true));
+          }}
+        >
+          Encerrar
+        </Button>
+        <Link href="/debts" className="text-sm underline">
+          Registrar pagamento
+        </Link>
+      </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </li>
+  );
+}
+
+function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfer" | "project" | "debt" | "debt-overdue" }> }) {
   const { pending, error, run } = useAction();
   const [picking, setPicking] = useState(false);
   const { expense, period } = item;

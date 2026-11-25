@@ -367,6 +367,70 @@ export const projectRejections = pgTable(
   (t) => [primaryKey({ columns: [t.transactionId, t.projectId] })],
 );
 
+// Money someone owes me (direction "in") or I owe someone ("out"). Paid down by payments; the
+// balance is derived. Matching transactions are asked about in the Inbox, never linked alone.
+export const debts = pgTable(
+  "debts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    direction: recurringDirectionEnum("direction").notNull(),
+    name: text("name").notNull(),
+    // Cents, positive.
+    amount: integer("amount").notNull(),
+    // Optional: the person's name in the description (same syntax as category rules). Without
+    // it only transactions of exactly the remaining balance are asked about.
+    matchType: ruleMatchTypeEnum("match_type"),
+    pattern: text("pattern"),
+    dueDate: date("due_date", { mode: "string" }),
+    // Transactions before this date are never asked about.
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    // Closed by hand with a balance left (forgiven, given up).
+    closedAt: date("closed_at", { mode: "string" }),
+    createdAt,
+  },
+  (t) => [
+    check(
+      "debts_values_ck",
+      sql`${t.amount} > 0 AND ((${t.matchType} IS NULL) = (${t.pattern} IS NULL))`,
+    ),
+  ],
+);
+
+// A payment toward a debt: a linked transaction, or by hand (cash) when transactionId is null.
+export const debtPayments = pgTable(
+  "debt_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    debtId: uuid("debt_id")
+      .notNull()
+      .references(() => debts.id, { onDelete: "cascade" }),
+    // A transaction pays at most one debt.
+    transactionId: uuid("transaction_id")
+      .unique()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    // Cents, positive.
+    amount: integer("amount").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    createdAt,
+  },
+  (t) => [index("debt_payments_debt_idx").on(t.debtId), check("debt_payments_amount_ck", sql`${t.amount} > 0`)],
+);
+
+// "This transaction is not a payment of that debt": the Inbox never asks again.
+export const debtRejections = pgTable(
+  "debt_rejections",
+  {
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    debtId: uuid("debt_id")
+      .notNull()
+      .references(() => debts.id, { onDelete: "cascade" }),
+    createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.transactionId, t.debtId] })],
+);
+
 export type Account = typeof accounts.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Project = typeof projects.$inferSelect;

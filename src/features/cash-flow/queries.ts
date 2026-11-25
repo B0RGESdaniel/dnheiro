@@ -1,5 +1,6 @@
 import "server-only";
 import { listAccounts } from "@/features/accounts/queries";
+import { listOpenDebts } from "@/features/debts/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
@@ -10,13 +11,14 @@ export type CashFlow = Projection & { horizon: Horizon; hasBalance: boolean };
 
 /** The projection from today's data. Its queries are shared with the month page (deduped per request). */
 export async function getCashFlow(horizon: Horizon): Promise<CashFlow> {
-  const [balances, cards, accounts, recurring, installments, skipped] = await Promise.all([
+  const [balances, cards, accounts, recurring, installments, skipped, debts] = await Promise.all([
     listBalances(),
     listCardOverviews(),
     listAccounts(),
     listRecurringExpenses(),
     listInstallmentPlans(),
     listRecurringSkips(),
+    listOpenDebts(),
   ]);
 
   const projection = projectCashFlow({
@@ -34,6 +36,7 @@ export async function getCashFlow(horizon: Horizon): Promise<CashFlow> {
       settledPeriods: new Set([...r.occurrences.map((o) => o.period), ...(skipped.get(r.id) ?? [])]),
     })),
     installments,
+    debts: debts.map(({ name, direction, dueDate, remaining }) => ({ name, direction, dueDate, remaining })),
   });
   return { ...projection, horizon, hasBalance: balances.length > 0 };
 }

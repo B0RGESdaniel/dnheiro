@@ -1,0 +1,76 @@
+import { Suspense } from "react";
+import { DebtForm } from "@/features/debts/components/debt-form";
+import { DebtRow } from "@/features/debts/components/debt-row";
+import { listDebts, type DebtListItem } from "@/features/debts/queries";
+import { todayInSaoPaulo } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
+import { requireSession } from "@/lib/session";
+
+export default function DebtsPage() {
+  return (
+    <div className="space-y-8">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold">A receber e a pagar</h1>
+        <p className="text-sm text-zinc-500">
+          Quem te deve e o que você deve. Pagamentos que chegam vão para o Inbox para você confirmar; o que você deve com
+          data entra no fluxo de caixa.
+        </p>
+      </div>
+      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+        <DebtsView />
+      </Suspense>
+    </div>
+  );
+}
+
+async function DebtsView() {
+  await requireSession();
+  const debts = await listDebts();
+  const today = todayInSaoPaulo();
+  const open = debts.filter((d) => d.status === "open");
+  const done = debts.filter((d) => d.status !== "open");
+
+  return (
+    <>
+      <Section title="A receber" debts={open.filter((d) => d.direction === "in")} today={today} />
+      <Section title="A pagar" debts={open.filter((d) => d.direction === "out")} today={today} />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Nova pendência</h2>
+        <DebtForm today={today} />
+      </section>
+
+      {done.length > 0 && (
+        <details className="space-y-2">
+          <summary className="cursor-pointer text-sm font-medium text-zinc-600">Quitadas e encerradas ({done.length})</summary>
+          <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+            {done.map((d) => (
+              <DebtRow key={d.id} debt={d} today={today} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+
+function Section({ title, debts, today }: { title: string; debts: DebtListItem[]; today: string }) {
+  const total = debts.reduce((sum, d) => sum + d.remaining, 0);
+  return (
+    <section className="space-y-2">
+      <h2 className="text-lg font-semibold">
+        {title}{" "}
+        {debts.length > 0 && <span className="text-sm font-normal text-zinc-500 tabular-nums">{formatBRL(total)}</span>}
+      </h2>
+      {debts.length === 0 ? (
+        <p className="text-sm text-zinc-500">Nada em aberto.</p>
+      ) : (
+        <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+          {debts.map((d) => (
+            <DebtRow key={d.id} debt={d} today={today} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
