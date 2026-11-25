@@ -1,16 +1,24 @@
 import "server-only";
+import { cache } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { listOpenDebts } from "@/features/debts/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
-import { todayInSaoPaulo } from "@/lib/dates";
-import { projectCashFlow, type Horizon, type Projection } from "./projection";
+import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
+import {
+  forecastCardBills,
+  projectCashFlow,
+  type BillForecast,
+  type Horizon,
+  type Projection,
+  type ProjectionInput,
+} from "./projection";
 
 export type CashFlow = Projection & { horizon: Horizon; hasBalance: boolean };
 
-/** The projection from today's data. Its queries are shared with the month page (deduped per request). */
-export async function getCashFlow(horizon: Horizon): Promise<CashFlow> {
+/** Today's data in the projection's shape. Its queries are shared with the month and cards pages (deduped per request). */
+const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horizonDays"> & { hasBalance: boolean }> => {
   const [balances, cards, accounts, recurring, installments, skipped, debts] = await Promise.all([
     listBalances(),
     listCardOverviews(),
@@ -21,10 +29,10 @@ export async function getCashFlow(horizon: Horizon): Promise<CashFlow> {
     listOpenDebts(),
   ]);
 
-  const projection = projectCashFlow({
+  return {
     today: todayInSaoPaulo(),
-    horizonDays: horizon,
     startBalance: balances.reduce((sum, b) => sum + b.balance, 0),
+    hasBalance: balances.length > 0,
     accounts: accounts.map(({ id, name, color, type }) => ({ id, name, color, type })),
     cards: cards.flatMap((c) =>
       c.closingDay && c.dueDay
@@ -37,6 +45,17 @@ export async function getCashFlow(horizon: Horizon): Promise<CashFlow> {
     })),
     installments,
     debts: debts.map(({ name, direction, dueDate, remaining }) => ({ name, direction, dueDate, remaining })),
-  });
-  return { ...projection, horizon, hasBalance: balances.length > 0 };
+  };
+});
+
+export async function getCashFlow(horizon: Horizon): Promise<CashFlow> {
+  const { hasBalance, ...input } = await loadProjectionInput();
+  return { ...projectCashFlow({ ...input, horizonDays: horizon }), horizon, hasBalance };
+}
+
+/** Upcoming bills of a card until `until`, or null when its closing and due days aren't set. */
+export async function getCardForecast(cardId: string, until: IsoDate): Promise<BillForecast[] | null> {
+  const input = await loadProjectionInput();
+  const card = input.cards.find((c) => c.id === cardId);
+  return card ? forecastCardBills(card, input, until) : null;
 }

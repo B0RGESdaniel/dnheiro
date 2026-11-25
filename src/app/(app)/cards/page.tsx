@@ -1,0 +1,196 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { AccountName } from "@/features/accounts/components/account-name";
+import { BillCard } from "@/features/bills/components/bill-card";
+import { listBills } from "@/features/bills/queries";
+import type { BillParts } from "@/features/cash-flow/projection";
+import { getCardForecast } from "@/features/cash-flow/queries";
+import { monthOf, PlanRow } from "@/features/installments/components/plan-row";
+import { listInstallmentPlans } from "@/features/installments/queries";
+import { listCardOverviews, type CardOverview } from "@/features/month/overview-queries";
+import { listCategoryOptions } from "@/features/transactions/queries";
+import { addMonths, formatIsoDate, todayInSaoPaulo } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
+import { requireSession } from "@/lib/session";
+
+/** Bills shown ahead, the open one included. */
+const CYCLES = 6;
+
+export default function CardsPage({ searchParams }: PageProps<"/cards">) {
+  return (
+    <div className="space-y-8">
+      <h1 className="text-2xl font-semibold">Cartões</h1>
+      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+        <CardsView searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function CardsView({ searchParams }: Pick<PageProps<"/cards">, "searchParams">) {
+  await requireSession();
+  const { card: selected } = await searchParams;
+  const cards = await listCardOverviews();
+  if (cards.length === 0) {
+    return (
+      <p className="text-sm text-zinc-500">
+        Nenhum cartão cadastrado. Adicione em{" "}
+        <Link href="/accounts" className="underline">
+          Contas e cartões
+        </Link>
+        .
+      </p>
+    );
+  }
+  const card = cards.find((c) => c.id === selected) ?? cards[0]!;
+
+  return (
+    <>
+      {cards.length > 1 && (
+        <nav aria-label="Cartão" className="flex flex-wrap gap-1">
+          {cards.map((c) => (
+            <Link
+              key={c.id}
+              href={`/cards?card=${c.id}`}
+              aria-current={c.id === card.id ? "page" : undefined}
+              className={c.id === card.id ? "btn-primary" : "btn-secondary"}
+            >
+              {c.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <CardDetail card={card} />
+    </>
+  );
+}
+
+/** "atual R$ 1.200 · parcelas R$ 340 · fixos R$ 55", leaving out what's zero. */
+function partsNote(parts: BillParts): string {
+  return [
+    ["atual", parts.open],
+    ["parcelas", parts.installments],
+    ["fixos", parts.fixed],
+  ]
+    .filter(([, value]) => Number(value) > 0)
+    .map(([label, value]) => `${label} ${formatBRL(Number(value))}`)
+    .join(" · ");
+}
+
+async function CardDetail({ card }: { card: CardOverview }) {
+  const today = todayInSaoPaulo();
+  const [forecast, bills, plans, categories] = await Promise.all([
+    getCardForecast(card.id, addMonths(today, CYCLES + 1)),
+    listBills(card.id),
+    listInstallmentPlans(),
+    listCategoryOptions(),
+  ]);
+  const own = plans.filter((p) => p.accountId === card.id);
+  const remaining = own.reduce((sum, p) => sum + p.remainingAmount, 0);
+  const lastDate = own.reduce<string | null>((max, p) => {
+    const last = p.upcoming.at(-1)!.date;
+    return !max || last > max ? last : max;
+  }, null);
+  const colorOf = new Map(categories.map((c) => [c.id, c.color]));
+
+  return (
+    <div className="space-y-10">
+      <section aria-label="Agora" className="space-y-2 rounded-lg border border-zinc-200 p-4">
+        <p className="flex flex-wrap items-baseline gap-x-3">
+          <AccountName name={card.name} color={card.color} className="font-medium" />
+          <span className="flex-1 text-sm text-zinc-500">
+            fatura atual{card.expectedClose && ` · fecha ${formatIsoDate(card.expectedClose)}`}
+            {card.pendingCount > 0 && ` · ${card.pendingCount} pendentes`}
+          </span>
+          <span className="text-2xl tabular-nums">{formatBRL(card.openAmount)}</span>
+        </p>
+        {card.unpaid.map((bill) => (
+          <p key={bill.id} className={`flex items-baseline gap-3 text-sm ${bill.overdue ? "text-red-700" : "text-zinc-600"}`}>
+            <span className="flex-1">
+              {bill.overdue ? "Fatura vencida em" : "Fatura fechada, a pagar até"} {formatIsoDate(bill.dueDate)}
+            </span>
+            <span className="tabular-nums">{formatBRL(bill.owed)}</span>
+          </p>
+        ))}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold">Próximas faturas</h2>
+        {forecast === null ? (
+          <p className="text-sm text-zinc-500">
+            Defina o dia de fechamento e de vencimento em{" "}
+            <Link href="/accounts" className="underline">
+              Contas e cartões
+            </Link>{" "}
+            para prever as faturas.
+          </p>
+        ) : (
+          <>
+            <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {forecast.slice(0, CYCLES).map(({ cycle, parts, total }, i) => (
+                <li key={cycle.due} className="rounded-md border border-zinc-200 px-3 py-2">
+                  <p className="text-xs text-zinc-500">
+                    vence {formatIsoDate(cycle.due)}
+                    {i === 0 && " · atual"}
+                  </p>
+                  <p className="tabular-nums">{formatBRL(total)}</p>
+                  {total > 0 && <p className="text-xs text-zinc-500 tabular-nums">{partsNote(parts)}</p>}
+                </li>
+              ))}
+            </ol>
+            <p className="text-xs text-zinc-500">
+              O que já está comprometido: compras na fatura atual, parcelas que faltam e fixos no cartão. Compras novas
+              não entram.
+            </p>
+          </>
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold">Parcelados</h2>
+        {own.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nenhuma compra parcelada em andamento.</p>
+        ) : (
+          <>
+            <p className="text-sm text-zinc-600">
+              {own.length} {own.length === 1 ? "compra" : "compras"} · falta{" "}
+              <span className="tabular-nums">{formatBRL(remaining)}</span>
+              {lastDate && <> · última parcela em {monthOf(lastDate)}</>}
+            </p>
+            <ul className="divide-y divide-zinc-100 border-y border-zinc-200 text-sm">
+              {own.map((p) => (
+                <PlanRow key={p.key} plan={p} categoryColor={p.categoryId ? (colorOf.get(p.categoryId) ?? null) : null} />
+              ))}
+            </ul>
+            <p className="text-xs text-zinc-500">
+              Calculado das parcelas já importadas: as que faltam são previstas no valor da última.
+            </p>
+          </>
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold">Faturas</h2>
+        <p className="text-sm text-zinc-500">
+          Vincule o pagamento feito pela conta corrente a cada fatura: ele passa a contar como transferência, e o gasto
+          fica só nas compras.
+        </p>
+        {bills.length === 0 ? (
+          <p className="text-sm text-zinc-500">
+            Nenhuma fatura ainda. Importe uma em{" "}
+            <Link href="/import" className="underline">
+              Importar
+            </Link>
+            .
+          </p>
+        ) : (
+          <ul className="space-y-4">
+            {bills.map((bill) => (
+              <BillCard key={bill.id} bill={bill} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

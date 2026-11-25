@@ -46,7 +46,7 @@ export function BillCard({ bill }: { bill: BillListItem }) {
   return (
     <li className={`space-y-3 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="font-semibold">Vence {formatIsoDate(bill.dueDate)}</h2>
+        <h3 className="font-semibold">Vence {formatIsoDate(bill.dueDate)}</h3>
         <span className="text-sm text-zinc-500">fechou {formatIsoDate(bill.closeDate)}</span>
         <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[bill.status]}`}>
           {BILL_STATUS_LABELS[bill.status]}

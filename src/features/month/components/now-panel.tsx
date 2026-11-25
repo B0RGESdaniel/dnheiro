@@ -67,7 +67,7 @@ export function NowPanel({
         {cards.map((card) => (
           <div key={card.id} className="space-y-1 text-sm">
             <p className="flex items-baseline gap-3">
-              <Link href={`/accounts/${card.id}/bills`} className="flex-1 font-medium hover:underline">
+              <Link href={`/cards?card=${card.id}`} className="flex-1 font-medium hover:underline">
                 <AccountName name={card.name} color={card.color} />
               </Link>
               <span className="text-xs text-zinc-500">

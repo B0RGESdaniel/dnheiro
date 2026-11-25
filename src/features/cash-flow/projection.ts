@@ -1,4 +1,4 @@
-import { upcomingCycles } from "@/features/bills/cycles";
+import { upcomingCycles, type CardCycle } from "@/features/bills/cycles";
 import { installmentsByCycle, type InstallmentPlan } from "@/features/installments/installments";
 import {
   daysBetween,
@@ -118,6 +118,41 @@ function openOccurrences(item: ProjectionRecurring, today: IsoDate, end: IsoDate
   return out;
 }
 
+export type BillForecast = { cycle: CardCycle; parts: BillParts; total: number };
+
+/**
+ * The card's bills from the open one on, while their due date is not after `until`: purchases
+ * so far on the open one, remaining installments and fixed items charged on the card in each
+ * cycle. Variable purchases still to come are not guessed.
+ */
+export function forecastCardBills(
+  card: Pick<ProjectionCard, "id" | "closingDay" | "dueDay" | "openAmount" | "expectedClose">,
+  input: Pick<ProjectionInput, "today" | "recurring" | "installments">,
+  until: IsoDate,
+): BillForecast[] {
+  const cycles = upcomingCycles(card, input.today, until);
+  const installments = installmentsByCycle(
+    input.installments.filter((p) => p.accountId === card.id),
+    cycles.length,
+  );
+  const parts: BillParts[] = cycles.map((_, i) => ({
+    open: i === 0 ? card.openAmount : 0,
+    installments: installments[i]!,
+    fixed: 0,
+  }));
+  for (const item of input.recurring.filter((r) => r.direction === "out" && r.accountId === card.id)) {
+    for (const { date } of openOccurrences(item, input.today, until)) {
+      const i = cycles.findIndex((c) => date <= c.close);
+      if (i >= 0) parts[i]!.fixed += item.expectedAmount;
+    }
+  }
+  return cycles.map((cycle, i) => ({
+    cycle,
+    parts: parts[i]!,
+    total: parts[i]!.open + parts[i]!.installments + parts[i]!.fixed,
+  }));
+}
+
 /**
  * What is already committed against the checking balance from today to the horizon: bills
  * to pay, the open bill and later ones (purchases so far, remaining installments, fixed
@@ -152,33 +187,15 @@ export function projectCashFlow(input: ProjectionInput): Projection {
       });
     }
 
-    // Billing cycles from the open one on, while their due date is within the horizon.
-    const cycles = upcomingCycles(card, today, end);
-    const installments = installmentsByCycle(
-      input.installments.filter((p) => p.accountId === card.id),
-      cycles.length,
-    );
-    const parts: BillParts[] = cycles.map((_, i) => ({
-      open: i === 0 ? card.openAmount : 0,
-      installments: installments[i]!,
-      fixed: 0,
-    }));
-    for (const item of recurring.filter((r) => r.accountId === card.id)) {
-      for (const { date } of openOccurrences(item, today, end)) {
-        const i = cycles.findIndex((c) => date <= c.close);
-        if (i >= 0) parts[i]!.fixed += item.expectedAmount;
-      }
-    }
-    cycles.forEach((cycle, i) => {
-      const amount = parts[i]!.open + parts[i]!.installments + parts[i]!.fixed;
-      if (amount <= 0) return;
+    forecastCardBills(card, input, end).forEach(({ cycle, parts, total }, i) => {
+      if (total <= 0) return;
       events.push({
         date: cycle.due,
-        amount: -amount,
+        amount: -total,
         kind: i === 0 ? "open-bill" : "future-bill",
         certainty: "committed",
         label: `Fatura ${name}`,
-        parts: parts[i],
+        parts,
         account: tag(card.id),
         late: false,
       });

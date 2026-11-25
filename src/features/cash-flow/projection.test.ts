@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHorizon, projectCashFlow, type ProjectionInput, type ProjectionRecurring } from "./projection";
+import { forecastCardBills, parseHorizon, projectCashFlow, type ProjectionInput, type ProjectionRecurring } from "./projection";
 
 const accounts: ProjectionInput["accounts"] = [
   { id: "c6", name: "C6 corrente", color: "#111111", type: "checking" },
@@ -136,6 +136,29 @@ describe("projectCashFlow", () => {
       recurring: [fixed({ name: "Spotify", accountId: "nu-card", day: 1, expectedAmount: 2190, settledPeriods: new Set(["2026-11"]) })],
     });
     expect(p.events.map((e) => [e.date, e.kind, e.amount])).toEqual([["2026-12-10", "open-bill", -2190]]);
+  });
+});
+
+describe("forecastCardBills", () => {
+  it("lists every cycle until the date, empty ones included, leaving fixed income out", () => {
+    const card = { id: "nu-card", closingDay: 3, dueDay: 10, openAmount: 50000, expectedClose: "2026-12-03" };
+    const bills = forecastCardBills(
+      card,
+      {
+        today: "2026-11-24",
+        recurring: [
+          fixed({ name: "Netflix", accountId: "nu-card", day: 8, expectedAmount: 5590, settledPeriods: new Set(["2026-11"]), endedAt: "2026-12-31" }),
+          fixed({ name: "Estorno", direction: "in", accountId: "nu-card", day: 8, expectedAmount: 999 }),
+        ],
+        installments: [{ accountId: "nu-card", amount: 1000, lastBilled: true, upcoming: [{ number: 2, date: "" }] }],
+      },
+      "2027-02-28",
+    );
+    expect(bills.map((b) => [b.cycle.due, b.total, b.parts])).toEqual([
+      ["2026-12-10", 51000, { open: 50000, installments: 1000, fixed: 0 }],
+      ["2027-01-10", 5590, { open: 0, installments: 0, fixed: 5590 }],
+      ["2027-02-10", 0, { open: 0, installments: 0, fixed: 0 }],
+    ]);
   });
 });
 

@@ -40,7 +40,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
       { href: "/", label: "Mês", icon: CalendarDays },
       { href: "/cash-flow", label: "Fluxo de caixa", icon: CalendarClock },
       { href: "/recurring", label: "Fixos", icon: Repeat },
-      { href: "/installments", label: "Parcelas", icon: CreditCard },
+      { href: "/cards", label: "Cartões", icon: CreditCard },
       { href: "/goals", label: "Metas", icon: Goal },
       { href: "/projects", label: "Projetos", icon: FolderKanban },
       { href: "/debts", label: "A receber e a pagar", icon: HandCoins },
