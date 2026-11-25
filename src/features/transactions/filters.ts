@@ -19,6 +19,7 @@ export type TransactionFilters = {
   accountId: string | null;
   /** A category id, UNCATEGORIZED, or null for all. */
   categoryId: string | null;
+  projectId: string | null;
   /** Card bill: shows its purchases regardless of the period (installments span months). */
   billId: string | null;
   q: string;
@@ -47,11 +48,13 @@ export function parseFilters(params: RawParams, now: Date = new Date()): Transac
   const account = first(params.account);
   const category = first(params.category);
   const bill = first(params.bill);
+  const project = first(params.project);
   const page = Number(first(params.page));
 
   const base = {
     accountId: UUID.test(account) ? account : null,
     categoryId: category === UNCATEGORIZED || UUID.test(category) ? category : null,
+    projectId: UUID.test(project) ? project : null,
     billId: UUID.test(bill) ? bill : null,
     q: first(params.q).slice(0, 100),
     page: Number.isInteger(page) && page > 1 ? page : 1,
@@ -81,6 +84,7 @@ export function filtersToSearch(filters: TransactionFilters, overrides: Partial<
   }
   if (f.accountId) params.set("account", f.accountId);
   if (f.categoryId) params.set("category", f.categoryId);
+  if (f.projectId) params.set("project", f.projectId);
   if (f.billId) params.set("bill", f.billId);
   if (f.q) params.set("q", f.q);
   if (f.page > 1) params.set("page", String(f.page));

@@ -61,6 +61,12 @@ function DescriptionCell({ tx }: { tx: TransactionListItem }) {
           pendente
         </span>
       )}
+      {tx.project && (
+        <span className="ml-2 inline-flex items-center gap-1 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-700" title="Projeto">
+          <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: tx.project.color }} />
+          {tx.project.name}
+        </span>
+      )}
       {tx.recurringName && (
         <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800" title="Ocorrência de uma despesa fixa">
           fixo · {tx.recurringName}

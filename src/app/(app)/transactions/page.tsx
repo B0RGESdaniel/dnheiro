@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { listAccounts } from "@/features/accounts/queries";
+import { listProjectOptions } from "@/features/projects/queries";
 import { FilterBar } from "@/features/transactions/components/filter-bar";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
 import { filtersToSearch, PAGE_SIZE, parseFilters } from "@/features/transactions/filters";
@@ -22,9 +23,10 @@ export default function TransactionsPage({ searchParams }: PageProps<"/transacti
 async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions">, "searchParams">) {
   await requireSession();
   const filters = parseFilters(await searchParams);
-  const [accounts, categories, rows, totals] = await Promise.all([
+  const [accounts, categories, projects, rows, totals] = await Promise.all([
     listAccounts(),
     listCategoryOptions(),
+    listProjectOptions(),
     listTransactions(filters),
     sumTransactions(filters),
   ]);
@@ -45,6 +47,7 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
           filters={filters}
           accounts={accounts.map(({ id, name }) => ({ id, name }))}
           categories={categoryOptions}
+          projects={projects.map(({ id, name }) => ({ id, name }))}
         />
       )}
 
@@ -64,6 +67,7 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
           key={filtersToSearch(filters)}
           rows={rows}
           categories={categories}
+          projects={projects}
           accounts={accounts.map(({ id, name }) => ({ id, name }))}
           total={totals.count}
           search={filtersToSearch(filters, { page: 1 })}

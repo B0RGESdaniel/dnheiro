@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, gte, ilike, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { accounts, categories, recurringExpenses, transactions } from "@/db/schema";
+import { accounts, categories, projects, recurringExpenses, transactions } from "@/db/schema";
 import { normalizeDescription } from "@/features/import/normalize";
 import { escapeLike, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
 
@@ -20,6 +20,7 @@ export type TransactionListItem = {
   accountName: string;
   accountColor: string;
   categoryId: string | null;
+  project: { name: string; color: string } | null;
   /** Name of the fixed expense this transaction is an occurrence of. */
   recurringName: string | null;
   /** Detected own-account transfer: the account of the other leg. */
@@ -39,6 +40,7 @@ export function transactionsWhere(f: TransactionFilters): SQL | undefined {
   if (f.accountId) conditions.push(eq(transactions.accountId, f.accountId));
   if (f.categoryId === UNCATEGORIZED) conditions.push(isNull(transactions.categoryId));
   else if (f.categoryId) conditions.push(eq(transactions.categoryId, f.categoryId));
+  if (f.projectId) conditions.push(eq(transactions.projectId, f.projectId));
   const q = normalizeDescription(f.q);
   // Searching the normalized column: accents and case don't matter.
   if (q) conditions.push(ilike(transactions.normalizedDescription, `%${escapeLike(q)}%`));
@@ -60,12 +62,15 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
       accountName: accounts.name,
       accountColor: accounts.color,
       categoryId: transactions.categoryId,
+      projectName: projects.name,
+      projectColor: projects.color,
       recurringName: recurringExpenses.name,
       peerAccountName: peerAccount.name,
     })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(recurringExpenses, eq(recurringExpenses.id, transactions.recurringExpenseId))
+    .leftJoin(projects, eq(projects.id, transactions.projectId))
     .leftJoin(peer, eq(peer.id, transactions.transferPeerId))
     .leftJoin(peerAccount, eq(peerAccount.id, peer.accountId))
     .where(transactionsWhere(f))
@@ -73,8 +78,9 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
     .limit(PAGE_SIZE)
     .offset((f.page - 1) * PAGE_SIZE);
 
-  return rows.map(({ installmentNumber, installmentTotal, ...row }) => ({
+  return rows.map(({ installmentNumber, installmentTotal, projectName, projectColor, ...row }) => ({
     ...row,
+    project: projectName && projectColor ? { name: projectName, color: projectColor } : null,
     installment: installmentNumber && installmentTotal ? `${installmentNumber}/${installmentTotal}` : null,
   }));
 }

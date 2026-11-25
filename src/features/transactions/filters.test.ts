@@ -12,6 +12,7 @@ describe("parseFilters", () => {
       to: "2026-12-01",
       accountId: null,
       categoryId: null,
+      projectId: null,
       billId: null,
       q: "",
       page: 1,
@@ -37,11 +38,12 @@ describe("parseFilters", () => {
   });
 
   it("accepts uuids, the uncategorized marker, and sane pages only", () => {
-    const f = parseFilters({ account: ACCOUNT, category: UNCATEGORIZED, page: "3", q: "  uber " }, now);
-    expect(f).toMatchObject({ accountId: ACCOUNT, categoryId: UNCATEGORIZED, page: 3, q: "uber" });
-    expect(parseFilters({ account: "x'; drop", category: "abc", page: "-2" }, now)).toMatchObject({
+    const f = parseFilters({ account: ACCOUNT, category: UNCATEGORIZED, project: ACCOUNT, page: "3", q: "  uber " }, now);
+    expect(f).toMatchObject({ accountId: ACCOUNT, categoryId: UNCATEGORIZED, projectId: ACCOUNT, page: 3, q: "uber" });
+    expect(parseFilters({ account: "x'; drop", category: "abc", project: "none", page: "-2" }, now)).toMatchObject({
       accountId: null,
       categoryId: null,
+      projectId: null,
       page: 1,
     });
   });
@@ -57,6 +59,7 @@ describe("filtersToSearch", () => {
       { m: "2026-10", q: "uber", page: "2" },
       { from: "2026-10-05", to: "2026-10-20", account: ACCOUNT, category: UNCATEGORIZED },
       { m: "2026-10", bill: ACCOUNT },
+      { m: "2026-10", project: ACCOUNT },
     ]) {
       const filters = parseFilters(params, now);
       const again = parseFilters(Object.fromEntries(new URLSearchParams(filtersToSearch(filters))), now);

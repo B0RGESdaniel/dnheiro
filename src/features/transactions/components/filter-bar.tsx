@@ -4,10 +4,10 @@ import { filtersToSearch, UNCATEGORIZED, type TransactionFilters } from "../filt
 
 type Option = { id: string; name: string };
 
-type Props = { filters: TransactionFilters; accounts: Option[]; categories: Option[] };
+type Props = { filters: TransactionFilters; accounts: Option[]; categories: Option[]; projects: Option[] };
 
 /** Plain GET form: filters live in the URL. */
-export function FilterBar({ filters, accounts, categories }: Props) {
+export function FilterBar({ filters, accounts, categories, projects }: Props) {
   const month = filters.month;
   const inclusiveTo = new Date(`${filters.to}T00:00:00Z`);
   inclusiveTo.setUTCDate(inclusiveTo.getUTCDate() - 1);
@@ -26,7 +26,7 @@ export function FilterBar({ filters, accounts, categories }: Props) {
         </div>
       )}
 
-      <form action="/transactions" className="grid gap-3 sm:grid-cols-[1fr_10rem_10rem_10rem_10rem_auto] sm:items-end">
+      <form action="/transactions" className="grid gap-3 sm:grid-cols-[1fr_10rem_10rem_10rem_10rem_10rem_auto] sm:items-end">
         {month && <input type="hidden" name="m" value={month} />}
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-zinc-600">Buscar</span>
@@ -51,6 +51,17 @@ export function FilterBar({ filters, accounts, categories }: Props) {
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-zinc-600">Projeto</span>
+          <select name="project" defaultValue={filters.projectId ?? ""} className="input">
+            <option value="">Todos</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
               </option>
             ))}
           </select>

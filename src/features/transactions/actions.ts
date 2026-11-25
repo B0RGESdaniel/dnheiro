@@ -71,6 +71,7 @@ const bulkSchema = z.object({
   ]),
   change: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("category"), categoryId: z.uuid().nullable() }),
+    z.object({ kind: z.literal("project"), projectId: z.uuid().nullable() }),
     z.object({ kind: z.literal("transfer"), isTransfer: z.boolean() }),
   ]),
 });
@@ -94,10 +95,10 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
       ? inArray(transactions.id, t.ids)
       : transactionsWhere(parseFilters(Object.fromEntries(new URLSearchParams(t.search))));
   const updated =
-    c.kind === "category"
+    c.kind === "category" || c.kind === "project"
       ? await db
           .update(transactions)
-          .set({ categoryId: c.categoryId })
+          .set(c.kind === "category" ? { categoryId: c.categoryId } : { projectId: c.projectId })
           .where(scope)
           .returning({ id: transactions.id })
       : await (async () => {

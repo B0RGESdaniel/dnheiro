@@ -33,6 +33,8 @@ import {
 type Props = {
   rows: TransactionListItem[];
   categories: CategoryOption[];
+  /** Active projects. */
+  projects: CategoryOption[];
   accounts: { id: string; name: string }[];
   /** Matching transactions on every page. */
   total: number;
@@ -43,7 +45,7 @@ type Props = {
 const getRowId = (tx: TransactionListItem) => tx.id;
 
 /** Key it by filters and page: the selection never outlives the rows it was made on. */
-export function TransactionTable({ rows, categories, accounts, total, search }: Props) {
+export function TransactionTable({ rows, categories, projects, accounts, total, search }: Props) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [allMatching, setAllMatching] = useState(false);
   const table = useTable({
@@ -73,6 +75,7 @@ export function TransactionTable({ rows, categories, accounts, total, search }: 
         target={allMatching ? { kind: "filters", search } : { kind: "ids", ids: selectedIds }}
         total={total}
         categories={categories}
+        projects={projects}
         accounts={accounts}
         selectedRows={rows.filter((r) => rowSelection[r.id])}
         onDone={clear}
@@ -208,14 +211,16 @@ type BulkBarProps = {
   target: BulkTarget;
   total: number;
   categories: CategoryOption[];
+  projects: CategoryOption[];
   accounts: { id: string; name: string }[];
   /** Selected rows on this page (empty in "all matching" mode). */
   selectedRows: TransactionListItem[];
   onDone: () => void;
 };
 
-function BulkBar({ count, target, total, categories, accounts, selectedRows, onDone }: BulkBarProps) {
+function BulkBar({ count, target, total, categories, projects, accounts, selectedRows, onDone }: BulkBarProps) {
   const [categoryId, setCategoryId] = useState("");
+  const [projectId, setProjectId] = useState("");
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState<RecurringInput | null>(null);
@@ -275,6 +280,26 @@ function BulkBar({ count, target, total, categories, accounts, selectedRows, onD
           </span>
           <Button size="sm" onClick={() => apply({ kind: "category", categoryId: categoryId || null })} disabled={pending}>
             Definir categoria
+          </Button>
+          <span className="flex items-center gap-1.5">
+            <CategoryDot color={projects.find((p) => p.id === projectId)?.color ?? null} />
+            <select
+              aria-label="Projeto para as selecionadas"
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              disabled={pending}
+              className="input w-40 py-1"
+            >
+              <option value="">Sem projeto</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </span>
+          <Button size="sm" onClick={() => apply({ kind: "project", projectId: projectId || null })} disabled={pending}>
+            Definir projeto
           </Button>
           <Button
             size="sm"
