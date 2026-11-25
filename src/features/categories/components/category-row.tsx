@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useCallback, useState } from "react";
 import { deleteCategory } from "../actions";
 import type { CategoryListItem } from "../queries";
@@ -10,6 +11,14 @@ const initialState: CategoryFormState = { ok: false };
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
+}
+
+const SHOWN = 4;
+
+/** "UBER, 99, IFOOD +2". */
+function shortList(items: string[]): string {
+  const rest = items.length - SHOWN;
+  return items.slice(0, SHOWN).join(", ") + (rest > 0 ? ` +${rest}` : "");
 }
 
 export function CategoryRow({ category }: { category: CategoryListItem }) {
@@ -38,7 +47,22 @@ export function CategoryRow({ category }: { category: CategoryListItem }) {
   return (
     <li className="flex items-center gap-3 py-2 text-sm">
       <span className="size-4 shrink-0 rounded-full" style={{ backgroundColor: category.color }} />
-      <span className="flex-1 font-medium">{category.name}</span>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{category.name}</p>
+        {(category.rulePatterns.length > 0 || category.fixedNames.length > 0) && (
+          <p className="truncate text-xs text-zinc-500">
+            {category.rulePatterns.length > 0 && (
+              <span title={category.rulePatterns.join("\n")}>Regras: {shortList(category.rulePatterns)}</span>
+            )}
+            {category.rulePatterns.length > 0 && category.fixedNames.length > 0 && " · "}
+            {category.fixedNames.length > 0 && (
+              <Link href="/recurring" title={category.fixedNames.join("\n")} className="hover:underline">
+                Fixos: {shortList(category.fixedNames)}
+              </Link>
+            )}
+          </p>
+        )}
+      </div>
       <span className="text-zinc-500">{usage}</span>
       <button type="button" onClick={() => setEditing(true)} className="btn-secondary">
         Editar
