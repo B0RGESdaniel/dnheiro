@@ -14,6 +14,8 @@ export type SourceResult = {
   transactions: RawTransaction[];
   /** Current balance reported by the provider, in cents (checking accounts). */
   balance?: number;
+  /** When the provider last collected this account from the bank, if it tracks that. */
+  providerUpdatedAt?: Date | null;
 };
 
 /**

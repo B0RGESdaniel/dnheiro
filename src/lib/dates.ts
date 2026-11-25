@@ -98,6 +98,19 @@ export function formatYearMonth(ym: YearMonth): string {
   return monthLabel.format(new Date(`${ym}-01T00:00:00Z`));
 }
 
+const dateTime = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: TIME_ZONE,
+});
+
+/** An instant as "25/11, 08:12" in São Paulo time. */
+export function formatDateTime(date: Date): string {
+  return dateTime.format(date);
+}
+
 /** "2026-11-24" → "24/11/2026". */
 export function formatIsoDate(date: IsoDate): string {
   const [y, m, d] = date.split("-");

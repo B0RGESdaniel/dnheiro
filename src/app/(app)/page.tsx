@@ -5,7 +5,7 @@ import { CashFlowChart } from "@/features/cash-flow/components/cash-flow-chart";
 import { HORIZONS, parseHorizon, type BillParts, type CashFlowEvent } from "@/features/cash-flow/projection";
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { listBalances, type AccountBalance } from "@/features/month/overview-queries";
-import { formatIsoDate } from "@/lib/dates";
+import { formatDateTime, formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
@@ -145,21 +145,13 @@ function EventLabel({ event }: { event: CashFlowEvent }) {
   );
 }
 
-const updatedAt = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
-});
-
 function BalanceList({ balances }: { balances: AccountBalance[] }) {
   return (
     <ul className="space-y-1 text-sm sm:max-w-md">
       {balances.map((b) => (
         <li key={b.id} className="flex items-baseline gap-3">
           <AccountName name={b.name} color={b.color} className="flex-1" />
-          <span className="text-xs text-zinc-400">{updatedAt.format(b.updatedAt)}</span>
+          <span className="text-xs text-zinc-400">{formatDateTime(b.updatedAt)}</span>
           <span className="w-28 text-right tabular-nums">{formatBRL(b.balance)}</span>
         </li>
       ))}

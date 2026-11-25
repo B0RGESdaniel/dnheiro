@@ -6,6 +6,7 @@ import { deleteAccount } from "../actions";
 import type { AccountListItem } from "../queries";
 import type { AccountFormState } from "../schema";
 import { ConnectAccount } from "@/features/sync/components/connect-account";
+import { formatDateTime } from "@/lib/dates";
 import { AccountForm } from "./account-form";
 import { AccountName } from "./account-name";
 
@@ -29,6 +30,9 @@ export function AccountRow({ account }: { account: AccountListItem }) {
     account.institution,
     account.type === "credit" ? `fecha dia ${account.closingDay}, vence dia ${account.dueDay}` : null,
     `${account.transactionCount} transações`,
+    account.source === "pluggy" && account.providerUpdatedAt
+      ? `banco lido pelo Meu Pluggy em ${formatDateTime(account.providerUpdatedAt)}`
+      : null,
   ].filter(Boolean);
 
   return (

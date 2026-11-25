@@ -53,13 +53,17 @@ export const pluggySource: SyncableSource = {
     const pluggy = getClient();
     const account = await pluggy.fetchAccount(externalAccountId);
     const kind = kindOf(account.type);
-    const transactions = await pluggy.fetchAllTransactions(externalAccountId, { dateFrom: from, dateTo: to });
+    const [transactions, item] = await Promise.all([
+      pluggy.fetchAllTransactions(externalAccountId, { dateFrom: from, dateTo: to }),
+      pluggy.fetchItem(account.itemId),
+    ]);
     return {
       origin: "pluggy",
       kind: kind === "credit" ? "bill" : "statement",
       bank: "generic",
       transactions: transactions.map((t) => mapTransaction(t, kind)),
       balance: kind === "checking" ? toCents(account.balance) : undefined,
+      providerUpdatedAt: item.lastUpdatedAt ? new Date(item.lastUpdatedAt) : null,
     };
   },
 

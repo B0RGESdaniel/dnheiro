@@ -50,6 +50,9 @@ export const accounts = pgTable(
     // Open Finance accounts: balance reported by the bank at the last sync (cents).
     balance: integer("balance"),
     balanceUpdatedAt: timestamp("balance_updated_at", { withTimezone: true }),
+    // Open Finance accounts: when Meu Pluggy last collected the bank's data (the item's
+    // lastUpdatedAt), as of our last sync. Syncing never brings anything newer than this.
+    providerUpdatedAt: timestamp("provider_updated_at", { withTimezone: true }),
     createdAt,
   },
   (t) => [

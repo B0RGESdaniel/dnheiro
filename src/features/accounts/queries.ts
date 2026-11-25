@@ -14,6 +14,7 @@ export type AccountListItem = {
   closingDay: number | null;
   dueDay: number | null;
   source: "pluggy" | "manual";
+  providerUpdatedAt: Date | null;
   transactionCount: number;
 };
 
@@ -29,6 +30,7 @@ export const listAccounts = cache(async (): Promise<AccountListItem[]> => {
       closingDay: accounts.closingDay,
       dueDay: accounts.dueDay,
       source: accounts.source,
+      providerUpdatedAt: accounts.providerUpdatedAt,
       transactionCount: count(transactions.id),
     })
     .from(accounts)
