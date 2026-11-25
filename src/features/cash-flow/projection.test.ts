@@ -22,7 +22,7 @@ const fixed = (overrides: Partial<ProjectionRecurring>): ProjectionRecurring => 
 });
 
 const project = (overrides: Partial<ProjectionInput>) =>
-  projectCashFlow({ today: "2026-11-24", horizonDays: 30, startBalance: 100000, accounts, cards: [], recurring: [], ...overrides });
+  projectCashFlow({ today: "2026-11-24", horizonDays: 30, startBalance: 100000, accounts, cards: [], recurring: [], installments: [], ...overrides });
 
 const rows = (p: ReturnType<typeof projectCashFlow>) => p.events.map((e) => [e.date, e.label, e.amount, e.balance, e.late]);
 
@@ -110,6 +110,24 @@ describe("projectCashFlow", () => {
       ["2027-02-10", "future-bill", -5590, false],
     ]);
     expect(p.events.every((e) => e.label === "Fatura Cartão Nubank")).toBe(true);
+  });
+
+  it("adds remaining installments to the bills they fall on, with each bill's parts", () => {
+    const upcoming = (n: number) => Array.from({ length: n }, (_, i) => ({ number: i + 2, date: "" }));
+    const p = project({
+      horizonDays: 60,
+      cards: [{ id: "nu-card", closingDay: 3, dueDay: 10, openAmount: 50000, expectedClose: "2026-12-03", unpaid: [] }],
+      recurring: [fixed({ name: "Netflix", accountId: "nu-card", day: 8, expectedAmount: 5590, settledPeriods: new Set(["2026-11"]) })],
+      installments: [
+        { accountId: "nu-card", amount: 14588, lastBilled: false, upcoming: upcoming(3) },
+        { accountId: "nu-card", amount: 1000, lastBilled: true, upcoming: upcoming(1) },
+        { accountId: "c6", amount: 99999, lastBilled: true, upcoming: upcoming(1) },
+      ],
+    });
+    expect(p.events.map((e) => [e.date, e.amount, e.parts])).toEqual([
+      ["2026-12-10", -51000, { open: 50000, installments: 1000, fixed: 0 }],
+      ["2027-01-10", -20178, { open: 0, installments: 14588, fixed: 5590 }],
+    ]);
   });
 
   it("adds fixed card items due before closing to the open bill, and skips empty bills", () => {

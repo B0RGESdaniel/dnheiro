@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { CashFlowChart } from "@/features/cash-flow/components/cash-flow-chart";
-import { HORIZONS, parseHorizon, type CashFlowEvent } from "@/features/cash-flow/projection";
+import { HORIZONS, parseHorizon, type BillParts } from "@/features/cash-flow/projection";
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -16,10 +16,17 @@ export default function CashFlowPage({ searchParams }: PageProps<"/cash-flow">) 
   );
 }
 
-const NOTES: Partial<Record<CashFlowEvent["kind"], string>> = {
-  "open-bill": "fatura atual, até agora",
-  "future-bill": "só os fixos do cartão",
-};
+/** "atual R$ 1.200 · parcelas R$ 340 · fixos R$ 55", leaving out what's zero. */
+function partsNote(parts: BillParts): string {
+  return [
+    ["atual", parts.open],
+    ["parcelas", parts.installments],
+    ["fixos", parts.fixed],
+  ]
+    .filter(([, value]) => Number(value) > 0)
+    .map(([label, value]) => `${label} ${formatBRL(Number(value))}`)
+    .join(" · ");
+}
 
 async function CashFlowView({ searchParams }: Pick<PageProps<"/cash-flow">, "searchParams">) {
   await requireSession();
@@ -60,7 +67,7 @@ async function CashFlowView({ searchParams }: Pick<PageProps<"/cash-flow">, "sea
               </p>
             )}
             <p className="text-xs text-zinc-500">
-              Faturas a pagar, a fatura atual e os fixos de saída ainda não pagos. Entradas (salário) não entram: variam
+              Faturas a pagar, a fatura atual, as parcelas que faltam e os fixos de saída ainda não pagos. Entradas (salário) não entram: variam
               demais para prever, então isto mostra até onde o saldo de hoje vai. Gastos variáveis futuros também não
               entram.
             </p>
@@ -82,7 +89,7 @@ async function CashFlowView({ searchParams }: Pick<PageProps<"/cash-flow">, "sea
                     <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(e.date)}</span>
                     <span className="min-w-0 flex-1">
                       {e.account ? <AccountName name={e.label} color={e.account.color} /> : e.label}
-                      {NOTES[e.kind] && <span className="ml-2 text-xs text-zinc-500">{NOTES[e.kind]}</span>}
+                      {e.parts && <span className="ml-2 text-xs text-zinc-500">{partsNote(e.parts)}</span>}
                       {e.late && <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">atrasado</span>}
                     </span>
                     <span className="w-28 text-right tabular-nums">{formatBRL(e.amount)}</span>

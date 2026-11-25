@@ -1,4 +1,5 @@
 import { upcomingCycles } from "@/features/bills/cycles";
+import { installmentsByCycle, type InstallmentPlan } from "@/features/installments/installments";
 import {
   daysBetween,
   expectedDate,
@@ -49,14 +50,25 @@ export type ProjectionInput = {
   accounts: ProjectionAccount[];
   cards: ProjectionCard[];
   recurring: ProjectionRecurring[];
+  /** Card purchases still in installments. */
+  installments: Pick<InstallmentPlan, "accountId" | "amount" | "lastBilled" | "upcoming">[];
 };
+
+/** How sure an event is: committed now; estimated (from history) and planned (by the user) come next. */
+export type Certainty = "committed";
+
+/** What a bill is made of (positive cents). */
+export type BillParts = { open: number; installments: number; fixed: number };
 
 export type CashFlowEvent = {
   date: IsoDate;
   /** Cents leaving the checking accounts (negative). */
   amount: number;
   kind: "bill" | "open-bill" | "future-bill" | "recurring";
+  certainty: Certainty;
   label: string;
+  /** Open and future bills: what they're made of. */
+  parts?: BillParts;
   account: { name: string; color: string } | null;
   /** Expected before today and still not there: projected for today. */
   late: boolean;
@@ -102,8 +114,8 @@ function openOccurrences(item: ProjectionRecurring, today: IsoDate, end: IsoDate
 
 /**
  * What is already committed against the checking balance from today to the horizon: bills
- * to pay, the open bill (plus fixed items charged on the card before it closes), later bills
- * carrying only fixed card items, and fixed expenses on the checking side. Income is left
+ * to pay, the open bill and later ones (purchases so far, remaining installments, fixed
+ * items charged on the card), and fixed expenses on the checking side. Income is left
  * out on purpose: it varies too much to forecast (vacation, 13th), so the projection answers
  * "how far does today's balance go", not "how much will I have". Derived; nothing is stored.
  */
@@ -126,6 +138,7 @@ export function projectCashFlow(input: ProjectionInput): Projection {
         date: later(bill.dueDate, today),
         amount: -bill.owed,
         kind: "bill",
+        certainty: "committed",
         label: `Fatura ${name}`,
         account: tag(card.id),
         late: bill.dueDate < today,
@@ -133,20 +146,32 @@ export function projectCashFlow(input: ProjectionInput): Projection {
     }
 
     // Billing cycles from the open one on, while their due date is within the horizon.
-    const cycles = upcomingCycles(card, today, end).map((c, i) => ({ ...c, amount: i === 0 ? card.openAmount : 0 }));
+    const cycles = upcomingCycles(card, today, end);
+    const installments = installmentsByCycle(
+      input.installments.filter((p) => p.accountId === card.id),
+      cycles.length,
+    );
+    const parts: BillParts[] = cycles.map((_, i) => ({
+      open: i === 0 ? card.openAmount : 0,
+      installments: installments[i]!,
+      fixed: 0,
+    }));
     for (const item of recurring.filter((r) => r.accountId === card.id)) {
       for (const { date } of openOccurrences(item, today, end)) {
-        const cycle = cycles.find((c) => date <= c.close);
-        if (cycle) cycle.amount += item.expectedAmount;
+        const i = cycles.findIndex((c) => date <= c.close);
+        if (i >= 0) parts[i]!.fixed += item.expectedAmount;
       }
     }
     cycles.forEach((cycle, i) => {
-      if (cycle.amount <= 0) return;
+      const amount = parts[i]!.open + parts[i]!.installments + parts[i]!.fixed;
+      if (amount <= 0) return;
       events.push({
         date: cycle.due,
-        amount: -cycle.amount,
+        amount: -amount,
         kind: i === 0 ? "open-bill" : "future-bill",
+        certainty: "committed",
         label: `Fatura ${name}`,
+        parts: parts[i],
         account: tag(card.id),
         late: false,
       });
@@ -160,6 +185,7 @@ export function projectCashFlow(input: ProjectionInput): Projection {
         date,
         amount: -item.expectedAmount,
         kind: "recurring",
+        certainty: "committed",
         label: item.name,
         account: tag(item.accountId),
         late,
