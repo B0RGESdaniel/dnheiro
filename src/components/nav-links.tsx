@@ -33,30 +33,30 @@ import {
 type NavItem = { href: string; label: string; icon: LucideIcon };
 
 const GROUPS: { label: string | null; items: NavItem[] }[] = [
-  { label: null, items: [{ href: "/inbox", label: "Inbox", icon: Inbox }] },
   {
-    label: "Visão",
+    label: null,
     items: [
+      { href: "/inbox", label: "Inbox", icon: Inbox },
       { href: "/", label: "Agora", icon: CalendarClock },
       { href: "/month", label: "Mês", icon: CalendarDays },
-      { href: "/recurring", label: "Fixos", icon: Repeat },
       { href: "/cards", label: "Cartões", icon: CreditCard },
-      { href: "/goals", label: "Metas", icon: Goal },
+      { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
+    ],
+  },
+  {
+    label: "Planejamento",
+    items: [
+      { href: "/recurring", label: "Fixos", icon: Repeat },
+      { href: "/goals", label: "Objetivos", icon: Goal },
       { href: "/projects", label: "Projetos", icon: FolderKanban },
       { href: "/debts", label: "A receber e a pagar", icon: HandCoins },
       { href: "/net-worth", label: "Patrimônio", icon: Landmark },
     ],
   },
   {
-    label: "Lançamentos",
-    items: [
-      { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
-      { href: "/import", label: "Importar", icon: Upload },
-    ],
-  },
-  {
     label: "Ajustes",
     items: [
+      { href: "/import", label: "Importar", icon: Upload },
       { href: "/accounts", label: "Contas e cartões", icon: Wallet },
       { href: "/categories", label: "Categorias", icon: Tags },
     ],
