@@ -1,4 +1,4 @@
-import { nextOnDay } from "@/features/import/bill-dates";
+import { upcomingCycles } from "@/features/bills/cycles";
 import {
   daysBetween,
   expectedDate,
@@ -133,14 +133,7 @@ export function projectCashFlow(input: ProjectionInput): Projection {
     }
 
     // Billing cycles from the open one on, while their due date is within the horizon.
-    const cycles: { close: IsoDate; due: IsoDate; amount: number }[] = [];
-    let close = card.expectedClose ?? nextOnDay(addDays(today, -1), card.closingDay);
-    for (;;) {
-      const due = nextOnDay(close, card.dueDay);
-      if (due > end) break;
-      cycles.push({ close, due, amount: cycles.length === 0 ? card.openAmount : 0 });
-      close = nextOnDay(close, card.closingDay);
-    }
+    const cycles = upcomingCycles(card, today, end).map((c, i) => ({ ...c, amount: i === 0 ? card.openAmount : 0 }));
     for (const item of recurring.filter((r) => r.accountId === card.id)) {
       for (const { date } of openOccurrences(item, today, end)) {
         const cycle = cycles.find((c) => date <= c.close);
