@@ -44,6 +44,8 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
         </p>
       ) : (
         <FilterBar
+          // Uncontrolled inputs: remount so defaultValue follows the URL when the page is reused.
+          key={`filters${filtersToSearch(filters, { page: 1 })}`}
           filters={filters}
           accounts={accounts.map(({ id, name }) => ({ id, name }))}
           categories={categoryOptions}
@@ -62,7 +64,7 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
         <p className="text-sm text-zinc-500">Nenhuma transação encontrada.</p>
       ) : (
         <TransactionTable
-          key={filtersToSearch(filters)}
+          key={`table${filtersToSearch(filters)}`}
           rows={rows}
           categories={categories}
           projects={projects}
