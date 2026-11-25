@@ -50,6 +50,13 @@ export function addMonths(date: IsoDate, months: number): IsoDate {
   return fromUtc(new Date(Date.UTC(y, mo - 1 + months, Math.min(d, lastDay))));
 }
 
+export function addDays(date: IsoDate, days: number): IsoDate {
+  const m = ISO_DATE.exec(date);
+  if (!m) throw new Error(`Invalid date: "${date}"`);
+  const [, y, mo, d] = m.map(Number) as [number, number, number, number];
+  return fromUtc(new Date(Date.UTC(y, mo - 1, d + days)));
+}
+
 export function todayInSaoPaulo(now: Date = new Date()): IsoDate {
   // en-CA formats as YYYY-MM-DD.
   return new Intl.DateTimeFormat("en-CA", {

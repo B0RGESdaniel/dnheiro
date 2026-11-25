@@ -1,0 +1,190 @@
+import { nextOnDay } from "@/features/import/bill-dates";
+import {
+  daysBetween,
+  expectedDate,
+  periodOf,
+  shiftPeriod,
+  type Direction,
+  type Period,
+  type Schedule,
+} from "@/features/recurring/schedule";
+import { addDays, type IsoDate } from "@/lib/dates";
+
+export const HORIZONS = [30, 60, 90] as const;
+export type Horizon = (typeof HORIZONS)[number];
+export const DEFAULT_HORIZON: Horizon = 60;
+
+export type ProjectionAccount = { id: string; name: string; color: string; type: "checking" | "credit" };
+
+export type ProjectionCard = {
+  id: string;
+  closingDay: number;
+  dueDay: number;
+  /** Purchases not billed yet (positive cents), as on the month page. */
+  openAmount: number;
+  expectedClose: IsoDate | null;
+  /** Closed bills not fully paid. */
+  unpaid: { dueDate: IsoDate; owed: number }[];
+};
+
+export type ProjectionRecurring = Schedule & {
+  name: string;
+  direction: Direction;
+  expectedAmount: number;
+  accountId: string | null;
+  /** Periods that already have an occurrence, or that the user skipped. */
+  settledPeriods: ReadonlySet<Period>;
+};
+
+export type ProjectionInput = {
+  today: IsoDate;
+  horizonDays: number;
+  /** Sum of the checking balances reported by the banks. */
+  startBalance: number;
+  accounts: ProjectionAccount[];
+  cards: ProjectionCard[];
+  recurring: ProjectionRecurring[];
+};
+
+export type CashFlowEvent = {
+  date: IsoDate;
+  /** Cents leaving the checking accounts (negative). */
+  amount: number;
+  kind: "bill" | "open-bill" | "future-bill" | "recurring";
+  label: string;
+  account: { name: string; color: string } | null;
+  /** Expected before today and still not there: projected for today. */
+  late: boolean;
+};
+
+export type Projection = {
+  startBalance: number;
+  end: IsoDate;
+  /** Oldest first, biggest first on the same day. */
+  events: (CashFlowEvent & { balance: number })[];
+  /** End-of-day balance from today to the horizon. */
+  days: { date: IsoDate; balance: number }[];
+  /** Everything already committed until the horizon (positive cents). */
+  committed: number;
+  /** startBalance − committed: what's left if nothing comes in. */
+  free: number;
+  /** First day the balance goes below zero, if nothing comes in. */
+  shortfall: IsoDate | null;
+};
+
+const later = (a: IsoDate, b: IsoDate) => (a > b ? a : b);
+
+/**
+ * Expected dates of a fixed item's open periods up to `end`: future ones, plus late ones
+ * expected this month or still within their window. Older misses are the Inbox's business,
+ * not a forecast.
+ */
+function openOccurrences(item: ProjectionRecurring, today: IsoDate, end: IsoDate): { date: IsoDate; late: boolean }[] {
+  const out: { date: IsoDate; late: boolean }[] = [];
+  for (let p = shiftPeriod(item.cadence, periodOf(item.cadence, today), -1); ; p = shiftPeriod(item.cadence, p, 1)) {
+    const expected = expectedDate(item, p);
+    if (expected > end) break;
+    if (item.endedAt && expected > item.endedAt) break;
+    if (daysBetween(item.startDate, expected) + item.windowDays < 0) continue;
+    if (item.settledPeriods.has(p)) continue;
+    const stillExpected =
+      expected >= today || expected.slice(0, 7) === today.slice(0, 7) || daysBetween(expected, today) <= item.windowDays;
+    if (!stillExpected) continue;
+    out.push({ date: later(expected, today), late: expected < today });
+  }
+  return out;
+}
+
+/**
+ * What is already committed against the checking balance from today to the horizon: bills
+ * to pay, the open bill (plus fixed items charged on the card before it closes), later bills
+ * carrying only fixed card items, and fixed expenses on the checking side. Income is left
+ * out on purpose: it varies too much to forecast (vacation, 13th), so the projection answers
+ * "how far does today's balance go", not "how much will I have". Derived; nothing is stored.
+ */
+export function projectCashFlow(input: ProjectionInput): Projection {
+  const { today, startBalance } = input;
+  const recurring = input.recurring.filter((r) => r.direction === "out");
+  const end = addDays(today, input.horizonDays);
+  const accountById = new Map(input.accounts.map((a) => [a.id, a]));
+  const tag = (id: string | null) => {
+    const account = id ? accountById.get(id) : undefined;
+    return account ? { name: account.name, color: account.color } : null;
+  };
+  const events: CashFlowEvent[] = [];
+
+  for (const card of input.cards) {
+    const name = accountById.get(card.id)?.name ?? "Cartão";
+    for (const bill of card.unpaid) {
+      if (bill.dueDate > end || bill.owed <= 0) continue;
+      events.push({
+        date: later(bill.dueDate, today),
+        amount: -bill.owed,
+        kind: "bill",
+        label: `Fatura ${name}`,
+        account: tag(card.id),
+        late: bill.dueDate < today,
+      });
+    }
+
+    // Billing cycles from the open one on, while their due date is within the horizon.
+    const cycles: { close: IsoDate; due: IsoDate; amount: number }[] = [];
+    let close = card.expectedClose ?? nextOnDay(addDays(today, -1), card.closingDay);
+    for (;;) {
+      const due = nextOnDay(close, card.dueDay);
+      if (due > end) break;
+      cycles.push({ close, due, amount: cycles.length === 0 ? card.openAmount : 0 });
+      close = nextOnDay(close, card.closingDay);
+    }
+    for (const item of recurring.filter((r) => r.accountId === card.id)) {
+      for (const { date } of openOccurrences(item, today, end)) {
+        const cycle = cycles.find((c) => date <= c.close);
+        if (cycle) cycle.amount += item.expectedAmount;
+      }
+    }
+    cycles.forEach((cycle, i) => {
+      if (cycle.amount <= 0) return;
+      events.push({
+        date: cycle.due,
+        amount: -cycle.amount,
+        kind: i === 0 ? "open-bill" : "future-bill",
+        label: `Fatura ${name}`,
+        account: tag(card.id),
+        late: false,
+      });
+    });
+  }
+
+  for (const item of recurring) {
+    if (item.accountId && accountById.get(item.accountId)?.type === "credit") continue;
+    for (const { date, late } of openOccurrences(item, today, end)) {
+      events.push({
+        date,
+        amount: -item.expectedAmount,
+        kind: "recurring",
+        label: item.name,
+        account: tag(item.accountId),
+        late,
+      });
+    }
+  }
+
+  events.sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);
+  let balance = startBalance;
+  let shortfall: IsoDate | null = startBalance < 0 ? today : null;
+  const withBalance = events.map((e) => {
+    balance += e.amount;
+    if (balance < 0 && !shortfall) shortfall = e.date;
+    return { ...e, balance };
+  });
+
+  const days: Projection["days"] = [];
+  let i = 0;
+  let running = startBalance;
+  for (let date = today; date <= end; date = addDays(date, 1)) {
+    while (i < withBalance.length && withBalance[i]!.date === date) running = withBalance[i++]!.balance;
+    days.push({ date, balance: running });
+  }
+
+  return { startBalance, end, events: withBalance, days, committed: startBalance - balance, free: balance, shortfall };
+}

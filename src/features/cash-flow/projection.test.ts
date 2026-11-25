@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import { projectCashFlow, type ProjectionInput, type ProjectionRecurring } from "./projection";
+
+const accounts: ProjectionInput["accounts"] = [
+  { id: "c6", name: "C6 corrente", color: "#111111", type: "checking" },
+  { id: "nu-card", name: "Cartão Nubank", color: "#8b5cf6", type: "credit" },
+];
+
+const fixed = (overrides: Partial<ProjectionRecurring>): ProjectionRecurring => ({
+  name: "Aluguel",
+  direction: "out",
+  expectedAmount: 200000,
+  accountId: "c6",
+  cadence: "monthly",
+  day: 10,
+  month: null,
+  windowDays: 2,
+  startDate: "2026-01-01",
+  endedAt: null,
+  settledPeriods: new Set(),
+  ...overrides,
+});
+
+const project = (overrides: Partial<ProjectionInput>) =>
+  projectCashFlow({ today: "2026-11-24", horizonDays: 30, startBalance: 100000, accounts, cards: [], recurring: [], ...overrides });
+
+const rows = (p: ReturnType<typeof projectCashFlow>) => p.events.map((e) => [e.date, e.label, e.amount, e.balance, e.late]);
+
+describe("projectCashFlow", () => {
+  it("projects the open periods of checking-side fixed expenses, with the running balance", () => {
+    const p = project({ startBalance: 300000, recurring: [fixed({ settledPeriods: new Set(["2026-11"]) })] });
+    expect(p.end).toBe("2026-12-24");
+    expect(rows(p)).toEqual([["2026-12-10", "Aluguel", -200000, 100000, false]]);
+    expect(p.events[0]!.account).toEqual({ name: "C6 corrente", color: "#111111" });
+    expect(p).toMatchObject({ committed: 200000, free: 100000, shortfall: null });
+    expect(p.days).toHaveLength(31);
+    expect(p.days.find((d) => d.date === "2026-12-09")!.balance).toBe(300000);
+    expect(p.days.at(-1)).toEqual({ date: "2026-12-24", balance: 100000 });
+  });
+
+  it("leaves fixed income out: it varies too much to forecast", () => {
+    const salary = fixed({ name: "Salário", direction: "in", expectedAmount: 500000, day: 5 });
+    const p = project({
+      recurring: [salary, { ...salary, accountId: "nu-card" }],
+      cards: [{ id: "nu-card", closingDay: 3, dueDay: 10, openAmount: 1000, expectedClose: "2026-12-03", unpaid: [] }],
+    });
+    expect(p.events.map((e) => [e.kind, e.amount])).toEqual([["open-bill", -1000]]);
+  });
+
+  it("puts a late current period on today and finds when the balance runs out", () => {
+    const p = project({ recurring: [fixed({})] });
+    expect(rows(p)).toEqual([
+      ["2026-11-24", "Aluguel", -200000, -100000, true],
+      ["2026-12-10", "Aluguel", -200000, -300000, false],
+    ]);
+    expect(p).toMatchObject({ committed: 400000, free: -300000, shortfall: "2026-11-24" });
+  });
+
+  it("takes the biggest outflow first on the same day", () => {
+    const p = project({ recurring: [fixed({ name: "Luz", expectedAmount: 10000 }), fixed({})] });
+    expect(p.events.slice(0, 2).map((e) => e.label)).toEqual(["Aluguel", "Luz"]);
+  });
+
+  it("keeps last month's period while still in its window, and skips older misses", () => {
+    const p = project({ today: "2026-12-01", recurring: [fixed({ day: 30 }), fixed({ name: "Velha", day: 3 })] });
+    expect(rows(p).map(([date, label, , , late]) => [date, label, late])).toEqual([
+      ["2026-12-01", "Aluguel", true],
+      ["2026-12-03", "Velha", false],
+      ["2026-12-30", "Aluguel", false],
+    ]);
+  });
+
+  it("respects start and end dates, and yearly items", () => {
+    const p = project({
+      horizonDays: 90,
+      recurring: [
+        fixed({ name: "Encerrada", endedAt: "2026-12-01", settledPeriods: new Set(["2026-11"]) }),
+        fixed({ name: "Nova", startDate: "2027-01-15", day: 10 }),
+        // Missed in January: the Inbox asks about it; only next year's is forecast.
+        fixed({ name: "IPVA", cadence: "yearly", month: 1, day: 20, expectedAmount: 150000 }),
+      ],
+    });
+    expect(rows(p).map(([date, label]) => [date, label])).toEqual([
+      ["2027-01-20", "IPVA"],
+      ["2027-02-10", "Nova"],
+    ]);
+  });
+
+  it("projects bills: overdue ones today, the open one at its due date, fixed card items in their cycle", () => {
+    const p = project({
+      horizonDays: 90,
+      cards: [
+        {
+          id: "nu-card",
+          closingDay: 3,
+          dueDay: 10,
+          openAmount: 50000,
+          expectedClose: "2026-12-03",
+          unpaid: [{ dueDate: "2026-11-10", owed: 30000 }],
+        },
+      ],
+      recurring: [
+        fixed({ name: "Netflix", accountId: "nu-card", day: 8, expectedAmount: 5590, settledPeriods: new Set(["2026-11"]) }),
+      ],
+    });
+    expect(p.events.map((e) => [e.date, e.kind, e.amount, e.late])).toEqual([
+      ["2026-11-24", "bill", -30000, true],
+      ["2026-12-10", "open-bill", -50000, false],
+      ["2027-01-10", "future-bill", -5590, false],
+      ["2027-02-10", "future-bill", -5590, false],
+    ]);
+    expect(p.events.every((e) => e.label === "Fatura Cartão Nubank")).toBe(true);
+  });
+
+  it("adds fixed card items due before closing to the open bill, and skips empty bills", () => {
+    const p = project({
+      cards: [{ id: "nu-card", closingDay: 3, dueDay: 10, openAmount: 0, expectedClose: "2026-12-03", unpaid: [] }],
+      recurring: [fixed({ name: "Spotify", accountId: "nu-card", day: 1, expectedAmount: 2190, settledPeriods: new Set(["2026-11"]) })],
+    });
+    expect(p.events.map((e) => [e.date, e.kind, e.amount])).toEqual([["2026-12-10", "open-bill", -2190]]);
+  });
+});

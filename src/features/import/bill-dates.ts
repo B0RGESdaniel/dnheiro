@@ -13,7 +13,7 @@ function firstOfMonth(date: IsoDate, monthOffset: number): IsoDate {
 }
 
 /** First date strictly after `after` that falls on `day` (clamped). */
-function nextOnDay(after: IsoDate, day: number): IsoDate {
+export function nextOnDay(after: IsoDate, day: number): IsoDate {
   const sameMonth = onDay(after, day);
   return sameMonth > after ? sameMonth : onDay(firstOfMonth(after, 1), day);
 }
