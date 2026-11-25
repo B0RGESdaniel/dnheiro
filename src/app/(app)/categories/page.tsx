@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import { CategoryForm } from "@/features/categories/components/category-form";
+import { CategoryDialog } from "@/features/categories/components/category-form";
 import { CategoryRow } from "@/features/categories/components/category-row";
 import { listCategories } from "@/features/categories/queries";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
-import { RuleForm } from "@/features/rules/components/rule-form";
+import { RuleDialog } from "@/features/rules/components/rule-form";
 import { RuleRow } from "@/features/rules/components/rule-row";
 import { listRules } from "@/features/rules/queries";
 import { requireSession } from "@/lib/session";
@@ -14,11 +14,19 @@ export default function CategoriesPage() {
   return (
     <div className="space-y-12">
       <section className="space-y-4">
-        <h1 className="text-2xl font-semibold">Categorias</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="flex-1 text-2xl font-semibold">Categorias</h1>
+          <CategoryDialog
+            trigger={
+              <button type="button" className="btn-primary">
+                Nova categoria
+              </button>
+            }
+          />
+        </div>
         <Suspense fallback={loading}>
           <CategoryList />
         </Suspense>
-        <CategoryForm />
       </section>
 
       <section className="space-y-4">
@@ -66,11 +74,17 @@ async function RuleSection() {
           ))}
         </ul>
       )}
-      <div className="space-y-2">
-        <h3 className="text-sm font-medium text-zinc-500">Nova regra</h3>
-        <RuleForm categories={options} />
+      <div className="flex flex-wrap items-center gap-3">
+        <RuleDialog
+          categories={options}
+          trigger={
+            <button type="button" className="btn-primary">
+              Nova regra
+            </button>
+          }
+        />
+        <ApplyRulesButton />
       </div>
-      <ApplyRulesButton />
     </div>
   );
 }

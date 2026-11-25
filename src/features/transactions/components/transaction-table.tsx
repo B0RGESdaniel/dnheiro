@@ -210,7 +210,7 @@ function TransactionRow({
                     Agora não
                   </button>
                 </div>
-                <RuleForm categories={categories} defaults={panel.suggestion} onDone={showApply} />
+                <RuleForm categories={categories} defaults={panel.suggestion} onDone={showApply} inline />
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-3 text-sm">

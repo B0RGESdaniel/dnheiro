@@ -1,25 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
 import { deleteRule } from "../actions";
 import type { RuleListItem } from "../queries";
 import { MATCH_TYPE_LABELS } from "../schema";
-import { RuleForm } from "./rule-form";
+import { RuleDialog } from "./rule-form";
 
 type Props = { rule: RuleListItem; categories: { id: string; name: string }[] };
 
 export function RuleRow({ rule, categories }: Props) {
-  const [editing, setEditing] = useState(false);
-  const stopEditing = useCallback(() => setEditing(false), []);
-
-  if (editing) {
-    return (
-      <li className="py-3">
-        <RuleForm rule={rule} categories={categories} onDone={stopEditing} />
-      </li>
-    );
-  }
-
   return (
     <li className="flex flex-wrap items-center gap-3 py-2 text-sm">
       <span className="w-14 text-zinc-500">{MATCH_TYPE_LABELS[rule.matchType]}</span>
@@ -35,9 +23,15 @@ export function RuleRow({ rule, categories }: Props) {
       <span className="w-20 text-right text-zinc-500" title="Prioridade">
         prior. {rule.priority}
       </span>
-      <button type="button" onClick={() => setEditing(true)} className="btn-secondary">
-        Editar
-      </button>
+      <RuleDialog
+        rule={rule}
+        categories={categories}
+        trigger={
+          <button type="button" className="btn-secondary">
+            Editar
+          </button>
+        }
+      />
       <form
         action={deleteRule}
         onSubmit={(e) => {

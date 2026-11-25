@@ -8,58 +8,32 @@ import { categoryRules, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/session";
 import { applyRules, compileRules, validatePattern, type MatchType } from "./engine";
 import { loadCompiledRules } from "./queries";
-import { ruleInputSchema, type PatternTestResult, type RuleFormInput, type RuleFormState } from "./schema";
+import { zodFailure, type ActionResult } from "@/lib/action-result";
+import { ruleInputSchema, type PatternTestResult, type RuleFormValues } from "./schema";
 
 const EXAMPLES = 5;
 const UPDATE_CHUNK = 500;
 
-function parseForm(formData: FormData) {
-  return ruleInputSchema.safeParse({
-    matchType: formData.get("matchType"),
-    pattern: formData.get("pattern"),
-    target: formData.get("target"),
-    priority: formData.get("priority") || "0",
-  });
-}
-
-function errorState(error: z.ZodError): RuleFormState {
-  const { fieldErrors } = z.flattenError(error) as { fieldErrors: Partial<Record<keyof RuleFormInput, string[]>> };
-  return {
-    ok: false,
-    fieldErrors: {
-      matchType: fieldErrors.matchType?.[0],
-      pattern: fieldErrors.pattern?.[0],
-      target: fieldErrors.target?.[0],
-      priority: fieldErrors.priority?.[0],
-    },
-  };
-}
-
-export async function createRule(_prev: RuleFormState, formData: FormData): Promise<RuleFormState> {
+/** Creates a rule, or updates the one with `id`. */
+export async function saveRule(values: RuleFormValues, id?: string): Promise<ActionResult<keyof RuleFormValues>> {
   await requireSession();
-  const parsed = parseForm(formData);
-  if (!parsed.success) return errorState(parsed.error);
+  const parsed = ruleInputSchema.safeParse(values);
+  if (!parsed.success) return zodFailure(parsed.error);
+  const target = id === undefined ? null : z.uuid().safeParse(id);
+  if (target && !target.success) return { ok: false, message: "Regra inválida" };
 
-  await db.insert(categoryRules).values(parsed.data);
+  if (target) {
+    const updated = await db
+      .update(categoryRules)
+      .set(parsed.data)
+      .where(eq(categoryRules.id, target.data))
+      .returning({ id: categoryRules.id });
+    if (updated.length === 0) return { ok: false, message: "Regra não encontrada" };
+  } else {
+    await db.insert(categoryRules).values(parsed.data);
+  }
   refresh();
-  return { ok: true, message: "Regra criada" };
-}
-
-export async function updateRule(_prev: RuleFormState, formData: FormData): Promise<RuleFormState> {
-  await requireSession();
-  const id = z.uuid().safeParse(formData.get("id"));
-  if (!id.success) return { ok: false, message: "Regra inválida" };
-  const parsed = parseForm(formData);
-  if (!parsed.success) return errorState(parsed.error);
-
-  const updated = await db
-    .update(categoryRules)
-    .set(parsed.data)
-    .where(eq(categoryRules.id, id.data))
-    .returning({ id: categoryRules.id });
-  if (updated.length === 0) return { ok: false, message: "Regra não encontrada" };
-  refresh();
-  return { ok: true, message: "Regra atualizada" };
+  return { ok: true };
 }
 
 export async function deleteRule(formData: FormData): Promise<void> {

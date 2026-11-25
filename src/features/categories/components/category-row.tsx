@@ -1,13 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useCallback, useState } from "react";
 import { deleteCategory } from "../actions";
 import type { CategoryListItem } from "../queries";
-import type { CategoryFormState } from "../schema";
-import { CategoryForm } from "./category-form";
-
-const initialState: CategoryFormState = { ok: false };
+import { CategoryDialog } from "./category-form";
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -22,18 +18,6 @@ function shortList(items: string[]): string {
 }
 
 export function CategoryRow({ category }: { category: CategoryListItem }) {
-  const [editing, setEditing] = useState(false);
-  const [, deleteAction, deleting] = useActionState(deleteCategory, initialState);
-  const stopEditing = useCallback(() => setEditing(false), []);
-
-  if (editing) {
-    return (
-      <li className="py-2">
-        <CategoryForm category={category} onDone={stopEditing} />
-      </li>
-    );
-  }
-
   const usage = `${plural(category.transactionCount, "transação", "transações")} · ${plural(category.ruleCount, "regra", "regras")}`;
 
   function confirmDelete(event: React.FormEvent) {
@@ -64,12 +48,17 @@ export function CategoryRow({ category }: { category: CategoryListItem }) {
         )}
       </div>
       <span className="text-zinc-500">{usage}</span>
-      <button type="button" onClick={() => setEditing(true)} className="btn-secondary">
-        Editar
-      </button>
-      <form action={deleteAction} onSubmit={confirmDelete}>
+      <CategoryDialog
+        category={category}
+        trigger={
+          <button type="button" className="btn-secondary">
+            Editar
+          </button>
+        }
+      />
+      <form action={deleteCategory} onSubmit={confirmDelete}>
         <input type="hidden" name="id" value={category.id} />
-        <button type="submit" disabled={deleting} className="btn-secondary text-red-600">
+        <button type="submit" className="btn-secondary text-red-600">
           Excluir
         </button>
       </form>

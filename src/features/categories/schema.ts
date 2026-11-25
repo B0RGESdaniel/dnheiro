@@ -10,9 +10,4 @@ export const categoryInputSchema = z.object({
 });
 
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
-
-export type CategoryFormState = {
-  ok: boolean;
-  message?: string;
-  fieldErrors?: Partial<Record<keyof CategoryInput, string>>;
-};
+export type CategoryFormValues = z.input<typeof categoryInputSchema>;

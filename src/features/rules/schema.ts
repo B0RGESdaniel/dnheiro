@@ -11,11 +11,16 @@ export const ruleInputSchema = z
     pattern: z.string().trim(),
     // One select: a category id, or TRANSFER_OPTION.
     target: z.union([z.literal(TRANSFER_OPTION), z.uuid()], { error: "Escolha a categoria ou transferência" }),
-    priority: z.coerce
-      .number({ error: "Prioridade inválida" })
-      .int("Use um número inteiro")
-      .min(-1000, "Entre -1000 e 1000")
-      .max(1000, "Entre -1000 e 1000"),
+    priority: z
+      .union([z.string(), z.number()])
+      .transform((value) => (value === "" ? 0 : Number(value)))
+      .pipe(
+        z
+          .number({ error: "Prioridade inválida" })
+          .int("Use um número inteiro")
+          .min(-1000, "Entre -1000 e 1000")
+          .max(1000, "Entre -1000 e 1000"),
+      ),
   })
   .superRefine((rule, ctx) => {
     const result = validatePattern(rule.matchType, rule.pattern);
@@ -27,13 +32,7 @@ export const ruleInputSchema = z
     categoryId: target === TRANSFER_OPTION ? null : target,
   }));
 
-export type RuleFormInput = z.input<typeof ruleInputSchema>;
-
-export type RuleFormState = {
-  ok: boolean;
-  message?: string;
-  fieldErrors?: Partial<Record<keyof RuleFormInput, string>>;
-};
+export type RuleFormValues = z.input<typeof ruleInputSchema>;
 
 export type PatternTestResult =
   | { ok: true; matches: number; examples: string[] }
