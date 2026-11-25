@@ -37,8 +37,8 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: "Visão",
     items: [
-      { href: "/", label: "Mês", icon: CalendarDays },
-      { href: "/cash-flow", label: "Fluxo de caixa", icon: CalendarClock },
+      { href: "/", label: "Agora", icon: CalendarClock },
+      { href: "/month", label: "Mês", icon: CalendarDays },
       { href: "/recurring", label: "Fixos", icon: Repeat },
       { href: "/cards", label: "Cartões", icon: CreditCard },
       { href: "/goals", label: "Metas", icon: Goal },

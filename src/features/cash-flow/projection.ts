@@ -71,7 +71,7 @@ export type CashFlowEvent = {
   label: string;
   /** Open and future bills: what they're made of. */
   parts?: BillParts;
-  account: { name: string; color: string } | null;
+  account: { id: string; name: string; color: string } | null;
   /** Expected before today and still not there: projected for today. */
   late: boolean;
 };
@@ -168,7 +168,7 @@ export function projectCashFlow(input: ProjectionInput): Projection {
   const accountById = new Map(input.accounts.map((a) => [a.id, a]));
   const tag = (id: string | null) => {
     const account = id ? accountById.get(id) : undefined;
-    return account ? { name: account.name, color: account.color } : null;
+    return account ? { id: account.id, name: account.name, color: account.color } : null;
   };
   const events: CashFlowEvent[] = [];
 

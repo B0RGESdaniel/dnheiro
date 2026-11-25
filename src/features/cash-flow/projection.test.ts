@@ -31,7 +31,7 @@ describe("projectCashFlow", () => {
     const p = project({ startBalance: 300000, recurring: [fixed({ settledPeriods: new Set(["2026-11"]) })] });
     expect(p.end).toBe("2026-12-24");
     expect(rows(p)).toEqual([["2026-12-10", "Aluguel", -200000, 100000, false]]);
-    expect(p.events[0]!.account).toEqual({ name: "C6 corrente", color: "#111111" });
+    expect(p.events[0]!.account).toEqual({ id: "c6", name: "C6 corrente", color: "#111111" });
     expect(p).toMatchObject({ committed: 200000, free: 100000, shortfall: null });
     expect(p.days).toHaveLength(31);
     expect(p.days.find((d) => d.date === "2026-12-09")!.balance).toBe(300000);

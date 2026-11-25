@@ -4,9 +4,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Pages merged into /cards.
+  // Pages merged into others.
   async redirects() {
     return [
+      { source: "/cash-flow", destination: "/", permanent: false },
       { source: "/installments", destination: "/cards", permanent: false },
       { source: "/accounts/:id/bills", destination: "/cards?card=:id", permanent: false },
     ];
