@@ -10,6 +10,14 @@ import {
 export const PAGE_SIZE = 100;
 export const UNCATEGORIZED = "none";
 
+/** Expenses and income leave transfers out, like the totals do. */
+export const TRANSACTION_KINDS = ["expense", "income", "transfer"] as const;
+export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
+
+function isTransactionKind(value: string): value is TransactionKind {
+  return (TRANSACTION_KINDS as readonly string[]).includes(value);
+}
+
 export type TransactionFilters = {
   /** Set when browsing a whole month (the default); null for a custom range. */
   month: YearMonth | null;
@@ -20,6 +28,7 @@ export type TransactionFilters = {
   /** A category id, UNCATEGORIZED, or null for all. */
   categoryId: string | null;
   projectId: string | null;
+  kind: TransactionKind | null;
   /** Card bill: shows its purchases regardless of the period (installments span months). */
   billId: string | null;
   q: string;
@@ -49,12 +58,14 @@ export function parseFilters(params: RawParams, now: Date = new Date()): Transac
   const category = first(params.category);
   const bill = first(params.bill);
   const project = first(params.project);
+  const kind = first(params.kind);
   const page = Number(first(params.page));
 
   const base = {
     accountId: UUID.test(account) ? account : null,
     categoryId: category === UNCATEGORIZED || UUID.test(category) ? category : null,
     projectId: UUID.test(project) ? project : null,
+    kind: isTransactionKind(kind) ? kind : null,
     billId: UUID.test(bill) ? bill : null,
     q: first(params.q).slice(0, 100),
     page: Number.isInteger(page) && page > 1 ? page : 1,
@@ -85,6 +96,7 @@ export function filtersToSearch(filters: TransactionFilters, overrides: Partial<
   if (f.accountId) params.set("account", f.accountId);
   if (f.categoryId) params.set("category", f.categoryId);
   if (f.projectId) params.set("project", f.projectId);
+  if (f.kind) params.set("kind", f.kind);
   if (f.billId) params.set("bill", f.billId);
   if (f.q) params.set("q", f.q);
   if (f.page > 1) params.set("page", String(f.page));

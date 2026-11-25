@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gte, ilike, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, ilike, isNull, lt, not, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { accounts, categories, projects, recurringExpenses, transactions } from "@/db/schema";
@@ -41,6 +41,9 @@ export function transactionsWhere(f: TransactionFilters): SQL | undefined {
   if (f.categoryId === UNCATEGORIZED) conditions.push(isNull(transactions.categoryId));
   else if (f.categoryId) conditions.push(eq(transactions.categoryId, f.categoryId));
   if (f.projectId) conditions.push(eq(transactions.projectId, f.projectId));
+  if (f.kind === "transfer") conditions.push(eq(transactions.isTransfer, true));
+  else if (f.kind === "expense") conditions.push(not(transactions.isTransfer), lt(transactions.amount, 0));
+  else if (f.kind === "income") conditions.push(not(transactions.isTransfer), gt(transactions.amount, 0));
   const q = normalizeDescription(f.q);
   // Searching the normalized column: accents and case don't matter.
   if (q) conditions.push(ilike(transactions.normalizedDescription, `%${escapeLike(q)}%`));

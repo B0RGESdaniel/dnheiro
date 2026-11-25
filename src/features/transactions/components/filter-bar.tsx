@@ -26,7 +26,7 @@ export function FilterBar({ filters, accounts, categories, projects }: Props) {
         </div>
       )}
 
-      <form action="/transactions" className="grid gap-3 sm:grid-cols-[1fr_10rem_10rem_10rem_10rem_10rem_auto] sm:items-end">
+      <form action="/transactions" className="grid gap-3 sm:grid-cols-[1fr_10rem_10rem_10rem_10rem_10rem_10rem_auto] sm:items-end">
         {month && <input type="hidden" name="m" value={month} />}
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-zinc-600">Buscar</span>
@@ -64,6 +64,15 @@ export function FilterBar({ filters, accounts, categories, projects }: Props) {
                 {p.name}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-zinc-600">Tipo</span>
+          <select name="kind" defaultValue={filters.kind ?? ""} className="input">
+            <option value="">Todos</option>
+            <option value="expense">Despesas</option>
+            <option value="income">Receitas</option>
+            <option value="transfer">Transferências</option>
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm">

@@ -13,6 +13,7 @@ describe("parseFilters", () => {
       accountId: null,
       categoryId: null,
       projectId: null,
+      kind: null,
       billId: null,
       q: "",
       page: 1,
@@ -48,6 +49,11 @@ describe("parseFilters", () => {
     });
   });
 
+  it("accepts known kinds only", () => {
+    expect(parseFilters({ kind: "transfer" }, now).kind).toBe("transfer");
+    expect(parseFilters({ kind: "other" }, now).kind).toBeNull();
+  });
+
   it("takes the first value of repeated params", () => {
     expect(parseFilters({ m: ["2026-09", "2026-10"] }, now).month).toBe("2026-09");
   });
@@ -57,6 +63,7 @@ describe("filtersToSearch", () => {
   it("round-trips through parseFilters", () => {
     for (const params of [
       { m: "2026-10", q: "uber", page: "2" },
+      { m: "2026-10", kind: "expense" },
       { from: "2026-10-05", to: "2026-10-20", account: ACCOUNT, category: UNCATEGORIZED },
       { m: "2026-10", bill: ACCOUNT },
       { m: "2026-10", project: ACCOUNT },
