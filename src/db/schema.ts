@@ -69,6 +69,16 @@ export const categories = pgTable("categories", {
   createdAt,
 });
 
+// Groups transactions across categories (a side job, a trip); a transaction belongs to at most one.
+export const projects = pgTable("projects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  color: text("color").notNull(),
+  // Done: kept with its transactions, out of the pickers.
+  archived: boolean("archived").notNull().default(false),
+  createdAt,
+});
+
 export const bills = pgTable(
   "bills",
   {
@@ -144,6 +154,8 @@ export const transactions = pgTable(
     description: text("description").notNull(),
     normalizedDescription: text("normalized_description").notNull(),
     categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    // Set by hand only; independent of the category.
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
     // Card purchases: the bill this transaction belongs to.
     billId: uuid("bill_id").references(() => bills.id, { onDelete: "set null" }),
     // Checking outflows: the bill this payment pays (also marked isTransfer).
@@ -169,6 +181,7 @@ export const transactions = pgTable(
     index("transactions_date_idx").on(t.date),
     index("transactions_account_date_idx").on(t.accountId, t.date),
     index("transactions_category_idx").on(t.categoryId),
+    index("transactions_project_idx").on(t.projectId),
     index("transactions_bill_idx").on(t.billId),
     index("transactions_payment_for_bill_idx").on(t.paymentForBillId),
     // One occurrence per period of a fixed expense.
@@ -324,6 +337,7 @@ export const savingsGoals = pgTable(
 
 export type Account = typeof accounts.$inferSelect;
 export type Category = typeof categories.$inferSelect;
+export type Project = typeof projects.$inferSelect;
 export type Bill = typeof bills.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
