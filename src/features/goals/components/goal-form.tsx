@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { toReais } from "@/lib/money";
 import { createGoal, updateGoal } from "../actions";
 import type { GoalKind } from "../progress";
 import type { GoalFormState } from "../schema";
@@ -16,7 +17,6 @@ type Props = {
   onDone?: () => void;
 };
 
-const toReais = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
 export function GoalForm({ categories, goal, onDone }: Props) {
   const [state, formAction, pending] = useActionState(goal ? updateGoal : createGoal, initialState);

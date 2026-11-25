@@ -40,3 +40,6 @@ export function parseMoney(input: string, decimal: DecimalSeparator): number {
 export function formatBRL(cents: number): string {
   return brl.format(cents / 100);
 }
+
+/** Cents as typed in a money field: "1234,50" (no symbol, no thousands separator). */
+export const toReais = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");

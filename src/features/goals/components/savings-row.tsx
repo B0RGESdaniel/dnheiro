@@ -2,11 +2,11 @@
 
 import { useActionState, useCallback, useState } from "react";
 import { formatYearMonth } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
+import { formatBRL, toReais } from "@/lib/money";
 import { deleteSavingsGoal, updateSavedAmount } from "../savings-actions";
 import type { SavingsGoalItem } from "../savings-queries";
 import type { SavingsFormState } from "../schema";
-import { SavingsForm, toReais } from "./savings-form";
+import { SavingsForm } from "./savings-form";
 
 const initialState: SavingsFormState = { ok: false };
 

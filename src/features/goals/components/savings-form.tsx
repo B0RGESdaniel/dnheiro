@@ -1,13 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { toReais } from "@/lib/money";
 import { createSavingsGoal, updateSavingsGoal } from "../savings-actions";
 import type { SavingsGoalItem } from "../savings-queries";
 import type { SavingsFormState } from "../schema";
 
 const initialState: SavingsFormState = { ok: false };
 
-export const toReais = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
 type Props = { goal?: SavingsGoalItem; onDone?: () => void };
 
