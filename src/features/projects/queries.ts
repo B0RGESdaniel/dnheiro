@@ -1,13 +1,19 @@
 import "server-only";
 import { and, asc, count, isNotNull, not, sql } from "drizzle-orm";
 import { cache } from "react";
+import type { Direction } from "@/features/recurring/schedule";
+import type { MatchType } from "@/features/rules/engine";
+import type { IsoDate } from "@/lib/dates";
 import { db } from "@/db";
 import { projects, transactions } from "@/db/schema";
 import { emptySummary, summarizeProjects, type ProjectMonthRow, type ProjectSummary } from "./summary";
 
 export type ProjectOption = { id: string; name: string; color: string };
 
-export type ProjectListItem = ProjectOption & { archived: boolean; summary: ProjectSummary };
+/** The Inbox rule, when set. */
+export type ProjectRuleView = { matchType: MatchType; pattern: string; direction: Direction | null; since: IsoDate };
+
+export type ProjectListItem = ProjectOption & { archived: boolean; rule: ProjectRuleView | null; summary: ProjectSummary };
 
 /** Active projects, for pickers and filters. */
 export const listProjectOptions = cache(async (): Promise<ProjectOption[]> =>
@@ -23,7 +29,16 @@ export async function listProjects(): Promise<ProjectListItem[]> {
   const month = sql<string>`to_char(${transactions.date}, 'YYYY-MM')`;
   const [rows, monthly] = await Promise.all([
     db
-      .select({ id: projects.id, name: projects.name, color: projects.color, archived: projects.archived })
+      .select({
+        id: projects.id,
+        name: projects.name,
+        color: projects.color,
+        archived: projects.archived,
+        matchType: projects.matchType,
+        pattern: projects.pattern,
+        direction: projects.matchDirection,
+        since: projects.matchSince,
+      })
       .from(projects)
       .orderBy(asc(projects.archived), asc(projects.name)),
     db
@@ -42,5 +57,9 @@ export async function listProjects(): Promise<ProjectListItem[]> {
   const summaries = summarizeProjects(
     monthly.map((r): ProjectMonthRow => ({ ...r, income: Number(r.income), expense: Number(r.expense) })),
   );
-  return rows.map((p) => ({ ...p, summary: summaries.get(p.id) ?? emptySummary() }));
+  return rows.map(({ matchType, pattern, direction, since, ...p }) => ({
+    ...p,
+    rule: matchType && pattern && since ? { matchType, pattern, direction, since } : null,
+    summary: summaries.get(p.id) ?? emptySummary(),
+  }));
 }

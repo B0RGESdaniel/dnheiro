@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, recurringExpenses, transactions } from "@/db/schema";
+import { accounts, projects, recurringExpenses, transactions } from "@/db/schema";
+import { previewProjectSuggestions } from "@/features/projects/service";
 import type { ReviewItem } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
 import { previewTransferMatch } from "@/features/transfers/service";
@@ -27,7 +28,10 @@ export type InboxItem =
   | { key: string; kind: "ambiguous"; expense: InboxExpense; period: Period; transactions: InboxTransaction[] }
   | { key: string; kind: "check"; reason: "amount" | "date"; expense: InboxExpense; period: Period; transaction: InboxTransaction }
   | { key: string; kind: "missing"; expense: InboxExpense; period: Period; expected: IsoDate; candidates: InboxTransaction[] }
-  | { key: string; kind: "transfer"; period: Period; outflow: InboxTransaction; inflows: InboxTransaction[] };
+  | { key: string; kind: "transfer"; period: Period; outflow: InboxTransaction; inflows: InboxTransaction[] }
+  | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] };
+
+export type InboxProject = { id: string; name: string; color: string };
 
 const keyOf = (item: ReviewItem) => `${item.kind}:${item.expenseId}:${item.period}`;
 
@@ -89,10 +93,42 @@ async function transferReview() {
   });
 }
 
+async function projectReview(): Promise<InboxItem[]> {
+  const suggestions = await previewProjectSuggestions();
+  if (suggestions.length === 0) return [];
+  const [txs, projectRows] = await Promise.all([
+    db
+      .select(txColumns)
+      .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .where(inArray(transactions.id, suggestions.map((s) => s.transactionId))),
+    db
+      .select({ id: projects.id, name: projects.name, color: projects.color })
+      .from(projects)
+      .where(inArray(projects.id, [...new Set(suggestions.flatMap((s) => s.projectIds))])),
+  ]);
+  const txById = new Map(txs.map((t) => [t.id, t]));
+  const projectById = new Map(projectRows.map((p) => [p.id, p]));
+  return suggestions.flatMap((s): InboxItem[] => {
+    const transaction = txById.get(s.transactionId);
+    if (!transaction) return [];
+    return [
+      {
+        key: `project:${s.transactionId}`,
+        kind: "project",
+        period: transaction.date.slice(0, 7),
+        transaction,
+        projects: s.projectIds.flatMap((id) => projectById.get(id) ?? []),
+      },
+    ];
+  });
+}
+
 /** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. */
 export async function listInboxItems(): Promise<InboxItem[]> {
-  const [{ review }, transfers] = await Promise.all([previewRecurringMatch(), transferReview()]);
-  if (review.length === 0) return transfers;
+  const [{ review }, transfers, projectItems] = await Promise.all([previewRecurringMatch(), transferReview(), projectReview()]);
+  const others = [...transfers, ...projectItems];
+  if (review.length === 0) return others.sort((a, b) => a.period.localeCompare(b.period));
 
   const txIds = review.flatMap((r) => (r.kind === "ambiguous" ? r.transactionIds : r.kind === "check" ? [r.transactionId] : []));
   const [expenses, txs] = await Promise.all([
@@ -134,7 +170,7 @@ export async function listInboxItems(): Promise<InboxItem[]> {
       }
     }),
   );
-  return [...items.filter((i): i is InboxItem => i !== null), ...transfers].sort((a, b) => a.period.localeCompare(b.period));
+  return [...items.filter((i): i is InboxItem => i !== null), ...others].sort((a, b) => a.period.localeCompare(b.period));
 }
 
 export async function inboxCount(): Promise<number> {

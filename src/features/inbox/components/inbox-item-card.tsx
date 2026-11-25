@@ -12,6 +12,7 @@ import {
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
+import { acceptProjectSuggestion, rejectProjectSuggestion } from "@/features/projects/actions";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import type { InboxItem, InboxTransaction } from "../queries";
 
@@ -32,7 +33,9 @@ function TxLine({ tx, children }: { tx: InboxTransaction; children?: React.React
 }
 
 export function InboxItemCard({ item }: { item: InboxItem }) {
-  return item.kind === "transfer" ? <TransferCard item={item} /> : <RecurringItemCard item={item} />;
+  if (item.kind === "transfer") return <TransferCard item={item} />;
+  if (item.kind === "project") return <ProjectCard item={item} />;
+  return <RecurringItemCard item={item} />;
 }
 
 function useAction() {
@@ -88,7 +91,46 @@ function TransferCard({ item }: { item: Extract<InboxItem, { kind: "transfer" }>
   );
 }
 
-function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfer" }> }) {
+function ProjectCard({ item }: { item: Extract<InboxItem, { kind: "project" }> }) {
+  const { pending, error, run } = useAction();
+  const { transaction: tx, projects } = item;
+  const single = projects.length === 1 ? projects[0] : undefined;
+  return (
+    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+      <p className="text-sm">
+        <span className="font-medium">
+          {single ? `É do projeto ${single.name}?` : "É de algum destes projetos?"}
+        </span>
+        <span className="text-zinc-500">
+          {" "}
+          · {tx.amount > 0 ? "entrada" : "saída"} de {formatBRL(Math.abs(tx.amount))}
+        </span>
+      </p>
+      <ul>
+        <TxLine tx={tx} />
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        {projects.map((p) => (
+          <Button key={p.id} size="sm" variant={single ? "default" : "outline"} disabled={pending} onClick={() => run(() => acceptProjectSuggestion(tx.id, p.id))}>
+            <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
+            {single ? "Sim, é do projeto" : p.name}
+          </Button>
+        ))}
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => run(() => rejectProjectSuggestion(tx.id, projects.map((p) => p.id)))}
+        >
+          {single ? "Não é" : "Nenhum"}
+        </Button>
+      </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </li>
+  );
+}
+
+function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfer" | "project" }> }) {
   const { pending, error, run } = useAction();
   const [picking, setPicking] = useState(false);
   const { expense, period } = item;

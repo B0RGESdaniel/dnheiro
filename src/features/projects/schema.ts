@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { validatePattern } from "@/features/rules/engine";
+import { isValidIsoDate } from "@/lib/dates";
 
 export const projectInputSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(40, "Nome muito longo"),
@@ -15,4 +17,24 @@ export type ProjectFormState = {
   ok: boolean;
   message?: string;
   fieldErrors?: Partial<Record<keyof ProjectInput, string>>;
+};
+
+export const projectRuleSchema = z
+  .object({
+    matchType: z.enum(["contains", "regex"]),
+    pattern: z.string().trim(),
+    direction: z.enum(["in", "out", "any"]),
+    since: z.string().refine(isValidIsoDate, "Informe a data"),
+  })
+  .superRefine((value, ctx) => {
+    const check = validatePattern(value.matchType, value.pattern);
+    if (!check.ok) ctx.addIssue({ code: "custom", path: ["pattern"], message: check.error });
+  });
+
+export type ProjectRuleField = "matchType" | "pattern" | "direction" | "since";
+
+export type ProjectRuleFormState = {
+  ok: boolean;
+  message?: string;
+  fieldErrors?: Partial<Record<ProjectRuleField, string>>;
 };

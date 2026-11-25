@@ -9,6 +9,7 @@ const SECTIONS: { kind: InboxItem["kind"]; title: string }[] = [
   { kind: "check", title: "Confirmar ocorrência" },
   { kind: "missing", title: "Não apareceram" },
   { kind: "transfer", title: "Transferências entre contas" },
+  { kind: "project", title: "É de um projeto?" },
 ];
 
 export default function InboxPage() {

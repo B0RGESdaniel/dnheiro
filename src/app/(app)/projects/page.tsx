@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { ProjectForm } from "@/features/projects/components/project-form";
 import { ProjectRow } from "@/features/projects/components/project-row";
 import { listProjects } from "@/features/projects/queries";
+import { todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 
 export default function ProjectsPage() {
@@ -25,11 +26,12 @@ export default function ProjectsPage() {
 async function ProjectList() {
   await requireSession();
   const projects = await listProjects();
+  const today = todayInSaoPaulo();
   if (projects.length === 0) return <p className="text-sm text-zinc-500">Nenhum projeto.</p>;
   return (
     <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
       {projects.map((project) => (
-        <ProjectRow key={project.id} project={project} />
+        <ProjectRow key={project.id} project={project} today={today} />
       ))}
     </ul>
   );
