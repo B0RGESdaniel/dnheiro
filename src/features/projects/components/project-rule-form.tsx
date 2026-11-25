@@ -1,73 +1,100 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { removeProjectRule, setProjectRule } from "../actions";
+import { useState, useTransition, type ReactNode } from "react";
+import { SelectField, TextField } from "@/components/form-fields";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { FieldError, FieldGroup } from "@/components/ui/field";
+import { useActionForm } from "@/lib/use-action-form";
+import { removeProjectRule, saveProjectRule } from "../actions";
 import type { ProjectRuleView } from "../queries";
-import type { ProjectRuleFormState } from "../schema";
+import { projectRuleSchema } from "../schema";
 
-const initialState: ProjectRuleFormState = { ok: false };
-
-type Props = { projectId: string; rule: ProjectRuleView | null; today: string; onDone: () => void };
+type Props = { projectId: string; rule: ProjectRuleView | null; today: string; trigger: ReactNode };
 
 /** The Inbox rule: matching transactions without a project are asked about, never assigned. */
-export function ProjectRuleForm({ projectId, rule, today, onDone }: Props) {
-  const [state, saveAction, saving] = useActionState(setProjectRule, initialState);
-  const [removed, removeAction, removing] = useActionState(removeProjectRule, initialState);
+export function ProjectRuleDialog({ projectId, rule, today, trigger }: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Regra do projeto</DialogTitle>
+          <DialogDescription>
+            Transações sem projeto que casarem com o padrão vão para o Inbox para você confirmar. Nada é marcado sozinho.
+          </DialogDescription>
+        </DialogHeader>
+        {open && <ProjectRuleForm projectId={projectId} rule={rule} today={today} onDone={() => setOpen(false)} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-  useEffect(() => {
-    if (state.ok || removed.ok) onDone();
-  }, [state, removed, onDone]);
+function ProjectRuleForm({ projectId, rule, today, onDone }: Omit<Props, "trigger"> & { onDone: () => void }) {
+  const { form, submit, pending } = useActionForm({
+    schema: projectRuleSchema,
+    defaultValues: {
+      matchType: rule?.matchType ?? "contains",
+      pattern: rule?.pattern ?? "",
+      direction: rule ? (rule.direction ?? "any") : "in",
+      since: rule?.since ?? today,
+    },
+    action: (values) => saveProjectRule(projectId, values),
+    onSuccess: onDone,
+  });
+  const [removing, startRemoving] = useTransition();
+  const { control } = form;
+  const rootError = form.formState.errors.root?.message;
+
+  function remove() {
+    startRemoving(async () => {
+      const result = await removeProjectRule(projectId);
+      if (result.ok) onDone();
+      else form.setError("root", { message: result.message ?? "Não foi possível remover" });
+    });
+  }
 
   return (
-    <div className="space-y-2 rounded-md bg-zinc-50 p-3">
-      <p className="text-xs text-zinc-500">
-        Transações sem projeto que casarem com o padrão vão para o Inbox para você confirmar. Nada é marcado sozinho.
-      </p>
-      <form action={saveAction} className="flex flex-wrap items-start gap-3">
-        <input type="hidden" name="id" value={projectId} />
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-zinc-600">Tipo</span>
-          <select name="matchType" defaultValue={rule?.matchType ?? "contains"} className="input w-32">
+    <form onSubmit={submit} className="space-y-6">
+      <FieldGroup className="gap-4">
+        <div className="grid grid-cols-[8rem_1fr] gap-3">
+          <SelectField control={control} name="matchType" label="Tipo">
             <option value="contains">Contém</option>
             <option value="regex">Regex</option>
-          </select>
-        </label>
-        <label className="flex min-w-64 flex-1 flex-col gap-1">
-          <span className="text-xs text-zinc-600">Padrão</span>
-          <input name="pattern" defaultValue={rule?.pattern} required maxLength={200} placeholder="RECEBIDA - FULANO" className="input" />
-          {state.fieldErrors?.pattern && <span className="text-red-600">{state.fieldErrors.pattern}</span>}
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-zinc-600">Sentido</span>
-          <select name="direction" defaultValue={rule ? (rule.direction ?? "any") : "in"} className="input w-36">
+          </SelectField>
+          <TextField control={control} name="pattern" label="Padrão" maxLength={200} placeholder="RECEBIDA - FULANO" className="font-mono" />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <SelectField control={control} name="direction" label="Sentido">
             <option value="in">Só entradas</option>
             <option value="out">Só saídas</option>
             <option value="any">Ambos</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-zinc-600">A partir de</span>
-          <input name="since" type="date" defaultValue={rule?.since ?? today} required className="input" />
-          {state.fieldErrors?.since && <span className="text-red-600">{state.fieldErrors.since}</span>}
-        </label>
-        <div className="flex gap-2 self-end">
-          <button type="submit" disabled={saving} className="btn-primary">
-            Salvar regra
-          </button>
-          <button type="button" onClick={onDone} className="btn-secondary">
-            Cancelar
-          </button>
+          </SelectField>
+          <TextField control={control} name="since" label="A partir de" type="date" />
         </div>
-      </form>
-      {rule && (
-        <form action={removeAction}>
-          <input type="hidden" name="id" value={projectId} />
-          <button type="submit" disabled={removing} className="text-xs text-red-600 underline">
+      </FieldGroup>
+      {rootError && <FieldError>{rootError}</FieldError>}
+      <DialogFooter className="sm:justify-between">
+        {rule ? (
+          <Button type="button" variant="ghost" className="text-red-600" disabled={pending || removing} onClick={remove}>
             Remover regra
-          </button>
-        </form>
-      )}
-      {state.message && !state.ok && <p className="text-sm text-red-600">{state.message}</p>}
-    </div>
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button type="submit" disabled={pending || removing}>
+          Salvar regra
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

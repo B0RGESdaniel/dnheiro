@@ -7,50 +7,41 @@ import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
 import { projectRejections, projects, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/session";
-import { projectInputSchema, projectRuleSchema, type ProjectFormState, type ProjectRuleFormState } from "./schema";
+import { zodFailure, type ActionResult as FormResult } from "@/lib/action-result";
+import {
+  projectInputSchema,
+  projectRuleSchema,
+  type ProjectFormState,
+  type ProjectFormValues,
+  type ProjectRuleFormValues,
+} from "./schema";
 
-const DUPLICATE: ProjectFormState = { ok: false, fieldErrors: { name: "Já existe um projeto com esse nome" } };
+const DUPLICATE: FormResult<keyof ProjectFormValues> = {
+  ok: false,
+  fieldErrors: { name: "Já existe um projeto com esse nome" },
+};
 
-function parseForm(formData: FormData) {
-  return projectInputSchema.safeParse({ name: formData.get("name"), color: formData.get("color") });
-}
-
-function errorState(error: z.ZodError<z.infer<typeof projectInputSchema>>): ProjectFormState {
-  const { fieldErrors } = z.flattenError(error);
-  return { ok: false, fieldErrors: { name: fieldErrors.name?.[0], color: fieldErrors.color?.[0] } };
-}
-
-export async function createProject(_prev: ProjectFormState, formData: FormData): Promise<ProjectFormState> {
+/** Creates a project, or updates the one with `id`. */
+export async function saveProject(values: ProjectFormValues, id?: string): Promise<FormResult<keyof ProjectFormValues>> {
   await requireSession();
-  const parsed = parseForm(formData);
-  if (!parsed.success) return errorState(parsed.error);
+  const parsed = projectInputSchema.safeParse(values);
+  if (!parsed.success) return zodFailure(parsed.error);
+  const target = id === undefined ? null : z.uuid().safeParse(id);
+  if (target && !target.success) return { ok: false, message: "Projeto inválido" };
 
   try {
-    await db.insert(projects).values(parsed.data);
+    if (target) {
+      const updated = await db.update(projects).set(parsed.data).where(eq(projects.id, target.data)).returning({ id: projects.id });
+      if (updated.length === 0) return { ok: false, message: "Projeto não encontrado" };
+    } else {
+      await db.insert(projects).values(parsed.data);
+    }
   } catch (error) {
     if (isUniqueViolation(error)) return DUPLICATE;
     throw error;
   }
   refresh();
-  return { ok: true, message: "Projeto criado" };
-}
-
-export async function updateProject(_prev: ProjectFormState, formData: FormData): Promise<ProjectFormState> {
-  await requireSession();
-  const id = z.uuid().safeParse(formData.get("id"));
-  if (!id.success) return { ok: false, message: "Projeto inválido" };
-  const parsed = parseForm(formData);
-  if (!parsed.success) return errorState(parsed.error);
-
-  try {
-    const updated = await db.update(projects).set(parsed.data).where(eq(projects.id, id.data)).returning({ id: projects.id });
-    if (updated.length === 0) return { ok: false, message: "Projeto não encontrado" };
-  } catch (error) {
-    if (isUniqueViolation(error)) return DUPLICATE;
-    throw error;
-  }
-  refresh();
-  return { ok: true, message: "Projeto atualizado" };
+  return { ok: true };
 }
 
 /** Archived projects keep their transactions but leave the pickers. */
@@ -77,28 +68,15 @@ export async function deleteProject(_prev: ProjectFormState, formData: FormData)
   return { ok: true, message: "Projeto excluído" };
 }
 
-export async function setProjectRule(_prev: ProjectRuleFormState, formData: FormData): Promise<ProjectRuleFormState> {
+export async function saveProjectRule(
+  projectId: string,
+  values: ProjectRuleFormValues,
+): Promise<FormResult<keyof ProjectRuleFormValues>> {
   await requireSession();
-  const id = z.uuid().safeParse(formData.get("id"));
+  const id = z.uuid().safeParse(projectId);
   if (!id.success) return { ok: false, message: "Projeto inválido" };
-  const parsed = projectRuleSchema.safeParse({
-    matchType: formData.get("matchType"),
-    pattern: formData.get("pattern"),
-    direction: formData.get("direction"),
-    since: formData.get("since"),
-  });
-  if (!parsed.success) {
-    const { fieldErrors } = z.flattenError(parsed.error);
-    return {
-      ok: false,
-      fieldErrors: {
-        matchType: fieldErrors.matchType?.[0],
-        pattern: fieldErrors.pattern?.[0],
-        direction: fieldErrors.direction?.[0],
-        since: fieldErrors.since?.[0],
-      },
-    };
-  }
+  const parsed = projectRuleSchema.safeParse(values);
+  if (!parsed.success) return zodFailure(parsed.error);
 
   const { matchType, pattern, direction, since } = parsed.data;
   await db
@@ -106,12 +84,12 @@ export async function setProjectRule(_prev: ProjectRuleFormState, formData: Form
     .set({ matchType, pattern, matchDirection: direction === "any" ? null : direction, matchSince: since })
     .where(eq(projects.id, id.data));
   refresh();
-  return { ok: true, message: "Regra salva" };
+  return { ok: true };
 }
 
-export async function removeProjectRule(_prev: ProjectRuleFormState, formData: FormData): Promise<ProjectRuleFormState> {
+export async function removeProjectRule(projectId: string): Promise<FormResult> {
   await requireSession();
-  const id = z.uuid().safeParse(formData.get("id"));
+  const id = z.uuid().safeParse(projectId);
   if (!id.success) return { ok: false, message: "Projeto inválido" };
   await db
     .update(projects)

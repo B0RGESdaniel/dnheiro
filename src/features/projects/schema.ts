@@ -12,7 +12,9 @@ export const projectInputSchema = z.object({
 });
 
 export type ProjectInput = z.infer<typeof projectInputSchema>;
+export type ProjectFormValues = z.input<typeof projectInputSchema>;
 
+/** Answer of archiving and deleting (creating and editing answer an ActionResult). */
 export type ProjectFormState = {
   ok: boolean;
   message?: string;
@@ -31,10 +33,4 @@ export const projectRuleSchema = z
     if (!check.ok) ctx.addIssue({ code: "custom", path: ["pattern"], message: check.error });
   });
 
-export type ProjectRuleField = "matchType" | "pattern" | "direction" | "since";
-
-export type ProjectRuleFormState = {
-  ok: boolean;
-  message?: string;
-  fieldErrors?: Partial<Record<ProjectRuleField, string>>;
-};
+export type ProjectRuleFormValues = z.input<typeof projectRuleSchema>;

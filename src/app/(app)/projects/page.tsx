@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ProjectForm } from "@/features/projects/components/project-form";
+import { ProjectDialog } from "@/features/projects/components/project-form";
 import { ProjectRow } from "@/features/projects/components/project-row";
 import { listProjects } from "@/features/projects/queries";
 import { todayInSaoPaulo } from "@/lib/dates";
@@ -9,7 +9,16 @@ export default function ProjectsPage() {
   return (
     <section className="space-y-4">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Projetos</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="flex-1 text-2xl font-semibold">Projetos</h1>
+          <ProjectDialog
+            trigger={
+              <button type="button" className="btn-primary">
+                Novo projeto
+              </button>
+            }
+          />
+        </div>
         <p className="text-sm text-zinc-500">
           Agrupam transações de qualquer categoria (um trabalho extra, uma viagem). A categoria continua valendo no mês;
           transferências não entram nos totais.
@@ -18,7 +27,6 @@ export default function ProjectsPage() {
       <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
         <ProjectList />
       </Suspense>
-      <ProjectForm />
     </section>
   );
 }

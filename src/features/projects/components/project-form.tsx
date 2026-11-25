@@ -1,59 +1,65 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
-import { createProject, updateProject } from "../actions";
+import { useState, type ReactNode } from "react";
+import { TextField } from "@/components/form-fields";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { FieldError, FieldGroup } from "@/components/ui/field";
+import { useActionForm } from "@/lib/use-action-form";
+import { saveProject } from "../actions";
 import type { ProjectOption } from "../queries";
-import type { ProjectFormState } from "../schema";
+import { projectInputSchema } from "../schema";
 
-const initialState: ProjectFormState = { ok: false };
 const DEFAULT_COLOR = "#94a3b8";
 
-type Props = { project?: ProjectOption; onDone?: () => void };
+type Props = { project?: ProjectOption; trigger: ReactNode };
 
-export function ProjectForm({ project, onDone }: Props) {
-  const [state, formAction, pending] = useActionState(project ? updateProject : createProject, initialState);
-  const formRef = useRef<HTMLFormElement>(null);
+/** Create (no `project`) or edit a project. The form mounts fresh each time it opens. */
+export function ProjectDialog({ project, trigger }: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{project ? "Editar projeto" : "Novo projeto"}</DialogTitle>
+          <DialogDescription>Agrupa transações de qualquer categoria, como um trabalho extra ou uma viagem.</DialogDescription>
+        </DialogHeader>
+        {open && <ProjectForm project={project} onDone={() => setOpen(false)} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-  useEffect(() => {
-    if (!state.ok) return;
-    if (!project) formRef.current?.reset();
-    onDone?.();
-  }, [state, project, onDone]);
+function ProjectForm({ project, onDone }: { project?: ProjectOption; onDone: () => void }) {
+  const { form, submit, pending } = useActionForm({
+    schema: projectInputSchema,
+    defaultValues: { name: project?.name ?? "", color: project?.color ?? DEFAULT_COLOR },
+    action: (values) => saveProject(values, project?.id),
+    onSuccess: onDone,
+  });
+  const rootError = form.formState.errors.root?.message;
 
   return (
-    <form ref={formRef} action={formAction} className="flex flex-wrap items-start gap-3">
-      {project && <input type="hidden" name="id" value={project.id} />}
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="sr-only">Cor</span>
-        <input
-          name="color"
-          type="color"
-          defaultValue={project?.color ?? DEFAULT_COLOR}
-          className="h-9 w-12 cursor-pointer rounded-md border border-zinc-300 bg-white p-1"
-        />
-        {state.fieldErrors?.color && <span className="text-red-600">{state.fieldErrors.color}</span>}
-      </label>
-      <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm">
-        <span className="sr-only">Nome</span>
-        <input
-          name="name"
-          defaultValue={project?.name}
-          placeholder="Nome do projeto"
-          required
-          maxLength={40}
-          className="input"
-        />
-        {state.fieldErrors?.name && <span className="text-red-600">{state.fieldErrors.name}</span>}
-      </label>
-      <button type="submit" disabled={pending} className="btn-primary">
-        {project ? "Salvar" : "Adicionar"}
-      </button>
-      {project && onDone && (
-        <button type="button" onClick={onDone} className="btn-secondary">
-          Cancelar
-        </button>
-      )}
-      {state.message && !state.ok && <p className="w-full text-sm text-red-600">{state.message}</p>}
+    <form onSubmit={submit} className="space-y-6">
+      <FieldGroup>
+        <TextField control={form.control} name="name" label="Nome" maxLength={40} />
+        <TextField control={form.control} name="color" label="Cor" type="color" className="w-16 cursor-pointer p-1" />
+      </FieldGroup>
+      {rootError && <FieldError>{rootError}</FieldError>}
+      <DialogFooter>
+        <Button type="submit" disabled={pending}>
+          {project ? "Salvar" : "Criar projeto"}
+        </Button>
+      </DialogFooter>
     </form>
   );
 }

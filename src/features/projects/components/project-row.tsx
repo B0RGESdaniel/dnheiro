@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useCallback, useState } from "react";
+import { useActionState, useState } from "react";
 import { addDays, formatIsoDate, formatYearMonth, monthRange, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { deleteProject, setProjectArchived } from "../actions";
 import type { ProjectListItem } from "../queries";
 import type { ProjectFormState } from "../schema";
-import { ProjectForm } from "./project-form";
-import { ProjectRuleForm } from "./project-rule-form";
+import { ProjectDialog } from "./project-form";
+import { ProjectRuleDialog } from "./project-rule-form";
 
 const initialState: ProjectFormState = { ok: false };
 
@@ -30,22 +30,10 @@ const DIRECTION_LABEL = { in: "entradas", out: "saídas" } as const;
 
 /** `today` comes from the server (São Paulo), as the rule's default start. */
 export function ProjectRow({ project, today }: { project: ProjectListItem; today: string }) {
-  const [editing, setEditing] = useState(false);
-  const [editingRule, setEditingRule] = useState(false);
-  const stopEditingRule = useCallback(() => setEditingRule(false), []);
   const [open, setOpen] = useState(false);
   const [, archiveAction, archiving] = useActionState(setProjectArchived, initialState);
   const [, deleteAction, deleting] = useActionState(deleteProject, initialState);
-  const stopEditing = useCallback(() => setEditing(false), []);
   const { summary } = project;
-
-  if (editing) {
-    return (
-      <li className="py-3">
-        <ProjectForm project={project} onDone={stopEditing} />
-      </li>
-    );
-  }
 
   function confirmDelete(event: React.FormEvent) {
     const effects =
@@ -62,13 +50,25 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
         <span className="font-medium">{project.name}</span>
         {project.archived && <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">arquivado</span>}
         <span className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setEditing(true)} className="btn-secondary">
-            Editar
-          </button>
+          <ProjectDialog
+            project={project}
+            trigger={
+              <button type="button" className="btn-secondary">
+                Editar
+              </button>
+            }
+          />
           {!project.archived && (
-            <button type="button" onClick={() => setEditingRule(!editingRule)} className="btn-secondary">
-              {project.rule ? "Regra" : "Criar regra"}
-            </button>
+            <ProjectRuleDialog
+              projectId={project.id}
+              rule={project.rule}
+              today={today}
+              trigger={
+                <button type="button" className="btn-secondary">
+                  {project.rule ? "Regra" : "Criar regra"}
+                </button>
+              }
+            />
           )}
           <form action={archiveAction}>
             <input type="hidden" name="id" value={project.id} />
@@ -86,7 +86,7 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
         </span>
       </div>
 
-      {project.rule && !editingRule && (
+      {project.rule && (
         <p className="text-xs text-zinc-500">
           Inbox: {project.rule.matchType === "regex" ? "regex" : "contém"}{" "}
           <code className="rounded bg-zinc-100 px-1">{project.rule.pattern}</code>
@@ -96,7 +96,6 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
           {project.archived && " (pausada: projeto arquivado)"}
         </p>
       )}
-      {editingRule && <ProjectRuleForm projectId={project.id} rule={project.rule} today={today} onDone={stopEditingRule} />}
 
       {summary.count === 0 ? (
         <p className="text-zinc-500">
