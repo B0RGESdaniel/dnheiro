@@ -10,6 +10,7 @@ export type AccountListItem = {
   name: string;
   type: AccountType;
   institution: string;
+  color: string;
   closingDay: number | null;
   dueDay: number | null;
   source: "pluggy" | "manual";
@@ -24,6 +25,7 @@ export const listAccounts = cache(async (): Promise<AccountListItem[]> => {
       name: accounts.name,
       type: accounts.type,
       institution: accounts.institution,
+      color: accounts.color,
       closingDay: accounts.closingDay,
       dueDay: accounts.dueDay,
       source: accounts.source,

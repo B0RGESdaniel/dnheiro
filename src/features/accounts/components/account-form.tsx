@@ -7,6 +7,7 @@ import type { AccountFormState, AccountType } from "../schema";
 
 const INSTITUTIONS = ["C6 Bank", "Nubank"];
 const initialState: AccountFormState = { ok: false };
+const DEFAULT_COLOR = "#71717a";
 
 type Props = {
   type: AccountType;
@@ -30,10 +31,19 @@ export function AccountForm({ type, account, onDone }: Props) {
     <form
       ref={formRef}
       action={formAction}
-      className={`grid gap-3 sm:items-start ${isCard ? "sm:grid-cols-[1fr_1fr_7rem_7rem_auto]" : "sm:grid-cols-[1fr_1fr_auto]"}`}
+      className={`grid gap-3 sm:items-start ${isCard ? "sm:grid-cols-[auto_1fr_1fr_7rem_7rem_auto]" : "sm:grid-cols-[auto_1fr_1fr_auto]"}`}
     >
       <input type="hidden" name="type" value={type} />
       {account && <input type="hidden" name="id" value={account.id} />}
+
+      <Field label="Cor" error={state.fieldErrors?.color}>
+        <input
+          name="color"
+          type="color"
+          defaultValue={account?.color ?? DEFAULT_COLOR}
+          className="h-9 w-12 cursor-pointer rounded-md border border-zinc-300 bg-white p-1"
+        />
+      </Field>
 
       <Field label="Nome" error={state.fieldErrors?.name}>
         <input

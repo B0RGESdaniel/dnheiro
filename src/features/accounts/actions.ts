@@ -8,7 +8,7 @@ import { accounts, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/session";
 import { accountInputSchema, type AccountField, type AccountFormState, type AccountInput } from "./schema";
 
-const FIELDS: AccountField[] = ["name", "institution", "closingDay", "dueDay"];
+const FIELDS: AccountField[] = ["name", "institution", "color", "closingDay", "dueDay"];
 
 function parseForm(formData: FormData) {
   return accountInputSchema.safeParse(Object.fromEntries(formData));
@@ -27,6 +27,7 @@ function toRow(input: AccountInput) {
     type: input.type,
     name: input.name,
     institution: input.institution,
+    color: input.color,
     closingDay: input.type === "credit" ? input.closingDay : null,
     dueDay: input.type === "credit" ? input.dueDay : null,
   };

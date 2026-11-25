@@ -9,6 +9,7 @@ import {
   skipPeriod,
   type ActionResult,
 } from "@/features/recurring/actions";
+import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
@@ -22,7 +23,7 @@ function TxLine({ tx, children }: { tx: InboxTransaction; children?: React.React
       <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(tx.date)}</span>
       <span className="min-w-0 flex-1 truncate" title={tx.description}>
         {tx.description}
-        <span className="ml-2 text-xs text-zinc-500">{tx.accountName}</span>
+        <AccountName name={tx.accountName} color={tx.accountColor} className="ml-2 align-middle text-xs text-zinc-500" />
       </span>
       <span className="w-24 text-right tabular-nums">{formatBRL(tx.amount)}</span>
       {children}

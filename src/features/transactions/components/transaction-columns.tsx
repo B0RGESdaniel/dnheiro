@@ -5,6 +5,7 @@ import { createContext, use } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
+import { AccountName } from "@/features/accounts/components/account-name";
 import type { TransactionListItem } from "../queries";
 
 export type CategoryOption = { id: string; name: string; color: string };
@@ -168,7 +169,11 @@ export const columns = helper.columns([
   }),
   helper.accessor("date", { header: "Data", cell: ({ getValue }) => formatIsoDate(getValue()) }),
   helper.accessor("description", { header: "Descrição", cell: ({ row }) => <DescriptionCell tx={row.original} /> }),
-  helper.accessor("accountName", { id: "account", header: "Conta" }),
+  helper.accessor("accountName", {
+    id: "account",
+    header: "Conta",
+    cell: ({ row }) => <AccountName name={row.original.accountName} color={row.original.accountColor} />,
+  }),
   helper.accessor("categoryId", { id: "category", header: "Categoria", cell: () => <CategoryCell /> }),
   helper.accessor("amount", { header: "Valor", cell: ({ getValue }) => <AmountCell amount={getValue()} /> }),
   helper.display({ id: "transfer", cell: ({ row }) => <TransferCell tx={row.original} /> }),

@@ -14,7 +14,14 @@ const PICKER_DAYS = 15;
 const TRANSFER_REVIEW_DAYS = 60;
 
 export type InboxExpense = { id: string; name: string; expectedAmount: number; cadence: Cadence };
-export type InboxTransaction = { id: string; date: IsoDate; amount: number; description: string; accountName: string };
+export type InboxTransaction = {
+  id: string;
+  date: IsoDate;
+  amount: number;
+  description: string;
+  accountName: string;
+  accountColor: string;
+};
 
 export type InboxItem =
   | { key: string; kind: "ambiguous"; expense: InboxExpense; period: Period; transactions: InboxTransaction[] }
@@ -36,6 +43,7 @@ const txColumns = {
   amount: transactions.amount,
   description: transactions.description,
   accountName: accounts.name,
+  accountColor: accounts.color,
 };
 
 /** Unlinked outflows near the expected date, to pick the occurrence of a missing period by hand. */

@@ -4,6 +4,11 @@ export type AccountType = "checking" | "credit";
 
 const name = z.string().trim().min(1, "Informe o nome").max(60, "Nome muito longo");
 const institution = z.string().trim().min(1, "Informe a instituição").max(60, "Nome muito longo");
+const color = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^#[0-9a-f]{6}$/, "Cor inválida");
 const dayOfMonth = z.coerce
   .number({ error: "Informe o dia" })
   .int("Informe um dia válido")
@@ -11,13 +16,13 @@ const dayOfMonth = z.coerce
   .max(31, "Dia entre 1 e 31");
 
 export const accountInputSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("checking"), name, institution }),
-  z.object({ type: z.literal("credit"), name, institution, closingDay: dayOfMonth, dueDay: dayOfMonth }),
+  z.object({ type: z.literal("checking"), name, institution, color }),
+  z.object({ type: z.literal("credit"), name, institution, color, closingDay: dayOfMonth, dueDay: dayOfMonth }),
 ]);
 
 export type AccountInput = z.infer<typeof accountInputSchema>;
 
-export type AccountField = "name" | "institution" | "closingDay" | "dueDay";
+export type AccountField = "name" | "institution" | "color" | "closingDay" | "dueDay";
 
 export type AccountFormState = {
   ok: boolean;

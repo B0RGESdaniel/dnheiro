@@ -40,6 +40,8 @@ export const accounts = pgTable(
     name: text("name").notNull(),
     type: accountTypeEnum("type").notNull(),
     institution: text("institution").notNull(),
+    // Shown as a dot beside the name, to tell accounts apart at a glance.
+    color: text("color").notNull().default("#71717a"),
     // Credit cards only: day of month the bill closes / is due. Used to prefill bills on import.
     closingDay: integer("closing_day"),
     dueDay: integer("due_day"),

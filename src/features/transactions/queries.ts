@@ -18,6 +18,7 @@ export type TransactionListItem = {
   isPending: boolean;
   installment: string | null;
   accountName: string;
+  accountColor: string;
   categoryId: string | null;
   /** Name of the fixed expense this transaction is an occurrence of. */
   recurringName: string | null;
@@ -57,6 +58,7 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
       installmentNumber: transactions.installmentNumber,
       installmentTotal: transactions.installmentTotal,
       accountName: accounts.name,
+      accountColor: accounts.color,
       categoryId: transactions.categoryId,
       recurringName: recurringExpenses.name,
       peerAccountName: peerAccount.name,

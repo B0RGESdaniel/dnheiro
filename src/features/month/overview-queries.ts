@@ -6,12 +6,18 @@ import { listBills } from "@/features/bills/queries";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { nextOnDayOfMonth, type UnpaidBill } from "./overview";
 
-export type AccountBalance = { id: string; name: string; balance: number; updatedAt: Date };
+export type AccountBalance = { id: string; name: string; color: string; balance: number; updatedAt: Date };
 
 /** Current balances of Open Finance checking accounts (manual ones have none). */
 export async function listBalances(): Promise<AccountBalance[]> {
   const rows = await db
-    .select({ id: accounts.id, name: accounts.name, balance: accounts.balance, updatedAt: accounts.balanceUpdatedAt })
+    .select({
+      id: accounts.id,
+      name: accounts.name,
+      color: accounts.color,
+      balance: accounts.balance,
+      updatedAt: accounts.balanceUpdatedAt,
+    })
     .from(accounts)
     .where(and(eq(accounts.type, "checking"), eq(accounts.source, "pluggy")))
     .orderBy(asc(accounts.name));
@@ -21,6 +27,7 @@ export async function listBalances(): Promise<AccountBalance[]> {
 export type CardOverview = {
   id: string;
   name: string;
+  color: string;
   /** Purchases after the last closed bill, not billed yet (positive cents). */
   openAmount: number;
   pendingCount: number;
@@ -31,7 +38,7 @@ export type CardOverview = {
 export async function listCardOverviews(): Promise<CardOverview[]> {
   const today = todayInSaoPaulo();
   const cards = await db
-    .select({ id: accounts.id, name: accounts.name, closingDay: accounts.closingDay })
+    .select({ id: accounts.id, name: accounts.name, color: accounts.color, closingDay: accounts.closingDay })
     .from(accounts)
     .where(eq(accounts.type, "credit"))
     .orderBy(asc(accounts.name));
@@ -70,6 +77,7 @@ export async function listCardOverviews(): Promise<CardOverview[]> {
       return {
         id: card.id,
         name: card.name,
+        color: card.color,
         openAmount: -Number(open?.total ?? 0),
         pendingCount: open?.pending ?? 0,
         expectedClose: card.closingDay ? nextOnDayOfMonth(today, card.closingDay) : null,
