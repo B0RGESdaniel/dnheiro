@@ -85,6 +85,13 @@
       "when": 1795572551072,
       "tag": "0011_category_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795573469581,
+      "tag": "0012_savings_goals",
+      "breakpoints": true
     }
   ]
 }

@@ -298,6 +298,30 @@ export const categoryGoals = pgTable(
   (t) => [check("category_goals_amount_ck", sql`${t.amount} > 0`)],
 );
 
+// Saving toward an amount by a month. The user says how much of what is already invested
+// belongs to each goal (one CDB per deposit makes linking to investments unworkable).
+export const savingsGoals = pgTable(
+  "savings_goals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    // Cents, positive.
+    targetAmount: integer("target_amount").notNull(),
+    // YYYY-MM: the goal is due by the end of this month.
+    targetMonth: text("target_month").notNull(),
+    // Cents set aside so far, updated by hand.
+    savedAmount: integer("saved_amount").notNull().default(0),
+    savedUpdatedAt: timestamp("saved_updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+  },
+  (t) => [
+    check(
+      "savings_goals_values_ck",
+      sql`${t.targetAmount} > 0 AND ${t.savedAmount} >= 0 AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+  ],
+);
+
 export type Account = typeof accounts.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Bill = typeof bills.$inferSelect;
@@ -310,3 +334,4 @@ export type NetWorthSnapshot = typeof netWorthSnapshots.$inferSelect;
 export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
 export type CategoryGoal = typeof categoryGoals.$inferSelect;
+export type SavingsGoal = typeof savingsGoals.$inferSelect;
