@@ -2,7 +2,7 @@ import "server-only";
 import { asc, desc, eq, isNotNull } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { accounts, categories, recurringExpenses, transactions } from "@/db/schema";
+import { accounts, categories, recurringExpenses, recurringSkips, transactions } from "@/db/schema";
 
 export type Occurrence = { id: string; date: string; amount: number; description: string; period: string };
 
@@ -48,4 +48,14 @@ export const listRecurringExpenses = cache(async (): Promise<RecurringListItem[]
     byExpense.set(expenseId, [...(byExpense.get(expenseId) ?? []), { ...occurrence, period }]);
   }
   return expenses.map(({ expense, ...rest }) => ({ ...expense, ...rest, occurrences: byExpense.get(expense.id) ?? [] }));
+});
+
+/** Periods the user said had no occurrence, by fixed item. Deduped per request. */
+export const listRecurringSkips = cache(async (): Promise<Map<string, string[]>> => {
+  const rows = await db
+    .select({ expenseId: recurringSkips.recurringExpenseId, period: recurringSkips.period })
+    .from(recurringSkips);
+  const skipped = new Map<string, string[]>();
+  for (const s of rows) skipped.set(s.expenseId, [...(skipped.get(s.expenseId) ?? []), s.period]);
+  return skipped;
 });
