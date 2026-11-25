@@ -6,8 +6,8 @@ import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
 import { recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
-import { validatePattern } from "@/features/rules/engine";
 import { todayInSaoPaulo } from "@/lib/dates";
+import { zodFailure, type ActionResult as FormResult } from "@/lib/action-result";
 import { requireSession } from "@/lib/session";
 import { expectedDate, hasDirection, nearestPeriod } from "./schedule";
 import { recurringInputSchema, type RecurringInput } from "./schema";
@@ -53,11 +53,11 @@ export async function draftRecurring(transactionIds: string[]): Promise<DraftRes
   return { ok: true, draft: draftFromOccurrences(rows) };
 }
 
+type SaveResult = FormResult<keyof RecurringInput>;
+
 function parseInput(input: RecurringInput) {
   const parsed = recurringInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? "Dados inválidos" };
-  const pattern = validatePattern(parsed.data.matchType, parsed.data.pattern);
-  if (!pattern.ok) return { ok: false as const, message: pattern.error };
+  if (!parsed.success) return zodFailure<keyof RecurringInput>(parsed.error);
   return { ok: true as const, data: parsed.data };
 }
 
@@ -65,7 +65,7 @@ function parseInput(input: RecurringInput) {
  * Creates a fixed expense from occurrences the user knows: each one is linked to the
  * period closest to its date, then matching fills in the rest of the history.
  */
-export async function createRecurring(input: RecurringInput, transactionIds: string[]): Promise<ActionResult> {
+export async function createRecurring(input: RecurringInput, transactionIds: string[]): Promise<SaveResult> {
   await requireSession();
   const parsed = parseInput(input);
   if (!parsed.ok) return parsed;
@@ -104,7 +104,7 @@ export async function createRecurring(input: RecurringInput, transactionIds: str
 }
 
 /** Existing occurrences stay linked; matching only looks at periods still open. */
-export async function updateRecurring(id: string, input: RecurringInput): Promise<ActionResult> {
+export async function updateRecurring(id: string, input: RecurringInput): Promise<SaveResult> {
   await requireSession();
   const expenseId = z.uuid().safeParse(id);
   const parsed = parseInput(input);
