@@ -78,6 +78,13 @@
       "when": 1795569203216,
       "tag": "0010_recurring_direction",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795572551072,
+      "tag": "0011_category_goals",
+      "breakpoints": true
     }
   ]
 }

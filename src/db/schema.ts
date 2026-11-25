@@ -28,6 +28,7 @@ export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]
 export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer"]);
 export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yearly"]);
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
+export const goalKindEnum = pgEnum("goal_kind", ["cap", "target"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -279,6 +280,24 @@ export const netWorthSnapshots = pgTable("net_worth_snapshots", {
   takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
 });
 
+// Monthly goal for a category, every month: spend at most (cap) or bring in at least (target)
+// the amount, by the category's net in the month (categories are neutral).
+export const categoryGoals = pgTable(
+  "category_goals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .unique()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    kind: goalKindEnum("kind").notNull(),
+    // Cents, positive.
+    amount: integer("amount").notNull(),
+    createdAt,
+  },
+  (t) => [check("category_goals_amount_ck", sql`${t.amount} > 0`)],
+);
+
 export type Account = typeof accounts.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Bill = typeof bills.$inferSelect;
@@ -290,3 +309,4 @@ export type NewInvestment = typeof investments.$inferInsert;
 export type NetWorthSnapshot = typeof netWorthSnapshots.$inferSelect;
 export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
+export type CategoryGoal = typeof categoryGoals.$inferSelect;
