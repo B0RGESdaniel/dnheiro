@@ -27,6 +27,7 @@ export const transactionSourceEnum = pgEnum("transaction_source", [
 export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]);
 export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer"]);
 export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yearly"]);
+export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -84,7 +85,7 @@ export const bills = pgTable(
   (t) => [uniqueIndex("bills_account_due_date_uq").on(t.accountId, t.dueDate)],
 );
 
-// Fixed expenses and subscriptions. A transaction is an occurrence when it matches the
+// Fixed expenses and subscriptions, and fixed income (salary). A transaction is an occurrence when it matches the
 // pattern (same syntax as category rules), the amount and the expected date; at most one
 // per period (YYYY-MM, or YYYY for yearly ones).
 export const recurringExpenses = pgTable(
@@ -96,7 +97,9 @@ export const recurringExpenses = pgTable(
     pattern: text("pattern").notNull(),
     // Only this account's transactions count, when set.
     accountId: uuid("account_id").references(() => accounts.id, { onDelete: "cascade" }),
-    // Cents, positive.
+    // Outflow (expense) or inflow (income): which sign of transaction can be an occurrence.
+    direction: recurringDirectionEnum("direction").notNull().default("out"),
+    // Cents, positive whatever the direction.
     expectedAmount: integer("expected_amount").notNull(),
     // Accepted deviation from expectedAmount, in percent (0 = exact).
     tolerancePct: integer("tolerance_pct").notNull().default(0),

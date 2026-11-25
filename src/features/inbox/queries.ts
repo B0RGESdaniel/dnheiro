@@ -1,11 +1,11 @@
 import "server-only";
-import { and, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, recurringExpenses, transactions } from "@/db/schema";
 import type { ReviewItem } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
 import { previewTransferMatch } from "@/features/transfers/service";
-import type { Cadence, Period } from "@/features/recurring/schedule";
+import type { Cadence, Direction, Period } from "@/features/recurring/schedule";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 
 /** How far from the expected date the "pick the transaction" list looks. */
@@ -13,7 +13,7 @@ const PICKER_DAYS = 15;
 /** Older ambiguous transfers aren't worth asking about (they'd flood the first run). */
 const TRANSFER_REVIEW_DAYS = 60;
 
-export type InboxExpense = { id: string; name: string; expectedAmount: number; cadence: Cadence };
+export type InboxExpense = { id: string; name: string; direction: Direction; expectedAmount: number; cadence: Cadence };
 export type InboxTransaction = {
   id: string;
   date: IsoDate;
@@ -46,15 +46,15 @@ const txColumns = {
   accountColor: accounts.color,
 };
 
-/** Unlinked outflows near the expected date, to pick the occurrence of a missing period by hand. */
-async function pickerCandidates(expected: IsoDate): Promise<InboxTransaction[]> {
+/** Unlinked transactions of the right sign near the expected date, to pick a missing period's occurrence by hand. */
+async function pickerCandidates(expected: IsoDate, direction: Direction): Promise<InboxTransaction[]> {
   return db
     .select(txColumns)
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .where(
       and(
-        lt(transactions.amount, 0),
+        direction === "out" ? lt(transactions.amount, 0) : gt(transactions.amount, 0),
         isNull(transactions.recurringExpenseId),
         gte(transactions.date, shiftDays(expected, -PICKER_DAYS)),
         lte(transactions.date, shiftDays(expected, PICKER_DAYS)),
@@ -100,6 +100,7 @@ export async function listInboxItems(): Promise<InboxItem[]> {
       .select({
         id: recurringExpenses.id,
         name: recurringExpenses.name,
+        direction: recurringExpenses.direction,
         expectedAmount: recurringExpenses.expectedAmount,
         cadence: recurringExpenses.cadence,
       })
@@ -129,7 +130,7 @@ export async function listInboxItems(): Promise<InboxItem[]> {
           return transaction ? { ...base, kind: "check", reason: r.reason, transaction } : null;
         }
         case "missing":
-          return { ...base, kind: "missing", expected: r.expected, candidates: await pickerCandidates(r.expected) };
+          return { ...base, kind: "missing", expected: r.expected, candidates: await pickerCandidates(r.expected, expense.direction) };
       }
     }),
   );

@@ -14,11 +14,11 @@ type Option = { id: string; name: string };
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-function StatusBadge({ status }: { status: PeriodStatus }) {
+function StatusBadge({ status, income }: { status: PeriodStatus; income: boolean }) {
   const base = "rounded px-1.5 py-0.5 text-xs whitespace-nowrap";
   switch (status.kind) {
     case "paid":
-      return <span className={`${base} bg-green-50 text-green-800`}>✓ pago em {formatIsoDate(status.date).slice(0, 5)}</span>;
+      return <span className={`${base} bg-green-50 text-green-800`}>✓ {income ? "recebido" : "pago"} em {formatIsoDate(status.date).slice(0, 5)}</span>;
     case "upcoming":
       return <span className={`${base} bg-zinc-100 text-zinc-600`}>◷ previsto {formatIsoDate(status.expected).slice(0, 5)}</span>;
     case "due":
@@ -73,8 +73,10 @@ export function RecurringCard({
               {item.tolerancePct > 0 && ` · ±${item.tolerancePct}%`}
             </span>
           </span>
-          <StatusBadge status={status} />
-          <span className="w-28 text-right tabular-nums">{formatBRL(item.expectedAmount)}</span>
+          <StatusBadge status={status} income={item.direction === "in"} />
+          <span className={`w-28 text-right tabular-nums ${item.direction === "in" ? "text-green-700" : ""}`}>
+            {formatBRL(item.direction === "in" ? item.expectedAmount : -item.expectedAmount)}
+          </span>
           <span className="text-zinc-400 transition-transform group-open:rotate-90">›</span>
         </summary>
 
@@ -134,7 +136,7 @@ export function RecurringCard({
                     className="text-xs text-zinc-400 hover:text-zinc-700"
                     disabled={pending}
                     onClick={() => run(() => unlinkOccurrence(o.id))}
-                    title="Não é desta despesa fixa (não será reconhecida de novo)"
+                    title="Não é deste fixo (não será reconhecida de novo)"
                   >
                     desvincular
                   </button>
@@ -148,7 +150,7 @@ export function RecurringCard({
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Editar despesa fixa</DialogTitle>
+            <DialogTitle>Editar fixo</DialogTitle>
           </DialogHeader>
           {editing && (
             <RecurringForm
@@ -157,6 +159,7 @@ export function RecurringCard({
                 matchType: item.matchType,
                 pattern: item.pattern,
                 accountId: item.accountId,
+                direction: item.direction,
                 expectedAmount: item.expectedAmount,
                 tolerancePct: item.tolerancePct,
                 cadence: item.cadence,

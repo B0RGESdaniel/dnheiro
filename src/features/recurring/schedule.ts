@@ -2,6 +2,14 @@ import type { IsoDate } from "@/lib/dates";
 
 export type Cadence = "monthly" | "yearly";
 
+/** Outflow (expense) or inflow (income). */
+export type Direction = "out" | "in";
+
+/** Whether a transaction of this amount can be an occurrence of a fixed of this direction. */
+export function hasDirection(amount: number, direction: Direction): boolean {
+  return direction === "out" ? amount < 0 : amount > 0;
+}
+
 /** "2026-11" for monthly expenses, "2026" for yearly ones. */
 export type Period = string;
 
@@ -29,7 +37,7 @@ export function periodOf(cadence: Cadence, date: IsoDate): Period {
   return cadence === "monthly" ? date.slice(0, 7) : date.slice(0, 4);
 }
 
-function shiftPeriod(cadence: Cadence, period: Period, by: number): Period {
+export function shiftPeriod(cadence: Cadence, period: Period, by: number): Period {
   if (cadence === "yearly") return String(Number(period) + by);
   const index = Number(period.slice(0, 4)) * 12 + Number(period.slice(5, 7)) - 1 + by;
   return `${Math.floor(index / 12)}-${pad((index % 12) + 1)}`;

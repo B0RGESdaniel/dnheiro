@@ -8,6 +8,7 @@ export const recurringInputSchema = z
     matchType: z.enum(["contains", "regex"]),
     pattern: z.string().trim().min(1, "Informe o padrão").max(200),
     accountId: z.uuid().nullable(),
+    direction: z.enum(["out", "in"]),
     expectedAmount: z.number().int().positive("Valor deve ser maior que zero"),
     tolerancePct: z.number().int().min(0).max(100),
     cadence: z.enum(["monthly", "yearly"]),

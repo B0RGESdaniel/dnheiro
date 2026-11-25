@@ -79,7 +79,18 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
         </label>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[7rem_1fr_1fr] gap-3">
+        <label className={label}>
+          <span>Tipo</span>
+          <select
+            className="input"
+            value={values.direction}
+            onChange={(e) => set("direction", e.target.value as RecurringInput["direction"])}
+          >
+            <option value="out">Saída</option>
+            <option value="in">Entrada</option>
+          </select>
+        </label>
         <label className={label}>
           <span>Valor esperado (R$)</span>
           <input className="input tabular-nums" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />

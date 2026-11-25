@@ -1,5 +1,14 @@
 import type { IsoDate } from "@/lib/dates";
-import { amountMatches, daysBetween, duePeriods, expectedDate, type Period, type Schedule } from "./schedule";
+import {
+  amountMatches,
+  daysBetween,
+  duePeriods,
+  expectedDate,
+  hasDirection,
+  type Direction,
+  type Period,
+  type Schedule,
+} from "./schedule";
 
 /** How far from the expected date a matching transaction is still worth asking about. */
 export const NEAR_DAYS = 10;
@@ -7,6 +16,7 @@ export const NEAR_DAYS = 10;
 export type MatchExpense = Schedule & {
   id: string;
   accountId: string | null;
+  direction: Direction;
   expectedAmount: number;
   tolerancePct: number;
   /** Compiled pattern, tested against the normalized description. */
@@ -46,10 +56,10 @@ export const rejectionKey = (transactionId: string, expenseId: string) => `${tra
 export const skipKey = (expenseId: string, period: Period) => `${expenseId}:${period}`;
 
 /**
- * One occurrence per period. A period with exactly one outflow matching pattern, amount
+ * One occurrence per period. A period with exactly one transaction of the right sign matching pattern, amount
  * and window gets it linked; two or more, or one with the wrong amount or a bit off the
  * window, go to review; nothing at all after the window is "missing". Once a period is
- * linked, other matching outflows are one-offs and nothing is asked.
+ * linked, other matching ones are one-offs and nothing is asked.
  */
 export function matchRecurring({ expenses, transactions, rejections, skips = new Set(), today }: MatchInput): {
   links: RecurringLink[];
@@ -65,7 +75,7 @@ export function matchRecurring({ expenses, transactions, rejections, skips = new
     );
     const matching = transactions.filter(
       (t) =>
-        t.amount < 0 &&
+        hasDirection(t.amount, expense.direction) &&
         !t.recurringExpenseId &&
         (!expense.accountId || t.accountId === expense.accountId) &&
         !rejections.has(rejectionKey(t.id, expense.id)) &&

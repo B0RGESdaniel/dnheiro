@@ -9,7 +9,7 @@ import { recurringExpenses, recurringRejections, recurringSkips, transactions } 
 import { validatePattern } from "@/features/rules/engine";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
-import { expectedDate, nearestPeriod } from "./schedule";
+import { expectedDate, hasDirection, nearestPeriod } from "./schedule";
 import { recurringInputSchema, type RecurringInput } from "./schema";
 import { runRecurringMatch } from "./service";
 import { draftFromOccurrences, type RecurringDraft } from "./suggest";
@@ -35,8 +35,10 @@ async function loadOccurrences(ids: string[]) {
 
 function occurrencesProblem(rows: { amount: number; recurringExpenseId: string | null }[], expected: number): string | null {
   if (rows.length !== expected) return "Transação não encontrada";
-  if (rows.some((r) => r.amount >= 0)) return "Só saídas podem ser despesas fixas";
-  if (rows.some((r) => r.recurringExpenseId)) return "Alguma das transações já é de outra despesa fixa";
+  if (!rows.every((r) => r.amount < 0) && !rows.every((r) => r.amount > 0)) {
+    return "Selecione só saídas ou só entradas";
+  }
+  if (rows.some((r) => r.recurringExpenseId)) return "Alguma das transações já é de outro fixo";
   return null;
 }
 
@@ -73,6 +75,9 @@ export async function createRecurring(input: RecurringInput, transactionIds: str
   const rows = ids.data.length > 0 ? await loadOccurrences(ids.data) : [];
   const problem = ids.data.length > 0 ? occurrencesProblem(rows, ids.data.length) : null;
   if (problem) return { ok: false, message: problem };
+  if (rows.some((r) => !hasDirection(r.amount, parsed.data.direction))) {
+    return { ok: false, message: parsed.data.direction === "in" ? "As transações são saídas" : "As transações são entradas" };
+  }
   const periods = rows.map((r) => ({ id: r.id, period: nearestPeriod(parsed.data, r.date) }));
   if (new Set(periods.map((p) => p.period)).size !== periods.length) {
     return { ok: false, message: "Duas das transações caem no mesmo período: deixe só uma por mês (ou ano)" };
@@ -185,12 +190,14 @@ export async function linkOccurrence(
     .from(transactions)
     .where(eq(transactions.id, input.data.transactionId));
   const [expense] = await db
-    .select({ categoryId: recurringExpenses.categoryId })
+    .select({ categoryId: recurringExpenses.categoryId, direction: recurringExpenses.direction })
     .from(recurringExpenses)
     .where(eq(recurringExpenses.id, input.data.expenseId));
   if (!tx || !expense) return { ok: false, message: "Não encontrado" };
-  if (tx.amount >= 0) return { ok: false, message: "Só saídas podem ser despesas fixas" };
-  if (tx.recurringExpenseId) return { ok: false, message: "Essa transação já é de uma despesa fixa" };
+  if (!hasDirection(tx.amount, expense.direction)) {
+    return { ok: false, message: expense.direction === "in" ? "Esse fixo é de entrada" : "Esse fixo é de saída" };
+  }
+  if (tx.recurringExpenseId) return { ok: false, message: "Essa transação já é de um fixo" };
 
   const link = db
     .update(transactions)

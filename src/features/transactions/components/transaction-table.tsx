@@ -294,7 +294,7 @@ function BulkBar({ count, target, total, categories, accounts, selectedRows, onD
               variant="outline"
               onClick={makeRecurring}
               disabled={pending}
-              title="Criar uma despesa fixa a partir destas ocorrências"
+              title="Criar um fixo (despesa ou entrada) a partir destas ocorrências"
             >
               Tornar fixa
             </Button>
@@ -311,7 +311,7 @@ function BulkBar({ count, target, total, categories, accounts, selectedRows, onD
       <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Nova despesa fixa</DialogTitle>
+            <DialogTitle>Novo fixo</DialogTitle>
             <DialogDescription>
               Preenchido a partir das {target.kind === "ids" ? target.ids.length : 0} transações selecionadas. As
               outras ocorrências do histórico são reconhecidas ao salvar.
@@ -322,12 +322,12 @@ function BulkBar({ count, target, total, categories, accounts, selectedRows, onD
               defaults={draft}
               accounts={accounts}
               categories={categories}
-              submitLabel="Criar despesa fixa"
+              submitLabel="Criar fixo"
               onSubmit={(input) => createRecurring(input, target.ids)}
               onDone={() => {
                 setDraft(null);
                 onDone();
-                setMessage({ text: "Despesa fixa criada. Veja em Fixos.", error: false });
+                setMessage({ text: "Fixo criado. Veja em Fixos.", error: false });
               }}
               onCancel={() => setDraft(null)}
             />

@@ -196,7 +196,7 @@ function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfe
           </div>
           {picking &&
             (item.candidates.length === 0 ? (
-              <p className="text-sm text-zinc-500">Nenhuma saída sem vínculo perto dessa data.</p>
+              <p className="text-sm text-zinc-500">{expense.direction === "in" ? "Nenhuma entrada" : "Nenhuma saída"} sem vínculo perto dessa data.</p>
             ) : (
               <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto">
                 {item.candidates.map((tx) => (

@@ -4,6 +4,7 @@ import { matchRecurring, rejectionKey, skipKey, type MatchExpense, type MatchTra
 const pixFriend: MatchExpense = {
   id: "friend",
   accountId: null,
+  direction: "out",
   expectedAmount: 1500,
   tolerancePct: 0,
   cadence: "monthly",
@@ -121,5 +122,19 @@ describe("matchRecurring", () => {
     });
     expect(links.map((l) => l.period)).toEqual(["2026-09"]);
     expect(review).toEqual([]);
+  });
+
+  it("matches inflows only, for a fixed income", () => {
+    const salary: MatchExpense = { ...pixFriend, id: "salary", direction: "in", test: (d) => d.includes("RECEBIDA") };
+    const paid = tx("2026-11-05", 1500, { normalizedDescription: "TRANSFERENCIA RECEBIDA" });
+    const sent = tx("2026-10-05", -1500, { normalizedDescription: "TRANSFERENCIA RECEBIDA" });
+    const { links, review } = matchRecurring({
+      expenses: [{ ...salary, startDate: "2026-10-05" }],
+      transactions: [paid, sent],
+      rejections: new Set(),
+      today: "2026-11-24",
+    });
+    expect(links).toEqual([{ transactionId: paid.id, expenseId: "salary", period: "2026-11" }]);
+    expect(review).toEqual([{ kind: "missing", expenseId: "salary", period: "2026-10", expected: "2026-10-05" }]);
   });
 });

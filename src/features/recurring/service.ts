@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, isNull, lt, or, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, ne, or, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
 import { recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
@@ -37,7 +37,7 @@ async function loadMatchInput() {
       .where(
         or(
           isNotNull(transactions.recurringExpenseId),
-          and(lt(transactions.amount, 0), gte(transactions.date, shiftDays(earliest, -NEAR_DAYS))),
+          and(ne(transactions.amount, 0), gte(transactions.date, shiftDays(earliest, -NEAR_DAYS))),
         ),
       ),
     db.select().from(recurringRejections),

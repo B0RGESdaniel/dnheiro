@@ -71,6 +71,13 @@
       "when": 1795567449776,
       "tag": "0009_account_color",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795569203216,
+      "tag": "0010_recurring_direction",
+      "breakpoints": true
     }
   ]
 }

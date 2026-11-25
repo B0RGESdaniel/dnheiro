@@ -1,7 +1,7 @@
 import { normalizeDescription } from "@/features/import/normalize";
 import { suggestPattern } from "@/features/rules/suggest-pattern";
 import type { IsoDate } from "@/lib/dates";
-import type { Cadence } from "./schedule";
+import type { Cadence, Direction } from "./schedule";
 
 export type OccurrenceLike = { date: IsoDate; amount: number; normalizedDescription: string; accountId: string };
 
@@ -10,6 +10,7 @@ export type RecurringDraft = {
   matchType: "contains";
   pattern: string;
   accountId: string | null;
+  direction: Direction;
   expectedAmount: number;
   tolerancePct: number;
   cadence: Cadence;
@@ -62,6 +63,7 @@ export function draftFromOccurrences(occurrences: OccurrenceLike[]): RecurringDr
     matchType: "contains",
     pattern,
     accountId: accounts.size === 1 ? latest.accountId : null,
+    direction: latest.amount > 0 ? "in" : "out",
     expectedAmount,
     tolerancePct: maxDeviation === 0 ? 0 : Math.min(100, Math.ceil((maxDeviation / expectedAmount) * 100)),
     cadence,

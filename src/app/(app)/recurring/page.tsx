@@ -12,7 +12,7 @@ import { requireSession } from "@/lib/session";
 export default function RecurringPage() {
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Despesas fixas</h1>
+      <h1 className="text-2xl font-semibold">Fixos</h1>
       <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
         <RecurringView />
       </Suspense>
@@ -33,12 +33,12 @@ async function RecurringView() {
   if (items.length === 0) {
     return (
       <p className="max-w-prose text-sm text-zinc-600">
-        Nenhuma despesa fixa ainda. Em{" "}
+        Nenhum fixo ainda. Em{" "}
         <Link href="/transactions" className="underline">
           Transações
         </Link>
-        , selecione algumas ocorrências de uma conta ou assinatura (por exemplo, os últimos meses da Netflix) e clique
-        em <strong>Tornar fixa</strong>. O resto do histórico é reconhecido automaticamente.
+        , selecione algumas ocorrências de uma conta, assinatura ou do salário (por exemplo, os últimos meses da
+        Netflix) e clique em <strong>Tornar fixa</strong>. O resto do histórico é reconhecido automaticamente.
       </p>
     );
   }
@@ -46,7 +46,14 @@ async function RecurringView() {
   return (
     <>
       <section aria-label="Resumo">
-        <dl className="grid gap-3 sm:grid-cols-3">
+        <dl className={`grid gap-3 ${overview.incomeMonthlyCount > 0 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
+          {overview.incomeMonthlyCount > 0 && (
+            <Tile
+              label="Entradas fixas por mês"
+              value={formatBRL(overview.incomeMonthlyTotal)}
+              detail={overview.incomeStillDue > 0 ? `${formatBRL(overview.incomeStillDue)} ainda vão entrar este mês` : "tudo recebido"}
+            />
+          )}
           <Tile label="Fixos por mês" value={formatBRL(overview.monthlyTotal)} detail={`${overview.monthlyCount} despesas`} />
           <Tile
             label="Ainda vai sair este mês"
@@ -62,8 +69,9 @@ async function RecurringView() {
       </section>
 
       {[
-        { title: "Mensais", list: withStatus.filter(({ item }) => item.cadence === "monthly") },
-        { title: "Anuais", list: withStatus.filter(({ item }) => item.cadence === "yearly") },
+        { title: "Entradas", list: withStatus.filter(({ item }) => item.direction === "in") },
+        { title: "Mensais", list: withStatus.filter(({ item }) => item.direction === "out" && item.cadence === "monthly") },
+        { title: "Anuais", list: withStatus.filter(({ item }) => item.direction === "out" && item.cadence === "yearly") },
       ]
         .filter((section) => section.list.length > 0)
         .map((section) => (
