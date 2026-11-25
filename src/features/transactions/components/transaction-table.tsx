@@ -1,7 +1,7 @@
 "use client";
 
 import { useTable, type ReactTable, type RowSelectionState } from "@tanstack/react-table";
-import { useCallback, useOptimistic, useState, useTransition } from "react";
+import { useCallback, useEffect, useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createRecurring, draftRecurring } from "@/features/recurring/actions";
@@ -48,6 +48,17 @@ const getRowId = (tx: TransactionListItem) => tx.id;
 export function TransactionTable({ rows, categories, projects, accounts, total, search }: Props) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [allMatching, setAllMatching] = useState(false);
+  // One rule suggestion at a time: categorizing another row replaces it.
+  const [panel, setPanel] = useState<Panel>(null);
+  const panelOpen = panel !== null;
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPanel(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [panelOpen]);
   const table = useTable({
     features,
     columns,
@@ -115,7 +126,14 @@ export function TransactionTable({ rows, categories, projects, accounts, total, 
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.map((row) => (
-            <TransactionRow key={row.id} table={table} row={row} categories={categories} />
+            <TransactionRow
+              key={row.id}
+              table={table}
+              row={row}
+              categories={categories}
+              panel={panel?.rowId === row.id ? panel : null}
+              onPanel={setPanel}
+            />
           ))}
         </TableBody>
       </Table>
@@ -123,25 +141,29 @@ export function TransactionTable({ rows, categories, projects, accounts, total, 
   );
 }
 
-type Panel = { stage: "suggest"; suggestion: RuleSuggestion } | { stage: "apply" } | null;
+type Panel = (({ stage: "suggest"; suggestion: RuleSuggestion } | { stage: "apply" }) & { rowId: string }) | null;
 
 function TransactionRow({
   table,
   row,
   categories,
+  panel,
+  onPanel,
 }: {
   table: ReactTable<Features, TransactionListItem>;
   row: TransactionTableRow;
   categories: CategoryOption[];
+  /** This row's panel, if it holds the open one. */
+  panel: Panel;
+  onPanel: (panel: Panel) => void;
 }) {
   const tx = row.original;
   const [pending, startTransition] = useTransition();
-  const [panel, setPanel] = useState<Panel>(null);
   const [error, setError] = useState<string | null>(null);
   // Show the new value right away; the server refresh replaces it with the real one.
   const [categoryId, setOptimisticCategory] = useOptimistic(tx.categoryId);
   const [isTransfer, setOptimisticTransfer] = useOptimistic(tx.isTransfer);
-  const showApply = useCallback(() => setPanel({ stage: "apply" }), []);
+  const showApply = useCallback(() => onPanel({ rowId: tx.id, stage: "apply" }), [onPanel, tx.id]);
 
   function changeCategory(nextCategoryId: string) {
     setError(null);
@@ -149,7 +171,7 @@ function TransactionRow({
       setOptimisticCategory(nextCategoryId || null);
       const result = await setTransactionCategory(tx.id, nextCategoryId || null);
       if (!result.ok) return setError(result.message);
-      setPanel(result.suggestion ? { stage: "suggest", suggestion: result.suggestion } : null);
+      onPanel(result.suggestion ? { rowId: tx.id, stage: "suggest", suggestion: result.suggestion } : null);
     });
   }
 
@@ -184,7 +206,7 @@ function TransactionRow({
                     Criar regra para <strong>{categoryName(panel.suggestion.categoryId)}</strong>? Ajuste o padrão se
                     quiser.
                   </p>
-                  <button type="button" onClick={() => setPanel(null)} className="btn-secondary">
+                  <button type="button" onClick={() => onPanel(null)} className="btn-secondary">
                     Agora não
                   </button>
                 </div>
@@ -194,7 +216,7 @@ function TransactionRow({
               <div className="flex flex-wrap items-center gap-3 text-sm">
                 <span>Regra criada.</span>
                 <ApplyRulesButton />
-                <button type="button" onClick={() => setPanel(null)} className="btn-secondary">
+                <button type="button" onClick={() => onPanel(null)} className="btn-secondary">
                   Fechar
                 </button>
               </div>
