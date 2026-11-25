@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { goalInputSchema } from "./schema";
+import { goalInputSchema, savingsInputSchema } from "./schema";
 
 const id = "2b1c8c7e-6f6a-4c1e-9f3a-1d2e3f4a5b6c";
 
@@ -19,5 +19,20 @@ describe("goalInputSchema", () => {
   it("requires a category and a known kind", () => {
     expect(goalInputSchema.safeParse({ categoryId: "", kind: "cap", amount: "10" }).success).toBe(false);
     expect(goalInputSchema.safeParse({ categoryId: id, kind: "max", amount: "10" }).success).toBe(false);
+  });
+});
+
+describe("savingsInputSchema", () => {
+  it("parses target and saved amounts and the target month", () => {
+    expect(
+      savingsInputSchema.parse({ name: " Viagem ", targetAmount: "10.000", targetMonth: "2027-12", savedAmount: "0" }),
+    ).toEqual({ name: "Viagem", targetAmount: 1000000, targetMonth: "2027-12", savedAmount: 0 });
+  });
+
+  it("rejects a zero target and an invalid month", () => {
+    const base = { name: "X", targetAmount: "100", targetMonth: "2027-12", savedAmount: "0" };
+    expect(savingsInputSchema.safeParse({ ...base, targetAmount: "0" }).success).toBe(false);
+    expect(savingsInputSchema.safeParse({ ...base, targetMonth: "2027-13" }).success).toBe(false);
+    expect(savingsInputSchema.safeParse({ ...base, savedAmount: "-1" }).success).toBe(false);
   });
 });

@@ -2,9 +2,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { GoalForm } from "@/features/goals/components/goal-form";
 import { GoalRow } from "@/features/goals/components/goal-row";
+import { SavingsForm } from "@/features/goals/components/savings-form";
+import { SavingsRow } from "@/features/goals/components/savings-row";
 import { listMonthGoals } from "@/features/goals/queries";
+import { listSavingsGoals } from "@/features/goals/savings-queries";
 import { listCategoryOptions } from "@/features/transactions/queries";
 import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
 export default function GoalsPage({ searchParams }: PageProps<"/goals">) {
@@ -19,7 +23,8 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
   await requireSession();
   const { m } = await searchParams;
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
-  const [goals, categories] = await Promise.all([listMonthGoals(month), listCategoryOptions()]);
+  const [goals, categories, savings] = await Promise.all([listMonthGoals(month), listCategoryOptions(), listSavingsGoals()]);
+  const { allocation } = savings;
   const withGoal = new Set(goals.map((g) => g.categoryId));
 
   return (
@@ -53,6 +58,31 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
           </ul>
         )}
         <GoalForm categories={categories.filter((c) => !withGoal.has(c.id)).map(({ id, name }) => ({ id, name }))} />
+      </section>
+
+      <section className="space-y-3">
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold">Objetivos</h2>
+          <p className="text-sm text-zinc-500">
+            Juntar um valor até um mês. Você diz quanto do que já está investido é de cada objetivo e atualiza quando
+            aportar.
+          </p>
+        </div>
+        <p className={`text-sm tabular-nums ${allocation.overAllocated ? "text-red-700" : "text-zinc-600"}`}>
+          Investido {formatBRL(allocation.invested)} · separado nos objetivos {formatBRL(allocation.allocated)} · livre{" "}
+          {formatBRL(allocation.free)}
+          {allocation.overAllocated && " — os objetivos somam mais do que há investido (houve resgate?)"}
+        </p>
+        {savings.goals.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nenhum objetivo ainda.</p>
+        ) : (
+          <ul className="divide-y divide-zinc-100 border-y border-zinc-200">
+            {savings.goals.map((goal) => (
+              <SavingsRow key={goal.id} goal={goal} />
+            ))}
+          </ul>
+        )}
+        <SavingsForm />
       </section>
     </div>
   );
