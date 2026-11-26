@@ -4,7 +4,7 @@ import { listAccounts } from "@/features/accounts/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { FilterBar } from "@/features/transactions/components/filter-bar";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
-import { filtersToSearch, PAGE_SIZE, parseFilters } from "@/features/transactions/filters";
+import { filtersToSearch, OPEN_BILL, PAGE_SIZE, parseFilters } from "@/features/transactions/filters";
 import { listCategoryOptions, listTransactions, sumTransactions } from "@/features/transactions/queries";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
@@ -32,12 +32,15 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
   ]);
   const categoryOptions = categories.map(({ id, name }) => ({ id, name }));
   const lastPage = Math.max(1, Math.ceil(totals.count / PAGE_SIZE));
+  const openCard = filters.billId === OPEN_BILL ? accounts.find((a) => a.id === filters.accountId) : undefined;
 
   return (
     <>
       {filters.billId ? (
         <p className="flex flex-wrap items-center gap-3 rounded-md bg-zinc-50 px-3 py-2 text-sm">
-          Mostrando os lançamentos de uma fatura, de todos os meses.
+          {filters.billId === OPEN_BILL
+            ? `Mostrando a fatura atual${openCard ? ` do ${openCard.name}` : ""}: compras ainda não faturadas.`
+            : "Mostrando os lançamentos de uma fatura, de todos os meses."}
           <Link href="/transactions" className="underline">
             Ver todas as transações
           </Link>

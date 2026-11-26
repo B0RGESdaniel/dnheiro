@@ -9,6 +9,8 @@ import {
 
 export const PAGE_SIZE = 100;
 export const UNCATEGORIZED = "none";
+/** `bill` value for a card's open bill: purchases not on any bill yet, after its last closed one. Needs `account`. */
+export const OPEN_BILL = "open";
 
 /** Expenses and income leave transfers out, like the totals do. */
 export const TRANSACTION_KINDS = ["expense", "income", "transfer"] as const;
@@ -29,7 +31,7 @@ export type TransactionFilters = {
   categoryId: string | null;
   projectId: string | null;
   kind: TransactionKind | null;
-  /** Card bill: shows its purchases regardless of the period (installments span months). */
+  /** Card bill, or OPEN_BILL for the account's open one: shows its purchases regardless of the period (installments span months). */
   billId: string | null;
   q: string;
   page: number;
@@ -66,7 +68,7 @@ export function parseFilters(params: RawParams, now: Date = new Date()): Transac
     categoryId: category === UNCATEGORIZED || UUID.test(category) ? category : null,
     projectId: UUID.test(project) ? project : null,
     kind: isTransactionKind(kind) ? kind : null,
-    billId: UUID.test(bill) ? bill : null,
+    billId: UUID.test(bill) || (bill === OPEN_BILL && UUID.test(account)) ? bill : null,
     q: first(params.q).slice(0, 100),
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };

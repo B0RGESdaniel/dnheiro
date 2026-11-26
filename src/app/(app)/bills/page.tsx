@@ -8,6 +8,7 @@ import { getCardForecast } from "@/features/cash-flow/queries";
 import { monthOf, PlanRow } from "@/features/installments/components/plan-row";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listCardOverviews, type CardOverview } from "@/features/month/overview-queries";
+import { OPEN_BILL } from "@/features/transactions/filters";
 import { listCategoryOptions } from "@/features/transactions/queries";
 import { addMonths, formatIsoDate, todayInSaoPaulo } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -85,7 +86,10 @@ async function CardDetail({ card }: { card: CardOverview }) {
     listInstallmentPlans(),
     listCategoryOptions(),
   ]);
-  const own = plans.filter((p) => p.accountId === card.id);
+  // Ending soonest first.
+  const own = plans
+    .filter((p) => p.accountId === card.id)
+    .sort((a, b) => a.upcoming.at(-1)!.date.localeCompare(b.upcoming.at(-1)!.date));
   const remaining = own.reduce((sum, p) => sum + p.remainingAmount, 0);
   const lastDate = own.reduce<string | null>((max, p) => {
     const last = p.upcoming.at(-1)!.date;
@@ -103,6 +107,11 @@ async function CardDetail({ card }: { card: CardOverview }) {
             {card.pendingCount > 0 && ` · ${card.pendingCount} pendentes`}
           </span>
           <span className="text-2xl tabular-nums">{formatBRL(card.openAmount)}</span>
+        </p>
+        <p>
+          <Link href={`/transactions?account=${card.id}&bill=${OPEN_BILL}`} className="btn-secondary">
+            Ver transações da fatura atual
+          </Link>
         </p>
         {card.unpaid.map((bill) => (
           <p key={bill.id} className={`flex items-baseline gap-3 text-sm ${bill.overdue ? "text-red-700" : "text-zinc-600"}`}>
@@ -147,15 +156,15 @@ async function CardDetail({ card }: { card: CardOverview }) {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Parcelados</h2>
+        <h2 className="text-lg font-semibold">Parcelas ativas</h2>
         {own.length === 0 ? (
           <p className="text-sm text-zinc-500">Nenhuma compra parcelada em andamento.</p>
         ) : (
           <>
             <p className="text-sm text-zinc-600">
-              {own.length} {own.length === 1 ? "compra" : "compras"} · falta{" "}
+              {own.length} {own.length === 1 ? "compra" : "compras"} · comprometido nos próximos meses{" "}
               <span className="tabular-nums">{formatBRL(remaining)}</span>
-              {lastDate && <> · última parcela em {monthOf(lastDate)}</>}
+              {lastDate && <> · a última termina em {monthOf(lastDate)}</>}
             </p>
             <ul className="divide-y divide-zinc-100 border-y border-zinc-200 text-sm">
               {own.map((p) => (

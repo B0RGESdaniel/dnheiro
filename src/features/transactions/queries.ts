@@ -2,9 +2,9 @@ import "server-only";
 import { and, count, desc, eq, gt, gte, ilike, isNull, lt, not, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { accounts, categories, projects, recurringExpenses, transactions } from "@/db/schema";
+import { accounts, bills, categories, projects, recurringExpenses, transactions } from "@/db/schema";
 import { normalizeDescription } from "@/features/import/normalize";
-import { escapeLike, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
+import { escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
 
 export type TransactionListItem = {
   id: string;
@@ -34,9 +34,16 @@ export type TransactionTotals = { income: number; expense: number; count: number
 
 /** Everything matching the filters, on every page. Only touches `transactions` columns. */
 export function transactionsWhere(f: TransactionFilters): SQL | undefined {
-  const conditions: SQL[] = f.billId
-    ? [eq(transactions.billId, f.billId)]
-    : [gte(transactions.date, f.from), lt(transactions.date, f.to)];
+  const conditions: SQL[] =
+    f.billId === OPEN_BILL
+      ? [
+          isNull(transactions.billId),
+          // After the card's last closed bill, as the open amount on the bills page.
+          sql`${transactions.date} > coalesce((select max(${bills.closeDate}) from ${bills} where ${bills.accountId} = ${transactions.accountId}), '-infinity'::date)`,
+        ]
+      : f.billId
+        ? [eq(transactions.billId, f.billId)]
+        : [gte(transactions.date, f.from), lt(transactions.date, f.to)];
   if (f.accountId) conditions.push(eq(transactions.accountId, f.accountId));
   if (f.categoryId === UNCATEGORIZED) conditions.push(isNull(transactions.categoryId));
   else if (f.categoryId) conditions.push(eq(transactions.categoryId, f.categoryId));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeLike, filtersToSearch, parseFilters, UNCATEGORIZED } from "./filters";
+import { escapeLike, filtersToSearch, OPEN_BILL, parseFilters, UNCATEGORIZED } from "./filters";
 
 const now = new Date("2026-11-24T15:00:00Z");
 const ACCOUNT = "6abe3250-2c87-4186-af6b-aefa0bba2a68";
@@ -54,6 +54,11 @@ describe("parseFilters", () => {
     expect(parseFilters({ kind: "other" }, now).kind).toBeNull();
   });
 
+  it("accepts the open bill only with an account", () => {
+    expect(parseFilters({ bill: OPEN_BILL, account: ACCOUNT }, now)).toMatchObject({ billId: OPEN_BILL, accountId: ACCOUNT });
+    expect(parseFilters({ bill: OPEN_BILL }, now).billId).toBeNull();
+  });
+
   it("takes the first value of repeated params", () => {
     expect(parseFilters({ m: ["2026-09", "2026-10"] }, now).month).toBe("2026-09");
   });
@@ -66,6 +71,7 @@ describe("filtersToSearch", () => {
       { m: "2026-10", kind: "expense" },
       { from: "2026-10-05", to: "2026-10-20", account: ACCOUNT, category: UNCATEGORIZED },
       { m: "2026-10", bill: ACCOUNT },
+      { m: "2026-10", bill: OPEN_BILL, account: ACCOUNT },
       { m: "2026-10", project: ACCOUNT },
     ]) {
       const filters = parseFilters(params, now);

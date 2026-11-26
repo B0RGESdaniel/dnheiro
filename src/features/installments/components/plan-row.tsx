@@ -19,7 +19,7 @@ export function PlanRow({ plan, categoryColor }: { plan: InstallmentPlan; catego
           {plan.description}
         </span>
         <span className="block text-xs text-zinc-500">
-          comprado em {monthOf(plan.purchaseDate)} · última em {monthOf(plan.upcoming.at(-1)!.date)}
+          comprado em {monthOf(plan.purchaseDate)} · termina em {monthOf(plan.upcoming.at(-1)!.date)}
         </span>
       </span>
       <span className="flex w-32 items-center gap-2 text-xs text-zinc-500 tabular-nums">
