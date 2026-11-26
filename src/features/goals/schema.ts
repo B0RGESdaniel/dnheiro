@@ -17,22 +17,6 @@ const money = ({ allowZero = false } = {}) =>
       return z.NEVER;
     });
 
-const amount = money();
-
-export const goalInputSchema = z.object({
-  categoryId: z.uuid("Escolha a categoria"),
-  kind: z.enum(["cap", "target"]),
-  amount,
-});
-
-export type GoalField = "categoryId" | "kind" | "amount";
-
-export type GoalFormState = {
-  ok: boolean;
-  message?: string;
-  fieldErrors?: Partial<Record<GoalField, string>>;
-};
-
 export const savingsInputSchema = z.object({
   name: z.string().trim().min(1, "Dê um nome").max(60, "Nome muito longo"),
   targetAmount: money(),

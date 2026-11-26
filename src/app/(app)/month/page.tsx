@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { GoalForm } from "@/features/goals/components/goal-form";
-import { GoalRow } from "@/features/goals/components/goal-row";
-import { listMonthGoals } from "@/features/goals/queries";
+import { CapProgressRow } from "@/features/budget/components/cap-progress-row";
+import { getBudgetMonth } from "@/features/budget/queries";
 import { CategoryBars } from "@/features/month/components/category-bars";
 import { getMonthSummary } from "@/features/month/queries";
 import { listRecurringExpenses } from "@/features/recurring/queries";
 import { summarizeRecurring } from "@/features/recurring/summary";
 import { UNCATEGORIZED } from "@/features/transactions/filters";
-import { listCategoryOptions } from "@/features/transactions/queries";
 import {
   currentYearMonth,
   formatYearMonth,
@@ -39,13 +37,11 @@ async function MonthView({ searchParams }: Pick<PageProps<"/month">, "searchPara
   const { m } = await searchParams;
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
   const isCurrent = month === currentYearMonth();
-  const [summary, recurring, goals, categories] = await Promise.all([
+  const [summary, recurring, budget] = await Promise.all([
     getMonthSummary(month),
     isCurrent ? listRecurringExpenses() : Promise.resolve([]),
-    listMonthGoals(month),
-    listCategoryOptions(),
+    getBudgetMonth(month),
   ]);
-  const withGoal = new Set(goals.map((g) => g.categoryId));
   const stillDue = isCurrent ? summarizeRecurring(recurring, todayInSaoPaulo()).stillDue : 0;
   const variable = summary.expense - summary.fixedExpense;
 
@@ -94,26 +90,21 @@ async function MonthView({ searchParams }: Pick<PageProps<"/month">, "searchPara
       </section>
 
       <section className="space-y-3">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Metas</h2>
-          <p className="text-sm text-zinc-500">
-            Por categoria, valem todo mês: teto de gasto ou meta de receita, pelo líquido da categoria. No mês atual, o
-            teto conta também parcelas e fixos que ainda vão cair.
-          </p>
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h2 className="flex-1 text-lg font-semibold">Orçamento</h2>
+          <Link href={`/budget?m=${month}`} className="text-sm underline">
+            {budget.caps.length > 0 ? "Ajustar orçamento" : "Criar orçamento"}
+          </Link>
         </div>
-        {goals.length > 0 && (
+        {budget.caps.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nenhum teto de gasto para este mês.</p>
+        ) : (
           <ul className="divide-y divide-zinc-100 border-y border-zinc-200">
-            {goals.map((goal) => (
-              <GoalRow key={goal.id} goal={goal} />
+            {budget.caps.map((cap) => (
+              <CapProgressRow key={cap.categoryId} cap={cap} />
             ))}
           </ul>
         )}
-        <details className="text-sm" open={goals.length === 0}>
-          <summary className="cursor-pointer text-zinc-600">Nova meta</summary>
-          <div className="pt-3">
-            <GoalForm categories={categories.filter((c) => !withGoal.has(c.id)).map(({ id, name }) => ({ id, name }))} />
-          </div>
-        </details>
       </section>
 
       <section className="space-y-3">

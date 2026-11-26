@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { committedByCategory, goalProgress, type CommittedRecurring } from "./progress";
+import { capProgress, committedByCategory, type CommittedRecurring } from "./progress";
 
-describe("goalProgress", () => {
-  const cap = { kind: "cap" as const, amount: 80000 };
-
+describe("capProgress", () => {
   it("measures a cap by the category's net spending, refunds included", () => {
-    expect(goalProgress(cap, -50000 + 5000)).toEqual({
-      kind: "cap",
-      amount: 80000,
+    expect(capProgress(80000, -50000 + 5000)).toEqual({
+      cap: 80000,
       actual: 45000,
       committed: 0,
       status: "ok",
@@ -23,14 +20,7 @@ describe("goalProgress", () => {
     [-10000, 0, "ok"],
     [2000, 0, "ok"],
   ])("cap with net %i and %i committed is %s", (net, committed, status) => {
-    expect(goalProgress(cap, net, committed).status).toBe(status);
-  });
-
-  it("measures an income target by the net brought in, without committed amounts", () => {
-    const target = { kind: "target" as const, amount: 100000 };
-    expect(goalProgress(target, 40000, 999)).toMatchObject({ actual: 40000, committed: 0, status: "pending", remaining: 60000 });
-    expect(goalProgress(target, 120000)).toMatchObject({ status: "reached", remaining: 0 });
-    expect(goalProgress(target, -5000)).toMatchObject({ actual: 0, status: "pending" });
+    expect(capProgress(80000, net, committed).status).toBe(status);
   });
 });
 
@@ -69,6 +59,7 @@ describe("committedByCategory", () => {
     });
     expect(Object.fromEntries(totals)).toEqual({
       shopping: { installments: 15588, fixed: 19900 },
+      null: { installments: 999, fixed: 0 },
       streaming: { installments: 0, fixed: 5590 },
     });
   });

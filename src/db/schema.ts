@@ -12,6 +12,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -28,7 +29,8 @@ export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]
 export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer"]);
 export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yearly"]);
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
-export const goalKindEnum = pgEnum("goal_kind", ["cap", "target"]);
+export const budgetKindEnum = pgEnum("budget_kind", ["income", "cap"]);
+export const budgetGroupEnum = pgEnum("budget_group", ["fixed", "variable", "save", "invest"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -313,22 +315,53 @@ export const netWorthSnapshots = pgTable("net_worth_snapshots", {
   takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
 });
 
-// Monthly goal for a category, every month: spend at most (cap) or bring in at least (target)
-// the amount, by the category's net in the month (categories are neutral).
-export const categoryGoals = pgTable(
-  "category_goals",
+// The monthly budget's amounts: expected income (income) and spending caps per category (cap).
+// Lines with no month are the default, valid every month; a line for a month overrides the
+// default with the same kind (and category) in that month only.
+export const budgetLines = pgTable(
+  "budget_lines",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    categoryId: uuid("category_id")
-      .notNull()
-      .unique()
-      .references(() => categories.id, { onDelete: "cascade" }),
-    kind: goalKindEnum("kind").notNull(),
-    // Cents, positive.
+    // YYYY-MM, or null for the default.
+    month: text("month"),
+    kind: budgetKindEnum("kind").notNull(),
+    // Caps only. A cap measures the category's net in the month (categories are neutral).
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "cascade" }),
+    // Cents.
     amount: integer("amount").notNull(),
     createdAt,
   },
-  (t) => [check("category_goals_amount_ck", sql`${t.amount} > 0`)],
+  (t) => [
+    unique("budget_lines_key_uq").on(t.month, t.kind, t.categoryId).nullsNotDistinct(),
+    check(
+      "budget_lines_values_ck",
+      sql`${t.amount} >= 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')
+        AND ((${t.kind} = 'cap') = (${t.categoryId} IS NOT NULL))`,
+    ),
+  ],
+);
+
+// Target share of the expected income for each group of the budget: fixed (fixos + installments),
+// variable (day-to-day spending), save (short and mid term, for projects) and invest (long term).
+// Same default/month override as budget_lines.
+export const budgetShares = pgTable(
+  "budget_shares",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // YYYY-MM, or null for the default.
+    month: text("month"),
+    group: budgetGroupEnum("group").notNull(),
+    // Basis points of the income: 3000 = 30%.
+    shareBp: integer("share_bp").notNull(),
+    createdAt,
+  },
+  (t) => [
+    unique("budget_shares_key_uq").on(t.month, t.group).nullsNotDistinct(),
+    check(
+      "budget_shares_values_ck",
+      sql`${t.shareBp} BETWEEN 0 AND 10000 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`,
+    ),
+  ],
 );
 
 // Saving toward an amount by a month. Saved = balances of the investments linked to it
@@ -457,6 +490,6 @@ export type NewInvestment = typeof investments.$inferInsert;
 export type NetWorthSnapshot = typeof netWorthSnapshots.$inferSelect;
 export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
-export type CategoryGoal = typeof categoryGoals.$inferSelect;
+export type BudgetLineRow = typeof budgetLines.$inferSelect;
 export type SavingsGoal = typeof savingsGoals.$inferSelect;
 export type InvestmentGoal = typeof investmentGoals.$inferSelect;
