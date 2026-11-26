@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
-import { investmentProjects, projectItems, projectRejections, projects, transactions } from "@/db/schema";
+import { projectItems, projectRejections, projects, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/session";
 import { zodFailure, type ActionResult as FormResult } from "@/lib/action-result";
 import {
@@ -31,9 +31,7 @@ export async function saveProject(values: ProjectFormValues, id?: string): Promi
   const target = id === undefined ? null : z.uuid().safeParse(id);
   if (target && !target.success) return { ok: false, message: "Projeto inválido" };
 
-  // The manual amount is dated whenever it's saved; without a pot there is nothing to keep by hand.
-  const input = parsed.data.targetAmount === null ? { ...parsed.data, savedManual: 0 } : parsed.data;
-  const data = { ...input, savedUpdatedAt: new Date() };
+  const data = parsed.data;
   try {
     if (target) {
       const updated = await db.update(projects).set(data).where(eq(projects.id, target.data)).returning({ id: projects.id });
@@ -131,19 +129,6 @@ export async function rejectProjectSuggestion(transactionId: string, projectIds:
     .insert(projectRejections)
     .values(input.data.projectIds.map((projectId) => ({ transactionId: input.data.transactionId, projectId })))
     .onConflictDoNothing();
-  refresh();
-  return { ok: true };
-}
-
-/** Which project's pot an investment belongs to; null records "not for any project" (the Inbox stops asking). */
-export async function setInvestmentProject(investmentId: string, projectId: string | null): Promise<ActionResult> {
-  await requireSession();
-  const input = z.object({ investmentId: z.uuid(), projectId: z.uuid().nullable() }).safeParse({ investmentId, projectId });
-  if (!input.success) return { ok: false, message: "Dados inválidos" };
-  await db
-    .insert(investmentProjects)
-    .values(input.data)
-    .onConflictDoUpdate({ target: investmentProjects.investmentId, set: { projectId: input.data.projectId } });
   refresh();
   return { ok: true };
 }

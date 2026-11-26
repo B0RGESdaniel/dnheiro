@@ -10,6 +10,7 @@ import {
   Landmark,
   ListFilter,
   PiggyBank,
+  Vault,
   RefreshCw,
   Repeat,
   Tags,
@@ -47,6 +48,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { href: "/budget", label: "Orçamento", icon: PiggyBank },
       { href: "/recurring", label: "Recorrentes", icon: Repeat },
+      { href: "/reserves", label: "Reservas", icon: Vault },
       { href: "/projects", label: "Projetos", icon: FolderKanban },
       { href: "/debts", label: "A receber e a pagar", icon: HandCoins },
       { href: "/investments", label: "Investimentos", icon: Landmark },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diversification, incomeSince, monthlyHistory, movementKind, type HoldingLike, type Movement } from "./investments";
+import { diversification, incomeSince, investmentLabel, monthlyHistory, movementKind, type HoldingLike, type Movement } from "./investments";
 
 const move = (date: string, type: string, movementType: string, amount: number, id = "a"): Movement => ({
   investmentExternalId: id,
@@ -112,5 +112,19 @@ describe("incomeSince", () => {
       "2025-11-25",
     );
     expect(income).toEqual(new Map([["a", 2024]]));
+  });
+});
+
+describe("investmentLabel", () => {
+  it("drops the issuer's legal name and adds the rate", () => {
+    expect(
+      investmentLabel({
+        name: "CDB - NU FINANCEIRA S.A. - SOCIEDADE DE CREDITO, FINANCIAMENTO E INVESTIMENTO",
+        rate: 115,
+        rateType: "CDI",
+      }),
+    ).toBe("CDB 115% do CDI");
+    expect(investmentLabel({ name: "LCA - BANCO ORIGINAL S/A", rate: 95.5, rateType: "CDI" })).toBe("LCA 95,5% do CDI");
+    expect(investmentLabel({ name: "XPML11", rate: null, rateType: null })).toBe("XPML11");
   });
 });

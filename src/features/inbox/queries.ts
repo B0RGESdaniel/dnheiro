@@ -5,8 +5,8 @@ import { accounts, projects, recurringCharges, recurringExpenses, transactions }
 import { isOverdue } from "@/features/debts/debts";
 import { listOpenDebts } from "@/features/debts/queries";
 import { previewDebtSuggestions } from "@/features/debts/service";
-import { listUndecidedInvestments, type LinkedInvestment } from "@/features/projects/queries";
 import { previewProjectSuggestions } from "@/features/projects/service";
+import { listUndecidedInvestments, type LinkedInvestment, type ReserveOption } from "@/features/reserves/queries";
 import type { ReviewItem } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
 import { previewTransferMatch } from "@/features/transfers/service";
@@ -38,7 +38,7 @@ export type InboxItem =
   | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] }
   | { key: string; kind: "debt"; period: Period; transaction: InboxTransaction; debts: InboxDebt[] }
   | { key: string; kind: "debt-overdue"; period: Period; debt: InboxDebt & { dueDate: IsoDate } }
-  | { key: string; kind: "investment"; period: Period; investment: LinkedInvestment; projects: InboxProject[] };
+  | { key: string; kind: "investment"; period: Period; investment: LinkedInvestment; reserves: ReserveOption[] };
 
 export type InboxProject = { id: string; name: string; color: string };
 export type InboxDebt = { id: string; name: string; direction: Direction; amount: number; remaining: number };
@@ -175,13 +175,13 @@ async function debtReview(): Promise<InboxItem[]> {
 }
 
 async function investmentReview(): Promise<InboxItem[]> {
-  const { investments, projects } = await listUndecidedInvestments();
+  const { investments, reserves } = await listUndecidedInvestments();
   return investments.map((investment) => ({
     key: `investment:${investment.id}`,
     kind: "investment",
     period: investment.firstSeen.slice(0, 7),
     investment,
-    projects,
+    reserves,
   }));
 }
 

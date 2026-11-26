@@ -13,17 +13,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FieldError, FieldGroup } from "@/components/ui/field";
-import { toReais } from "@/lib/money";
 import { useActionForm } from "@/lib/use-action-form";
 import { saveProject } from "../actions";
-import type { ProjectOption, ProjectPot } from "../queries";
+import type { ProjectOption } from "../queries";
 import { projectInputSchema } from "../schema";
 
 const DEFAULT_COLOR = "#94a3b8";
 
-type EditableProject = ProjectOption & { pot: Pick<ProjectPot, "targetAmount" | "targetMonth" | "savedManual"> | null };
-
-type Props = { project?: EditableProject; trigger: ReactNode };
+type Props = { project?: ProjectOption; trigger: ReactNode };
 
 /** Create (no `project`) or edit a project. The form mounts fresh each time it opens. */
 export function ProjectDialog({ project, trigger }: Props) {
@@ -35,8 +32,8 @@ export function ProjectDialog({ project, trigger }: Props) {
         <DialogHeader>
           <DialogTitle>{project ? "Editar projeto" : "Novo projeto"}</DialogTitle>
           <DialogDescription>
-            Agrupa transações de qualquer categoria, como um trabalho extra ou uma viagem. Com um valor a juntar, o projeto
-            ganha um pote: as caixinhas vinculadas mais o que você guarda fora delas.
+            Agrupa transações de qualquer categoria, como um trabalho extra ou uma viagem. Para juntar dinheiro para ele,
+            crie uma reserva ligada ao projeto em Reservas.
           </DialogDescription>
         </DialogHeader>
         {open && <ProjectForm project={project} onDone={() => setOpen(false)} />}
@@ -45,15 +42,12 @@ export function ProjectDialog({ project, trigger }: Props) {
   );
 }
 
-function ProjectForm({ project, onDone }: { project?: EditableProject; onDone: () => void }) {
+function ProjectForm({ project, onDone }: { project?: ProjectOption; onDone: () => void }) {
   const { form, submit, pending } = useActionForm({
     schema: projectInputSchema,
     defaultValues: {
       name: project?.name ?? "",
       color: project?.color ?? DEFAULT_COLOR,
-      targetAmount: project?.pot ? toReais(project.pot.targetAmount) : "",
-      targetMonth: project?.pot?.targetMonth ?? "",
-      savedManual: project?.pot?.savedManual ? toReais(project.pot.savedManual) : "",
     },
     action: (values) => saveProject(values, project?.id),
     onSuccess: onDone,
@@ -65,20 +59,6 @@ function ProjectForm({ project, onDone }: { project?: EditableProject; onDone: (
       <FieldGroup>
         <TextField control={form.control} name="name" label="Nome" maxLength={40} />
         <TextField control={form.control} name="color" label="Cor" type="color" className="w-16 cursor-pointer p-1" />
-        <TextField
-          control={form.control}
-          name="targetAmount"
-          label="Juntar (R$)"
-          inputMode="decimal"
-          description="Vazio: o projeto não tem pote."
-        />
-        <TextField control={form.control} name="targetMonth" label="Até" type="month" description="Vazio: sem prazo." />
-        <TextField
-          control={form.control}
-          name="savedManual"
-          label="Guardado fora das caixinhas (R$)"
-          inputMode="decimal"
-        />
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
       <DialogFooter>

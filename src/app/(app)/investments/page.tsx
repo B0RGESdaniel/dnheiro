@@ -11,6 +11,8 @@ import {
 import { listDayTotals, listMovements } from "@/features/investments/queries";
 import { groupInvestments, investmentTerms, shortInvestmentName } from "@/features/net-worth/net-worth";
 import { listInvestments } from "@/features/net-worth/queries";
+import { AllocationEditor } from "@/features/reserves/components/allocation-editor";
+import { listInvestmentChoices, listReserveOptions } from "@/features/reserves/queries";
 import {
   addMonths,
   currentYearMonth,
@@ -42,7 +44,14 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   await requireSession();
   const { by } = await searchParams;
   const dimension: Dimension = DIMENSIONS.includes(by as Dimension) ? (by as Dimension) : "class";
-  const [holdings, movements, days] = await Promise.all([listInvestments(), listMovements(), listDayTotals()]);
+  const [holdings, movements, days, choices, reserves] = await Promise.all([
+    listInvestments(),
+    listMovements(),
+    listDayTotals(),
+    listInvestmentChoices(),
+    listReserveOptions(),
+  ]);
+  const choiceById = new Map(choices.map((c) => [c.id, c]));
 
   const current = currentYearMonth();
   const first = movements[0]?.date.slice(0, 7) ?? current;
@@ -126,6 +135,15 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
 
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Ativos</h2>
+        {reserves.length > 0 && (
+          <p className="text-sm text-zinc-500">
+            Diga de qual reserva é cada ativo, inteiro ou em parte. Cada depósito numa caixinha vira um CDB separado, sem o
+            nome da caixinha; os novos aparecem no Inbox.{" "}
+            <Link href="/reserves" className="underline">
+              Reservas
+            </Link>
+          </p>
+        )}
         {groups.length === 0 && <p className="text-sm text-zinc-500">Nenhum investimento com saldo.</p>}
         {groups.map((group) => (
           <div key={group.label} className="space-y-1">
@@ -138,23 +156,27 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
                 const terms = investmentTerms(inv);
                 const profit = inv.investedAmount ? inv.balance - inv.investedAmount : null;
                 const income = income12.get(inv.externalId) ?? 0;
+                const choice = choiceById.get(inv.id);
                 return (
-                  <li key={inv.id} className="flex items-baseline gap-3 py-1.5">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate" title={inv.name}>
-                        {shortInvestmentName(inv.name)}
+                  <li key={inv.id} className="space-y-1 py-1.5">
+                    <div className="flex items-baseline gap-3">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate" title={inv.name}>
+                          {shortInvestmentName(inv.name)}
+                        </span>
+                        {terms && <span className="block text-xs text-zinc-500">{terms}</span>}
                       </span>
-                      {terms && <span className="block text-xs text-zinc-500">{terms}</span>}
-                    </span>
-                    {profit !== null && (
-                      <span className={`text-xs tabular-nums ${tone(profit)}`} title="Saldo líquido menos o valor aplicado">
-                        {signed(profit)} desde a compra
-                      </span>
-                    )}
-                    {income > 0 && (
-                      <span className="text-xs text-zinc-500 tabular-nums">proventos 12m {formatBRL(income)}</span>
-                    )}
-                    <span className="w-28 text-right tabular-nums">{formatBRL(inv.balance)}</span>
+                      {profit !== null && (
+                        <span className={`text-xs tabular-nums ${tone(profit)}`} title="Saldo líquido menos o valor aplicado">
+                          {signed(profit)} desde a compra
+                        </span>
+                      )}
+                      {income > 0 && (
+                        <span className="text-xs text-zinc-500 tabular-nums">proventos 12m {formatBRL(income)}</span>
+                      )}
+                      <span className="w-28 text-right tabular-nums">{formatBRL(inv.balance)}</span>
+                    </div>
+                    {choice && reserves.length > 0 && <AllocationEditor investment={choice} reserves={reserves} />}
                   </li>
                 );
               })}

@@ -5,8 +5,7 @@ import { useActionState, useState } from "react";
 import { addDays, formatIsoDate, formatYearMonth, monthRange, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { deleteProject, setProjectArchived } from "../actions";
-import { investmentLabel, type SavingsPace } from "../pot";
-import type { ProjectListItem, ProjectPot } from "../queries";
+import type { ProjectListItem } from "../queries";
 import type { ProjectFormState } from "../schema";
 import { ProjectItems } from "./project-items";
 import { ProjectDialog } from "./project-form";
@@ -30,38 +29,12 @@ function Amount({ value }: { value: number }) {
 
 const DIRECTION_LABEL = { in: "entradas", out: "saídas" } as const;
 
-function paceText(pot: ProjectPot): string {
-  const { pace } = pot;
-  const statuses: Record<SavingsPace["status"], string> = {
-    reached: "alvo atingido",
-    overdue: `prazo passou, faltam ${formatBRL(pace.remaining)}`,
-    active: `${formatBRL(pace.perMonth)}/mês até ${pot.targetMonth ? formatYearMonth(pot.targetMonth) : ""}`,
-    open: `faltam ${formatBRL(pace.remaining)} · sem prazo`,
-  };
-  return statuses[pace.status];
-}
-
-function PotBar({ pot }: { pot: ProjectPot }) {
-  const share = Math.min(1, pot.gathered / pot.targetAmount);
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="h-2 w-28 rounded-full bg-zinc-100">
-        <span
-          className={`block h-2 rounded-full ${pot.pace.status === "overdue" ? "bg-red-500" : "bg-zinc-700"}`}
-          style={{ width: `${share * 100}%` }}
-        />
-      </span>
-      <span className="tabular-nums">{Math.floor(share * 100)}%</span>
-    </span>
-  );
-}
-
-/** One line with what matters; expanding shows the pot, items, caixinhas and transactions. */
+/** One line with what matters; expanding shows the items and transactions. */
 export function ProjectRow({ project, today }: { project: ProjectListItem; today: string }) {
   const [open, setOpen] = useState(false);
   const [, archiveAction, archiving] = useActionState(setProjectArchived, initialState);
   const [, deleteAction, deleting] = useActionState(deleteProject, initialState);
-  const { summary, pot } = project;
+  const { summary, reserve } = project;
   const months = summary.months.length;
 
   function confirmDelete(event: React.FormEvent) {
@@ -86,11 +59,8 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
         <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
         <span className="font-medium">{project.name}</span>
         {project.archived && <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">arquivado</span>}
-        {pot && <PotBar pot={pot} />}
         <span className="text-zinc-500">
-          {[pot && paceText(pot), flow && `${flow}${months > 0 ? ` em ${months} ${months === 1 ? "mês" : "meses"}` : ""}`]
-            .filter(Boolean)
-            .join(" · ")}
+          {flow && `${flow}${months > 0 ? ` em ${months} ${months === 1 ? "mês" : "meses"}` : ""}`}
         </span>
       </button>
 
@@ -143,36 +113,14 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
             </p>
           )}
 
-          {pot && (
-            <section className="space-y-1">
-              <h3 className="font-semibold">Pote</h3>
-              <p className="tabular-nums">
-                Alvo {formatBRL(pot.targetAmount)}
-                {pot.targetMonth && <> até {formatYearMonth(pot.targetMonth)}</>} · no pote {formatBRL(pot.balance)}
-                {pot.spent > 0 && <> + já gasto {formatBRL(pot.spent)}</>} = {formatBRL(pot.gathered)}
-              </p>
-              <ul className="divide-y divide-zinc-100 text-xs text-zinc-600">
-                {pot.linked.map((inv) => (
-                  <li key={inv.id} className="flex gap-3 py-1">
-                    <span className="flex-1 truncate" title={inv.name}>
-                      {investmentLabel(inv)} · desde {formatIsoDate(inv.firstSeen)}
-                    </span>
-                    <span className="tabular-nums">{formatBRL(inv.balance)}</span>
-                  </li>
-                ))}
-                {pot.savedManual > 0 && (
-                  <li className="flex gap-3 py-1">
-                    <span className="flex-1">
-                      Fora das caixinhas{pot.savedUpdatedAt && <> · atualizado em {pot.savedUpdatedAt.toLocaleDateString("pt-BR")}</>}
-                    </span>
-                    <span className="tabular-nums">{formatBRL(pot.savedManual)}</span>
-                  </li>
-                )}
-              </ul>
-              {pot.linked.length === 0 && (
-                <p className="text-xs text-zinc-500">Nenhuma caixinha vinculada. Vincule em &quot;Caixinhas nos projetos&quot;, abaixo.</p>
-              )}
-            </section>
+          {reserve && (
+            <p className="flex items-center gap-2">
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: reserve.color }} />
+              Reserva: {reserve.name}
+              <Link href="/reserves" className="text-xs underline">
+                ver em Reservas
+              </Link>
+            </p>
           )}
 
           <ProjectItems projectId={project.id} items={project.items} outflows={project.outflows} />

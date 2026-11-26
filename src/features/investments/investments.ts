@@ -137,3 +137,11 @@ export function incomeSince(movements: readonly Movement[], since: IsoDate): Map
   }
   return out;
 }
+
+/** Short name for an investment: "CDB 115% do CDI" instead of the issuer's full legal name. */
+export function investmentLabel(i: { name: string; rate: number | null; rateType: string | null }): string {
+  const name = (i.name.split(" - ")[0] ?? i.name).trim();
+  if (i.rate === null || !i.rateType) return name;
+  const rate = i.rate.toLocaleString("pt-BR");
+  return i.rateType === "CDI" ? `${name} ${rate}% do CDI` : `${name} ${rate}% ${i.rateType}`;
+}

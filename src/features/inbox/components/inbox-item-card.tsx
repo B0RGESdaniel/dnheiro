@@ -14,8 +14,9 @@ import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { linkDebtPayment, rejectDebtSuggestion, setDebtClosed, setDebtDueDate } from "@/features/debts/actions";
-import { acceptProjectSuggestion, rejectProjectSuggestion, setInvestmentProject } from "@/features/projects/actions";
-import { investmentLabel } from "@/features/projects/pot";
+import { acceptProjectSuggestion, rejectProjectSuggestion } from "@/features/projects/actions";
+import { investmentLabel } from "@/features/investments/investments";
+import { allocateWholeInvestment, dismissInvestment } from "@/features/reserves/actions";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import type { InboxItem, InboxTransaction } from "../queries";
 
@@ -138,7 +139,7 @@ function ProjectCard({ item }: { item: Extract<InboxItem, { kind: "project" }> }
 
 function InvestmentCard({ item }: { item: Extract<InboxItem, { kind: "investment" }> }) {
   const { pending, error, run } = useAction();
-  const { investment: inv, projects } = item;
+  const { investment: inv, reserves } = item;
   return (
     <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
       <p className="text-sm">
@@ -149,14 +150,16 @@ function InvestmentCard({ item }: { item: Extract<InboxItem, { kind: "investment
           {inv.investedAmount !== null && ` · aplicado ${formatBRL(inv.investedAmount)}`} · apareceu em {formatIsoDate(inv.firstSeen)}
         </span>
       </p>
-      <p className="text-sm text-zinc-600">Investimento novo. É do pote de qual projeto?</p>
+      <p className="text-sm text-zinc-600">
+        Investimento novo. É de qual reserva? (Para dividir entre reservas, use a tela Reservas.)
+      </p>
       <div className="flex flex-wrap gap-2">
-        {projects.map((p) => (
-          <Button key={p.id} size="sm" variant="outline" disabled={pending} onClick={() => run(() => setInvestmentProject(inv.id, p.id))}>
-            {p.name}
+        {reserves.map((r) => (
+          <Button key={r.id} size="sm" variant="outline" disabled={pending} onClick={() => run(() => allocateWholeInvestment(inv.id, r.id))}>
+            {r.name}
           </Button>
         ))}
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => setInvestmentProject(inv.id, null))}>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => dismissInvestment(inv.id))}>
           Nenhum
         </Button>
       </div>

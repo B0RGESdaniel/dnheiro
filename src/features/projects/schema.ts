@@ -1,31 +1,16 @@
 import { z } from "zod";
 import { validatePattern } from "@/features/rules/engine";
 import { isValidIsoDate, isValidYearMonth } from "@/lib/dates";
-import { moneyText, optionalMoneyText } from "@/lib/money-schema";
+import { moneyText } from "@/lib/money-schema";
 
-export const projectInputSchema = z
-  .object({
-    name: z.string().trim().min(1, "Informe o nome").max(40, "Nome muito longo"),
-    color: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .regex(/^#[0-9a-f]{6}$/, "Cor inválida"),
-    // The pot: empty target = no pot.
-    targetAmount: optionalMoneyText(),
-    // Empty = no deadline.
-    targetMonth: z
-      .string()
-      .trim()
-      .transform((v) => v || null)
-      .refine((v) => v === null || isValidYearMonth(v), "Mês inválido"),
-    savedManual: z.union([z.literal("").transform(() => 0), moneyText({ allowZero: true })]),
-  })
-  .superRefine((value, ctx) => {
-    if (value.targetMonth !== null && value.targetAmount === null) {
-      ctx.addIssue({ code: "custom", path: ["targetAmount"], message: "Informe quanto juntar até o prazo" });
-    }
-  });
+export const projectInputSchema = z.object({
+  name: z.string().trim().min(1, "Informe o nome").max(40, "Nome muito longo"),
+  color: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^#[0-9a-f]{6}$/, "Cor inválida"),
+});
 
 export const projectItemSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(60, "Nome muito longo"),

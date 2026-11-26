@@ -31,6 +31,7 @@ export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yea
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
 // What kind of commitment a recurring item is (a bill, a subscription, a membership), to group the Fixos.
 export const recurringKindEnum = pgEnum("recurring_kind", ["bill", "subscription", "membership", "other"]);
+export const reserveKindEnum = pgEnum("reserve_kind", ["emergency", "goal"]);
 export const budgetKindEnum = pgEnum("budget_kind", ["income", "cap"]);
 export const budgetGroupEnum = pgEnum("budget_group", ["fixed", "variable", "save", "invest"]);
 // How a category's next months are estimated from its history: median of 6 months, average of 3, or not at all.
@@ -102,20 +103,9 @@ export const projects = pgTable(
     // Which sign of transaction is asked about; null = both.
     matchDirection: recurringDirectionEnum("match_direction"),
     matchSince: date("match_since", { mode: "string" }),
-    // Optional pot: what to gather (cents) and by when (YYYY-MM; null = no deadline). What is in it
-    // is the linked investments' balance plus savedManual, kept by hand.
-    targetAmount: integer("target_amount"),
-    targetMonth: text("target_month"),
-    savedManual: integer("saved_manual").notNull().default(0),
-    savedUpdatedAt: timestamp("saved_updated_at", { withTimezone: true }),
     createdAt,
   },
   (t) => [
-    check(
-      "projects_pot_ck",
-      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0) AND ${t.savedManual} >= 0
-        AND (${t.targetMonth} IS NULL OR (${t.targetAmount} IS NOT NULL AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'))`,
-    ),
     check(
       "projects_rule_ck",
       sql`(${t.matchType} IS NULL AND ${t.pattern} IS NULL AND ${t.matchDirection} IS NULL AND ${t.matchSince} IS NULL)
@@ -442,15 +432,101 @@ export const budgetShares = pgTable(
   ],
 );
 
-// Which project's pot an investment (e.g. one CDB of a Nubank "caixinha") belongs to. A row with no
-// project records "not for any project", so the Inbox doesn't ask again.
-export const investmentProjects = pgTable("investment_projects", {
+// Money with a purpose: the emergency reserve (at most one) or a goal. What is in it is its share of
+// the allocated investments plus savedManual, kept by hand.
+export const reserves = pgTable(
+  "reserves",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull().unique(),
+    color: text("color").notNull(),
+    kind: reserveKindEnum("kind").notNull(),
+    // Cents: the final target.
+    targetAmount: integer("target_amount").notNull(),
+    // YYYY-MM to reach it by; null = no deadline.
+    targetMonth: text("target_month"),
+    savedManual: integer("saved_manual").notNull().default(0),
+    savedUpdatedAt: timestamp("saved_updated_at", { withTimezone: true }),
+    // The project it pays for (a trip): what the project already spent counts as gathered.
+    projectId: uuid("project_id")
+      .unique()
+      .references(() => projects.id, { onDelete: "set null" }),
+    // Reached or given up: kept for history, out of the totals and the Inbox.
+    archived: boolean("archived").notNull().default(false),
+    createdAt,
+  },
+  (t) => [
+    check(
+      "reserves_values_ck",
+      sql`${t.targetAmount} > 0 AND ${t.savedManual} >= 0
+        AND (${t.targetMonth} IS NULL OR ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`,
+    ),
+    uniqueIndex("reserves_one_emergency_uq").on(t.kind).where(sql`${t.kind} = 'emergency'`),
+  ],
+);
+
+// Steps on the way to a reserve's target (R$ 5 mil, R$ 10 mil). reachedOn is recorded the first time
+// the reserve holds the amount and never cleared, so a withdrawal doesn't erase the history.
+export const reserveMilestones = pgTable(
+  "reserve_milestones",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reserveId: uuid("reserve_id")
+      .notNull()
+      .references(() => reserves.id, { onDelete: "cascade" }),
+    // Cents.
+    amount: integer("amount").notNull(),
+    reachedOn: date("reached_on", { mode: "string" }),
+    createdAt,
+  },
+  (t) => [
+    unique("reserve_milestones_amount_uq").on(t.reserveId, t.amount),
+    check("reserve_milestones_amount_ck", sql`${t.amount} > 0`),
+  ],
+);
+
+// Which share of an investment (e.g. one CDB of a Nubank "caixinha") belongs to a reserve. An
+// investment's shares add up to at most 100% (checked by the action).
+export const reserveAllocations = pgTable(
+  "reserve_allocations",
+  {
+    investmentId: uuid("investment_id")
+      .notNull()
+      .references(() => investments.id, { onDelete: "cascade" }),
+    reserveId: uuid("reserve_id")
+      .notNull()
+      .references(() => reserves.id, { onDelete: "cascade" }),
+    // Basis points: 10000 = the whole investment.
+    shareBp: integer("share_bp").notNull(),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.investmentId, t.reserveId] }),
+    index("reserve_allocations_reserve_idx").on(t.reserveId),
+    check("reserve_allocations_share_ck", sql`${t.shareBp} BETWEEN 1 AND 10000`),
+  ],
+);
+
+// "This investment is not for any reserve": the Inbox doesn't ask again.
+export const reserveDismissals = pgTable("reserve_dismissals", {
   investmentId: uuid("investment_id")
     .primaryKey()
     .references(() => investments.id, { onDelete: "cascade" }),
-  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
   createdAt,
 });
+
+// App-wide settings: a single row.
+export const appSettings = pgTable(
+  "app_settings",
+  {
+    id: boolean("id").primaryKey().default(true),
+    // Latest CDI from the Banco Central (annualized, basis points: 1365 = 13,65% a.a.) and its date,
+    // refreshed by the sync. Estimates the reserves' future yield from their assets' rates.
+    cdiAnnualBp: integer("cdi_annual_bp"),
+    cdiDate: date("cdi_date", { mode: "string" }),
+  },
+  (t) => [check("app_settings_single_ck", sql`${t.id}`)],
+);
 
 // What a project is expected to cost (a flight, the lodging). Unpaid items with a month are planned
 // expenses in the forecast; linking a transaction marks the item paid.
@@ -582,6 +658,7 @@ export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
 export type RecurringCharge = typeof recurringCharges.$inferSelect;
 export type BudgetLineRow = typeof budgetLines.$inferSelect;
+export type Reserve = typeof reserves.$inferSelect;
 
 // Income the user expects in a month beyond the estimates (13th salary, vacation bonus, a bonus).
 export const plannedIncomes = pgTable(
