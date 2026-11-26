@@ -2,11 +2,16 @@ import "server-only";
 import { asc, desc, eq, isNotNull } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { accounts, categories, recurringExpenses, recurringSkips, transactions } from "@/db/schema";
+import { accounts, categories, recurringCharges, recurringExpenses, recurringSkips, transactions, type RecurringCharge } from "@/db/schema";
+import { totalExpected } from "./charges";
 
-export type Occurrence = { id: string; date: string; amount: number; description: string; period: string };
+export type Occurrence = { id: string; date: string; amount: number; description: string; period: string; chargeId: string | null };
 
 export type RecurringListItem = typeof recurringExpenses.$inferSelect & {
+  /** Oldest first. */
+  charges: RecurringCharge[];
+  /** Per period: the sum of the charges. */
+  expectedAmount: number;
   categoryName: string | null;
   categoryColor: string | null;
   accountName: string | null;
@@ -16,7 +21,7 @@ export type RecurringListItem = typeof recurringExpenses.$inferSelect & {
 
 /** Deduped per request: the month page and the cash-flow projection both read it. */
 export const listRecurringExpenses = cache(async (): Promise<RecurringListItem[]> => {
-  const [expenses, linked] = await Promise.all([
+  const [expenses, charges, linked] = await Promise.all([
     db
       .select({
         expense: recurringExpenses,
@@ -28,6 +33,7 @@ export const listRecurringExpenses = cache(async (): Promise<RecurringListItem[]
       .leftJoin(categories, eq(categories.id, recurringExpenses.categoryId))
       .leftJoin(accounts, eq(accounts.id, recurringExpenses.accountId))
       .orderBy(asc(recurringExpenses.day), asc(recurringExpenses.name)),
+    db.select().from(recurringCharges).orderBy(asc(recurringCharges.createdAt), asc(recurringCharges.id)),
     db
       .select({
         id: transactions.id,
@@ -36,6 +42,7 @@ export const listRecurringExpenses = cache(async (): Promise<RecurringListItem[]
         amount: transactions.amount,
         description: transactions.description,
         period: transactions.recurringPeriod,
+        chargeId: transactions.recurringChargeId,
       })
       .from(transactions)
       .where(isNotNull(transactions.recurringExpenseId))
@@ -47,7 +54,12 @@ export const listRecurringExpenses = cache(async (): Promise<RecurringListItem[]
     if (!expenseId || !period) continue;
     byExpense.set(expenseId, [...(byExpense.get(expenseId) ?? []), { ...occurrence, period }]);
   }
-  return expenses.map(({ expense, ...rest }) => ({ ...expense, ...rest, occurrences: byExpense.get(expense.id) ?? [] }));
+  const chargesOf = new Map<string, RecurringCharge[]>();
+  for (const c of charges) chargesOf.set(c.recurringExpenseId, [...(chargesOf.get(c.recurringExpenseId) ?? []), c]);
+  return expenses.map(({ expense, ...rest }) => {
+    const own = chargesOf.get(expense.id) ?? [];
+    return { ...expense, ...rest, charges: own, expectedAmount: totalExpected(own), occurrences: byExpense.get(expense.id) ?? [] };
+  });
 });
 
 /** Periods the user said had no occurrence, by fixed item. Deduped per request. */

@@ -4,6 +4,7 @@ import { cache } from "react";
 import { db } from "@/db";
 import { budgetLines, budgetShares, categories, transactions } from "@/db/schema";
 import { listInstallmentPlans } from "@/features/installments/queries";
+import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { currentYearMonth, monthRange, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import {
@@ -78,10 +79,7 @@ async function stillCommitted(month: YearMonth): Promise<Map<string | null, Comm
   return committedByCategory({
     month,
     installments,
-    recurring: recurring.map((r) => ({
-      ...r,
-      settledPeriods: new Set([...r.occurrences.map((o) => o.period), ...(skipped.get(r.id) ?? [])]),
-    })),
+    recurring: recurring.flatMap((r) => chargeEntries(r, skipped.get(r.id))),
   });
 }
 

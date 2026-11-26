@@ -29,6 +29,8 @@ export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]
 export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer"]);
 export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yearly"]);
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
+// What kind of commitment a recurring item is (a bill, a subscription, a membership), to group the Fixos.
+export const recurringKindEnum = pgEnum("recurring_kind", ["bill", "subscription", "membership", "other"]);
 export const budgetKindEnum = pgEnum("budget_kind", ["income", "cap"]);
 export const budgetGroupEnum = pgEnum("budget_group", ["fixed", "variable", "save", "invest"]);
 // How a category's next months are estimated from its history: median of 6 months, average of 3, or not at all.
@@ -132,24 +134,20 @@ export const bills = pgTable(
   (t) => [uniqueIndex("bills_account_due_date_uq").on(t.accountId, t.dueDate)],
 );
 
-// Fixed expenses and subscriptions, and fixed income (salary). A transaction is an occurrence when it matches the
-// pattern (same syntax as category rules), the amount and the expected date; at most one
-// per period (YYYY-MM, or YYYY for yearly ones).
+// Recurring expenses (bills, subscriptions) and income (salary): a schedule with one or more
+// charges. A transaction is an occurrence of a charge when it matches the charge's pattern
+// (same syntax as category rules) and amount, near the expected date; at most one per charge
+// and period (YYYY-MM, or YYYY for yearly ones).
 export const recurringExpenses = pgTable(
   "recurring_expenses",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
-    matchType: ruleMatchTypeEnum("match_type").notNull(),
-    pattern: text("pattern").notNull(),
+    kind: recurringKindEnum("kind").notNull().default("other"),
     // Only this account's transactions count, when set.
     accountId: uuid("account_id").references(() => accounts.id, { onDelete: "cascade" }),
     // Outflow (expense) or inflow (income): which sign of transaction can be an occurrence.
     direction: recurringDirectionEnum("direction").notNull().default("out"),
-    // Cents, positive whatever the direction.
-    expectedAmount: integer("expected_amount").notNull(),
-    // Accepted deviation from expectedAmount, in percent (0 = exact).
-    tolerancePct: integer("tolerance_pct").notNull().default(0),
     cadence: recurringCadenceEnum("cadence").notNull(),
     // Expected day; clamped to the month's length (31 → 30/28).
     day: integer("day").notNull(),
@@ -168,10 +166,31 @@ export const recurringExpenses = pgTable(
   (t) => [
     check(
       "recurring_expenses_schedule_ck",
-      sql`${t.day} BETWEEN 1 AND 31 AND ${t.windowDays} BETWEEN 0 AND 15 AND ${t.tolerancePct} BETWEEN 0 AND 100
-        AND ${t.expectedAmount} > 0
+      sql`${t.day} BETWEEN 1 AND 31 AND ${t.windowDays} BETWEEN 0 AND 15
         AND ((${t.cadence} = 'monthly' AND ${t.month} IS NULL) OR (${t.cadence} = 'yearly' AND ${t.month} BETWEEN 1 AND 12))`,
     ),
+  ],
+);
+
+// One expected charge of a recurring item (e.g. a subscription billed as the price plus a separate tax).
+export const recurringCharges = pgTable(
+  "recurring_charges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    recurringExpenseId: uuid("recurring_expense_id")
+      .notNull()
+      .references(() => recurringExpenses.id, { onDelete: "cascade" }),
+    matchType: ruleMatchTypeEnum("match_type").notNull(),
+    pattern: text("pattern").notNull(),
+    // Cents, positive whatever the direction.
+    expectedAmount: integer("expected_amount").notNull(),
+    // Accepted deviation from expectedAmount, in percent (0 = exact).
+    tolerancePct: integer("tolerance_pct").notNull().default(0),
+    createdAt,
+  },
+  (t) => [
+    index("recurring_charges_expense_idx").on(t.recurringExpenseId),
+    check("recurring_charges_values_ck", sql`${t.expectedAmount} > 0 AND ${t.tolerancePct} BETWEEN 0 AND 100`),
   ],
 );
 
@@ -203,9 +222,10 @@ export const transactions = pgTable(
     // Open Finance card purchases not yet posted (until the bill closes). Replaced or
     // removed by later syncs when the bank posts them.
     isPending: boolean("is_pending").notNull().default(false),
-    // Occurrence of a fixed expense, and the period it pays (YYYY-MM or YYYY). The link is
-    // the expense id: a period left behind by ON DELETE SET NULL means nothing.
+    // Occurrence of a recurring item's charge, and the period it pays (YYYY-MM or YYYY). The link is
+    // the charge id (the item id is kept beside it): a period left behind by ON DELETE SET NULL means nothing.
     recurringExpenseId: uuid("recurring_expense_id").references(() => recurringExpenses.id, { onDelete: "set null" }),
+    recurringChargeId: uuid("recurring_charge_id").references(() => recurringCharges.id, { onDelete: "set null" }),
     recurringPeriod: text("recurring_period"),
     // Own-account transfers detected automatically: the other leg (set on both sides).
     transferPeerId: uuid("transfer_peer_id").references((): AnyPgColumn => transactions.id, { onDelete: "set null" }),
@@ -220,10 +240,10 @@ export const transactions = pgTable(
     index("transactions_project_idx").on(t.projectId),
     index("transactions_bill_idx").on(t.billId),
     index("transactions_payment_for_bill_idx").on(t.paymentForBillId),
-    // One occurrence per period of a fixed expense.
+    // One occurrence per charge and period of a recurring item.
     uniqueIndex("transactions_recurring_period_uq")
-      .on(t.recurringExpenseId, t.recurringPeriod)
-      .where(sql`${t.recurringExpenseId} IS NOT NULL`),
+      .on(t.recurringChargeId, t.recurringPeriod)
+      .where(sql`${t.recurringChargeId} IS NOT NULL`),
   ],
 );
 
@@ -535,6 +555,7 @@ export type NewInvestment = typeof investments.$inferInsert;
 export type NetWorthSnapshot = typeof netWorthSnapshots.$inferSelect;
 export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
+export type RecurringCharge = typeof recurringCharges.$inferSelect;
 export type BudgetLineRow = typeof budgetLines.$inferSelect;
 
 // Income the user expects in a month beyond the estimates (13th salary, vacation bonus, a bonus).

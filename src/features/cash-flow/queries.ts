@@ -4,6 +4,7 @@ import { listAccounts } from "@/features/accounts/queries";
 import { listOpenDebts } from "@/features/debts/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
+import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { daysBetween } from "@/features/recurring/schedule";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
@@ -39,10 +40,7 @@ const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horiz
         ? [{ id: c.id, closingDay: c.closingDay, dueDay: c.dueDay, openAmount: c.openAmount, expectedClose: c.expectedClose, unpaid: c.unpaid }]
         : [],
     ),
-    recurring: recurring.map((r) => ({
-      ...r,
-      settledPeriods: new Set([...r.occurrences.map((o) => o.period), ...(skipped.get(r.id) ?? [])]),
-    })),
+    recurring: recurring.flatMap((r) => chargeEntries(r, skipped.get(r.id))),
     installments,
     debts: debts.map(({ name, direction, dueDate, remaining }) => ({ name, direction, dueDate, remaining })),
   };

@@ -263,7 +263,7 @@ function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfe
   const [picking, setPicking] = useState(false);
   const { expense, period } = item;
   const link = (txId: string, updateAmount = false) =>
-    run(() => linkOccurrence(txId, expense.id, period, { updateAmount }));
+    run(() => linkOccurrence(txId, expense.chargeId, period, { updateAmount }));
 
   const title = (
     <p className="text-sm">

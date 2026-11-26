@@ -1,12 +1,19 @@
 "use client";
 
-import { useWatch } from "react-hook-form";
+import { useFieldArray, useWatch } from "react-hook-form";
 import { SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/action-result";
 import { useActionForm } from "@/lib/use-action-form";
-import { recurringFormSchema, toRecurringFormValues, type RecurringInput } from "../schema";
+import {
+  KIND_LABELS,
+  MAX_CHARGES,
+  RECURRING_KINDS,
+  recurringFormSchema,
+  toRecurringFormValues,
+  type RecurringInput,
+} from "../schema";
 
 type Option = { id: string; name: string };
 
@@ -32,41 +39,78 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
     action: (_values, input) => onSubmit(input),
     onSuccess: onDone,
   });
-  const cadence = useWatch({ control: form.control, name: "cadence" });
-  const rootError = form.formState.errors.root?.message;
   const control = form.control;
+  const cadence = useWatch({ control, name: "cadence" });
+  const direction = useWatch({ control, name: "direction" });
+  const charges = useFieldArray({ control, name: "charges" });
+  const rootError = form.formState.errors.root?.message;
+  const chargesError = form.formState.errors.charges?.root?.message ?? form.formState.errors.charges?.message;
+
+  function addCharge() {
+    const first = form.getValues("charges.0");
+    // A sibling charge usually shares the pattern (same merchant), with its own amount.
+    charges.append({ id: "", matchType: first?.matchType ?? "contains", pattern: first?.pattern ?? "", expectedAmount: "", tolerancePct: "0" });
+  }
 
   return (
     <form onSubmit={submit} className="space-y-4">
       {note && <p className="text-sm text-zinc-600">{note}</p>}
 
       <FieldGroup className="gap-4">
-        <TextField control={control} name="name" label="Nome" />
-
-        <div className="grid grid-cols-[8rem_1fr] gap-3">
-          <SelectField control={control} name="matchType" label="Reconhecer por">
-            <option value="contains">Contém</option>
-            <option value="regex">Regex</option>
-          </SelectField>
-          <TextField control={control} name="pattern" label="Padrão na descrição" className="font-mono" />
-        </div>
-
-        <div className="grid grid-cols-[7rem_1fr_1fr] gap-3">
-          <SelectField control={control} name="direction" label="Tipo">
+        <div className="grid grid-cols-[1fr_7rem_9rem] gap-3">
+          <TextField control={control} name="name" label="Nome" />
+          <SelectField control={control} name="direction" label="Direção">
             <option value="out">Saída</option>
             <option value="in">Entrada</option>
           </SelectField>
-          <TextField control={control} name="expectedAmount" label="Valor esperado (R$)" inputMode="decimal" className="tabular-nums" />
-          <TextField
-            control={control}
-            name="tolerancePct"
-            label="Variação aceita (%)"
-            type="number"
-            min={0}
-            max={100}
-            description="0 para assinaturas; ~30 para contas como luz."
-          />
+          {direction === "out" && (
+            <SelectField control={control} name="kind" label="Tipo">
+              {RECURRING_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABELS[k]}
+                </option>
+              ))}
+            </SelectField>
+          )}
         </div>
+
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Cobranças por período</legend>
+          {charges.fields.map((field, i) => (
+            <div key={field.id} className="grid grid-cols-[6.5rem_1fr_7rem_5.5rem_auto] items-start gap-2">
+              <SelectField control={control} name={`charges.${i}.matchType`} label="Reconhecer">
+                <option value="contains">Contém</option>
+                <option value="regex">Regex</option>
+              </SelectField>
+              <TextField control={control} name={`charges.${i}.pattern`} label="Padrão na descrição" className="font-mono" />
+              <TextField control={control} name={`charges.${i}.expectedAmount`} label="Valor (R$)" inputMode="decimal" className="tabular-nums" />
+              <TextField control={control} name={`charges.${i}.tolerancePct`} label="Variação %" type="number" min={0} max={100} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-6 text-red-700"
+                disabled={charges.fields.length === 1}
+                onClick={() => charges.remove(i)}
+                aria-label="Remover cobrança"
+              >
+                ×
+              </Button>
+            </div>
+          ))}
+          {chargesError && <FieldError>{chargesError}</FieldError>}
+          <p className="flex items-center gap-3 text-xs text-zinc-500">
+            <span className="flex-1">
+              Variação 0 para assinaturas; ~30 para contas como luz. Mais de uma cobrança quando o serviço cobra em partes
+              no mesmo mês (ex.: valor e IOF).
+            </span>
+            {charges.fields.length < MAX_CHARGES && (
+              <Button type="button" variant="outline" size="sm" onClick={addCharge}>
+                Adicionar cobrança
+              </Button>
+            )}
+          </p>
+        </fieldset>
 
         <div className="grid grid-cols-3 gap-3">
           <SelectField control={control} name="cadence" label="Repete">

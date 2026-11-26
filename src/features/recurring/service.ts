@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, gte, isNull, ne, or, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
-import { recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
+import { recurringCharges, recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
 import { compilePattern } from "@/features/rules/engine";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { matchRecurring, NEAR_DAYS, rejectionKey, skipKey, type MatchExpense, type ReviewItem } from "./match";
@@ -14,10 +14,16 @@ function shiftDays(date: string, days: number): string {
 }
 
 async function loadMatchInput() {
-  const expenses = await db.select().from(recurringExpenses).orderBy(asc(recurringExpenses.createdAt));
+  const [expenses, charges] = await Promise.all([
+    db.select().from(recurringExpenses).orderBy(asc(recurringExpenses.createdAt)),
+    db.select().from(recurringCharges).orderBy(asc(recurringCharges.createdAt), asc(recurringCharges.id)),
+  ]);
   const compiled: (MatchExpense & { categoryId: string | null })[] = expenses.flatMap((e) => {
-    const test = compilePattern(e.matchType, e.pattern);
-    return test ? [{ ...e, test }] : [];
+    const own = charges.flatMap((c) => {
+      const test = c.recurringExpenseId === e.id ? compilePattern(c.matchType, c.pattern) : null;
+      return test ? [{ id: c.id, expectedAmount: c.expectedAmount, tolerancePct: c.tolerancePct, test }] : [];
+    });
+    return own.length > 0 ? [{ ...e, charges: own }] : [];
   });
   if (compiled.length === 0) return null;
 
@@ -31,12 +37,13 @@ async function loadMatchInput() {
         amount: transactions.amount,
         normalizedDescription: transactions.normalizedDescription,
         recurringExpenseId: transactions.recurringExpenseId,
+        recurringChargeId: transactions.recurringChargeId,
         recurringPeriod: transactions.recurringPeriod,
       })
       .from(transactions)
       .where(
         or(
-          isNotNull(transactions.recurringExpenseId),
+          isNotNull(transactions.recurringChargeId),
           and(ne(transactions.amount, 0), gte(transactions.date, shiftDays(earliest, -NEAR_DAYS))),
         ),
       ),
@@ -61,8 +68,8 @@ export async function previewRecurringMatch(): Promise<{ links: number; review: 
 }
 
 /**
- * Links new occurrences of fixed expenses. A linked transaction without a category takes
- * the expense's. Returns how many were linked.
+ * Links new occurrences of the recurring items' charges. A linked transaction without a category
+ * takes the item's. Returns how many were linked.
  */
 export async function runRecurringMatch(): Promise<number> {
   const input = await loadMatchInput();
@@ -75,10 +82,11 @@ export async function runRecurringMatch(): Promise<number> {
         .update(transactions)
         .set({
           recurringExpenseId: link.expenseId,
+          recurringChargeId: link.chargeId,
           recurringPeriod: link.period,
           categoryId: sql`coalesce(${transactions.categoryId}, ${categoryOf.get(link.expenseId) ?? null}::uuid)`,
         })
-        .where(and(eq(transactions.id, link.transactionId), isNull(transactions.recurringExpenseId)))
+        .where(and(eq(transactions.id, link.transactionId), isNull(transactions.recurringChargeId)))
         .returning({ id: transactions.id });
       linked += updated.length;
     } catch (error) {

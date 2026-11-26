@@ -183,6 +183,20 @@
       "when": 1795659603306,
       "tag": "0025_drop_savings_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795719794976,
+      "tag": "0026_recurring_charges",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795719795804,
+      "tag": "0027_recurring_charges_drop_columns",
+      "breakpoints": true
     }
   ]
 }

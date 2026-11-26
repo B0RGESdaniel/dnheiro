@@ -3,9 +3,21 @@ import { currentStatus, periodOf, type Cadence, type Direction, type PeriodStatu
 
 export type RecurringLike = Schedule & {
   direction: Direction;
+  /** Sum of the charges. */
   expectedAmount: number;
-  occurrences: { date: IsoDate; amount: number; period: string }[];
+  charges: { id: string }[];
+  occurrences: { date: IsoDate; amount: number; period: string; chargeId: string | null }[];
 };
+
+/** The current period's occurrences once every charge has one: the latest date, and the total. */
+function paidInPeriod(item: RecurringLike, period: string): { date: IsoDate; amount: number } | null {
+  const inPeriod = item.occurrences.filter((o) => o.period === period);
+  if (!item.charges.every((c) => inPeriod.some((o) => o.chargeId === c.id))) return null;
+  return {
+    date: inPeriod.reduce((latest, o) => (o.date > latest ? o.date : latest), inPeriod[0]!.date),
+    amount: inPeriod.reduce((sum, o) => sum + o.amount, 0),
+  };
+}
 
 export type RecurringOverview<T> = {
   items: { item: T; status: PeriodStatus }[];
@@ -24,12 +36,9 @@ export type RecurringOverview<T> = {
   incomeStillDue: number;
 };
 
-/** Each expense's status in its current period, and the totals shown on Fixos and the month page. */
+/** Each item's status in its current period (paid once all its charges are), and the totals shown on Recorrentes and the month page. */
 export function summarizeRecurring<T extends RecurringLike>(list: T[], today: IsoDate): RecurringOverview<T> {
-  const items = list.map((item) => {
-    const paid = item.occurrences.find((o) => o.period === periodOf(item.cadence, today));
-    return { item, status: currentStatus(item, today, paid ? { date: paid.date, amount: paid.amount } : null) };
-  });
+  const items = list.map((item) => ({ item, status: currentStatus(item, today, paidInPeriod(item, periodOf(item.cadence, today))) }));
   const active = (cadence: Cadence, direction: Direction) =>
     items.filter((i) => i.item.cadence === cadence && i.item.direction === direction && i.status.kind !== "ended");
   const monthly = active("monthly", "out");

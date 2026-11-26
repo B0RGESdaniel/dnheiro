@@ -8,6 +8,7 @@ import { committedByCategory, isOpenInMonth } from "@/features/budget/progress";
 import { listBudgetLines, listShareLines } from "@/features/budget/queries";
 import { listOpenDebts } from "@/features/debts/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
+import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { currentYearMonth, monthRange, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { estimate, forecastMonth, HISTORY_MONTHS, type ForecastCategory, type MonthForecast } from "./forecast";
@@ -85,10 +86,7 @@ const loadForecastBase = cache(async () => {
     lines,
     shares,
     installments,
-    recurring: recurring.map((r) => ({
-      ...r,
-      settledPeriods: new Set([...r.occurrences.map((o) => o.period), ...(skipped.get(r.id) ?? [])]),
-    })),
+    recurring: recurring.flatMap((r) => chargeEntries(r, skipped.get(r.id))),
     planned,
     debts,
     items,

@@ -1,14 +1,15 @@
 "use server";
 
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
-import { recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
+import { recurringCharges, recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { zodFailure, type ActionResult as FormResult } from "@/lib/action-result";
 import { requireSession } from "@/lib/session";
+import { assignToCharges } from "./charges";
 import { expectedDate, hasDirection, nearestPeriod } from "./schedule";
 import { recurringInputSchema, type RecurringInput } from "./schema";
 import { runRecurringMatch } from "./service";
@@ -42,7 +43,7 @@ function occurrencesProblem(rows: { amount: number; recurringExpenseId: string |
   return null;
 }
 
-/** Prefills "Tornar fixa" from the selected transactions. */
+/** Prefills "Tornar recorrente" from the selected transactions. */
 export async function draftRecurring(transactionIds: string[]): Promise<DraftResult> {
   await requireSession();
   const ids = idsSchema.safeParse(transactionIds);
@@ -61,9 +62,12 @@ function parseInput(input: RecurringInput) {
   return { ok: true as const, data: parsed.data };
 }
 
+const unlinked = { recurringExpenseId: null, recurringChargeId: null, recurringPeriod: null } as const;
+
 /**
- * Creates a fixed expense from occurrences the user knows: each one is linked to the
- * period closest to its date, then matching fills in the rest of the history.
+ * Creates a recurring item from occurrences the user knows: each one is linked to the period
+ * closest to its date and to the charge closest to its amount, then matching fills in the
+ * rest of the history.
  */
 export async function createRecurring(input: RecurringInput, transactionIds: string[]): Promise<SaveResult> {
   await requireSession();
@@ -78,24 +82,31 @@ export async function createRecurring(input: RecurringInput, transactionIds: str
   if (rows.some((r) => !hasDirection(r.amount, parsed.data.direction))) {
     return { ok: false, message: parsed.data.direction === "in" ? "As transações são saídas" : "As transações são entradas" };
   }
-  const periods = rows.map((r) => ({ id: r.id, period: nearestPeriod(parsed.data, r.date) }));
-  if (new Set(periods.map((p) => p.period)).size !== periods.length) {
-    return { ok: false, message: "Duas das transações caem no mesmo período: deixe só uma por mês (ou ano)" };
+  const { charges, ...expense } = parsed.data;
+  const assigned = assignToCharges(
+    rows.map((r) => ({ id: r.id, period: nearestPeriod(expense, r.date), amount: r.amount })),
+    charges,
+  );
+  if (!assigned) {
+    return { ok: false, message: "Há mais transações num mesmo período do que cobranças: adicione uma cobrança ou tire uma transação" };
   }
 
-  // One batch = one transaction: the expense never exists without its known occurrences.
+  // One batch = one transaction: the item never exists without its charges and known occurrences.
   const id = crypto.randomUUID();
+  const chargeIds = charges.map(() => crypto.randomUUID());
   await db.batch([
-    db.insert(recurringExpenses).values({ ...parsed.data, id }),
-    ...periods.map((p) =>
+    db.insert(recurringExpenses).values({ ...expense, id }),
+    db.insert(recurringCharges).values(charges.map((c, i) => ({ ...c, id: chargeIds[i]!, recurringExpenseId: id }))),
+    ...assigned.map((a) =>
       db
         .update(transactions)
         .set({
           recurringExpenseId: id,
-          recurringPeriod: p.period,
-          categoryId: sql`coalesce(${transactions.categoryId}, ${parsed.data.categoryId}::uuid)`,
+          recurringChargeId: chargeIds[a.charge]!,
+          recurringPeriod: a.period,
+          categoryId: sql`coalesce(${transactions.categoryId}, ${expense.categoryId}::uuid)`,
         })
-        .where(and(eq(transactions.id, p.id), isNull(transactions.recurringExpenseId))),
+        .where(and(eq(transactions.id, a.id), isNull(transactions.recurringChargeId))),
     ),
   ]);
   await runRecurringMatch();
@@ -103,14 +114,41 @@ export async function createRecurring(input: RecurringInput, transactionIds: str
   return { ok: true };
 }
 
-/** Existing occurrences stay linked; matching only looks at periods still open. */
+/**
+ * Existing occurrences stay linked to the charges kept; a removed charge's occurrences are
+ * unlinked. Matching only looks at periods still open.
+ */
 export async function updateRecurring(id: string, input: RecurringInput): Promise<SaveResult> {
   await requireSession();
   const expenseId = z.uuid().safeParse(id);
   const parsed = parseInput(input);
   if (!expenseId.success) return { ok: false, message: "Dados inválidos" };
   if (!parsed.ok) return parsed;
-  await db.update(recurringExpenses).set(parsed.data).where(eq(recurringExpenses.id, expenseId.data));
+  const { charges, ...expense } = parsed.data;
+  const current = await db
+    .select({ id: recurringCharges.id })
+    .from(recurringCharges)
+    .where(eq(recurringCharges.recurringExpenseId, expenseId.data));
+  const currentIds = new Set(current.map((c) => c.id));
+  if (charges.some((c) => c.id !== null && !currentIds.has(c.id))) return { ok: false, message: "Cobrança não encontrada" };
+  const kept = charges.flatMap((c) => (c.id ? [c.id] : []));
+  const removed = [...currentIds].filter((c) => !kept.includes(c));
+
+  const ofThis = eq(recurringCharges.recurringExpenseId, expenseId.data);
+  await db.batch([
+    db.update(recurringExpenses).set(expense).where(eq(recurringExpenses.id, expenseId.data)),
+    ...charges.map(({ id: chargeId, ...charge }) =>
+      chargeId
+        ? db.update(recurringCharges).set(charge).where(and(eq(recurringCharges.id, chargeId), ofThis))
+        : db.insert(recurringCharges).values({ ...charge, recurringExpenseId: expenseId.data }),
+    ),
+    ...(removed.length > 0
+      ? [
+          db.update(transactions).set(unlinked).where(inArray(transactions.recurringChargeId, removed)),
+          db.delete(recurringCharges).where(and(ofThis, kept.length > 0 ? notInArray(recurringCharges.id, kept) : undefined)),
+        ]
+      : []),
+  ]);
   await runRecurringMatch();
   refresh();
   return { ok: true };
@@ -136,10 +174,7 @@ export async function deleteRecurring(id: string): Promise<ActionResult> {
   const expenseId = z.uuid().safeParse(id);
   if (!expenseId.success) return { ok: false, message: "Dados inválidos" };
   await db.batch([
-    db
-      .update(transactions)
-      .set({ recurringExpenseId: null, recurringPeriod: null })
-      .where(eq(transactions.recurringExpenseId, expenseId.data)),
+    db.update(transactions).set(unlinked).where(eq(transactions.recurringExpenseId, expenseId.data)),
     db.delete(recurringExpenses).where(eq(recurringExpenses.id, expenseId.data)),
   ]);
   refresh();
@@ -158,10 +193,7 @@ export async function unlinkOccurrence(transactionId: string): Promise<ActionRes
   if (!row?.expenseId) return { ok: false, message: "Transação não está vinculada" };
   await db.batch([
     db.insert(recurringRejections).values({ transactionId: txId.data, recurringExpenseId: row.expenseId }).onConflictDoNothing(),
-    db
-      .update(transactions)
-      .set({ recurringExpenseId: null, recurringPeriod: null })
-      .where(eq(transactions.id, txId.data)),
+    db.update(transactions).set(unlinked).where(eq(transactions.id, txId.data)),
   ]);
   await runRecurringMatch();
   refresh();
@@ -171,28 +203,29 @@ export async function unlinkOccurrence(transactionId: string): Promise<ActionRes
 const periodSchema = z.string().regex(/^\d{4}(-\d{2})?$/);
 
 /**
- * Inbox: "this one is the occurrence of that period". With `updateAmount`, the expense's
+ * Inbox: "this one is the charge's occurrence of that period". With `updateAmount`, the charge's
  * expected amount becomes this one's (a price change).
  */
 export async function linkOccurrence(
   transactionId: string,
-  expenseId: string,
+  chargeId: string,
   period: string,
   { updateAmount = false }: { updateAmount?: boolean } = {},
 ): Promise<ActionResult> {
   await requireSession();
   const input = z
-    .object({ transactionId: z.uuid(), expenseId: z.uuid(), period: periodSchema })
-    .safeParse({ transactionId, expenseId, period });
+    .object({ transactionId: z.uuid(), chargeId: z.uuid(), period: periodSchema })
+    .safeParse({ transactionId, chargeId, period });
   if (!input.success) return { ok: false, message: "Dados inválidos" };
   const [tx] = await db
     .select({ amount: transactions.amount, recurringExpenseId: transactions.recurringExpenseId })
     .from(transactions)
     .where(eq(transactions.id, input.data.transactionId));
   const [expense] = await db
-    .select({ categoryId: recurringExpenses.categoryId, direction: recurringExpenses.direction })
-    .from(recurringExpenses)
-    .where(eq(recurringExpenses.id, input.data.expenseId));
+    .select({ id: recurringExpenses.id, categoryId: recurringExpenses.categoryId, direction: recurringExpenses.direction })
+    .from(recurringCharges)
+    .innerJoin(recurringExpenses, eq(recurringExpenses.id, recurringCharges.recurringExpenseId))
+    .where(eq(recurringCharges.id, input.data.chargeId));
   if (!tx || !expense) return { ok: false, message: "Não encontrado" };
   if (!hasDirection(tx.amount, expense.direction)) {
     return { ok: false, message: expense.direction === "in" ? "Esse recorrente é de entrada" : "Esse recorrente é de saída" };
@@ -202,7 +235,8 @@ export async function linkOccurrence(
   const link = db
     .update(transactions)
     .set({
-      recurringExpenseId: input.data.expenseId,
+      recurringExpenseId: expense.id,
+      recurringChargeId: input.data.chargeId,
       recurringPeriod: input.data.period,
       categoryId: sql`coalesce(${transactions.categoryId}, ${expense.categoryId}::uuid)`,
     })
@@ -212,9 +246,9 @@ export async function linkOccurrence(
       await db.batch([
         link,
         db
-          .update(recurringExpenses)
+          .update(recurringCharges)
           .set({ expectedAmount: Math.abs(tx.amount) })
-          .where(eq(recurringExpenses.id, input.data.expenseId)),
+          .where(eq(recurringCharges.id, input.data.chargeId)),
       ]);
     } else {
       await link;

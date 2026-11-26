@@ -8,6 +8,7 @@ import { formatBRL } from "@/lib/money";
 import { deleteRecurring, setRecurringEnded, unlinkOccurrence, updateRecurring } from "../actions";
 import type { RecurringListItem } from "../queries";
 import type { PeriodStatus } from "../schedule";
+import { KIND_LABELS } from "../schema";
 import { RecurringForm } from "./recurring-form";
 
 type Option = { id: string; name: string };
@@ -46,6 +47,7 @@ export function RecurringCard({
   const [pending, startTransition] = useTransition();
   const schedule =
     item.cadence === "monthly" ? `todo dia ${item.day}` : `todo ano em ${item.day} ${MONTHS[(item.month ?? 1) - 1]}`;
+  const chargeAmount = new Map(item.charges.map((c) => [c.id, c.expectedAmount]));
 
   function run(action: () => Promise<{ ok: boolean; message?: string }>) {
     setError(null);
@@ -67,10 +69,11 @@ export function RecurringCard({
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{item.name}</span>
             <span className="block text-xs text-zinc-500">
+              {item.direction === "out" && item.kind !== "other" && `${KIND_LABELS[item.kind]} · `}
               {schedule}
+              {item.charges.length > 1 && ` · ${item.charges.length} cobranças`}
               {item.categoryName && ` · ${item.categoryName}`}
               {item.accountName && ` · ${item.accountName}`}
-              {item.tolerancePct > 0 && ` · ±${item.tolerancePct}%`}
             </span>
           </span>
           <StatusBadge status={status} income={item.direction === "in"} />
@@ -82,10 +85,17 @@ export function RecurringCard({
 
         <div className="mt-3 space-y-3 pl-5">
           <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-            <span>
-              Padrão <code className="rounded bg-zinc-100 px-1">{item.pattern}</code>
-              {item.matchType === "regex" && " (regex)"} · margem ±{item.windowDays} dias · desde{" "}
-              {formatIsoDate(item.startDate)}
+            <span className="space-y-0.5">
+              {item.charges.map((c) => (
+                <span key={c.id} className="block">
+                  <code className="rounded bg-zinc-100 px-1">{c.pattern}</code>
+                  {c.matchType === "regex" && " (regex)"} · {formatBRL(c.expectedAmount)}
+                  {c.tolerancePct > 0 && ` ±${c.tolerancePct}%`}
+                </span>
+              ))}
+              <span className="block">
+                margem ±{item.windowDays} dias · desde {formatIsoDate(item.startDate)}
+              </span>
             </span>
             <span className="ml-auto flex gap-2">
               <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={pending}>
@@ -121,34 +131,38 @@ export function RecurringCard({
             <p className="text-sm text-zinc-500">Nenhuma ocorrência reconhecida ainda.</p>
           ) : (
             <ul className="divide-y divide-zinc-100 text-sm">
-              {item.occurrences.map((o) => (
-                <li key={o.id} className="flex items-center gap-3 py-1">
-                  <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(o.date)}</span>
-                  <span className="min-w-0 flex-1 truncate">{o.description}</span>
-                  <span
-                    className={`w-24 text-right tabular-nums ${Math.abs(o.amount) !== item.expectedAmount ? "text-amber-700" : ""}`}
-                    title={Math.abs(o.amount) !== item.expectedAmount ? "Diferente do valor esperado" : undefined}
-                  >
-                    {formatBRL(o.amount)}
-                  </span>
-                  <button
-                    type="button"
-                    className="text-xs text-zinc-400 hover:text-zinc-700"
-                    disabled={pending}
-                    onClick={() => run(() => unlinkOccurrence(o.id))}
-                    title="Não é deste recorrente (não será reconhecida de novo)"
-                  >
-                    desvincular
-                  </button>
-                </li>
-              ))}
+              {item.occurrences.map((o) => {
+                const expected = o.chargeId ? chargeAmount.get(o.chargeId) : undefined;
+                const differs = expected !== undefined && Math.abs(o.amount) !== expected;
+                return (
+                  <li key={o.id} className="flex items-center gap-3 py-1">
+                    <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(o.date)}</span>
+                    <span className="min-w-0 flex-1 truncate">{o.description}</span>
+                    <span
+                      className={`w-24 text-right tabular-nums ${differs ? "text-amber-700" : ""}`}
+                      title={differs ? `Diferente do valor esperado (${formatBRL(expected)})` : undefined}
+                    >
+                      {formatBRL(o.amount)}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-xs text-zinc-400 hover:text-zinc-700"
+                      disabled={pending}
+                      onClick={() => run(() => unlinkOccurrence(o.id))}
+                      title="Não é deste recorrente (não será reconhecida de novo)"
+                    >
+                      desvincular
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
       </details>
 
       <Dialog open={editing} onOpenChange={setEditing}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Editar recorrente</DialogTitle>
           </DialogHeader>
@@ -156,12 +170,16 @@ export function RecurringCard({
             <RecurringForm
               defaults={{
                 name: item.name,
-                matchType: item.matchType,
-                pattern: item.pattern,
+                kind: item.kind,
                 accountId: item.accountId,
                 direction: item.direction,
-                expectedAmount: item.expectedAmount,
-                tolerancePct: item.tolerancePct,
+                charges: item.charges.map(({ id, matchType, pattern, expectedAmount, tolerancePct }) => ({
+                  id,
+                  matchType,
+                  pattern,
+                  expectedAmount,
+                  tolerancePct,
+                })),
                 cadence: item.cadence,
                 day: item.day,
                 month: item.month,

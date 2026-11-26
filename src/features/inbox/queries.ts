@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, projects, recurringExpenses, transactions } from "@/db/schema";
+import { accounts, projects, recurringCharges, recurringExpenses, transactions } from "@/db/schema";
 import { isOverdue } from "@/features/debts/debts";
 import { listOpenDebts } from "@/features/debts/queries";
 import { previewDebtSuggestions } from "@/features/debts/service";
@@ -18,7 +18,8 @@ const PICKER_DAYS = 15;
 /** Older ambiguous transfers aren't worth asking about (they'd flood the first run). */
 const TRANSFER_REVIEW_DAYS = 60;
 
-export type InboxExpense = { id: string; name: string; direction: Direction; expectedAmount: number; cadence: Cadence };
+/** The recurring item and the one charge the question is about (its expected amount is the charge's). */
+export type InboxExpense = { id: string; chargeId: string; name: string; direction: Direction; expectedAmount: number; cadence: Cadence };
 export type InboxTransaction = {
   id: string;
   date: IsoDate;
@@ -41,7 +42,7 @@ export type InboxItem =
 export type InboxProject = { id: string; name: string; color: string };
 export type InboxDebt = { id: string; name: string; direction: Direction; amount: number; remaining: number };
 
-const keyOf = (item: ReviewItem) => `${item.kind}:${item.expenseId}:${item.period}`;
+const keyOf = (item: ReviewItem) => `${item.kind}:${item.chargeId}:${item.period}`;
 
 function shiftDays(date: IsoDate, days: number): IsoDate {
   const d = new Date(`${date}T00:00:00Z`);
@@ -196,17 +197,19 @@ export async function listInboxItems(): Promise<InboxItem[]> {
   if (review.length === 0) return others.sort((a, b) => a.period.localeCompare(b.period));
 
   const txIds = review.flatMap((r) => (r.kind === "ambiguous" ? r.transactionIds : r.kind === "check" ? [r.transactionId] : []));
-  const [expenses, txs] = await Promise.all([
+  const [charges, txs] = await Promise.all([
     db
       .select({
         id: recurringExpenses.id,
+        chargeId: recurringCharges.id,
         name: recurringExpenses.name,
         direction: recurringExpenses.direction,
-        expectedAmount: recurringExpenses.expectedAmount,
+        expectedAmount: recurringCharges.expectedAmount,
         cadence: recurringExpenses.cadence,
       })
-      .from(recurringExpenses)
-      .where(inArray(recurringExpenses.id, [...new Set(review.map((r) => r.expenseId))])),
+      .from(recurringCharges)
+      .innerJoin(recurringExpenses, eq(recurringExpenses.id, recurringCharges.recurringExpenseId))
+      .where(inArray(recurringCharges.id, [...new Set(review.map((r) => r.chargeId))])),
     txIds.length > 0
       ? db
           .select(txColumns)
@@ -215,12 +218,12 @@ export async function listInboxItems(): Promise<InboxItem[]> {
           .where(inArray(transactions.id, txIds))
       : Promise.resolve([]),
   ]);
-  const expenseById = new Map(expenses.map((e) => [e.id, e]));
+  const chargeById = new Map(charges.map((c) => [c.chargeId, c]));
   const txById = new Map(txs.map((t) => [t.id, t]));
 
   const items = await Promise.all(
     review.map(async (r): Promise<InboxItem | null> => {
-      const expense = expenseById.get(r.expenseId);
+      const expense = chargeById.get(r.chargeId);
       if (!expense) return null;
       const base = { key: keyOf(r), expense, period: r.period };
       switch (r.kind) {

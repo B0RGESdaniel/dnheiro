@@ -18,12 +18,9 @@ describe("draftFromOccurrences", () => {
       ]),
     ).toEqual({
       name: "NETFLIX.COM",
-      matchType: "contains",
-      pattern: "NETFLIX.COM",
       accountId: "nubank",
       direction: "out",
-      expectedAmount: 5590,
-      tolerancePct: 0,
+      charges: [{ matchType: "contains", pattern: "NETFLIX.COM", expectedAmount: 5590, tolerancePct: 0 }],
       cadence: "monthly",
       day: 8,
       month: null,
@@ -36,7 +33,7 @@ describe("draftFromOccurrences", () => {
       occ("2026-09-10", -10000, "LIGHT SA 123", "c6"),
       occ("2026-10-11", -12000, "LIGHT SA 456", "nubank"),
     ]);
-    expect(draft).toMatchObject({ pattern: "LIGHT SA", accountId: null, expectedAmount: 11000, tolerancePct: 10 });
+    expect(draft).toMatchObject({ accountId: null, charges: [{ pattern: "LIGHT SA", expectedAmount: 11000, tolerancePct: 10 }] });
   });
 
   it("detects yearly expenses", () => {
@@ -46,6 +43,21 @@ describe("draftFromOccurrences", () => {
 
   it("drafts a fixed income from inflows", () => {
     expect(draftFromOccurrences([occ("2026-10-05", 500000, "SALARIO"), occ("2026-11-05", 500000, "SALARIO")]))
-      .toMatchObject({ direction: "in", expectedAmount: 500000 });
+      .toMatchObject({ direction: "in", charges: [{ expectedAmount: 500000 }] });
+  });
+
+  it("drafts one charge per occurrence of the month, biggest first", () => {
+    const claude = "ANTHROPIC* CLAUDE SUB SAN FRANCISCO USA";
+    const draft = draftFromOccurrences([
+      occ("2026-10-18", -405, claude),
+      occ("2026-10-18", -11532, claude),
+      occ("2026-11-18", -11574, claude),
+      occ("2026-11-18", -405, claude),
+    ]);
+    expect(draft).toMatchObject({ cadence: "monthly", day: 18 });
+    expect(draft.charges.map((c) => [c.expectedAmount, c.tolerancePct])).toEqual([
+      [11553, 1],
+      [405, 0],
+    ]);
   });
 });

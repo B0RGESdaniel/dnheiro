@@ -256,7 +256,13 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
       // The selection's category when they all share one.
       const shared = new Set(selectedRows.map((r) => r.categoryId));
       const [only] = shared;
-      setDraft({ ...result.draft, windowDays: 2, categoryId: shared.size === 1 ? (only ?? null) : null });
+      setDraft({
+        ...result.draft,
+        kind: "other",
+        charges: result.draft.charges.map((c) => ({ ...c, id: null })),
+        windowDays: 2,
+        categoryId: shared.size === 1 ? (only ?? null) : null,
+      });
     });
   }
 
@@ -356,7 +362,7 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
       {message && <p className={`text-sm ${message.error ? "text-red-600" : "text-green-700"}`}>{message.text}</p>}
 
       <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Novo recorrente</DialogTitle>
             <DialogDescription>

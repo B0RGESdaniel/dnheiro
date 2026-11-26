@@ -5,14 +5,14 @@ import type { Cadence, Direction } from "./schedule";
 
 export type OccurrenceLike = { date: IsoDate; amount: number; normalizedDescription: string; accountId: string };
 
+export type DraftCharge = { matchType: "contains"; pattern: string; expectedAmount: number; tolerancePct: number };
+
 export type RecurringDraft = {
   name: string;
-  matchType: "contains";
-  pattern: string;
   accountId: string | null;
   direction: Direction;
-  expectedAmount: number;
-  tolerancePct: number;
+  /** One per occurrence a month (or year) usually has, biggest first. */
+  charges: DraftCharge[];
   cadence: Cadence;
   day: number;
   month: number | null;
@@ -44,28 +44,46 @@ function sharedPattern(descriptions: string[]): string {
   return prefix.length >= 3 ? prefix : descriptions[0]!;
 }
 
-/** Prefills "Tornar fixa" from occurrences the user picked; every field stays editable. */
+/** A charge from the occurrences of the same rank in each period. */
+function draftCharge(occurrences: OccurrenceLike[]): DraftCharge {
+  const amounts = occurrences.map((o) => Math.abs(o.amount));
+  const expectedAmount = median(amounts);
+  const maxDeviation = Math.max(...amounts.map((a) => Math.abs(a - expectedAmount)));
+  return {
+    matchType: "contains",
+    pattern: sharedPattern(occurrences.map((o) => o.normalizedDescription)),
+    expectedAmount,
+    tolerancePct: maxDeviation === 0 ? 0 : Math.min(100, Math.ceil((maxDeviation / expectedAmount) * 100)),
+  };
+}
+
+/**
+ * Prefills "Tornar recorrente" from occurrences the user picked; every field stays editable.
+ * Periods with several occurrences (a price and its tax) give one charge per rank by amount.
+ */
 export function draftFromOccurrences(occurrences: OccurrenceLike[]): RecurringDraft {
   if (occurrences.length === 0) throw new Error("No occurrences");
   const sorted = [...occurrences].sort((a, b) => a.date.localeCompare(b.date));
-  const amounts = sorted.map((o) => Math.abs(o.amount));
-  const expectedAmount = median(amounts);
-  const maxDeviation = Math.max(...amounts.map((a) => Math.abs(a - expectedAmount)));
-
-  const gaps = sorted.slice(1).map((o, i) => (Date.parse(o.date) - Date.parse(sorted[i]!.date)) / 86_400_000);
+  const firstDates = [...new Set(sorted.map((o) => o.date.slice(0, 7)))].map((m) => sorted.find((o) => o.date.startsWith(m))!.date);
+  const gaps = firstDates.slice(1).map((d, i) => (Date.parse(d) - Date.parse(firstDates[i]!)) / 86_400_000);
   const cadence: Cadence = gaps.length > 0 && median(gaps) >= YEARLY_GAP_DAYS ? "yearly" : "monthly";
+
+  const byPeriod = new Map<string, OccurrenceLike[]>();
+  for (const o of sorted) {
+    const period = cadence === "monthly" ? o.date.slice(0, 7) : o.date.slice(0, 4);
+    byPeriod.set(period, [...(byPeriod.get(period) ?? []), o]);
+  }
+  const groups = [...byPeriod.values()].map((g) => [...g].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)));
+  const chargeCount = Math.max(...groups.map((g) => g.length));
+  const charges = Array.from({ length: chargeCount }, (_, rank) => draftCharge(groups.flatMap((g) => g[rank] ?? [])));
+
   const latest = sorted[sorted.length - 1]!;
   const accounts = new Set(sorted.map((o) => o.accountId));
-  const pattern = sharedPattern(sorted.map((o) => o.normalizedDescription));
-
   return {
-    name: pattern,
-    matchType: "contains",
-    pattern,
+    name: charges[0]!.pattern,
     accountId: accounts.size === 1 ? latest.accountId : null,
     direction: latest.amount > 0 ? "in" : "out",
-    expectedAmount,
-    tolerancePct: maxDeviation === 0 ? 0 : Math.min(100, Math.ceil((maxDeviation / expectedAmount) * 100)),
+    charges,
     cadence,
     day: median(sorted.map((o) => Number(o.date.slice(8, 10)))),
     month: cadence === "yearly" ? Number(latest.date.slice(5, 7)) : null,
