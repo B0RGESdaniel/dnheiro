@@ -24,7 +24,7 @@ const INCOME_MONTHS = 6;
 /** Months of history behind variable spending averages and the real split. */
 const AVERAGE_MONTHS = 3;
 
-const listBudgetLines = cache(async (): Promise<BudgetLine[]> =>
+export const listBudgetLines = cache(async (): Promise<BudgetLine[]> =>
   db
     .select({
       id: budgetLines.id,
@@ -36,7 +36,7 @@ const listBudgetLines = cache(async (): Promise<BudgetLine[]> =>
     .from(budgetLines),
 );
 
-const listShareLines = cache(async (): Promise<ShareLine[]> =>
+export const listShareLines = cache(async (): Promise<ShareLine[]> =>
   db
     .select({ id: budgetShares.id, month: budgetShares.month, group: budgetShares.group, shareBp: budgetShares.shareBp })
     .from(budgetShares),

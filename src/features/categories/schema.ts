@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PROJECTION_METHODS } from "@/features/forecast/forecast";
 
 export const categoryInputSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(40, "Nome muito longo"),
@@ -7,6 +8,7 @@ export const categoryInputSchema = z.object({
     .trim()
     .toLowerCase()
     .regex(/^#[0-9a-f]{6}$/, "Cor inválida"),
+  projection: z.enum(PROJECTION_METHODS),
 });
 
 export type CategoryInput = z.infer<typeof categoryInputSchema>;

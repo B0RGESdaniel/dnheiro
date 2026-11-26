@@ -31,6 +31,8 @@ export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yea
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
 export const budgetKindEnum = pgEnum("budget_kind", ["income", "cap"]);
 export const budgetGroupEnum = pgEnum("budget_group", ["fixed", "variable", "save", "invest"]);
+// How a category's next months are estimated from its history: median of 6 months, average of 3, or not at all.
+export const projectionMethodEnum = pgEnum("projection_method", ["median6", "avg3", "none"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -71,6 +73,7 @@ export const categories = pgTable("categories", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull().unique(),
   color: text("color").notNull(),
+  projection: projectionMethodEnum("projection").notNull().default("avg3"),
   createdAt,
 });
 
@@ -493,3 +496,20 @@ export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
 export type BudgetLineRow = typeof budgetLines.$inferSelect;
 export type SavingsGoal = typeof savingsGoals.$inferSelect;
 export type InvestmentGoal = typeof investmentGoals.$inferSelect;
+
+// Income the user expects in a month beyond the estimates (13th salary, vacation bonus, a bonus).
+export const plannedIncomes = pgTable(
+  "planned_incomes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // YYYY-MM.
+    month: text("month").notNull(),
+    name: text("name").notNull(),
+    // Cents, positive.
+    amount: integer("amount").notNull(),
+    createdAt,
+  },
+  (t) => [
+    check("planned_incomes_values_ck", sql`${t.amount} > 0 AND ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  ],
+);

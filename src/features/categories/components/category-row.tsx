@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { METHOD_LABELS } from "@/features/forecast/forecast";
 import { deleteCategory } from "../actions";
 import type { CategoryListItem } from "../queries";
 import { CategoryDialog } from "./category-form";
@@ -19,6 +20,7 @@ function shortList(items: string[]): string {
 
 export function CategoryRow({ category }: { category: CategoryListItem }) {
   const usage = `${plural(category.transactionCount, "transação", "transações")} · ${plural(category.ruleCount, "regra", "regras")}`;
+  const projection = category.projection === "avg3" ? null : METHOD_LABELS[category.projection];
 
   function confirmDelete(event: React.FormEvent) {
     const effects =
@@ -32,7 +34,10 @@ export function CategoryRow({ category }: { category: CategoryListItem }) {
     <li className="flex items-center gap-3 py-2 text-sm">
       <span className="size-4 shrink-0 rounded-full" style={{ backgroundColor: category.color }} />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{category.name}</p>
+        <p className="font-medium">
+          {category.name}
+          {projection && <span className="ml-2 text-xs font-normal text-zinc-500">projeção: {projection.toLowerCase()}</span>}
+        </p>
         {(category.rulePatterns.length > 0 || category.fixedNames.length > 0) && (
           <p className="truncate text-xs text-zinc-500">
             {category.rulePatterns.length > 0 && (

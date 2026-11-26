@@ -46,6 +46,14 @@ export type CommittedRecurring = Schedule & {
   settledPeriods: ReadonlySet<Period>;
 };
 
+/** Whether the fixed item's period that contains `month` is expected in it and still open. */
+export function isOpenInMonth(item: Omit<CommittedRecurring, "direction" | "expectedAmount" | "categoryId">, month: YearMonth): boolean {
+  const period = periodOf(item.cadence, `${month}-01`);
+  const expected = expectedDate(item, period);
+  if (expected.slice(0, 7) !== month || item.settledPeriods.has(period)) return false;
+  return expected >= item.startDate && !(item.endedAt && expected > item.endedAt);
+}
+
 /**
  * What is still to fall in each category in the month: installments not imported yet whose
  * date (purchase + n − 1 months) is in it, and fixed expenses expected in it and not paid.
@@ -68,12 +76,7 @@ export function committedByCategory(input: {
   }
 
   for (const item of input.recurring) {
-    if (item.direction !== "out") continue;
-    const period = periodOf(item.cadence, `${input.month}-01`);
-    const expected = expectedDate(item, period);
-    if (expected.slice(0, 7) !== input.month || item.settledPeriods.has(period)) continue;
-    if (expected < item.startDate || (item.endedAt && expected > item.endedAt)) continue;
-    add(item.categoryId, "fixed", item.expectedAmount);
+    if (item.direction === "out" && isOpenInMonth(item, input.month)) add(item.categoryId, "fixed", item.expectedAmount);
   }
   return totals;
 }

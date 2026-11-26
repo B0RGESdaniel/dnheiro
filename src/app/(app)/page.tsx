@@ -4,6 +4,11 @@ import { AccountName } from "@/features/accounts/components/account-name";
 import { BUDGET_GROUPS, type BudgetGroup, type BudgetPlan } from "@/features/budget/budget";
 import { getBudgetMonth } from "@/features/budget/queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
+import { ForecastDetail } from "@/features/forecast/components/forecast-detail";
+import { ForecastTable } from "@/features/forecast/components/forecast-table";
+import { PlannedIncomeList, SalaryExtrasDialog } from "@/features/forecast/components/planned-incomes";
+import { accumulate } from "@/features/forecast/forecast";
+import { getForecasts, listPlannedIncomes, salaryReference } from "@/features/forecast/queries";
 import { CategoryBars } from "@/features/month/components/category-bars";
 import { SpendingList } from "@/features/month/components/spending-list";
 import { UpcomingList } from "@/features/month/components/upcoming-list";
@@ -25,6 +30,7 @@ import {
   type YearMonth,
 } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
+import { Button } from "@/components/ui/button";
 import { requireSession } from "@/lib/session";
 
 export default function MonthPage({ searchParams }: PageProps<"/">) {
@@ -41,24 +47,16 @@ function transactionsHref(month: YearMonth, categoryId?: string | null): string 
   return `/transactions?${params}`;
 }
 
+/** Months ahead in the current month's forecast table. */
+const FORECAST_MONTHS = 6;
+
 const GROUP_LABELS: Record<BudgetGroup, string> = { fixed: "Fixas", variable: "Variáveis", save: "Guardar", invest: "Investir" };
 
 async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await requireSession();
   const { m } = await searchParams;
-  const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
-  const isCurrent = month === currentYearMonth();
-  const lastDay = addDays(monthRange(month).end, -1);
-  const [summary, recurring, budget, balances, flow] = await Promise.all([
-    getMonthSummary(month),
-    isCurrent ? listRecurringExpenses() : Promise.resolve([]),
-    getBudgetMonth(month),
-    isCurrent ? listBalances() : Promise.resolve([]),
-    isCurrent ? getCashFlow(lastDay) : Promise.resolve(null),
-  ]);
-  const stillDue = isCurrent ? summarizeRecurring(recurring, todayInSaoPaulo()).stillDue : 0;
-  const variable = summary.expense - summary.fixedExpense;
-  const hasBalance = flow?.hasBalance ?? false;
+  const current = currentYearMonth();
+  const month = typeof m === "string" && isValidYearMonth(m) ? m : current;
 
   return (
     <div className="space-y-10">
@@ -70,13 +68,80 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         <Link href={`/?m=${shiftYearMonth(month, 1)}`} className="btn-secondary" aria-label="Próximo mês">
           →
         </Link>
-        {!isCurrent && (
+        {month !== current && (
           <Link href="/" className="text-sm underline">
             mês atual
           </Link>
         )}
+        {month > current && <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-800">previsão</span>}
       </header>
+      {month > current ? <FutureMonth month={month} /> : <RealizedMonth month={month} isCurrent={month === current} />}
+    </div>
+  );
+}
 
+/** The 13th and vacation calculation, offered where planned income shows. */
+async function SalaryExtrasButton() {
+  const year = Number(currentYearMonth().slice(0, 4));
+  return (
+    <SalaryExtrasDialog
+      salary={await salaryReference()}
+      years={[year, year + 1]}
+      trigger={
+        <Button type="button" size="sm" variant="outline">
+          Calcular 13º e férias
+        </Button>
+      }
+    />
+  );
+}
+
+async function FutureMonth({ month }: { month: YearMonth }) {
+  const [[forecast], budget, planned] = await Promise.all([getForecasts(month, 1), getBudgetMonth(month), listPlannedIncomes()]);
+  if (!forecast) return null;
+  return (
+    <>
+      <section aria-label="Resumo" className="space-y-2">
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Tile label="Entradas previstas" value={forecast.income.total} />
+          <Tile label="Saídas previstas" value={forecast.expense.total} />
+          <Tile label="Sobra prevista" value={forecast.balance} />
+        </dl>
+        <p className="text-xs text-zinc-500">
+          Estimado pelo histórico de cada categoria, pelo orçamento e pelo que já está comprometido. Guardar e investir
+          saem da sobra.
+        </p>
+      </section>
+      <BudgetLine month={month} plan={budget.plan} />
+      <ForecastDetail
+        forecast={forecast}
+        planned={
+          <div className="space-y-2">
+            <PlannedIncomeList month={month} items={planned.filter((p) => p.month === month)} />
+            <SalaryExtrasButton />
+          </div>
+        }
+      />
+    </>
+  );
+}
+
+async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent: boolean }) {
+  const lastDay = addDays(monthRange(month).end, -1);
+  const [summary, recurring, budget, balances, flow, forecasts] = await Promise.all([
+    getMonthSummary(month),
+    isCurrent ? listRecurringExpenses() : Promise.resolve([]),
+    getBudgetMonth(month),
+    isCurrent ? listBalances() : Promise.resolve([]),
+    isCurrent ? getCashFlow(lastDay) : Promise.resolve(null),
+    isCurrent ? getForecasts(shiftYearMonth(month, 1), FORECAST_MONTHS) : Promise.resolve([]),
+  ]);
+  const stillDue = isCurrent ? summarizeRecurring(recurring, todayInSaoPaulo()).stillDue : 0;
+  const variable = summary.expense - summary.fixedExpense;
+  const hasBalance = flow?.hasBalance ?? false;
+
+  return (
+    <>
       <section aria-label="Resumo" className="space-y-2">
         <dl className={`grid gap-3 ${isCurrent && hasBalance ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
           {isCurrent && hasBalance && flow && (
@@ -164,11 +229,25 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         </section>
       )}
 
+      {isCurrent && (
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <h2 className="flex-1 text-lg font-semibold">Próximos meses</h2>
+            <SalaryExtrasButton />
+          </div>
+          <p className="text-sm text-zinc-500">
+            Previsão de entradas e saídas: histórico de cada categoria, tetos do orçamento, fixos, parcelas, entradas
+            planejadas e o que vence. Abra um mês para ver o detalhe.
+          </p>
+          <ForecastTable months={accumulate(forecasts)} />
+        </section>
+      )}
+
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Entradas por categoria</h2>
         <CategoryBars items={summary.earnings} hrefFor={(id) => transactionsHref(month, id)} empty="Nenhuma entrada neste mês." />
       </section>
-    </div>
+    </>
   );
 }
 

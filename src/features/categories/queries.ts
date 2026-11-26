@@ -3,11 +3,13 @@ import { asc, count, eq, isNull, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { categories, categoryRules, recurringExpenses, transactions } from "@/db/schema";
+import type { ProjectionMethod } from "@/features/forecast/forecast";
 
 export type CategoryListItem = {
   id: string;
   name: string;
   color: string;
+  projection: ProjectionMethod;
   transactionCount: number;
   ruleCount: number;
   /** What the rules pointing here test, highest priority first; regexes as /…/. */
@@ -50,6 +52,7 @@ export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
       id: categories.id,
       name: categories.name,
       color: categories.color,
+      projection: categories.projection,
       transactionCount: sql<number>`coalesce(${txCounts.n}, 0)::int`,
       ruleCount: sql<number>`coalesce(${ruleCounts.n}, 0)::int`,
       rulePatterns: sql<string[]>`coalesce(${ruleCounts.patterns}, '{}')`,

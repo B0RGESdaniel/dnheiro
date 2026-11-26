@@ -45,7 +45,7 @@ Rode `typecheck`, `lint` e `test` depois de mudanças; `build` quando mexer em p
 - `service.ts` quando há orquestração com banco usada por várias actions.
 - `components/` para UI da feature.
 
-Features: `accounts`, `bills` (faturas + vínculo automático de pagamento), `categories`, `rules` (motor contém/regex com prioridade, também usado pelos fixos via `compilePattern`), `import` (OFX/CSV → `prepareTransactions`), `sync` (Pluggy), `transactions` (tabela), `month` (dashboard), `net-worth` (investimentos + snapshots diários), `recurring` (despesas fixas), `transfers` (pares entre contas próprias), `inbox` (decisões pendentes).
+Features: `accounts`, `bills` (faturas + vínculo automático de pagamento), `categories`, `rules` (motor contém/regex com prioridade, também usado pelos fixos via `compilePattern`), `import` (OFX/CSV → `prepareTransactions`), `sync` (Pluggy), `transactions` (tabela), `month` (dashboard), `net-worth` (investimentos + snapshots diários), `recurring` (despesas fixas), `transfers` (pares entre contas próprias), `inbox` (decisões pendentes), `budget` (renda esperada, divisão por grupos, tetos), `forecast` (previsão dos próximos meses por categoria + entradas planejadas).
 
 `src/sources/` isola os provedores (`SyncableSource`; Pluggy em `sources/pluggy`, mapeamento testado em `map.ts`).
 
