@@ -10,6 +10,7 @@ import {
   HandCoins,
   Inbox,
   Landmark,
+  PiggyBank,
   RefreshCw,
   Repeat,
   Tags,
@@ -46,6 +47,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: "Planejamento",
     items: [
+      { href: "/budget", label: "Orçamento", icon: PiggyBank },
       { href: "/recurring", label: "Fixos", icon: Repeat },
       { href: "/goals", label: "Objetivos", icon: Goal },
       { href: "/projects", label: "Projetos", icon: FolderKanban },
