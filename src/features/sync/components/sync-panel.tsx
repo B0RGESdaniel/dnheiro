@@ -130,7 +130,8 @@ export function SyncPanel() {
                   <span className="ml-2 text-zinc-600">
                     {r.newCount} novas · {r.existingCount} já existentes
                     {r.pendingCount > 0 && ` · ${r.pendingCount} pendentes`}
-                    {r.removedPending > 0 && ` · ${r.removedPending} pendentes substituídas`}
+                    {r.carriedOver > 0 && ` · ${r.carriedOver} pendentes lançadas (mantêm categoria e vínculos)`}
+                    {r.removedPending > 0 && ` · ${r.removedPending} pendentes removidas`}
                     {r.skippedByCutover > 0 && ` · ${r.skippedByCutover} ignoradas (período já importado de arquivo)`}
                     {r.bills > 0 && ` · ${r.bills} faturas`}
                     {r.from && ` · desde ${formatIsoDate(r.from)}`}

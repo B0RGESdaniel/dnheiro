@@ -12,7 +12,7 @@ import { addMonths, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { pluggySource } from "@/sources/pluggy/source";
 import { splitByCutover } from "./cutover";
 import { latestDate } from "./queries";
-import { stalePendingIds, syncWindowStart, type StoredPending } from "./reconcile";
+import { pairPostedWithPending, stalePendingIds, syncWindowStart, type StoredPending } from "./reconcile";
 
 const INSERT_CHUNK = 500;
 /** Open Finance keeps about a year of history. */
@@ -41,6 +41,8 @@ export type AccountSyncResult = {
   pendingCount: number;
   /** Stored pending rows the bank no longer returns (posted under a new id or cancelled). */
   removedPending: number;
+  /** Pending rows the bank posted under a new id, updated in place to keep what was set on them. */
+  carriedOver: number;
   bills: number;
   sample: SyncSampleRow[];
   error?: string;
@@ -57,6 +59,7 @@ function emptyResult(account: Account): AccountSyncResult {
     skippedByCutover: 0,
     pendingCount: 0,
     removedPending: 0,
+    carriedOver: 0,
     bills: 0,
     sample: [],
   };
@@ -64,7 +67,13 @@ function emptyResult(account: Account): AccountSyncResult {
 
 async function storedPending(accountId: string): Promise<StoredPending[]> {
   return db
-    .select({ id: transactions.id, externalId: transactions.externalId, date: transactions.date })
+    .select({
+      id: transactions.id,
+      externalId: transactions.externalId,
+      date: transactions.date,
+      amount: transactions.amount,
+      normalizedDescription: transactions.normalizedDescription,
+    })
     .from(transactions)
     .where(and(eq(transactions.accountId, accountId), eq(transactions.isPending, true)));
 }
@@ -127,22 +136,29 @@ async function syncAccount(account: Account, dryRun: boolean): Promise<AccountSy
   const { kept, skipped } = splitByCutover(prepared, await latestDate(account.id, "file"));
   const existing = await existingIds(account.id, kept);
   const fresh = kept.filter((t) => !existing.has(t.externalId));
-  const stale = stalePendingIds(
-    await storedPending(account.id),
-    new Set(prepared.map((t) => t.externalId)),
-    window.from,
+  const pendingRows = await storedPending(account.id);
+  const staleIds = new Set(stalePendingIds(pendingRows, new Set(prepared.map((t) => t.externalId)), window.from));
+  // A stale row the bank posted under a new id is carried over (category, project, splits,
+  // recurring link and Inbox review stay); the others were cancelled and go.
+  const carry = pairPostedWithPending(
+    pendingRows.filter((row) => staleIds.has(row.id)),
+    fresh,
   );
+  const carriedIds = new Set(carry.map((c) => c.externalId));
+  const stale = [...staleIds].filter((id) => !carry.some((c) => c.pendingId === id));
+  const added = fresh.filter((t) => !carriedIds.has(t.externalId));
 
   const summary: AccountSyncResult = {
     ...base,
     fetched: prepared.length,
-    newCount: fresh.length,
+    newCount: added.length,
     existingCount: kept.length - fresh.length,
     skippedByCutover: skipped,
     pendingCount: kept.filter((t) => t.isPending).length,
     removedPending: stale.length,
+    carriedOver: carry.length,
     bills: 0,
-    sample: fresh
+    sample: added
       .slice()
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 5)
@@ -170,6 +186,33 @@ async function syncAccount(account: Account, dryRun: boolean): Promise<AccountSy
 
   const billIds = account.type === "credit" ? await upsertBills(account) : new Map<string, string>();
   summary.bills = billIds.size;
+
+  if (carry.length > 0) {
+    const byExternalId = new Map(fresh.map((t) => [t.externalId, t]));
+    const [first, ...rest] = carry.map(({ pendingId, externalId }) => {
+      const t = byExternalId.get(externalId)!;
+      // Unreviewed rows take the rules' result for the posted description; reviewed ones keep their edits.
+      const unreviewed = (value: unknown, current: unknown) =>
+        sql`case when ${transactions.reviewedAt} is null then ${value} else ${current} end`;
+      return db
+        .update(transactions)
+        .set({
+          externalId: t.externalId,
+          date: t.date,
+          amount: t.amount,
+          description: t.description,
+          normalizedDescription: t.normalizedDescription,
+          installmentNumber: t.installment?.number ?? null,
+          installmentTotal: t.installment?.total ?? null,
+          isPending: t.isPending ?? false,
+          billId: sql`coalesce(${t.externalBillId ? (billIds.get(t.externalBillId) ?? null) : null}, ${transactions.billId})`,
+          categoryId: unreviewed(t.categoryId, transactions.categoryId),
+          isTransfer: sql`${transactions.transferPeerId} is not null or ${unreviewed(t.isTransfer, transactions.isTransfer)}`,
+        })
+        .where(and(eq(transactions.id, pendingId), eq(transactions.accountId, account.id)));
+    });
+    await db.batch([first!, ...rest]);
+  }
 
   // Drop superseded pending rows first, so the posted version never coexists with them.
   if (stale.length > 0) {
