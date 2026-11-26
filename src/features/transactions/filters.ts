@@ -106,6 +106,11 @@ export function filtersToSearch(filters: TransactionFilters, overrides: Partial<
   return search ? `?${search}` : "";
 }
 
+/** Anything narrowing the list beyond browsing a month (a custom range counts). */
+export function hasActiveFilters(f: TransactionFilters): boolean {
+  return !f.month || !!(f.accountId || f.categoryId || f.projectId || f.kind || f.billId || f.q);
+}
+
 /** Escapes LIKE wildcards so user input matches literally. */
 export function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);

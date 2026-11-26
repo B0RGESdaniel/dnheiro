@@ -72,11 +72,14 @@ const bulkSchema = z.object({
     // The transactions page query string; parsed here with the same rules as the page.
     z.object({ kind: z.literal("filters"), search: z.string().max(2000) }),
   ]),
-  change: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("category"), categoryId: z.uuid().nullable() }),
-    z.object({ kind: z.literal("project"), projectId: z.uuid().nullable() }),
-    z.object({ kind: z.literal("transfer"), isTransfer: z.boolean() }),
-  ]),
+  // Fields left out are kept as they are.
+  change: z
+    .object({
+      categoryId: z.uuid().nullable().optional(),
+      projectId: z.uuid().nullable().optional(),
+      isTransfer: z.boolean().optional(),
+    })
+    .refine((c) => c.categoryId !== undefined || c.projectId !== undefined || c.isTransfer !== undefined),
 });
 
 export type BulkTarget = z.infer<typeof bulkSchema>["target"];
@@ -84,8 +87,9 @@ export type BulkChange = z.infer<typeof bulkSchema>["change"];
 export type BulkResult = { ok: true; updated: number } | { ok: false; message: string };
 
 /**
- * Applies one change to many transactions. Bill payments keep their transfer flag: it is
- * managed on the bills page, as in the single-row toggle.
+ * Applies the selection bar's changes (category, project, transfer) to many transactions in
+ * one save. Bill payments keep their transfer flag: it is managed on the bills page, as in the
+ * single-row toggle.
  */
 export async function bulkUpdateTransactions(target: BulkTarget, change: BulkChange): Promise<BulkResult> {
   await requireSession();
@@ -93,31 +97,48 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
   if (!input.success) return { ok: false, message: "Dados inválidos" };
   const { target: t, change: c } = input.data;
 
-  const scope =
+  // Resolved once: a change may move rows out of the filters before the next update runs.
+  const ids =
     t.kind === "ids"
-      ? inArray(transactions.id, t.ids)
-      : transactionsWhere(parseFilters(Object.fromEntries(new URLSearchParams(t.search))));
-  const updated =
-    c.kind === "category" || c.kind === "project"
-      ? await db
-          .update(transactions)
-          .set(c.kind === "category" ? { categoryId: c.categoryId, ...reviewed } : { projectId: c.projectId })
-          .where(scope)
-          .returning({ id: transactions.id })
-      : await (async () => {
-          if (!c.isTransfer) {
-            const paired = await db
-              .select({ id: transactions.id })
-              .from(transactions)
-              .where(and(scope, isNotNull(transactions.transferPeerId)));
-            await unpairTransfers(paired.map((p) => p.id));
-          }
-          return db
-            .update(transactions)
-            .set({ isTransfer: c.isTransfer, ...reviewed })
-            .where(and(scope, isNull(transactions.paymentForBillId)))
-            .returning({ id: transactions.id });
-        })();
+      ? t.ids
+      : (
+          await db
+            .select({ id: transactions.id })
+            .from(transactions)
+            .where(transactionsWhere(parseFilters(Object.fromEntries(new URLSearchParams(t.search)))))
+        ).map((r) => r.id);
+  if (ids.length === 0) return { ok: true, updated: 0 };
+  const scope = inArray(transactions.id, ids);
+  const touched = new Set<string>();
+
+  if (c.categoryId !== undefined || c.projectId !== undefined) {
+    const rows = await db
+      .update(transactions)
+      .set({
+        ...(c.categoryId !== undefined ? { categoryId: c.categoryId, ...reviewed } : {}),
+        ...(c.projectId !== undefined ? { projectId: c.projectId } : {}),
+      })
+      .where(scope)
+      .returning({ id: transactions.id });
+    rows.forEach((r) => touched.add(r.id));
+  }
+
+  if (c.isTransfer !== undefined) {
+    if (!c.isTransfer) {
+      const paired = await db
+        .select({ id: transactions.id })
+        .from(transactions)
+        .where(and(scope, isNotNull(transactions.transferPeerId)));
+      await unpairTransfers(paired.map((p) => p.id));
+    }
+    const rows = await db
+      .update(transactions)
+      .set({ isTransfer: c.isTransfer, ...reviewed })
+      .where(and(scope, isNull(transactions.paymentForBillId)))
+      .returning({ id: transactions.id });
+    rows.forEach((r) => touched.add(r.id));
+  }
+
   refresh();
-  return { ok: true, updated: updated.length };
+  return { ok: true, updated: touched.size };
 }

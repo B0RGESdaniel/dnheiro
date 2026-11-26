@@ -114,10 +114,10 @@ export async function sumTransactions(f: TransactionFilters): Promise<Transactio
   return { income: Number(row?.income ?? 0), expense: Number(row?.expense ?? 0), count: row?.count ?? 0 };
 }
 
-/** For the pickers: tree order, subcategories labeled "Alimentação › Mercado". */
+/** For the pickers: tree order, subcategories labeled "Alimentação › Mercado"; `shortName` is the own name. */
 export async function listCategoryOptions() {
   const rows = await db
     .select({ id: categories.id, name: categories.name, color: categories.color, parentId: categories.parentId })
     .from(categories);
-  return labeledTree(rows);
+  return labeledTree(rows.map((r) => ({ ...r, shortName: r.name })));
 }

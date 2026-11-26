@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeLike, filtersToSearch, OPEN_BILL, parseFilters, UNCATEGORIZED } from "./filters";
+import { escapeLike, filtersToSearch, hasActiveFilters, OPEN_BILL, parseFilters, UNCATEGORIZED } from "./filters";
 
 const now = new Date("2026-11-24T15:00:00Z");
 const ACCOUNT = "6abe3250-2c87-4186-af6b-aefa0bba2a68";
@@ -101,5 +101,20 @@ describe("filters round trip (bulk actions on all matching)", () => {
     const filters = parseFilters(params);
     const search = filtersToSearch(filters, { page: 1 });
     expect(parseFilters(Object.fromEntries(new URLSearchParams(search)))).toEqual({ ...filters, page: 1 });
+  });
+});
+
+describe("hasActiveFilters", () => {
+  it("is off when only browsing a month", () => {
+    expect(hasActiveFilters(parseFilters({ m: "2026-10" }, now))).toBe(false);
+    expect(hasActiveFilters(parseFilters({ page: "3" }, now))).toBe(false);
+  });
+
+  it("is on for any filter or a custom range", () => {
+    expect(hasActiveFilters(parseFilters({ q: "uber" }, now))).toBe(true);
+    expect(hasActiveFilters(parseFilters({ account: ACCOUNT }, now))).toBe(true);
+    expect(hasActiveFilters(parseFilters({ category: UNCATEGORIZED }, now))).toBe(true);
+    expect(hasActiveFilters(parseFilters({ kind: "income" }, now))).toBe(true);
+    expect(hasActiveFilters(parseFilters({ from: "2026-10-05", to: "2026-10-20" }, now))).toBe(true);
   });
 });

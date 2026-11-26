@@ -8,7 +8,14 @@ import { formatBRL } from "@/lib/money";
 import { AccountName } from "@/features/accounts/components/account-name";
 import type { TransactionListItem } from "../queries";
 
-export type CategoryOption = { id: string; name: string; color: string };
+export type CategoryOption = {
+  id: string;
+  /** "Alimentação › Mercado" for a subcategory. */
+  name: string;
+  color: string;
+  /** The own name ("Mercado"), where the column is too narrow for the full label. */
+  shortName?: string;
+};
 
 export const features = tableFeatures({ rowSelectionFeature });
 export type Features = typeof features;
@@ -112,8 +119,8 @@ function CategoryCell() {
       >
         <option value="">Sem categoria</option>
         {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
+          <option key={c.id} value={c.id} title={c.name}>
+            {c.shortName ?? c.name}
           </option>
         ))}
       </select>

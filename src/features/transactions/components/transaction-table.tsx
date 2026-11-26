@@ -3,6 +3,7 @@
 import { useTable, type ReactTable, type RowSelectionState } from "@tanstack/react-table";
 import { useCallback, useEffect, useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createRecurring, draftRecurring } from "@/features/recurring/actions";
 import { RecurringForm } from "@/features/recurring/components/recurring-form";
@@ -240,12 +241,24 @@ type BulkBarProps = {
   onDone: () => void;
 };
 
+/** Select value for "leave this field as it is". */
+const KEEP = "keep";
+
 function BulkBar({ count, target, total, categories, projects, accounts, selectedRows, onDone }: BulkBarProps) {
-  const [categoryId, setCategoryId] = useState("");
-  const [projectId, setProjectId] = useState("");
+  const [categoryId, setCategoryId] = useState(KEEP);
+  const [projectId, setProjectId] = useState(KEEP);
+  // null keeps each transaction's flag.
+  const [isTransfer, setIsTransfer] = useState<boolean | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState<RecurringInput | null>(null);
+
+  const change: BulkChange = {
+    ...(categoryId !== KEEP ? { categoryId: categoryId || null } : {}),
+    ...(projectId !== KEEP ? { projectId: projectId || null } : {}),
+    ...(isTransfer !== null ? { isTransfer } : {}),
+  };
+  const hasChange = Object.keys(change).length > 0;
 
   function makeRecurring() {
     if (target.kind !== "ids") return;
@@ -253,7 +266,7 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
     startTransition(async () => {
       const result = await draftRecurring(target.ids);
       if (!result.ok) return setMessage({ text: result.message, error: true });
-      // The selection's category when they all share one.
+      // The category being set, else the selection's when they all share one.
       const shared = new Set(selectedRows.map((r) => r.categoryId));
       const [only] = shared;
       setDraft({
@@ -261,12 +274,12 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
         kind: "other",
         charges: result.draft.charges.map((c) => ({ ...c, id: null })),
         windowDays: 2,
-        categoryId: shared.size === 1 ? (only ?? null) : null,
+        categoryId: categoryId !== KEEP ? categoryId || null : shared.size === 1 ? (only ?? null) : null,
       });
     });
   }
 
-  function apply(change: BulkChange) {
+  function save() {
     if (target.kind === "filters" && !window.confirm(`Aplicar a todas as ${total} transações do filtro, em todas as páginas?`)) {
       return;
     }
@@ -274,6 +287,9 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
     startTransition(async () => {
       const result = await bulkUpdateTransactions(target, change);
       if (!result.ok) return setMessage({ text: result.message, error: true });
+      setCategoryId(KEEP);
+      setProjectId(KEEP);
+      setIsTransfer(null);
       onDone();
       setMessage({
         text: `${result.updated} ${result.updated === 1 ? "transação atualizada" : "transações atualizadas"}.`,
@@ -298,6 +314,7 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
               disabled={pending}
               className="input w-48 py-1"
             >
+              <option value={KEEP}>Categoria: manter</option>
               <option value="">Sem categoria</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -306,9 +323,6 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
               ))}
             </select>
           </span>
-          <Button size="sm" onClick={() => apply({ kind: "category", categoryId: categoryId || null })} disabled={pending}>
-            Definir categoria
-          </Button>
           <span className="flex items-center gap-1.5">
             <CategoryDot color={projects.find((p) => p.id === projectId)?.color ?? null} />
             <select
@@ -318,6 +332,7 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
               disabled={pending}
               className="input w-40 py-1"
             >
+              <option value={KEEP}>Projeto: manter</option>
               <option value="">Sem projeto</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -326,20 +341,20 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
               ))}
             </select>
           </span>
-          <Button size="sm" onClick={() => apply({ kind: "project", projectId: projectId || null })} disabled={pending}>
-            Definir projeto
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => apply({ kind: "transfer", isTransfer: true })}
-            disabled={pending}
-            title="Não contam nos totais. Pagamentos de fatura não são alterados."
+          <label
+            className="flex items-center gap-1.5"
+            title="Traço: mantém como está · marcado: transferência (não conta nos totais) · vazio: desmarca. Pagamentos de fatura não são alterados."
           >
-            Marcar transferência
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => apply({ kind: "transfer", isTransfer: false })} disabled={pending}>
-            Desmarcar transferência
+            <Checkbox
+              checked={isTransfer ?? "indeterminate"}
+              // Cycles keep → mark → unmark → keep.
+              onCheckedChange={() => setIsTransfer((v) => (v === null ? true : v ? false : null))}
+              disabled={pending}
+            />
+            Transferência
+          </label>
+          <Button size="sm" onClick={save} disabled={pending || !hasChange}>
+            Salvar
           </Button>
           {target.kind === "ids" && (
             <Button
