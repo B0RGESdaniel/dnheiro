@@ -38,7 +38,7 @@ function occurrencesProblem(rows: { amount: number; recurringExpenseId: string |
   if (!rows.every((r) => r.amount < 0) && !rows.every((r) => r.amount > 0)) {
     return "Selecione só saídas ou só entradas";
   }
-  if (rows.some((r) => r.recurringExpenseId)) return "Alguma das transações já é de outro fixo";
+  if (rows.some((r) => r.recurringExpenseId)) return "Alguma das transações já é de outro recorrente";
   return null;
 }
 
@@ -195,9 +195,9 @@ export async function linkOccurrence(
     .where(eq(recurringExpenses.id, input.data.expenseId));
   if (!tx || !expense) return { ok: false, message: "Não encontrado" };
   if (!hasDirection(tx.amount, expense.direction)) {
-    return { ok: false, message: expense.direction === "in" ? "Esse fixo é de entrada" : "Esse fixo é de saída" };
+    return { ok: false, message: expense.direction === "in" ? "Esse recorrente é de entrada" : "Esse recorrente é de saída" };
   }
-  if (tx.recurringExpenseId) return { ok: false, message: "Essa transação já é de um fixo" };
+  if (tx.recurringExpenseId) return { ok: false, message: "Essa transação já é de um recorrente" };
 
   const link = db
     .update(transactions)

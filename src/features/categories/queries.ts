@@ -12,9 +12,7 @@ export type CategoryListItem = {
   projection: ProjectionMethod;
   transactionCount: number;
   ruleCount: number;
-  /** What the rules pointing here test, highest priority first; regexes as /…/. */
-  rulePatterns: string[];
-  /** Active fixos whose occurrences get this category. */
+  /** Active recurring items whose occurrences get this category. */
   fixedNames: string[];
 };
 
@@ -30,9 +28,6 @@ export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
     .select({
       categoryId: categoryRules.categoryId,
       n: count().as("rule_n"),
-      patterns: sql<string[]>`array_agg(case when ${categoryRules.matchType} = 'regex' then '/' || ${categoryRules.pattern} || '/' else ${categoryRules.pattern} end order by ${categoryRules.priority} desc, ${categoryRules.createdAt})`.as(
-        "rule_patterns",
-      ),
     })
     .from(categoryRules)
     .groupBy(categoryRules.categoryId)
@@ -55,7 +50,6 @@ export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
       projection: categories.projection,
       transactionCount: sql<number>`coalesce(${txCounts.n}, 0)::int`,
       ruleCount: sql<number>`coalesce(${ruleCounts.n}, 0)::int`,
-      rulePatterns: sql<string[]>`coalesce(${ruleCounts.patterns}, '{}')`,
       fixedNames: sql<string[]>`coalesce(${fixed.names}, '{}')`,
     })
     .from(categories)

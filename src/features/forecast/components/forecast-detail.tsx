@@ -48,7 +48,7 @@ export function ForecastDetail({ forecast, planned }: { forecast: MonthForecast;
         <h2 className="text-lg font-semibold">Entradas previstas</h2>
         <ul className="divide-y divide-zinc-100 text-sm">
           <CategoryRows lines={income.categories} />
-          <ItemRows items={income.recurring} note="fixo" href="/recurring" />
+          <ItemRows items={income.recurring} note="recorrente" href="/recurring" />
           <ItemRows items={income.receivable} note="a receber" href="/debts" />
         </ul>
         {income.categories.length + income.recurring.length + income.receivable.length === 0 && (
@@ -60,14 +60,14 @@ export function ForecastDetail({ forecast, planned }: { forecast: MonthForecast;
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Saídas previstas</h2>
         <ul className="divide-y divide-zinc-100 text-sm">
-          {expense.fixed > 0 && <Row label="Fixos" amount={expense.fixed} href="/recurring" />}
-          {expense.installments > 0 && <Row label="Parcelas" amount={expense.installments} href="/cards" />}
+          {expense.fixed > 0 && <Row label="Recorrentes" amount={expense.fixed} href="/recurring" />}
+          {expense.installments > 0 && <Row label="Parcelas" amount={expense.installments} href="/bills" />}
           <ItemRows items={expense.payable} note="a pagar" href="/debts" />
           <ItemRows items={expense.planned} note="projeto" href="/projects" />
           <CategoryRows lines={expense.categories} />
         </ul>
         <p className="text-xs text-zinc-500">
-          Cada categoria soma o teto do orçamento ou o histórico dela, descontado o que já está em fixos e parcelas.
+          Cada categoria soma o teto do orçamento ou o histórico dela, descontado o que já está em recorrentes e parcelas.
         </p>
       </section>
     </div>

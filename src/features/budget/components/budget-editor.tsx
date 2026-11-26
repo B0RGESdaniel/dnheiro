@@ -339,7 +339,7 @@ export function AddCap({
       {chosen && (
         <span className="text-xs text-zinc-500">
           média de 3 meses {formatBRL(chosen.average)}
-          {chosen.committed > 0 && ` + ${formatBRL(chosen.committed)} de parcelas e fixos no mês`}
+          {chosen.committed > 0 && ` + ${formatBRL(chosen.committed)} de parcelas e recorrentes no mês`}
         </span>
       )}
       {error && <span className="text-red-600">{error}</span>}

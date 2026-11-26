@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { listCategories } from "@/features/categories/queries";
+import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
+import { RuleDialog } from "@/features/rules/components/rule-form";
+import { RuleRow } from "@/features/rules/components/rule-row";
+import { listRules } from "@/features/rules/queries";
+import { requireSession } from "@/lib/session";
+
+export default function RulesPage({ searchParams }: PageProps<"/rules">) {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold">Regras</h1>
+        <p className="text-sm text-zinc-500">
+          Avaliadas de cima para baixo: a de maior prioridade vence; no empate, a mais antiga. Comparam com a descrição
+          normalizada (maiúsculas, sem acentos, sem &quot;PARC 3/10&quot;).
+        </p>
+      </div>
+      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+        <RuleSection searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function RuleSection({ searchParams }: Pick<PageProps<"/rules">, "searchParams">) {
+  await requireSession();
+  const { category } = await searchParams;
+  const [rules, categories] = await Promise.all([listRules(), listCategories()]);
+  const options = categories.map(({ id, name }) => ({ id, name }));
+  // ?category=<id> narrows the list to the rules of one category (linked from the categories page).
+  const filter = typeof category === "string" ? categories.find((c) => c.id === category) : undefined;
+  const shown = filter ? rules.filter((r) => r.categoryId === filter.id) : rules;
+
+  return (
+    <div className="space-y-6">
+      {filter && (
+        <p className="flex items-center gap-2 text-sm">
+          <span className="size-3 rounded-full" style={{ backgroundColor: filter.color }} />
+          Regras de <strong>{filter.name}</strong> ·{" "}
+          <Link href="/rules" className="underline">
+            ver todas
+          </Link>
+        </p>
+      )}
+      {shown.length === 0 ? (
+        <p className="text-sm text-zinc-500">{filter ? "Nenhuma regra para esta categoria." : "Nenhuma regra ainda."}</p>
+      ) : (
+        <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+          {shown.map((rule) => (
+            <RuleRow key={rule.id} rule={rule} categories={options} />
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <RuleDialog
+          categories={options}
+          defaults={filter ? { categoryId: filter.id } : undefined}
+          trigger={
+            <button type="button" className="btn-primary">
+              Nova regra
+            </button>
+          }
+        />
+        <ApplyRulesButton />
+      </div>
+    </div>
+  );
+}

@@ -12,14 +12,14 @@ function plural(n: number, one: string, many: string): string {
 
 const SHOWN = 4;
 
-/** "UBER, 99, IFOOD +2". */
+/** "Netflix, Spotify, iCloud+ +2". */
 function shortList(items: string[]): string {
   const rest = items.length - SHOWN;
   return items.slice(0, SHOWN).join(", ") + (rest > 0 ? ` +${rest}` : "");
 }
 
 export function CategoryRow({ category }: { category: CategoryListItem }) {
-  const usage = `${plural(category.transactionCount, "transação", "transações")} · ${plural(category.ruleCount, "regra", "regras")}`;
+  const usage = plural(category.transactionCount, "transação", "transações");
   const projection = category.projection === "avg3" ? null : METHOD_LABELS[category.projection];
 
   function confirmDelete(event: React.FormEvent) {
@@ -38,15 +38,17 @@ export function CategoryRow({ category }: { category: CategoryListItem }) {
           {category.name}
           {projection && <span className="ml-2 text-xs font-normal text-zinc-500">projeção: {projection.toLowerCase()}</span>}
         </p>
-        {(category.rulePatterns.length > 0 || category.fixedNames.length > 0) && (
+        {(category.ruleCount > 0 || category.fixedNames.length > 0) && (
           <p className="truncate text-xs text-zinc-500">
-            {category.rulePatterns.length > 0 && (
-              <span title={category.rulePatterns.join("\n")}>Regras: {shortList(category.rulePatterns)}</span>
+            {category.ruleCount > 0 && (
+              <Link href={`/rules?category=${category.id}`} className="hover:underline">
+                {plural(category.ruleCount, "regra", "regras")} · ver
+              </Link>
             )}
-            {category.rulePatterns.length > 0 && category.fixedNames.length > 0 && " · "}
+            {category.ruleCount > 0 && category.fixedNames.length > 0 && " · "}
             {category.fixedNames.length > 0 && (
               <Link href="/recurring" title={category.fixedNames.join("\n")} className="hover:underline">
-                Fixos: {shortList(category.fixedNames)}
+                Recorrentes: {shortList(category.fixedNames)}
               </Link>
             )}
           </p>

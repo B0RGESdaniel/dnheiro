@@ -95,7 +95,7 @@ export function SyncPanel() {
           {run?.cancelled ? "Sincronização interrompida" : "Sincronizado"}: {totalNew} transações novas
           {run && run.linkedPayments > 0 && ` · ${run.linkedPayments} pagamentos de fatura vinculados`}
           {run && run.pairedTransfers > 0 && ` · ${run.pairedTransfers} transferências entre contas detectadas`}
-          {run && run.linkedRecurring > 0 && ` · ${run.linkedRecurring} despesas fixas reconhecidas`}
+          {run && run.linkedRecurring > 0 && ` · ${run.linkedRecurring} recorrentes reconhecidos`}
           {run?.investments && !run.investments.error && ` · ${run.investments.active} investimentos (${formatBRL(run.investments.total)}${run.investments.movements > 0 ? `, ${run.investments.movements} movimentações` : ""})`}.
         </p>
       )}

@@ -68,8 +68,8 @@ function DescriptionCell({ tx }: { tx: TransactionListItem }) {
         </span>
       )}
       {tx.recurringName && (
-        <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800" title="Ocorrência de uma despesa fixa">
-          fixo · {tx.recurringName}
+        <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800" title="Ocorrência de um recorrente">
+          recorrente · {tx.recurringName}
         </span>
       )}
       {isTransfer && (

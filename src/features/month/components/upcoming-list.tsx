@@ -9,7 +9,7 @@ function partsNote(parts: BillParts): string {
   return [
     ["atual", parts.open],
     ["parcelas", parts.installments],
-    ["fixos", parts.fixed],
+    ["recorrentes", parts.fixed],
   ]
     .filter(([, value]) => Number(value) > 0)
     .map(([label, value]) => `${label} ${formatBRL(Number(value))}`)
@@ -24,7 +24,7 @@ function EventLabel({ event }: { event: CashFlowEvent }) {
   const name = <AccountName name={event.label} color={event.account.color} />;
   if (!BILL_KINDS.has(event.kind)) return name;
   return (
-    <Link href={`/cards?card=${event.account.id}`} className="hover:underline">
+    <Link href={`/bills?card=${event.account.id}`} className="hover:underline">
       {name}
     </Link>
   );

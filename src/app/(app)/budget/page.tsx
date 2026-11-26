@@ -24,7 +24,7 @@ export default function BudgetPage({ searchParams }: PageProps<"/budget">) {
 }
 
 const GROUP_LABELS: Record<BudgetGroup, { label: string; hint: string }> = {
-  fixed: { label: "Fixas", hint: "Fixos cadastrados e parcelas do mês" },
+  fixed: { label: "Fixas", hint: "Recorrentes e parcelas do mês" },
   variable: { label: "Variáveis", hint: "Gastos do dia a dia: tetos e categorias sem teto" },
   save: { label: "Guardar", hint: "Curto e médio prazo, para projetos" },
   invest: { label: "Investir", hint: "Longo prazo" },
@@ -159,10 +159,10 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
                     {group === "fixed" && (
                       <p className="mt-1 text-zinc-500">
                         <Link href="/recurring" className="underline">
-                          fixos
+                          recorrentes
                         </Link>{" "}
                         {formatBRL(plan.fixedParts.fixed)} ·{" "}
-                        <Link href="/cards" className="underline">
+                        <Link href="/bills" className="underline">
                           parcelas
                         </Link>{" "}
                         {formatBRL(plan.fixedParts.installments)}
@@ -205,7 +205,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">Tetos por categoria</h2>
           <p className="text-sm text-zinc-500">
-            O teto cobre o gasto inteiro da categoria no mês, parcelas e fixos incluídos; o que eles já ocupam conta em Fixas,
+            O teto cobre o gasto inteiro da categoria no mês, parcelas e recorrentes incluídos; o que eles já ocupam conta em Fixas,
             o resto em Variáveis.
           </p>
         </div>
@@ -217,7 +217,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
               <tr className="border-b border-zinc-200">
                 <th className="py-2 font-normal">Categoria</th>
                 <th className="py-2 font-normal">Teto</th>
-                <th className="py-2 text-right font-normal">Parcelas e fixos</th>
+                <th className="py-2 text-right font-normal">Parcelas e recorrentes</th>
                 <th className="py-2 text-right font-normal">Média 3 meses</th>
                 <th className="py-2" />
               </tr>

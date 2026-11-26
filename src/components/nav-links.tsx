@@ -8,6 +8,7 @@ import {
   HandCoins,
   Inbox,
   Landmark,
+  ListFilter,
   PiggyBank,
   RefreshCw,
   Repeat,
@@ -35,17 +36,17 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: null,
     items: [
-      { href: "/inbox", label: "Inbox", icon: Inbox },
       { href: "/", label: "Mês", icon: CalendarDays },
-      { href: "/cards", label: "Cartões", icon: CreditCard },
+      { href: "/inbox", label: "Inbox", icon: Inbox },
       { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
+      { href: "/bills", label: "Faturas", icon: CreditCard },
     ],
   },
   {
     label: "Planejamento",
     items: [
       { href: "/budget", label: "Orçamento", icon: PiggyBank },
-      { href: "/recurring", label: "Fixos", icon: Repeat },
+      { href: "/recurring", label: "Recorrentes", icon: Repeat },
       { href: "/projects", label: "Projetos", icon: FolderKanban },
       { href: "/debts", label: "A receber e a pagar", icon: HandCoins },
       { href: "/investments", label: "Investimentos", icon: Landmark },
@@ -55,12 +56,10 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: "Gerenciar",
     items: [
       { href: "/accounts", label: "Contas e cartões", icon: Wallet },
-      { href: "/categories", label: "Categorias e regras", icon: Tags },
+      { href: "/categories", label: "Categorias", icon: Tags },
+      { href: "/rules", label: "Regras", icon: ListFilter },
+      { href: "/data", label: "Sincronizar e importar", icon: RefreshCw },
     ],
-  },
-  {
-    label: "Dados",
-    items: [{ href: "/data", label: "Sincronizar e importar", icon: RefreshCw }],
   },
 ];
 

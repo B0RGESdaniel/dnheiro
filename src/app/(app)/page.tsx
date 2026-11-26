@@ -159,7 +159,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
                     <>
                       <br />
                       <Link href="/recurring" className="underline">
-                        + {formatBRL(stillDue)} de fixos ainda previstos
+                        + {formatBRL(stillDue)} de recorrentes ainda previstos
                       </Link>
                     </>
                   )}
@@ -206,7 +206,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Próximos dias</h2>
           <p className="text-sm text-zinc-500">
-            O que ainda sai das contas até {formatIsoDate(flow.end)}: faturas, parcelas, fixos e o que você deve com data.
+            O que ainda sai das contas até {formatIsoDate(flow.end)}: faturas, parcelas, recorrentes e o que você deve com data.
           </p>
           {flow.events.length === 0 ? (
             <p className="text-sm text-zinc-500">Nada comprometido até o fim do mês.</p>
@@ -236,7 +236,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
             <SalaryExtrasButton />
           </div>
           <p className="text-sm text-zinc-500">
-            Previsão de entradas e saídas: histórico de cada categoria, tetos do orçamento, fixos, parcelas, entradas
+            Previsão de entradas e saídas: histórico de cada categoria, tetos do orçamento, recorrentes, parcelas, entradas
             planejadas e o que vence. Abra um mês para ver o detalhe.
           </p>
           <ForecastTable months={accumulate(forecasts)} />

@@ -38,7 +38,7 @@ async function InboxView() {
   if (items.length === 0) {
     return (
       <p className="text-sm text-zinc-600">
-        Nada pendente. As <Link href="/recurring" className="underline">despesas fixas</Link> estão em dia e não há
+        Nada pendente. As <Link href="/recurring" className="underline">recorrentes</Link> estão em dia e não há
         transferências para confirmar.
       </p>
     );

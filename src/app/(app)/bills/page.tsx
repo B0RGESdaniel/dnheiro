@@ -16,10 +16,10 @@ import { requireSession } from "@/lib/session";
 /** Bills shown ahead, the open one included. */
 const CYCLES = 6;
 
-export default function CardsPage({ searchParams }: PageProps<"/cards">) {
+export default function BillsPage({ searchParams }: PageProps<"/bills">) {
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Cartões</h1>
+      <h1 className="text-2xl font-semibold">Faturas</h1>
       <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
         <CardsView searchParams={searchParams} />
       </Suspense>
@@ -27,7 +27,7 @@ export default function CardsPage({ searchParams }: PageProps<"/cards">) {
   );
 }
 
-async function CardsView({ searchParams }: Pick<PageProps<"/cards">, "searchParams">) {
+async function CardsView({ searchParams }: Pick<PageProps<"/bills">, "searchParams">) {
   await requireSession();
   const { card: selected } = await searchParams;
   const cards = await listCardOverviews();
@@ -51,7 +51,7 @@ async function CardsView({ searchParams }: Pick<PageProps<"/cards">, "searchPara
           {cards.map((c) => (
             <Link
               key={c.id}
-              href={`/cards?card=${c.id}`}
+              href={`/bills?card=${c.id}`}
               aria-current={c.id === card.id ? "page" : undefined}
               className={c.id === card.id ? "btn-primary" : "btn-secondary"}
             >
@@ -70,7 +70,7 @@ function partsNote(parts: BillParts): string {
   return [
     ["atual", parts.open],
     ["parcelas", parts.installments],
-    ["fixos", parts.fixed],
+    ["recorrentes", parts.fixed],
   ]
     .filter(([, value]) => Number(value) > 0)
     .map(([label, value]) => `${label} ${formatBRL(Number(value))}`)
@@ -139,7 +139,7 @@ async function CardDetail({ card }: { card: CardOverview }) {
               ))}
             </ol>
             <p className="text-xs text-zinc-500">
-              O que já está comprometido: compras na fatura atual, parcelas que faltam e fixos no cartão. Compras novas
+              O que já está comprometido: compras na fatura atual, parcelas que faltam e recorrentes no cartão. Compras novas
               não entram.
             </p>
           </>

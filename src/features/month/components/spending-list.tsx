@@ -104,7 +104,7 @@ function CapBar({ cap }: { cap: BudgetCap }) {
   return (
     <span
       className="relative h-2 overflow-hidden rounded-full bg-zinc-100"
-      title={committed > 0 ? `inclui ${formatBRL(committed)} de parcelas e fixos ainda previstos` : undefined}
+      title={committed > 0 ? `inclui ${formatBRL(committed)} de parcelas e recorrentes ainda previstos` : undefined}
     >
       <span className={`absolute inset-y-0 left-0 ${tone.bar}`} style={{ width: pct(actual) }} />
       {committed > 0 && <span className={`absolute inset-y-0 ${tone.bar} opacity-35`} style={{ left: pct(actual), width: pct(committed) }} />}

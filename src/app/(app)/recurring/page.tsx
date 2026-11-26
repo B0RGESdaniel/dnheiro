@@ -12,7 +12,7 @@ import { requireSession } from "@/lib/session";
 export default function RecurringPage() {
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Fixos</h1>
+      <h1 className="text-2xl font-semibold">Recorrentes</h1>
       <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
         <RecurringView />
       </Suspense>
@@ -33,12 +33,12 @@ async function RecurringView() {
   if (items.length === 0) {
     return (
       <p className="max-w-prose text-sm text-zinc-600">
-        Nenhum fixo ainda. Em{" "}
+        Nenhum recorrente ainda. Em{" "}
         <Link href="/transactions" className="underline">
           Transações
         </Link>
         , selecione algumas ocorrências de uma conta, assinatura ou do salário (por exemplo, os últimos meses da
-        Netflix) e clique em <strong>Tornar fixa</strong>. O resto do histórico é reconhecido automaticamente.
+        Netflix) e clique em <strong>Tornar recorrente</strong>. O resto do histórico é reconhecido automaticamente.
       </p>
     );
   }
@@ -49,12 +49,12 @@ async function RecurringView() {
         <dl className={`grid gap-3 ${overview.incomeMonthlyCount > 0 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
           {overview.incomeMonthlyCount > 0 && (
             <Tile
-              label="Entradas fixas por mês"
+              label="Entradas recorrentes por mês"
               value={formatBRL(overview.incomeMonthlyTotal)}
               detail={overview.incomeStillDue > 0 ? `${formatBRL(overview.incomeStillDue)} ainda vão entrar este mês` : "tudo recebido"}
             />
           )}
-          <Tile label="Fixos por mês" value={formatBRL(overview.monthlyTotal)} detail={`${overview.monthlyCount} despesas`} />
+          <Tile label="Saídas recorrentes por mês" value={formatBRL(overview.monthlyTotal)} detail={`${overview.monthlyCount} despesas`} />
           <Tile
             label="Ainda vai sair este mês"
             value={formatBRL(overview.stillDue)}

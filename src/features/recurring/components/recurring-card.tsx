@@ -136,7 +136,7 @@ export function RecurringCard({
                     className="text-xs text-zinc-400 hover:text-zinc-700"
                     disabled={pending}
                     onClick={() => run(() => unlinkOccurrence(o.id))}
-                    title="Não é deste fixo (não será reconhecida de novo)"
+                    title="Não é deste recorrente (não será reconhecida de novo)"
                   >
                     desvincular
                   </button>
@@ -150,7 +150,7 @@ export function RecurringCard({
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Editar fixo</DialogTitle>
+            <DialogTitle>Editar recorrente</DialogTitle>
           </DialogHeader>
           {editing && (
             <RecurringForm

@@ -42,7 +42,7 @@ export function AccountRow({ account }: { account: AccountListItem }) {
       </div>
       <ConnectAccount accountId={account.id} accountType={account.type} connected={account.source === "pluggy"} />
       {account.type === "credit" && (
-        <Link href={`/cards?card=${account.id}`} className="btn-secondary">
+        <Link href={`/bills?card=${account.id}`} className="btn-secondary">
           Faturas
         </Link>
       )}

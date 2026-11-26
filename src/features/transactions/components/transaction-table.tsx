@@ -341,9 +341,9 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
               variant="outline"
               onClick={makeRecurring}
               disabled={pending}
-              title="Criar um fixo (despesa ou entrada) a partir destas ocorrências"
+              title="Criar um recorrente (despesa ou entrada) a partir destas ocorrências"
             >
-              Tornar fixa
+              Tornar recorrente
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={onDone} disabled={pending} className="ml-auto">
@@ -358,7 +358,7 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
       <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Novo fixo</DialogTitle>
+            <DialogTitle>Novo recorrente</DialogTitle>
             <DialogDescription>
               Preenchido a partir das {target.kind === "ids" ? target.ids.length : 0} transações selecionadas. As
               outras ocorrências do histórico são reconhecidas ao salvar.
@@ -369,12 +369,12 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
               defaults={draft}
               accounts={accounts}
               categories={categories}
-              submitLabel="Criar fixo"
+              submitLabel="Criar recorrente"
               onSubmit={(input) => createRecurring(input, target.ids)}
               onDone={() => {
                 setDraft(null);
                 onDone();
-                setMessage({ text: "Fixo criado. Veja em Fixos.", error: false });
+                setMessage({ text: "Recorrente criado. Veja em Recorrentes.", error: false });
               }}
               onCancel={() => setDraft(null)}
             />
