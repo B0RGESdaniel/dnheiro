@@ -232,6 +232,20 @@
       "when": 1795728509956,
       "tag": "0032_drop_project_pots",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795729127817,
+      "tag": "0033_project_completion",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795729132900,
+      "tag": "0034_drop_project_archived",
+      "breakpoints": true
     }
   ]
 }

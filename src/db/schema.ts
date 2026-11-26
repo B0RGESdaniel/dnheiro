@@ -94,8 +94,8 @@ export const projects = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull().unique(),
     color: text("color").notNull(),
-    // Done: kept with its transactions, out of the pickers.
-    archived: boolean("archived").notNull().default(false),
+    // Completed ("Concluir"): kept with its transactions, out of the pickers, the forecast and the Inbox.
+    completedOn: date("completed_on", { mode: "string" }),
     // Optional Inbox rule: transactions without a project that match (same syntax as category
     // rules), from matchSince on, are asked about. Never assigned automatically.
     matchType: ruleMatchTypeEnum("match_type"),
@@ -528,8 +528,8 @@ export const appSettings = pgTable(
   (t) => [check("app_settings_single_ck", sql`${t.id}`)],
 );
 
-// What a project is expected to cost (a flight, the lodging). Unpaid items with a month are planned
-// expenses in the forecast; linking a transaction marks the item paid.
+// What a project is expected to cost (a flight, the lodging) or bring in (a client's payment). Unpaid
+// items with a month are planned expenses or income in the forecast; linking a transaction marks the item paid.
 export const projectItems = pgTable(
   "project_items",
   {
@@ -538,6 +538,8 @@ export const projectItems = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    // An expected cost ("out", a flight) or income ("in", a client's payment).
+    direction: recurringDirectionEnum("direction").notNull().default("out"),
     // Cents, positive: the estimate.
     amount: integer("amount").notNull(),
     // YYYY-MM it is expected in; null = not scheduled.

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { addDays, formatIsoDate, formatYearMonth, monthRange, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { deleteProject, setProjectArchived } from "../actions";
+import { deleteProject } from "../actions";
 import type { ProjectListItem } from "../queries";
 import type { ProjectFormState } from "../schema";
+import { CompleteButton } from "./complete-button";
 import { ProjectItems } from "./project-items";
 import { ProjectDialog } from "./project-form";
 import { ProjectRuleDialog } from "./project-rule-form";
@@ -32,7 +33,6 @@ const DIRECTION_LABEL = { in: "entradas", out: "saídas" } as const;
 /** One line with what matters; expanding shows the items and transactions. */
 export function ProjectRow({ project, today }: { project: ProjectListItem; today: string }) {
   const [open, setOpen] = useState(false);
-  const [, archiveAction, archiving] = useActionState(setProjectArchived, initialState);
   const [, deleteAction, deleting] = useActionState(deleteProject, initialState);
   const { summary, reserve } = project;
   const months = summary.months.length;
@@ -53,12 +53,14 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
         : `gasto ${formatBRL(-summary.net)}`;
 
   return (
-    <li className={`text-sm ${project.archived ? "text-zinc-500" : ""}`}>
+    <li className={`text-sm ${project.completedOn ? "text-zinc-500" : ""}`}>
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-3 py-3 text-left">
         <span className="w-3 text-zinc-400">{open ? "▾" : "▸"}</span>
         <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
         <span className="font-medium">{project.name}</span>
-        {project.archived && <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">arquivado</span>}
+        {project.completedOn && (
+          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">concluído em {formatIsoDate(project.completedOn)}</span>
+        )}
         <span className="text-zinc-500">
           {flow && `${flow}${months > 0 ? ` em ${months} ${months === 1 ? "mês" : "meses"}` : ""}`}
         </span>
@@ -75,7 +77,7 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
                 </button>
               }
             />
-            {!project.archived && (
+            {!project.completedOn && (
               <ProjectRuleDialog
                 projectId={project.id}
                 rule={project.rule}
@@ -87,13 +89,7 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
                 }
               />
             )}
-            <form action={archiveAction}>
-              <input type="hidden" name="id" value={project.id} />
-              <input type="hidden" name="archived" value={String(!project.archived)} />
-              <button type="submit" disabled={archiving} className="btn-secondary">
-                {project.archived ? "Reativar" : "Arquivar"}
-              </button>
-            </form>
+            <CompleteButton project={project} />
             <form action={deleteAction} onSubmit={confirmDelete}>
               <input type="hidden" name="id" value={project.id} />
               <button type="submit" disabled={deleting} className="btn-secondary text-red-600">
@@ -109,7 +105,7 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
               {" · "}
               {project.rule.direction ? `só ${DIRECTION_LABEL[project.rule.direction]}` : "entradas e saídas"} · desde{" "}
               {formatIsoDate(project.rule.since)}
-              {project.archived && " (pausada: projeto arquivado)"}
+              {project.completedOn && " (pausada: projeto concluído)"}
             </p>
           )}
 
@@ -117,13 +113,14 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
             <p className="flex items-center gap-2">
               <span className="size-2.5 rounded-full" style={{ backgroundColor: reserve.color }} />
               Reserva: {reserve.name}
+              {reserve.archived && <span className="text-xs text-zinc-500">(arquivada)</span>}
               <Link href="/reserves" className="text-xs underline">
                 ver em Reservas
               </Link>
             </p>
           )}
 
-          <ProjectItems projectId={project.id} items={project.items} outflows={project.outflows} />
+          <ProjectItems projectId={project.id} items={project.items} transactions={project.transactions} />
 
           <section className="space-y-2">
             <h3 className="font-semibold">Transações</h3>

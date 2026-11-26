@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { TextField } from "@/components/form-fields";
+import { SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,13 +17,22 @@ import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL, toReais } from "@/lib/money";
 import { useActionForm } from "@/lib/use-action-form";
 import { deleteProjectItem, saveProjectItem, setProjectItemPaid } from "../actions";
+import { itemTotals, settlesItem } from "../items";
 import type { ProjectItem, ProjectTransaction } from "../queries";
 import { projectItemSchema } from "../schema";
 
 const UNPAID = "";
 
-/** What the project is expected to cost; unpaid items with a month go into the forecast. */
-export function ProjectItems({ projectId, items, outflows }: { projectId: string; items: ProjectItem[]; outflows: ProjectTransaction[] }) {
+/** What the project is expected to cost and bring in; unpaid items with a month go into the forecast. */
+export function ProjectItems({
+  projectId,
+  items,
+  transactions,
+}: {
+  projectId: string;
+  items: ProjectItem[];
+  transactions: ProjectTransaction[];
+}) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const run = (action: () => Promise<{ ok: boolean; message?: string }>) => {
@@ -34,13 +43,19 @@ export function ProjectItems({ projectId, items, outflows }: { projectId: string
     });
   };
   const used = new Set(items.flatMap((i) => (i.paid ? [i.paid.id] : [])));
-  const estimated = items.reduce((s, i) => s + (i.paid?.amount ?? i.amount), 0);
+  const totals = itemTotals(items);
 
   return (
     <section className="space-y-2">
       <div className="flex items-baseline gap-3">
         <h3 className="flex-1 font-semibold">Itens</h3>
-        {items.length > 0 && <span className="text-xs text-zinc-500 tabular-nums">total {formatBRL(estimated)}</span>}
+        {items.length > 0 && (
+          <span className="text-xs text-zinc-500 tabular-nums">
+            {[totals.expense > 0 && `custos ${formatBRL(totals.expense)}`, totals.income > 0 && `receitas ${formatBRL(totals.income)}`]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        )}
       </div>
       {items.length > 0 && (
         <ul className={`divide-y divide-zinc-100 ${pending ? "opacity-60" : ""}`}>
@@ -49,14 +64,18 @@ export function ProjectItems({ projectId, items, outflows }: { projectId: string
               <span className="min-w-0 flex-1">
                 {item.name}
                 <span className="block text-xs text-zinc-500">
+                  {item.direction === "in" ? "receita · " : ""}
                   {item.paid
-                    ? `pago em ${formatIsoDate(item.paid.date)} · estimado ${formatBRL(item.amount)}`
+                    ? `${item.direction === "in" ? "recebido" : "pago"} em ${formatIsoDate(item.paid.date)} · estimado ${formatBRL(item.amount)}`
                     : item.month
                       ? `previsto para ${formatYearMonth(item.month)}`
                       : "sem mês: fora da previsão"}
                 </span>
               </span>
-              <span className="w-24 text-right tabular-nums">{formatBRL(item.paid?.amount ?? item.amount)}</span>
+              <span className={`w-24 text-right tabular-nums ${item.direction === "in" ? "text-green-700" : ""}`}>
+                {item.direction === "in" ? "+" : ""}
+                {formatBRL(item.paid?.amount ?? item.amount)}
+              </span>
               <select
                 aria-label={`Pagamento de ${item.name}`}
                 value={item.paid?.id ?? UNPAID}
@@ -64,12 +83,13 @@ export function ProjectItems({ projectId, items, outflows }: { projectId: string
                 onChange={(e) => run(() => setProjectItemPaid(item.id, e.target.value || null))}
                 className="input h-8 w-56 py-0"
               >
-                <option value={UNPAID}>A pagar</option>
-                {outflows
-                  .filter((t) => t.id === item.paid?.id || !used.has(t.id))
+                <option value={UNPAID}>{item.direction === "in" ? "A receber" : "A pagar"}</option>
+                {transactions
+                  .filter((t) => settlesItem(item.direction, t.amount) && (t.id === item.paid?.id || !used.has(t.id)))
                   .map((t) => (
                     <option key={t.id} value={t.id}>
-                      Pago: {formatIsoDate(t.date)} · {formatBRL(-t.amount)} · {t.description.slice(0, 24)}
+                      {item.direction === "in" ? "Recebido" : "Pago"}: {formatIsoDate(t.date)} · {formatBRL(Math.abs(t.amount))} ·{" "}
+                      {t.description.slice(0, 24)}
                     </option>
                   ))}
               </select>
@@ -118,7 +138,8 @@ function ItemDialog({ projectId, item, trigger }: { projectId: string; item?: Pr
         <DialogHeader>
           <DialogTitle>{item ? "Editar item" : "Novo item"}</DialogTitle>
           <DialogDescription>
-            Um custo esperado do projeto. Com mês, entra nas saídas previstas até você marcar a transação que o pagou.
+            Um custo ou uma receita esperada do projeto. Com mês, entra na previsão (saídas ou entradas) até você marcar a
+            transação que o pagou ou recebeu. Receitas previstas também aparecem em A receber.
           </DialogDescription>
         </DialogHeader>
         {open && <ItemForm projectId={projectId} item={item} onDone={() => setOpen(false)} />}
@@ -130,7 +151,12 @@ function ItemDialog({ projectId, item, trigger }: { projectId: string; item?: Pr
 function ItemForm({ projectId, item, onDone }: { projectId: string; item?: ProjectItem; onDone: () => void }) {
   const { form, submit, pending } = useActionForm({
     schema: projectItemSchema,
-    defaultValues: { name: item?.name ?? "", amount: item ? toReais(item.amount) : "", month: item?.month ?? "" },
+    defaultValues: {
+      name: item?.name ?? "",
+      direction: item?.direction ?? "out",
+      amount: item ? toReais(item.amount) : "",
+      month: item?.month ?? "",
+    },
     action: (values) => saveProjectItem(projectId, values, item?.id),
     onSuccess: onDone,
   });
@@ -139,6 +165,10 @@ function ItemForm({ projectId, item, onDone }: { projectId: string; item?: Proje
     <form onSubmit={submit} className="space-y-6">
       <FieldGroup>
         <TextField control={form.control} name="name" label="Nome" maxLength={60} />
+        <SelectField control={form.control} name="direction" label="Tipo">
+          <option value="out">Custo (despesa)</option>
+          <option value="in">Receita</option>
+        </SelectField>
         <TextField control={form.control} name="amount" label="Valor estimado (R$)" inputMode="decimal" />
         <TextField control={form.control} name="month" label="Mês previsto" type="month" description="Vazio: fora da previsão." />
       </FieldGroup>

@@ -14,6 +14,7 @@ export const projectInputSchema = z.object({
 
 export const projectItemSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(60, "Nome muito longo"),
+  direction: z.enum(["out", "in"]),
   amount: moneyText(),
   // Empty = not scheduled.
   month: z

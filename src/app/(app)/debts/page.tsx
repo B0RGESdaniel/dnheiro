@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { DebtDialog } from "@/features/debts/components/debt-form";
 import { DebtRow } from "@/features/debts/components/debt-row";
 import { listDebts, type DebtListItem } from "@/features/debts/queries";
-import { todayInSaoPaulo } from "@/lib/dates";
+import { listPlannedProjectIncome, type PlannedProjectIncome } from "@/features/projects/queries";
+import Link from "next/link";
+import { formatYearMonth, todayInSaoPaulo } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
@@ -25,7 +27,7 @@ export default function DebtsPage() {
 
 async function DebtsView() {
   await requireSession();
-  const debts = await listDebts();
+  const [debts, projectIncome] = await Promise.all([listDebts(), listPlannedProjectIncome()]);
   const today = todayInSaoPaulo();
   const open = debts.filter((d) => d.status === "open");
   const done = debts.filter((d) => d.status !== "open");
@@ -41,8 +43,8 @@ async function DebtsView() {
         }
       />
       <Section title="A receber" debts={open.filter((d) => d.direction === "in")} today={today} />
+      {projectIncome.length > 0 && <ProjectIncome items={projectIncome} />}
       <Section title="A pagar" debts={open.filter((d) => d.direction === "out")} today={today} />
-
 
       {done.length > 0 && (
         <details className="space-y-2">
@@ -75,6 +77,37 @@ function Section({ title, debts, today }: { title: string; debts: DebtListItem[]
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** Read-only: managed in Projetos, where the item is marked received. */
+function ProjectIncome({ items }: { items: PlannedProjectIncome[] }) {
+  const total = items.reduce((sum, i) => sum + i.amount, 0);
+  return (
+    <section className="space-y-2">
+      <h3 className="font-medium">
+        Receitas previstas de projetos <span className="text-sm font-normal text-zinc-500 tabular-nums">{formatBRL(total)}</span>
+      </h3>
+      <ul className="divide-y divide-zinc-100 text-sm">
+        {items.map((i) => (
+          <li key={i.id} className="flex items-center gap-3 py-1.5">
+            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: i.project.color }} />
+            <span className="min-w-0 flex-1 truncate">
+              {i.project.name} · {i.name}
+            </span>
+            <span className="w-24 text-xs text-zinc-500 capitalize">{i.month ? formatYearMonth(i.month) : "sem mês"}</span>
+            <span className="w-24 text-right text-green-700 tabular-nums">{formatBRL(i.amount)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-zinc-500">
+        Marque o recebimento no item, em{" "}
+        <Link href="/projects" className="underline">
+          Projetos
+        </Link>
+        .
+      </p>
     </section>
   );
 }

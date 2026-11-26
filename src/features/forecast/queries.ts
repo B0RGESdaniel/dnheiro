@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, isNotNull, isNull, lt, not, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { categories, plannedIncomes, projectItems, projects, transactions } from "@/db/schema";
@@ -72,15 +72,24 @@ export const listPlannedIncomes = cache(async (): Promise<PlannedIncome[]> =>
     .orderBy(asc(plannedIncomes.month), asc(plannedIncomes.createdAt)),
 );
 
-/** Unpaid items of active projects that have a month. */
-async function scheduledItems(): Promise<{ month: YearMonth; name: string; amount: number }[]> {
+export type ScheduledProjectItem = { month: YearMonth; name: string; project: string; direction: "in" | "out"; amount: number };
+
+/** Unpaid items of active projects that have a month: planned costs and income. */
+export const listScheduledProjectItems = cache(async (): Promise<ScheduledProjectItem[]> => {
   const rows = await db
-    .select({ month: projectItems.month, item: projectItems.name, project: projects.name, amount: projectItems.amount })
+    .select({
+      month: projectItems.month,
+      name: projectItems.name,
+      project: projects.name,
+      direction: projectItems.direction,
+      amount: projectItems.amount,
+    })
     .from(projectItems)
     .innerJoin(projects, eq(projects.id, projectItems.projectId))
-    .where(and(isNull(projectItems.transactionId), isNotNull(projectItems.month), not(projects.archived)));
-  return rows.flatMap((r) => (r.month ? [{ month: r.month, name: `${r.project} · ${r.item}`, amount: r.amount }] : []));
-}
+    .where(and(isNull(projectItems.transactionId), isNotNull(projectItems.month), isNull(projects.completedOn)))
+    .orderBy(asc(projectItems.month), asc(projects.name));
+  return rows.flatMap((r) => (r.month ? [{ ...r, month: r.month }] : []));
+});
 
 const loadForecastBase = cache(async () => {
   const [history, nodes, lines, shares, installments, recurring, skipped, planned, debts, items] = await Promise.all([
@@ -93,7 +102,7 @@ const loadForecastBase = cache(async () => {
     listRecurringSkips(),
     listPlannedIncomes(),
     listOpenDebts(),
-    scheduledItems(),
+    listScheduledProjectItems(),
   ]);
   return {
     history,
@@ -131,6 +140,10 @@ export const getForecasts = cache(async (from: YearMonth, count: number): Promis
     const month = shiftYearMonth(from, i);
     const budget = resolveBudget(base.lines, base.shares, month);
     const inMonth = (date: string | null) => date !== null && date.slice(0, 7) === month;
+    const projectEntries = (direction: "in" | "out") =>
+      base.items
+        .filter((i) => i.month === month && i.direction === direction)
+        .map((i) => ({ name: `${i.project} · ${i.name}`, amount: i.amount }));
     const due = (direction: "in" | "out") =>
       base.debts.filter((d) => d.direction === direction && inMonth(d.dueDate)).map(({ name, remaining }) => ({ name, amount: remaining }));
     return forecastMonth({
@@ -145,10 +158,13 @@ export const getForecasts = cache(async (from: YearMonth, count: number): Promis
       recurringIncome: base.recurring
         .filter((r) => r.direction === "in" && isOpenInMonth(r, month))
         .map((r) => ({ name: r.name, amount: r.expectedAmount, categoryId: base.rootOf(r.categoryId) })),
-      planned: base.planned.filter((p) => p.month === month).map(({ name, amount }) => ({ name, amount })),
+      planned: [
+        ...base.planned.filter((p) => p.month === month).map(({ name, amount }) => ({ name, amount })),
+        ...projectEntries("in"),
+      ],
       receivable: due("in"),
       payable: due("out"),
-      plannedExpense: base.items.filter((i) => i.month === month).map(({ name, amount }) => ({ name, amount })),
+      plannedExpense: projectEntries("out"),
     });
   });
 });

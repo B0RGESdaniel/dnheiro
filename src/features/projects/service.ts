@@ -15,7 +15,7 @@ export async function previewProjectSuggestions(): Promise<ProjectSuggestion[]> 
       since: projects.matchSince,
     })
     .from(projects)
-    .where(and(not(projects.archived), isNotNull(projects.matchType)));
+    .where(and(isNull(projects.completedOn), isNotNull(projects.matchType)));
   const rules = rows.flatMap((r): ProjectRule[] =>
     r.matchType && r.pattern && r.since ? [{ ...r, matchType: r.matchType, pattern: r.pattern, since: r.since }] : [],
   );
