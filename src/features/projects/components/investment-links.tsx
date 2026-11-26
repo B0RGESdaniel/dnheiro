@@ -3,21 +3,21 @@
 import { useState, useTransition } from "react";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { setInvestmentGoal } from "../savings-actions";
-import { investmentLabel } from "../savings";
-import type { InvestmentChoice } from "../savings-queries";
+import { setInvestmentProject } from "../actions";
+import { investmentLabel } from "../pot";
+import type { InvestmentChoice, ProjectOption } from "../queries";
 
 const NONE = "none";
 
-/** Each investment holding money and the goal it belongs to; changing the select saves. */
-export function InvestmentLinks({ investments, goals }: { investments: InvestmentChoice[]; goals: { id: string; name: string }[] }) {
+/** Each investment holding money and the project pot it belongs to; changing the select saves. */
+export function InvestmentLinks({ investments, projects }: { investments: InvestmentChoice[]; projects: ProjectOption[] }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   function change(investmentId: string, value: string) {
     setError(null);
     startTransition(async () => {
-      const result = await setInvestmentGoal(investmentId, value === NONE ? null : value);
+      const result = await setInvestmentProject(investmentId, value === NONE ? null : value);
       if (!result.ok) setError(result.message);
     });
   }
@@ -35,17 +35,17 @@ export function InvestmentLinks({ investments, goals }: { investments: Investmen
             </span>
             <span className="w-24 text-right tabular-nums">{formatBRL(inv.balance)}</span>
             <select
-              aria-label={`Objetivo de ${investmentLabel(inv)}`}
-              value={inv.decided ? (inv.goalId ?? NONE) : ""}
+              aria-label={`Projeto de ${investmentLabel(inv)}`}
+              value={inv.decided ? (inv.projectId ?? NONE) : ""}
               disabled={pending}
               onChange={(e) => change(inv.id, e.target.value)}
               className="input h-8 w-48 py-0"
             >
               {!inv.decided && <option value="">A decidir</option>}
               <option value={NONE}>Nenhum</option>
-              {goals.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
                 </option>
               ))}
             </select>

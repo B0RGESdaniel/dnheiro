@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lt, not, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { categories, plannedIncomes, transactions } from "@/db/schema";
+import { categories, plannedIncomes, projectItems, projects, transactions } from "@/db/schema";
 import { resolveBudget } from "@/features/budget/budget";
 import { committedByCategory, isOpenInMonth } from "@/features/budget/progress";
 import { listBudgetLines, listShareLines } from "@/features/budget/queries";
@@ -58,8 +58,18 @@ export const listPlannedIncomes = cache(async (): Promise<PlannedIncome[]> =>
     .orderBy(asc(plannedIncomes.month), asc(plannedIncomes.createdAt)),
 );
 
+/** Unpaid items of active projects that have a month. */
+async function scheduledItems(): Promise<{ month: YearMonth; name: string; amount: number }[]> {
+  const rows = await db
+    .select({ month: projectItems.month, item: projectItems.name, project: projects.name, amount: projectItems.amount })
+    .from(projectItems)
+    .innerJoin(projects, eq(projects.id, projectItems.projectId))
+    .where(and(isNull(projectItems.transactionId), isNotNull(projectItems.month), not(projects.archived)));
+  return rows.flatMap((r) => (r.month ? [{ month: r.month, name: `${r.project} · ${r.item}`, amount: r.amount }] : []));
+}
+
 const loadForecastBase = cache(async () => {
-  const [history, lines, shares, installments, recurring, skipped, planned, debts] = await Promise.all([
+  const [history, lines, shares, installments, recurring, skipped, planned, debts, items] = await Promise.all([
     categoryHistory(),
     listBudgetLines(),
     listShareLines(),
@@ -68,6 +78,7 @@ const loadForecastBase = cache(async () => {
     listRecurringSkips(),
     listPlannedIncomes(),
     listOpenDebts(),
+    scheduledItems(),
   ]);
   return {
     history,
@@ -80,6 +91,7 @@ const loadForecastBase = cache(async () => {
     })),
     planned,
     debts,
+    items,
   };
 });
 
@@ -103,6 +115,7 @@ export const getForecasts = cache(async (from: YearMonth, count: number): Promis
       planned: base.planned.filter((p) => p.month === month).map(({ name, amount }) => ({ name, amount })),
       receivable: due("in"),
       payable: due("out"),
+      plannedExpense: base.items.filter((i) => i.month === month).map(({ name, amount }) => ({ name, amount })),
     });
   });
 });

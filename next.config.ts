@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
       { source: "/cash-flow", destination: "/", permanent: false },
       { source: "/month", destination: "/", permanent: false },
       { source: "/net-worth", destination: "/investments", permanent: false },
+      { source: "/goals", destination: "/projects", permanent: false },
       { source: "/installments", destination: "/cards", permanent: false },
       { source: "/accounts/:id/bills", destination: "/cards?card=:id", permanent: false },
     ];

@@ -169,6 +169,20 @@
       "when": 1795657500510,
       "tag": "0023_investment_history",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795659294906,
+      "tag": "0024_project_pots",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795659603306,
+      "tag": "0025_drop_savings_goals",
+      "breakpoints": true
     }
   ]
 }

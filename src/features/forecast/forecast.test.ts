@@ -10,6 +10,7 @@ const base: MonthForecastInput = {
   planned: [],
   receivable: [],
   payable: [],
+  plannedExpense: [],
 };
 
 const category = (id: string | null, history: number[], method: "median6" | "avg3" | "none" = "avg3") => ({
@@ -94,10 +95,11 @@ describe("forecastMonth", () => {
       planned: [{ name: "13º", amount: 200000 }],
       receivable: [{ name: "Ana", amount: 5000 }],
       payable: [{ name: "Ano novo", amount: 28000 }],
+      plannedExpense: [{ name: "Viagem · Hospedagem", amount: 200000 }],
     });
     expect(f.income.categories.map((l) => l.amount)).toEqual([20000]);
     expect(f.income.total).toBe(605000);
-    expect(f.expense.total).toBe(28000);
+    expect(f.expense.total).toBe(228000);
   });
 });
 

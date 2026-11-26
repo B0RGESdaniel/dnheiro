@@ -5,7 +5,6 @@ import {
   CalendarDays,
   CreditCard,
   FolderKanban,
-  Goal,
   HandCoins,
   Inbox,
   Landmark,
@@ -47,7 +46,6 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { href: "/budget", label: "Orçamento", icon: PiggyBank },
       { href: "/recurring", label: "Fixos", icon: Repeat },
-      { href: "/goals", label: "Objetivos", icon: Goal },
       { href: "/projects", label: "Projetos", icon: FolderKanban },
       { href: "/debts", label: "A receber e a pagar", icon: HandCoins },
       { href: "/investments", label: "Investimentos", icon: Landmark },

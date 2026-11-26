@@ -5,7 +5,7 @@ import { accounts, projects, recurringExpenses, transactions } from "@/db/schema
 import { isOverdue } from "@/features/debts/debts";
 import { listOpenDebts } from "@/features/debts/queries";
 import { previewDebtSuggestions } from "@/features/debts/service";
-import { listUndecidedInvestments, type LinkedInvestment } from "@/features/goals/savings-queries";
+import { listUndecidedInvestments, type LinkedInvestment } from "@/features/projects/queries";
 import { previewProjectSuggestions } from "@/features/projects/service";
 import type { ReviewItem } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
@@ -36,10 +36,9 @@ export type InboxItem =
   | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] }
   | { key: string; kind: "debt"; period: Period; transaction: InboxTransaction; debts: InboxDebt[] }
   | { key: string; kind: "debt-overdue"; period: Period; debt: InboxDebt & { dueDate: IsoDate } }
-  | { key: string; kind: "investment"; period: Period; investment: LinkedInvestment; goals: InboxGoal[] };
+  | { key: string; kind: "investment"; period: Period; investment: LinkedInvestment; projects: InboxProject[] };
 
 export type InboxProject = { id: string; name: string; color: string };
-export type InboxGoal = { id: string; name: string };
 export type InboxDebt = { id: string; name: string; direction: Direction; amount: number; remaining: number };
 
 const keyOf = (item: ReviewItem) => `${item.kind}:${item.expenseId}:${item.period}`;
@@ -174,13 +173,13 @@ async function debtReview(): Promise<InboxItem[]> {
 }
 
 async function investmentReview(): Promise<InboxItem[]> {
-  const { investments, goals } = await listUndecidedInvestments();
+  const { investments, projects } = await listUndecidedInvestments();
   return investments.map((investment) => ({
     key: `investment:${investment.id}`,
     kind: "investment",
     period: investment.firstSeen.slice(0, 7),
     investment,
-    goals,
+    projects,
   }));
 }
 

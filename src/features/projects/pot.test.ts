@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allocation, goalSaved, investmentLabel, savingsPace, undecidedInvestments } from "./savings";
+import { allocation, investmentLabel, potBalance, potGathered, savingsPace, undecidedInvestments } from "./pot";
 
 describe("savingsPace", () => {
   it("splits what's missing over the months left, this one included, rounding up", () => {
@@ -59,11 +59,11 @@ describe("savingsPace without a deadline", () => {
   });
 });
 
-describe("goalSaved", () => {
+describe("potBalance", () => {
   it("adds linked balances to the manual amount", () => {
-    expect(goalSaved(10000, [51537, 59769])).toBe(121306);
-    expect(goalSaved(0, [])).toBe(0);
-    expect(goalSaved(60000, [])).toBe(60000);
+    expect(potBalance(10000, [51537, 59769])).toBe(121306);
+    expect(potBalance(0, [])).toBe(0);
+    expect(potBalance(60000, [])).toBe(60000);
   });
 });
 
@@ -92,5 +92,12 @@ describe("investmentLabel", () => {
     ).toBe("CDB 115% do CDI");
     expect(investmentLabel({ name: "LCA - BANCO ORIGINAL S/A", rate: 95.5, rateType: "CDI" })).toBe("LCA 95,5% do CDI");
     expect(investmentLabel({ name: "XPML11", rate: null, rateType: null })).toBe("XPML11");
+  });
+});
+
+describe("potGathered", () => {
+  it("adds what the project spent, net of what came back", () => {
+    expect(potGathered(150000, -150000)).toEqual({ spent: 150000, gathered: 300000 });
+    expect(potGathered(150000, 70800)).toEqual({ spent: 0, gathered: 150000 });
   });
 });

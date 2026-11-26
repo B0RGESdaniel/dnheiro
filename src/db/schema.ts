@@ -93,9 +93,20 @@ export const projects = pgTable(
     // Which sign of transaction is asked about; null = both.
     matchDirection: recurringDirectionEnum("match_direction"),
     matchSince: date("match_since", { mode: "string" }),
+    // Optional pot: what to gather (cents) and by when (YYYY-MM; null = no deadline). What is in it
+    // is the linked investments' balance plus savedManual, kept by hand.
+    targetAmount: integer("target_amount"),
+    targetMonth: text("target_month"),
+    savedManual: integer("saved_manual").notNull().default(0),
+    savedUpdatedAt: timestamp("saved_updated_at", { withTimezone: true }),
     createdAt,
   },
   (t) => [
+    check(
+      "projects_pot_ck",
+      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0) AND ${t.savedManual} >= 0
+        AND (${t.targetMonth} IS NULL OR (${t.targetAmount} IS NOT NULL AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'))`,
+    ),
     check(
       "projects_rule_ck",
       sql`(${t.matchType} IS NULL AND ${t.pattern} IS NULL AND ${t.matchDirection} IS NULL AND ${t.matchSince} IS NULL)
@@ -400,40 +411,38 @@ export const budgetShares = pgTable(
   ],
 );
 
-// Saving toward an amount by a month. Saved = balances of the investments linked to it
-// (investment_goals) + an amount the user keeps by hand (money outside those investments).
-export const savingsGoals = pgTable(
-  "savings_goals",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    name: text("name").notNull(),
-    // Cents, positive.
-    targetAmount: integer("target_amount").notNull(),
-    // YYYY-MM: the goal is due by the end of this month. Null = no deadline (e.g. emergency fund).
-    targetMonth: text("target_month"),
-    // Cents set aside outside linked investments, updated by hand.
-    savedAmount: integer("saved_amount").notNull().default(0),
-    savedUpdatedAt: timestamp("saved_updated_at", { withTimezone: true }).notNull().defaultNow(),
-    createdAt,
-  },
-  (t) => [
-    check(
-      "savings_goals_values_ck",
-      sql`${t.targetAmount} > 0 AND ${t.savedAmount} >= 0 AND (${t.targetMonth} IS NULL OR ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`,
-    ),
-  ],
-);
-
-// Which savings goal an investment (e.g. one CDB of a Nubank "caixinha") belongs to. A row with
-// no goal records "not for any goal", so the Inbox doesn't ask again. Cascades both ways: a
-// goal's deletion or the investment leaving Pluggy brings the question back or drops it.
-export const investmentGoals = pgTable("investment_goals", {
+// Which project's pot an investment (e.g. one CDB of a Nubank "caixinha") belongs to. A row with no
+// project records "not for any project", so the Inbox doesn't ask again.
+export const investmentProjects = pgTable("investment_projects", {
   investmentId: uuid("investment_id")
     .primaryKey()
     .references(() => investments.id, { onDelete: "cascade" }),
-  savingsGoalId: uuid("savings_goal_id").references(() => savingsGoals.id, { onDelete: "cascade" }),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
   createdAt,
 });
+
+// What a project is expected to cost (a flight, the lodging). Unpaid items with a month are planned
+// expenses in the forecast; linking a transaction marks the item paid.
+export const projectItems = pgTable(
+  "project_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    // Cents, positive: the estimate.
+    amount: integer("amount").notNull(),
+    // YYYY-MM it is expected in; null = not scheduled.
+    month: text("month"),
+    transactionId: uuid("transaction_id").references(() => transactions.id, { onDelete: "set null" }),
+    createdAt,
+  },
+  (t) => [
+    check("project_items_values_ck", sql`${t.amount} > 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`),
+    index("project_items_project_idx").on(t.projectId),
+  ],
+);
 
 // "This transaction is not part of that project": its Inbox rule never asks about it again.
 export const projectRejections = pgTable(
@@ -527,8 +536,6 @@ export type NetWorthSnapshot = typeof netWorthSnapshots.$inferSelect;
 export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
 export type BudgetLineRow = typeof budgetLines.$inferSelect;
-export type SavingsGoal = typeof savingsGoals.$inferSelect;
-export type InvestmentGoal = typeof investmentGoals.$inferSelect;
 
 // Income the user expects in a month beyond the estimates (13th salary, vacation bonus, a bonus).
 export const plannedIncomes = pgTable(

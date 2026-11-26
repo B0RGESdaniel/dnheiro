@@ -63,6 +63,7 @@ export function ForecastDetail({ forecast, planned }: { forecast: MonthForecast;
           {expense.fixed > 0 && <Row label="Fixos" amount={expense.fixed} href="/recurring" />}
           {expense.installments > 0 && <Row label="Parcelas" amount={expense.installments} href="/cards" />}
           <ItemRows items={expense.payable} note="a pagar" href="/debts" />
+          <ItemRows items={expense.planned} note="projeto" href="/projects" />
           <CategoryRows lines={expense.categories} />
         </ul>
         <p className="text-xs text-zinc-500">

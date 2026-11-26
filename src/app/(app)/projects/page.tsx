@@ -1,8 +1,12 @@
+import Link from "next/link";
 import { Suspense } from "react";
+import { getBudgetMonth } from "@/features/budget/queries";
+import { InvestmentLinks } from "@/features/projects/components/investment-links";
 import { ProjectDialog } from "@/features/projects/components/project-form";
 import { ProjectRow } from "@/features/projects/components/project-row";
-import { listProjects } from "@/features/projects/queries";
-import { todayInSaoPaulo } from "@/lib/dates";
+import { listInvestmentChoices, listProjects } from "@/features/projects/queries";
+import { currentYearMonth, todayInSaoPaulo } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
 export default function ProjectsPage() {
@@ -20,8 +24,8 @@ export default function ProjectsPage() {
           />
         </div>
         <p className="text-sm text-zinc-500">
-          Agrupam transações de qualquer categoria (um trabalho extra, uma viagem). A categoria continua valendo no mês;
-          transferências não entram nos totais.
+          Uma viagem, um trabalho extra, uma reserva. Agrupam transações de qualquer categoria (a categoria continua
+          valendo no mês) e podem ter um pote para juntar um valor, com ou sem prazo.
         </p>
       </div>
       <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
@@ -33,14 +37,46 @@ export default function ProjectsPage() {
 
 async function ProjectList() {
   await requireSession();
-  const projects = await listProjects();
+  const [projects, investments, budget] = await Promise.all([
+    listProjects(),
+    listInvestmentChoices(),
+    getBudgetMonth(currentYearMonth()),
+  ]);
   const today = todayInSaoPaulo();
-  if (projects.length === 0) return <p className="text-sm text-zinc-500">Nenhum projeto.</p>;
+  const pots = projects.filter((p) => p.pot && !p.archived);
+  const asked = pots.reduce((s, p) => s + (p.pot?.pace.perMonth ?? 0), 0);
+  const saveTarget = budget.plan.groups.save.target;
+
   return (
-    <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
-      {projects.map((project) => (
-        <ProjectRow key={project.id} project={project} today={today} />
-      ))}
-    </ul>
+    <div className="space-y-8">
+      {pots.length > 0 && (
+        <p className={`text-sm tabular-nums ${saveTarget !== null && asked > saveTarget ? "text-red-700" : "text-zinc-600"}`}>
+          Guardar: os potes pedem {formatBRL(asked)}/mês
+          {saveTarget !== null ? <> · meta do orçamento {formatBRL(saveTarget)}</> : " · sem meta de Guardar no orçamento"}{" "}
+          <Link href="/budget" className="text-xs underline">
+            ajustar
+          </Link>
+        </p>
+      )}
+      {projects.length === 0 ? (
+        <p className="text-sm text-zinc-500">Nenhum projeto.</p>
+      ) : (
+        <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+          {projects.map((project) => (
+            <ProjectRow key={project.id} project={project} today={today} />
+          ))}
+        </ul>
+      )}
+      {pots.length > 0 && investments.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Caixinhas nos projetos</h2>
+          <p className="text-sm text-zinc-500">
+            Cada depósito numa caixinha vira um CDB separado, sem o nome da caixinha. Diga de qual pote é cada um; os
+            novos aparecem no Inbox.
+          </p>
+          <InvestmentLinks investments={investments} projects={pots.map(({ id, name, color }) => ({ id, name, color }))} />
+        </section>
+      )}
+    </div>
   );
 }

@@ -37,19 +37,28 @@ export type Allocation = {
   overAllocated: boolean;
 };
 
-/** Goals' set-aside amounts against what is invested today. */
+/** Pots' set-aside amounts against what is invested today. */
 export function allocation(invested: number, savedAmounts: number[]): Allocation {
   const allocated = savedAmounts.reduce((sum, v) => sum + v, 0);
   return { invested, allocated, free: invested - allocated, overAllocated: allocated > invested };
 }
 
-/** Balance of each investment linked to the goal plus what the user keeps by hand. */
-export function goalSaved(manualAmount: number, linkedBalances: number[]): number {
+/** What is in a pot: the balance of each investment linked to it plus what the user keeps by hand. */
+export function potBalance(manualAmount: number, linkedBalances: number[]): number {
   return linkedBalances.reduce((sum, v) => sum + v, manualAmount);
 }
 
 /**
- * Investments the Inbox asks a goal for: fixed income (caixinhas, CDBs) still holding money and
+ * Progress of a pot counts what is in it plus what the project already spent: withdrawing from
+ * the pot to pay for the project doesn't set it back. Spent is the project's net outflow.
+ */
+export function potGathered(balance: number, projectNet: number): { spent: number; gathered: number } {
+  const spent = Math.max(0, -projectNet);
+  return { spent, gathered: balance + spent };
+}
+
+/**
+ * Investments the Inbox asks a project's pot for: fixed income (caixinhas, CDBs) still holding money and
  * never decided. Fully withdrawn ones are history, not worth a question.
  */
 export function undecidedInvestments<T extends { id: string; type: string; balance: number }>(

@@ -57,6 +57,8 @@ export type MonthForecastInput = {
   /** Debts due in the month: what's left of them. */
   receivable: readonly ForecastItem[];
   payable: readonly ForecastItem[];
+  /** Project items expected in the month and not paid yet. */
+  plannedExpense: readonly ForecastItem[];
 };
 
 export type MonthForecast = {
@@ -68,7 +70,14 @@ export type MonthForecast = {
     planned: ForecastItem[];
     receivable: ForecastItem[];
   };
-  expense: { total: number; fixed: number; installments: number; categories: ForecastLine[]; payable: ForecastItem[] };
+  expense: {
+    total: number;
+    fixed: number;
+    installments: number;
+    categories: ForecastLine[];
+    payable: ForecastItem[];
+    planned: ForecastItem[];
+  };
   /** income − expense. */
   balance: number;
 };
@@ -77,8 +86,8 @@ const sum = (items: readonly { amount: number }[]) => items.reduce((total, i) =>
 const biggestFirst = (a: { amount: number }, b: { amount: number }) => b.amount - a.amount;
 
 /**
- * A future month's income and expenses. Fixos, installments, planned income and dated debts
- * are known; categories add their estimate only past what is already committed in them, so
+ * A future month's income and expenses. Fixos, installments, planned income, project items and
+ * dated debts are known; categories add their estimate only past what is already committed in them, so
  * nothing counts twice: a category projects max(committed, estimate), where the estimate is
  * its cap when it has one, else its history by the category's method.
  */
@@ -122,8 +131,14 @@ export function forecastMonth(input: MonthForecastInput): MonthForecast {
     receivable: [...input.receivable],
   };
   const incomeTotal = sum(income.categories) + sum(income.recurring) + sum(income.planned) + sum(income.receivable);
-  const expense = { fixed, installments, categories: expenseLines.sort(biggestFirst), payable: [...input.payable] };
-  const expenseTotal = fixed + installments + sum(expense.categories) + sum(expense.payable);
+  const expense = {
+    fixed,
+    installments,
+    categories: expenseLines.sort(biggestFirst),
+    payable: [...input.payable],
+    planned: [...input.plannedExpense],
+  };
+  const expenseTotal = fixed + installments + sum(expense.categories) + sum(expense.payable) + sum(expense.planned);
 
   return {
     month: input.month,
