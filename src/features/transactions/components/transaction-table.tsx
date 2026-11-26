@@ -247,8 +247,10 @@ const KEEP = "keep";
 function BulkBar({ count, target, total, categories, projects, accounts, selectedRows, onDone }: BulkBarProps) {
   const [categoryId, setCategoryId] = useState(KEEP);
   const [projectId, setProjectId] = useState(KEEP);
-  // null keeps each transaction's flag.
+  // null until clicked: untouched, each transaction keeps its flag.
   const [isTransfer, setIsTransfer] = useState<boolean | null>(null);
+  // Starts checked when every selected row already is one.
+  const allTransfers = selectedRows.length > 0 && selectedRows.every((r) => r.isTransfer);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState<RecurringInput | null>(null);
@@ -343,12 +345,11 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
           </span>
           <label
             className="flex items-center gap-1.5"
-            title="Traço: mantém como está · marcado: transferência (não conta nos totais) · vazio: desmarca. Pagamentos de fatura não são alterados."
+            title="Não contam nos totais. Só é aplicado se você mexer aqui; pagamentos de fatura não são alterados."
           >
             <Checkbox
-              checked={isTransfer ?? "indeterminate"}
-              // Cycles keep → mark → unmark → keep.
-              onCheckedChange={() => setIsTransfer((v) => (v === null ? true : v ? false : null))}
+              checked={isTransfer ?? allTransfers}
+              onCheckedChange={(value) => setIsTransfer(value === true)}
               disabled={pending}
             />
             Transferência
