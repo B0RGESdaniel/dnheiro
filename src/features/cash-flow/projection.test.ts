@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forecastCardBills, parseHorizon, projectCashFlow, type ProjectionInput, type ProjectionRecurring } from "./projection";
+import { forecastCardBills, projectCashFlow, type ProjectionInput, type ProjectionRecurring } from "./projection";
 
 const accounts: ProjectionInput["accounts"] = [
   { id: "c6", name: "C6 corrente", color: "#111111", type: "checking" },
@@ -180,11 +180,5 @@ describe("projectCashFlow debts", () => {
     ]);
     expect(p.events.every((e) => e.kind === "debt")).toBe(true);
     expect(p).toMatchObject({ committed: 35000, receivable: 12000, undatedPayable: 7000 });
-  });
-});
-
-describe("parseHorizon", () => {
-  it("accepts 30, 60 and 90, else 60", () => {
-    expect(["30", "60", "90", "45", undefined, ["30"]].map(parseHorizon)).toEqual([30, 60, 90, 60, 60, 60]);
   });
 });

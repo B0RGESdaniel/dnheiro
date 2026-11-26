@@ -2,7 +2,6 @@
 
 import {
   ArrowLeftRight,
-  CalendarClock,
   CalendarDays,
   CreditCard,
   FolderKanban,
@@ -38,8 +37,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: null,
     items: [
       { href: "/inbox", label: "Inbox", icon: Inbox },
-      { href: "/", label: "Agora", icon: CalendarClock },
-      { href: "/month", label: "Mês", icon: CalendarDays },
+      { href: "/", label: "Mês", icon: CalendarDays },
       { href: "/cards", label: "Cartões", icon: CreditCard },
       { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
     ],

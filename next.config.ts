@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/cash-flow", destination: "/", permanent: false },
+      { source: "/month", destination: "/", permanent: false },
       { source: "/installments", destination: "/cards", permanent: false },
       { source: "/accounts/:id/bills", destination: "/cards?card=:id", permanent: false },
     ];

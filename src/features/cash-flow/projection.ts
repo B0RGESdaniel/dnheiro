@@ -11,15 +11,6 @@ import {
 } from "@/features/recurring/schedule";
 import { addDays, type IsoDate } from "@/lib/dates";
 
-export const HORIZONS = [30, 60, 90] as const;
-export type Horizon = (typeof HORIZONS)[number];
-export const DEFAULT_HORIZON: Horizon = 60;
-
-/** The `?d=` search param; anything else falls back to the default. */
-export function parseHorizon(value: unknown): Horizon {
-  return HORIZONS.find((h) => String(h) === value) ?? DEFAULT_HORIZON;
-}
-
 export type ProjectionAccount = { id: string; name: string; color: string; type: "checking" | "credit" };
 
 export type ProjectionCard = {

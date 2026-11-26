@@ -5,17 +5,17 @@ import { listOpenDebts } from "@/features/debts/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
+import { daysBetween } from "@/features/recurring/schedule";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import {
   forecastCardBills,
   projectCashFlow,
   type BillForecast,
-  type Horizon,
   type Projection,
   type ProjectionInput,
 } from "./projection";
 
-export type CashFlow = Projection & { horizon: Horizon; hasBalance: boolean };
+export type CashFlow = Projection & { hasBalance: boolean };
 
 /** Today's data in the projection's shape. Its queries are shared with the month and cards pages (deduped per request). */
 const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horizonDays"> & { hasBalance: boolean }> => {
@@ -48,9 +48,11 @@ const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horiz
   };
 });
 
-export async function getCashFlow(horizon: Horizon): Promise<CashFlow> {
+/** What is committed against the checking balance from today until `until` (inclusive). */
+export async function getCashFlow(until: IsoDate): Promise<CashFlow> {
   const { hasBalance, ...input } = await loadProjectionInput();
-  return { ...projectCashFlow({ ...input, horizonDays: horizon }), horizon, hasBalance };
+  const horizonDays = Math.max(0, daysBetween(input.today, until));
+  return { ...projectCashFlow({ ...input, horizonDays }), hasBalance };
 }
 
 /** Upcoming bills of a card until `until`, or null when its closing and due days aren't set. */
