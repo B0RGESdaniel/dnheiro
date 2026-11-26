@@ -147,3 +147,42 @@ export function mapInvestment(inv: PluggyInvestmentLike): MappedInvestment {
     rateType: inv.rateType,
   };
 }
+
+/** The subset of Pluggy's InvestmentTransaction we rely on. */
+export type PluggyInvestmentTransactionLike = {
+  id: string;
+  type: string | null;
+  movementType: string;
+  amount: number | null;
+  netAmount: number | null;
+  date: Date | string;
+  description: string | null;
+};
+
+export type MappedInvestmentMovement = {
+  externalId: string;
+  investmentExternalId: string;
+  date: IsoDate;
+  type: string | null;
+  movementType: string;
+  amount: number;
+  description: string | null;
+};
+
+/** A holding's movement; null when Pluggy gives no amount. Net amount (after fees) when there is one. */
+export function mapInvestmentMovement(
+  tx: PluggyInvestmentTransactionLike,
+  investmentExternalId: string,
+): MappedInvestmentMovement | null {
+  const amount = tx.netAmount ?? tx.amount;
+  if (amount === null) return null;
+  return {
+    externalId: `${PLUGGY_ID_PREFIX}${tx.id}`,
+    investmentExternalId,
+    date: pluggyDate(tx.date),
+    type: tx.type,
+    movementType: tx.movementType,
+    amount: Math.abs(toCents(amount)),
+    description: tx.description?.trim() || null,
+  };
+}

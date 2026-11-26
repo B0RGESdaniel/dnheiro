@@ -3,6 +3,7 @@ import {
   cleanDescription,
   mapBill,
   mapInvestment,
+  mapInvestmentMovement,
   mapTransaction,
   pluggyDate,
   toCents,
@@ -165,5 +166,34 @@ describe("mapInvestment", () => {
       inv({ name: "VALE3", type: "EQUITY", subtype: "STOCK", amountOriginal: null, dueDate: null, rate: null, rateType: null }),
     );
     expect(mapped).toMatchObject({ investedAmount: null, dueDate: null, rate: null, rateType: null });
+  });
+});
+
+describe("mapInvestmentMovement", () => {
+  const move = {
+    id: "m1",
+    type: "SELL",
+    movementType: "DEBIT",
+    amount: 1008.08,
+    netAmount: 1005.54,
+    date: "2026-01-09T12:00:00.000Z",
+    description: " Resgate ",
+  };
+
+  it("keeps the net amount in positive cents, on the São Paulo day", () => {
+    expect(mapInvestmentMovement(move, "pluggy:inv1")).toEqual({
+      externalId: "pluggy:m1",
+      investmentExternalId: "pluggy:inv1",
+      date: "2026-01-09",
+      type: "SELL",
+      movementType: "DEBIT",
+      amount: 100554,
+      description: "Resgate",
+    });
+  });
+
+  it("falls back to the amount, and skips movements without one", () => {
+    expect(mapInvestmentMovement({ ...move, netAmount: null }, "x")?.amount).toBe(100808);
+    expect(mapInvestmentMovement({ ...move, netAmount: null, amount: null }, "x")).toBeNull();
   });
 });

@@ -50,7 +50,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
       { href: "/goals", label: "Objetivos", icon: Goal },
       { href: "/projects", label: "Projetos", icon: FolderKanban },
       { href: "/debts", label: "A receber e a pagar", icon: HandCoins },
-      { href: "/net-worth", label: "Patrimônio", icon: Landmark },
+      { href: "/investments", label: "Investimentos", icon: Landmark },
     ],
   },
   {

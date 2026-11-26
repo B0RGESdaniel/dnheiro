@@ -1,5 +1,5 @@
 import type { Bank, FileKind, RawTransaction } from "@/features/import/types";
-import type { MappedInvestment } from "@/sources/pluggy/map";
+import type { MappedInvestment, MappedInvestmentMovement } from "@/sources/pluggy/map";
 import type { IsoDate } from "@/lib/dates";
 
 /** Where a batch of transactions came from; stored as `transactions.source`. */
@@ -53,6 +53,9 @@ export interface SyncableSource extends TransactionSource<SyncInput> {
   fetchBills(externalAccountId: string): Promise<ProviderBill[]>;
   /** Every investment of every connected item, including fully withdrawn ones. */
   fetchInvestments(): Promise<ProviderInvestment[]>;
+  /** Every movement of the given investments (by external id). */
+  fetchInvestmentMovements(investmentExternalIds: string[]): Promise<ProviderInvestmentMovement[]>;
 }
 
 export type ProviderInvestment = MappedInvestment;
+export type ProviderInvestmentMovement = MappedInvestmentMovement;

@@ -306,6 +306,39 @@ export const investments = pgTable("investments", {
   createdAt,
 });
 
+// Each holding's balance per São Paulo day, taken on sync (the last sync of the day wins). Keyed
+// by the provider's id, not the investments row, so history survives a holding leaving Pluggy.
+export const investmentSnapshots = pgTable(
+  "investment_snapshots",
+  {
+    investmentExternalId: text("investment_external_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    // Cents, net of taxes.
+    balance: integer("balance").notNull(),
+    investedAmount: integer("invested_amount"),
+  },
+  (t) => [primaryKey({ columns: [t.investmentExternalId, t.date] })],
+);
+
+// A holding's movements as Pluggy reports them: buys, sells, income paid out (FII dividends), taxes.
+export const investmentMovements = pgTable(
+  "investment_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    externalId: text("external_id").notNull().unique(),
+    investmentExternalId: text("investment_external_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    // Pluggy's type (BUY, SELL, INTEREST, TAX, TRANSFER, …) and direction (CREDIT adds to the holding).
+    type: text("type"),
+    movementType: text("movement_type").notNull(),
+    // Cents, positive.
+    amount: integer("amount").notNull(),
+    description: text("description"),
+    createdAt,
+  },
+  (t) => [index("investment_movements_investment_idx").on(t.investmentExternalId, t.date)],
+);
+
 // One row per São Paulo day, taken on sync (the last sync of the day wins). Net worth =
 // cash + investments − cardDebt. History starts at the first snapshot; nothing is estimated.
 export const netWorthSnapshots = pgTable("net_worth_snapshots", {

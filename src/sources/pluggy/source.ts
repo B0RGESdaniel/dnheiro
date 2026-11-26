@@ -2,7 +2,16 @@ import "server-only";
 import { PluggyClient } from "pluggy-sdk";
 import { env } from "@/lib/env";
 import type { ProviderAccount, SourceResult, SyncableSource } from "../types";
-import { mapBill, mapInvestment, mapTransaction, toCents, type PluggyAccountKind } from "./map";
+import {
+  mapBill,
+  mapInvestment,
+  mapInvestmentMovement,
+  mapTransaction,
+  PLUGGY_ID_PREFIX,
+  toCents,
+  type MappedInvestmentMovement,
+  type PluggyAccountKind,
+} from "./map";
 
 export class PluggyNotConfiguredError extends Error {
   constructor() {
@@ -12,6 +21,8 @@ export class PluggyNotConfiguredError extends Error {
 
 /** Pluggy's maximum page size. */
 const INVESTMENTS_PAGE_SIZE = 500;
+/** Holdings whose movements are fetched at the same time. */
+const MOVEMENT_CONCURRENCY = 5;
 
 let client: PluggyClient | null = null;
 
@@ -81,5 +92,29 @@ export const pluggySource: SyncableSource = {
       if (page.totalPages > 1) throw new Error(`Mais de ${INVESTMENTS_PAGE_SIZE} investimentos num item: paginação não suportada`);
       return page.results.map(mapInvestment);
     });
+  },
+
+  /** Every movement of each holding (by our external id), all pages. */
+  async fetchInvestmentMovements(investmentExternalIds: string[]): Promise<MappedInvestmentMovement[]> {
+    const pluggy = getClient();
+    const movements: MappedInvestmentMovement[] = [];
+    // A few at a time: one request per holding.
+    for (let i = 0; i < investmentExternalIds.length; i += MOVEMENT_CONCURRENCY) {
+      const batch = investmentExternalIds.slice(i, i + MOVEMENT_CONCURRENCY);
+      const pages = await Promise.all(
+        batch.map(async (externalId) => {
+          const id = externalId.slice(PLUGGY_ID_PREFIX.length);
+          const results = [];
+          for (let page = 1; ; page++) {
+            const response = await pluggy.fetchInvestmentTransactions(id, { pageSize: INVESTMENTS_PAGE_SIZE, page });
+            results.push(...response.results);
+            if (page >= response.totalPages) break;
+          }
+          return results.flatMap((tx) => mapInvestmentMovement(tx, externalId) ?? []);
+        }),
+      );
+      movements.push(...pages.flat());
+    }
+    return movements;
   },
 };
