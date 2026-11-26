@@ -71,13 +71,20 @@ export const accounts = pgTable(
   ],
 );
 
-export const categories = pgTable("categories", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull().unique(),
-  color: text("color").notNull(),
-  projection: projectionMethodEnum("projection").notNull().default("avg3"),
-  createdAt,
-});
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull().unique(),
+    color: text("color").notNull(),
+    projection: projectionMethodEnum("projection").notNull().default("avg3"),
+    // Subcategory of a top-level category (one level only, checked on save). Totals, caps and the
+    // forecast roll subcategories up into the parent; a parent with subcategories can't be deleted.
+    parentId: uuid("parent_id").references((): AnyPgColumn => categories.id, { onDelete: "restrict" }),
+    createdAt,
+  },
+  (t) => [index("categories_parent_idx").on(t.parentId), check("categories_parent_ck", sql`${t.parentId} <> ${t.id}`)],
+);
 
 // Groups transactions across categories (a side job, a trip); a transaction belongs to at most one.
 export const projects = pgTable(

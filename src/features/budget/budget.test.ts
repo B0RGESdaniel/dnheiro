@@ -81,6 +81,7 @@ describe("budgetPlan", () => {
       ["transport", 40000],
       [null, 10000],
     ]),
+    rootOf: (id) => id,
   });
 
   it("puts every fixo and installment in Fixas, whatever the category", () => {
@@ -90,8 +91,8 @@ describe("budgetPlan", () => {
 
   it("leaves in Variáveis only what each cap has beyond its commitments, plus averages of uncapped ones", () => {
     expect(plan.caps).toEqual([
-      { categoryId: "food", cap: 150000, committed: 0, variable: 150000 },
-      { categoryId: "shopping", cap: 30000, committed: 45000, variable: 0 },
+      { categoryId: "food", cap: 150000, committed: 0, variable: 150000, nested: false, childCaps: 0 },
+      { categoryId: "shopping", cap: 30000, committed: 45000, variable: 0, nested: false, childCaps: 0 },
     ]);
     // Capped food's average is ignored: its cap stands for it.
     expect(plan.uncappedVariable).toBe(50000);
@@ -111,11 +112,55 @@ describe("budgetPlan", () => {
       budget: resolveBudget([], [], "2026-11"),
       committed: new Map([["rent", { installments: 0, fixed: 1000 }]]),
       variableAverage: new Map(),
+      rootOf: (id) => id,
     });
     expect(empty.groups.fixed).toEqual({ group: "fixed", shareBp: null, target: null, planned: 1000 });
     expect(empty.groups.save.planned).toBe(0);
     expect(empty.shareTotal).toBe(0);
     expect(empty.free).toBe(-1000);
+  });
+});
+
+describe("budgetPlan with subcategories", () => {
+  // Transporte (transport) → Uber/99 (ride), Combustível (fuel).
+  const parents = new Map([
+    ["ride", "transport"],
+    ["fuel", "transport"],
+  ]);
+  const rootOf = (id: string | null) => (id === null ? null : (parents.get(id) ?? id));
+  const plan = (caps: [string, number][]) =>
+    budgetPlan({
+      budget: resolveBudget(
+        caps.map(([categoryId, amount]) => line({ categoryId, amount })),
+        [],
+        "2026-11",
+      ),
+      committed: new Map([["ride", { installments: 10000, fixed: 0 }]]),
+      variableAverage: new Map([
+        ["transport", 15000],
+        ["ride", 50000],
+        ["fuel", 25000],
+      ]),
+      rootOf,
+    });
+
+  it("counts the parent's cap once, covering the whole family, with the children's caps inside it", () => {
+    const p = plan([
+      ["transport", 90000],
+      ["ride", 50000],
+      ["fuel", 25000],
+    ]);
+    expect(p.caps.find((c) => c.categoryId === "transport")).toMatchObject({ committed: 10000, variable: 80000, nested: false, childCaps: 75000 });
+    expect(p.caps.find((c) => c.categoryId === "ride")).toMatchObject({ committed: 10000, variable: 40000, nested: true });
+    expect(p.uncappedVariable).toBe(0);
+    expect(p.groups.variable.planned).toBe(80000);
+  });
+
+  it("without a parent cap, counts each child's cap and the rest of the family by its average", () => {
+    const p = plan([["ride", 50000]]);
+    expect(p.caps).toEqual([{ categoryId: "ride", cap: 50000, committed: 10000, variable: 40000, nested: false, childCaps: 0 }]);
+    expect(p.uncappedVariable).toBe(15000 + 25000);
+    expect(p.groups.variable.planned).toBe(40000 + 40000);
   });
 });
 

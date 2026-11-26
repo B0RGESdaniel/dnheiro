@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { listCategories } from "@/features/categories/queries";
+import { labeledTree } from "@/features/categories/tree";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
 import { RuleDialog } from "@/features/rules/components/rule-form";
 import { RuleRow } from "@/features/rules/components/rule-row";
@@ -28,7 +29,7 @@ async function RuleSection({ searchParams }: Pick<PageProps<"/rules">, "searchPa
   await requireSession();
   const { category } = await searchParams;
   const [rules, categories] = await Promise.all([listRules(), listCategories()]);
-  const options = categories.map(({ id, name }) => ({ id, name }));
+  const options = labeledTree(categories).map(({ id, name }) => ({ id, name }));
   // ?category=<id> narrows the list to the rules of one category (linked from the categories page).
   const filter = typeof category === "string" ? categories.find((c) => c.id === category) : undefined;
   const shown = filter ? rules.filter((r) => r.categoryId === filter.id) : rules;

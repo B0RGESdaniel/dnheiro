@@ -4,18 +4,27 @@ import { cache } from "react";
 import { db } from "@/db";
 import { categories, categoryRules, recurringExpenses, transactions } from "@/db/schema";
 import type { ProjectionMethod } from "@/features/forecast/forecast";
+import { sortAsTree, type CategoryNode } from "./tree";
 
 export type CategoryListItem = {
   id: string;
   name: string;
   color: string;
   projection: ProjectionMethod;
+  parentId: string | null;
   transactionCount: number;
   ruleCount: number;
   /** Active recurring items whose occurrences get this category. */
   fixedNames: string[];
 };
 
+/** Every category with its parent, to roll subcategories up or label them. Deduped per request. */
+export const listCategoryNodes = cache(
+  async (): Promise<CategoryNode[]> =>
+    db.select({ id: categories.id, name: categories.name, parentId: categories.parentId }).from(categories),
+);
+
+/** In tree order: each top-level category followed by its subcategories. */
 export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
   // Aggregated subqueries joined by category (a correlated subquery would render the
   // outer column unqualified and silently bind to the inner table).
@@ -42,12 +51,13 @@ export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
     .groupBy(recurringExpenses.categoryId)
     .as("fixed");
 
-  return db
+  const rows = await db
     .select({
       id: categories.id,
       name: categories.name,
       color: categories.color,
       projection: categories.projection,
+      parentId: categories.parentId,
       transactionCount: sql<number>`coalesce(${txCounts.n}, 0)::int`,
       ruleCount: sql<number>`coalesce(${ruleCounts.n}, 0)::int`,
       fixedNames: sql<string[]>`coalesce(${fixed.names}, '{}')`,
@@ -57,4 +67,5 @@ export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
     .leftJoin(ruleCounts, eq(ruleCounts.categoryId, categories.id))
     .leftJoin(fixed, eq(fixed.categoryId, categories.id))
     .orderBy(asc(categories.name));
+  return sortAsTree(rows);
 });

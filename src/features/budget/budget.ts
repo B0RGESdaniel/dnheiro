@@ -1,4 +1,5 @@
 import type { YearMonth } from "@/lib/dates";
+import { sumInScope } from "@/features/categories/tree";
 import type { CommittedParts } from "./progress";
 
 export type BudgetKind = "income" | "cap";
@@ -115,10 +116,12 @@ export function shareBpOf(income: number, cents: number): number {
 
 export type PlanInput = {
   budget: ResolvedBudget;
-  /** Fixed expenses and installments of the month (posted + still to fall), by category; null = uncategorized. */
+  /** Fixed expenses and installments of the month (posted + still to fall), by own category; null = uncategorized. */
   committed: ReadonlyMap<string | null, CommittedParts>;
-  /** Average monthly variable spending (no fixos, no installments) of recent months, by category. */
+  /** Average monthly variable spending (no fixos, no installments) of recent months, by own category. */
   variableAverage: ReadonlyMap<string | null, number>;
+  /** A subcategory's parent; a top-level category (or null) maps to itself. */
+  rootOf: (id: string | null) => string | null;
 };
 
 export type PlannedCap = {
@@ -128,6 +131,10 @@ export type PlannedCap = {
   committed: number;
   /** What the cap leaves for day-to-day spending: cap − committed, never below zero. */
   variable: number;
+  /** A subcategory's cap inside its parent's: a piece of that one, not counted again. */
+  nested: boolean;
+  /** Top-level caps: the sum of their subcategories' caps (more than `cap` is worth a warning). */
+  childCaps: number;
 };
 
 export type GroupPlan = {
@@ -158,8 +165,12 @@ export type BudgetPlan = {
  * (also when their category has a cap, which then leaves only the rest for day-to-day spending);
  * categories without a cap are estimated by their recent variable average; Guardar and Investir
  * take their target share.
+ *
+ * Caps nest: a top-level category's cap covers its subcategories, whose own caps are pieces of
+ * it (counted once, through the parent). Without a cap on the parent, each capped subcategory
+ * counts by its cap and the rest of the family by its average.
  */
-export function budgetPlan({ budget, committed, variableAverage }: PlanInput): BudgetPlan {
+export function budgetPlan({ budget, committed, variableAverage, rootOf }: PlanInput): BudgetPlan {
   const income = budget.income?.amount ?? 0;
 
   const fixedParts: CommittedParts = { installments: 0, fixed: 0 };
@@ -169,13 +180,24 @@ export function budgetPlan({ budget, committed, variableAverage }: PlanInput): B
   }
 
   const caps = [...budget.caps].map(([categoryId, value]): PlannedCap => {
-    const parts = committed.get(categoryId);
-    const inCategory = parts ? parts.installments + parts.fixed : 0;
-    return { categoryId, cap: value.amount, committed: inCategory, variable: Math.max(0, value.amount - inCategory) };
+    const root = rootOf(categoryId);
+    const inCategory = sumInScope(committed, categoryId, rootOf, (p) => p.installments + p.fixed);
+    let childCaps = 0;
+    for (const [id, child] of budget.caps) if (id !== categoryId && rootOf(id) === categoryId) childCaps += child.amount;
+    return {
+      categoryId,
+      cap: value.amount,
+      committed: inCategory,
+      variable: Math.max(0, value.amount - inCategory),
+      nested: root !== categoryId && root !== null && budget.caps.has(root),
+      childCaps,
+    };
   });
   let uncappedVariable = 0;
   for (const [categoryId, average] of variableAverage) {
-    if (categoryId === null || !budget.caps.has(categoryId)) uncappedVariable += average;
+    const root = rootOf(categoryId);
+    const covered = categoryId !== null && (budget.caps.has(categoryId) || (root !== null && budget.caps.has(root)));
+    if (!covered) uncappedVariable += average;
   }
 
   const group = (name: BudgetGroup, planned: number | null): GroupPlan => {
@@ -185,7 +207,7 @@ export function budgetPlan({ budget, committed, variableAverage }: PlanInput): B
   };
   const groups: Record<BudgetGroup, GroupPlan> = {
     fixed: group("fixed", fixedParts.installments + fixedParts.fixed),
-    variable: group("variable", caps.reduce((sum, c) => sum + c.variable, 0) + uncappedVariable),
+    variable: group("variable", caps.reduce((sum, c) => sum + (c.nested ? 0 : c.variable), 0) + uncappedVariable),
     save: group("save", null),
     invest: group("invest", null),
   };

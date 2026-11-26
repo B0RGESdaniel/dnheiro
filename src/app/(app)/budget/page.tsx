@@ -49,7 +49,8 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
   const { plan } = budget;
   const income = plan.income;
   const label = formatYearMonth(month);
-  const capsTotal = budget.caps.reduce((sum, c) => sum + c.value.amount, 0);
+  // A subcategory's cap inside its parent's is a piece of it, not more money.
+  const capsTotal = plan.caps.reduce((sum, c) => sum + (c.nested ? 0 : c.cap), 0);
   const shareOfGroup = (group: BudgetGroup) => budget.shares.get(group)?.amount ?? null;
 
   /** The month's badge for a value it adjusts. */
@@ -206,7 +207,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
           <h2 className="text-lg font-semibold">Tetos por categoria</h2>
           <p className="text-sm text-zinc-500">
             O teto cobre o gasto inteiro da categoria no mês, parcelas e recorrentes incluídos; o que eles já ocupam conta em Fixas,
-            o resto em Variáveis.
+            o resto em Variáveis. O teto de uma categoria principal inclui as subcategorias, e os tetos delas são partes dele.
           </p>
         </div>
         {budget.caps.length === 0 ? (
@@ -228,12 +229,17 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
                 const removable = target === null ? cap.value.source === "default" : cap.value.source === "month";
                 return (
                   <tr key={cap.categoryId} className="border-b border-zinc-100">
-                    <td className="py-2 pr-4">
+                    <td className={`py-2 pr-4 ${cap.parentId ? "pl-6" : ""}`}>
                       <span className="flex flex-wrap items-center gap-2">
                         <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: cap.color }} />
                         <span className="font-medium">{cap.name}</span>
                         {badge(cap.value, formatBRL, { kind: "line", key: { kind: "cap", categoryId: cap.categoryId } })}
                       </span>
+                      {cap.childCaps > cap.value.amount && (
+                        <span className="mt-0.5 block text-xs text-amber-800">
+                          os tetos das subcategorias somam {formatBRL(cap.childCaps)}, mais que este
+                        </span>
+                      )}
                     </td>
                     <td className="py-2 pr-4">
                       <CapInput

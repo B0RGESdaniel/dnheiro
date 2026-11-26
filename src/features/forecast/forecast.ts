@@ -47,8 +47,10 @@ export type ForecastLine = {
 export type MonthForecastInput = {
   month: YearMonth;
   categories: readonly ForecastCategory[];
-  /** Caps in force in the month, by category. */
+  /** Caps in force in the month, by (top-level) category. */
   caps: ReadonlyMap<string, number>;
+  /** For top-level categories without a cap: the sum of their subcategories' caps, as a floor. */
+  childCaps?: ReadonlyMap<string, number>;
   /** Fixed expenses and installments expected in the month, by category. */
   committed: ReadonlyMap<string | null, CommittedParts>;
   /** Fixed income expected in the month. */
@@ -108,7 +110,11 @@ export function forecastMonth(input: MonthForecastInput): MonthForecast {
       continue;
     }
     const value = estimate(category.method, category.history);
-    if (value < 0) {
+    const floor = category.id === null ? 0 : (input.childCaps?.get(category.id) ?? 0);
+    if (floor > 0 && floor >= -value) {
+      const amount = Math.max(floor - committedOut, 0);
+      if (amount > 0) expenseLines.push({ ...line, amount, basis: "cap" });
+    } else if (value < 0) {
       const amount = Math.max(-value - committedOut, 0);
       if (amount > 0) expenseLines.push({ ...line, amount, basis: category.method });
     } else if (value > 0 && category.id !== null) {

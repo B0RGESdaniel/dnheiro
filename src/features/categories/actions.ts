@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -9,6 +9,7 @@ import { categories } from "@/db/schema";
 import { requireSession } from "@/lib/session";
 import { zodFailure, type ActionResult } from "@/lib/action-result";
 import { categoryInputSchema, type CategoryFormValues } from "./schema";
+import { parentProblem } from "./tree";
 
 const DUPLICATE: ActionResult<keyof CategoryFormValues> = {
   ok: false,
@@ -25,6 +26,11 @@ export async function saveCategory(
   if (!parsed.success) return zodFailure(parsed.error);
   const target = id === undefined ? null : z.uuid().safeParse(id);
   if (target && !target.success) return { ok: false, message: "Categoria inválida" };
+  if (parsed.data.parentId) {
+    const all = await db.select({ id: categories.id, name: categories.name, parentId: categories.parentId }).from(categories);
+    const problem = parentProblem(target?.data ?? null, parsed.data.parentId, all);
+    if (problem) return { ok: false, fieldErrors: { parentId: problem } };
+  }
 
   try {
     if (target) {
@@ -45,11 +51,16 @@ export async function saveCategory(
   return { ok: true };
 }
 
-/** Transactions become uncategorized and the category's rules are removed (FK actions). */
+/**
+ * Transactions become uncategorized and the category's rules are removed (FK actions). A category
+ * with subcategories stays (the page doesn't offer it; the FK refuses it too).
+ */
 export async function deleteCategory(formData: FormData): Promise<void> {
   await requireSession();
   const id = z.uuid().safeParse(formData.get("id"));
   if (!id.success) return;
+  const [children] = await db.select({ n: count() }).from(categories).where(eq(categories.parentId, id.data));
+  if ((children?.n ?? 0) > 0) return;
 
   await db.delete(categories).where(eq(categories.id, id.data));
   refresh();

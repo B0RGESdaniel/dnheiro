@@ -18,9 +18,20 @@ function shortList(items: string[]): string {
   return items.slice(0, SHOWN).join(", ") + (rest > 0 ? ` +${rest}` : "");
 }
 
-export function CategoryRow({ category }: { category: CategoryListItem }) {
+type Option = { id: string; name: string };
+
+export function CategoryRow({
+  category,
+  parents,
+  hasChildren,
+}: {
+  category: CategoryListItem;
+  /** Top-level categories it can be moved into. */
+  parents: Option[];
+  hasChildren: boolean;
+}) {
   const usage = plural(category.transactionCount, "transação", "transações");
-  const projection = category.projection === "avg3" ? null : METHOD_LABELS[category.projection];
+  const projection = category.projection === "avg3" || category.parentId ? null : METHOD_LABELS[category.projection];
 
   function confirmDelete(event: React.FormEvent) {
     const effects =
@@ -31,8 +42,11 @@ export function CategoryRow({ category }: { category: CategoryListItem }) {
   }
 
   return (
-    <li className="flex items-center gap-3 py-2 text-sm">
-      <span className="size-4 shrink-0 rounded-full" style={{ backgroundColor: category.color }} />
+    <li className={`flex items-center gap-3 py-2 text-sm ${category.parentId ? "pl-7" : ""}`}>
+      <span
+        className={`shrink-0 rounded-full ${category.parentId ? "size-3" : "size-4"}`}
+        style={{ backgroundColor: category.color }}
+      />
       <div className="min-w-0 flex-1">
         <p className="font-medium">
           {category.name}
@@ -57,6 +71,7 @@ export function CategoryRow({ category }: { category: CategoryListItem }) {
       <span className="text-zinc-500">{usage}</span>
       <CategoryDialog
         category={category}
+        parents={hasChildren ? [] : parents.filter((p) => p.id !== category.id)}
         trigger={
           <button type="button" className="btn-secondary">
             Editar
@@ -65,7 +80,12 @@ export function CategoryRow({ category }: { category: CategoryListItem }) {
       />
       <form action={deleteCategory} onSubmit={confirmDelete}>
         <input type="hidden" name="id" value={category.id} />
-        <button type="submit" className="btn-secondary text-red-600">
+        <button
+          type="submit"
+          className="btn-secondary text-red-600 disabled:opacity-50"
+          disabled={hasChildren}
+          title={hasChildren ? "Mova ou exclua as subcategorias antes" : undefined}
+        >
           Excluir
         </button>
       </form>

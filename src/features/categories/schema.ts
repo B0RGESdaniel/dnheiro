@@ -9,6 +9,8 @@ export const categoryInputSchema = z.object({
     .toLowerCase()
     .regex(/^#[0-9a-f]{6}$/, "Cor inválida"),
   projection: z.enum(PROJECTION_METHODS),
+  // "" from the select = top-level.
+  parentId: z.union([z.literal("").transform(() => null), z.uuid("Categoria inválida")]).nullable(),
 });
 
 export type CategoryInput = z.infer<typeof categoryInputSchema>;

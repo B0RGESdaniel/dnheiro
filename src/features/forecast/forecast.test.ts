@@ -73,6 +73,14 @@ describe("forecastMonth", () => {
     expect(f.expense.total).toBe(100000);
   });
 
+  it("takes the subcategories' caps as a floor when the parent has none", () => {
+    const run = (history: number[]) =>
+      forecastMonth({ ...base, categories: [category("transport", history)], childCaps: new Map([["transport", 75000]]) })
+        .expense.categories.map((l) => [l.amount, l.basis]);
+    expect(run([-50000, -50000, -50000])).toEqual([[75000, "cap"]]);
+    expect(run([-90000, -90000, -90000])).toEqual([[90000, "avg3"]]);
+  });
+
   it("leaves out categories not projected and income without a category", () => {
     const f = forecastMonth({
       ...base,

@@ -26,7 +26,16 @@ function capStatus({ status, remaining }: BudgetCap["progress"]): string {
   }
 }
 
-type Row = { categoryId: string | null; name: string; color: string | null; amount: number; share: number; cap: BudgetCap | null };
+type Row = {
+  categoryId: string | null;
+  name: string;
+  color: string | null;
+  amount: number;
+  share: number;
+  cap: BudgetCap | null;
+  /** A subcategory, shown indented under its parent. */
+  nested: boolean;
+};
 
 type Props = {
   items: CategoryShare[];
@@ -36,18 +45,37 @@ type Props = {
 };
 
 /**
- * Spending by category, ranked. A category with a cap shows its bar against the cap (what's
- * still committed for the month in a lighter shade); the others share one neutral scale. The
- * category's own color is the dot by its name, so identity never relies on the bar's color.
+ * Spending by category, ranked, each top-level category followed by its subcategories. A
+ * category with a cap shows its bar against the cap (what's still committed for the month in a
+ * lighter shade); the others share one neutral scale. The category's own color is the dot by
+ * its name, so identity never relies on the bar's color.
  */
 export function SpendingList({ items, caps, hrefFor, empty }: Props) {
   const capsById = new Map(caps.map((c) => [c.categoryId, c]));
-  const rows: Row[] = items.map((item) => ({ ...item, cap: item.categoryId ? (capsById.get(item.categoryId) ?? null) : null }));
-  // Capped categories with nothing spent yet still show, after the rest.
-  const listed = new Set(items.map((i) => i.categoryId));
+  const capOf = (id: string | null) => (id ? (capsById.get(id) ?? null) : null);
+  const groups: Row[][] = items.map((item) => [
+    { ...item, cap: capOf(item.categoryId), nested: false },
+    ...item.children.map((child) => ({ ...child, cap: capOf(child.categoryId), nested: true })),
+  ]);
+  // Capped categories with nothing spent yet still show: a subcategory under its parent when
+  // the parent is listed, everything else after the rest.
+  const listed = new Set(groups.flat().map((r) => r.categoryId));
+  const unspent = (cap: BudgetCap, nested: boolean): Row => ({
+    categoryId: cap.categoryId,
+    name: nested ? cap.ownName : cap.name,
+    color: cap.color,
+    amount: 0,
+    share: 0,
+    cap,
+    nested,
+  });
   for (const cap of caps) {
-    if (!listed.has(cap.categoryId)) rows.push({ categoryId: cap.categoryId, name: cap.name, color: cap.color, amount: 0, share: 0, cap });
+    if (listed.has(cap.categoryId)) continue;
+    const parentGroup = cap.parentId ? groups.find((g) => g[0]?.categoryId === cap.parentId) : undefined;
+    if (parentGroup) parentGroup.push(unspent(cap, true));
+    else groups.push([unspent(cap, false)]);
   }
+  const rows = groups.flat();
   if (rows.length === 0) return <p className="text-sm text-zinc-500">{empty}</p>;
   const max = Math.max(...items.map((i) => i.amount), 1);
 
@@ -59,9 +87,9 @@ export function SpendingList({ items, caps, hrefFor, empty }: Props) {
             href={hrefFor(row.categoryId)}
             className="grid grid-cols-[minmax(8rem,12rem)_1fr_auto] items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-1.5 text-sm hover:bg-zinc-50 sm:grid-cols-[minmax(8rem,12rem)_1fr_9rem_10rem]"
           >
-            <span className="flex min-w-0 items-center gap-2">
+            <span className={`flex min-w-0 items-center gap-2 ${row.nested ? "pl-4 text-zinc-600" : ""}`}>
               <span
-                className={`size-2.5 shrink-0 rounded-full ${row.color ? "" : "border border-zinc-400"}`}
+                className={`shrink-0 rounded-full ${row.nested ? "size-2" : "size-2.5"} ${row.color ? "" : "border border-zinc-400"}`}
                 style={row.color ? { backgroundColor: row.color } : undefined}
               />
               <span className={`truncate ${row.categoryId ? "" : "text-zinc-500 italic"}`}>{row.name}</span>

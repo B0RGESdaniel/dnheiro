@@ -24,7 +24,7 @@ describe("summarizeMonth", () => {
   it("nets refunds against the category's spending", () => {
     const s = summarizeMonth([{ categoryId: "food", inflow: 350, outflow: -10350 }], categories);
     expect(s.spending).toEqual([
-      { categoryId: "food", name: "Alimentação", color: "#f97316", amount: 10000, share: 1 },
+      { categoryId: "food", name: "Alimentação", color: "#f97316", amount: 10000, share: 1, children: [] },
     ]);
     expect(s.earnings).toEqual([]);
   });
@@ -37,8 +37,8 @@ describe("summarizeMonth", () => {
 
   it("splits uncategorized money by direction", () => {
     const s = summarizeMonth([{ categoryId: null, inflow: 2000, outflow: -6000 }], categories);
-    expect(s.spending).toEqual([{ categoryId: null, name: "Sem categoria", color: null, amount: 6000, share: 1 }]);
-    expect(s.earnings).toEqual([{ categoryId: null, name: "Sem categoria", color: null, amount: 2000, share: 1 }]);
+    expect(s.spending).toEqual([{ categoryId: null, name: "Sem categoria", color: null, amount: 6000, share: 1, children: [] }]);
+    expect(s.earnings).toEqual([{ categoryId: null, name: "Sem categoria", color: null, amount: 2000, share: 1, children: [] }]);
   });
 
   it("sorts by amount and computes shares of the list total", () => {
@@ -58,5 +58,30 @@ describe("summarizeMonth", () => {
   it("drops categories that net to zero and handles an empty month", () => {
     expect(summarizeMonth([{ categoryId: "food", inflow: 500, outflow: -500 }], categories).spending).toEqual([]);
     expect(summarizeMonth([], categories)).toEqual({ income: 0, expense: 0, balance: 0, spending: [], earnings: [] });
+  });
+
+  it("counts subcategories in their parent and lists them under it", () => {
+    const tree = [
+      ...categories,
+      { id: "grocery", name: "Mercado", color: "#84cc16", parentId: "food" },
+      { id: "snacks", name: "Lanches", color: "#c2410c", parentId: "food" },
+    ];
+    const s = summarizeMonth(
+      [
+        { categoryId: "food", inflow: 0, outflow: -2000 },
+        { categoryId: "grocery", inflow: 0, outflow: -6000 },
+        // A refund in a subcategory lowers the family, and isn't listed as spending.
+        { categoryId: "snacks", inflow: 1000, outflow: 0 },
+        { categoryId: "transport", inflow: 0, outflow: -3000 },
+      ],
+      tree,
+    );
+    expect(s.spending.map((c) => [c.categoryId, c.amount])).toEqual([
+      ["food", 7000],
+      ["transport", 3000],
+    ]);
+    expect(s.spending[0]?.children).toEqual([
+      { categoryId: "grocery", name: "Mercado", color: "#84cc16", amount: 6000, share: 6000 / 7000, children: [] },
+    ]);
   });
 });

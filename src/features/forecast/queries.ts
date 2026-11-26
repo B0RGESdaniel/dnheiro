@@ -6,6 +6,8 @@ import { categories, plannedIncomes, projectItems, projects, transactions } from
 import { resolveBudget } from "@/features/budget/budget";
 import { committedByCategory, isOpenInMonth } from "@/features/budget/progress";
 import { listBudgetLines, listShareLines } from "@/features/budget/queries";
+import { listCategoryNodes } from "@/features/categories/queries";
+import { rollUp, rootResolver } from "@/features/categories/tree";
 import { listOpenDebts } from "@/features/debts/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { chargeEntries } from "@/features/recurring/charges";
@@ -17,15 +19,20 @@ const UNCATEGORIZED_COLOR = "#a1a1aa";
 
 export type PlannedIncome = { id: string; month: YearMonth; name: string; amount: number };
 
-/** Monthly nets of the last complete months by category (transfers out); uncategorized money by its outflows only. */
+/**
+ * Monthly nets of the last complete months by top-level category, subcategories included
+ * (transfers out); uncategorized money by its outflows only.
+ */
 async function categoryHistory(): Promise<ForecastCategory[]> {
   const current = currentYearMonth();
   const months = Array.from({ length: HISTORY_MONTHS }, (_, i) => shiftYearMonth(current, i - HISTORY_MONTHS));
-  const [all, rows] = await Promise.all([
+  const [all, nodes, rows] = await Promise.all([
     db
       .select({ id: categories.id, name: categories.name, color: categories.color, method: categories.projection })
       .from(categories)
+      .where(isNull(categories.parentId))
       .orderBy(asc(categories.name)),
+    listCategoryNodes(),
     db
       .select({
         categoryId: transactions.categoryId,
@@ -44,7 +51,12 @@ async function categoryHistory(): Promise<ForecastCategory[]> {
       .groupBy(transactions.categoryId, sql`2`),
   ]);
   // sum() over integers arrives as a string.
-  const byKey = new Map(rows.map((r) => [`${r.categoryId}|${r.month}`, r.categoryId === null ? Number(r.outflow) : Number(r.net)]));
+  const rootOf = rootResolver(nodes);
+  const byKey = new Map<string, number>();
+  for (const r of rows) {
+    const key = `${rootOf(r.categoryId)}|${r.month}`;
+    byKey.set(key, (byKey.get(key) ?? 0) + (r.categoryId === null ? Number(r.outflow) : Number(r.net)));
+  }
   const history = (id: string | null) => months.map((m) => byKey.get(`${id}|${m}`) ?? 0);
   return [
     ...all.map((c) => ({ ...c, history: history(c.id) })),
@@ -70,8 +82,9 @@ async function scheduledItems(): Promise<{ month: YearMonth; name: string; amoun
 }
 
 const loadForecastBase = cache(async () => {
-  const [history, lines, shares, installments, recurring, skipped, planned, debts, items] = await Promise.all([
+  const [history, nodes, lines, shares, installments, recurring, skipped, planned, debts, items] = await Promise.all([
     categoryHistory(),
+    listCategoryNodes(),
     listBudgetLines(),
     listShareLines(),
     listInstallmentPlans(),
@@ -83,6 +96,7 @@ const loadForecastBase = cache(async () => {
   ]);
   return {
     history,
+    rootOf: rootResolver(nodes),
     lines,
     shares,
     installments,
@@ -92,6 +106,22 @@ const loadForecastBase = cache(async () => {
     items,
   };
 });
+
+/**
+ * Caps by top-level category: its own when set (it covers the family); otherwise the sum of its
+ * subcategories' caps, as a floor under the history's estimate.
+ */
+function familyCaps(caps: ReadonlyMap<string, { amount: number }>, rootOf: (id: string | null) => string | null) {
+  const own = new Map<string, number>();
+  const children = new Map<string, number>();
+  for (const [id, { amount }] of caps) {
+    const root = rootOf(id);
+    if (root === id) own.set(id, amount);
+    else if (root) children.set(root, (children.get(root) ?? 0) + amount);
+  }
+  for (const id of own.keys()) children.delete(id);
+  return { caps: own, childCaps: children };
+}
 
 /** `count` months of forecast from `from` on (future months; nothing realized is counted). Deduped per request. */
 export const getForecasts = cache(async (from: YearMonth, count: number): Promise<MonthForecast[]> => {
@@ -105,11 +135,15 @@ export const getForecasts = cache(async (from: YearMonth, count: number): Promis
     return forecastMonth({
       month,
       categories: base.history,
-      caps: new Map([...budget.caps].map(([id, value]) => [id, value.amount])),
-      committed: committedByCategory({ month, installments: base.installments, recurring: base.recurring }),
+      ...familyCaps(budget.caps, base.rootOf),
+      committed: rollUp(
+        committedByCategory({ month, installments: base.installments, recurring: base.recurring }),
+        base.rootOf,
+        (a, b) => ({ installments: a.installments + b.installments, fixed: a.fixed + b.fixed }),
+      ),
       recurringIncome: base.recurring
         .filter((r) => r.direction === "in" && isOpenInMonth(r, month))
-        .map((r) => ({ name: r.name, amount: r.expectedAmount, categoryId: r.categoryId })),
+        .map((r) => ({ name: r.name, amount: r.expectedAmount, categoryId: base.rootOf(r.categoryId) })),
       planned: base.planned.filter((p) => p.month === month).map(({ name, amount }) => ({ name, amount })),
       receivable: due("in"),
       payable: due("out"),

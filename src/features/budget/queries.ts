@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { budgetLines, budgetShares, categories, transactions } from "@/db/schema";
+import { labeledTree, rootResolver, sumInScope } from "@/features/categories/tree";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
@@ -176,7 +177,12 @@ async function reality(variable: Map<string | null, number>): Promise<BudgetMode
 
 export type BudgetCap = {
   categoryId: string;
+  /** Set for a subcategory's cap, which is a piece of its parent's (when the parent has one). */
+  parentId: string | null;
+  /** "Transporte › Uber/99" for a subcategory. */
   name: string;
+  /** Just "Uber/99", for when it's shown under its parent. */
+  ownName: string;
   color: string;
   value: BudgetValue;
   /** Fixed expenses and installments of the month in the category (posted + still to fall). */
@@ -185,6 +191,8 @@ export type BudgetCap = {
   average: number;
   /** Against what was spent so far plus what's still to fall. */
   progress: CapProgress;
+  /** Top-level caps: the sum of their subcategories' caps (over `value` is worth a warning). */
+  childCaps: number;
 };
 
 export type BudgetMonth = {
@@ -205,41 +213,54 @@ export type BudgetMonth = {
 export const getBudgetMonth = cache(async (month: YearMonth): Promise<BudgetMonth> => {
   const { start, end } = monthRange(month);
   const recent = recentMonths(INCOME_MONTHS);
-  const [lines, shares, allCategories, nets, still, posted, averages, incomes] = await Promise.all([
+  const [lines, shares, categoryRows, nets, still, posted, averages, incomes] = await Promise.all([
     listBudgetLines(),
     listShareLines(),
-    db.select({ id: categories.id, name: categories.name, color: categories.color }).from(categories).orderBy(asc(categories.name)),
+    db.select({ id: categories.id, name: categories.name, color: categories.color, parentId: categories.parentId }).from(categories),
     categoryNets(month),
     stillCommitted(month),
     postedCommitted(start, end),
     variableAverages(),
     monthlyIncome(recent.start, recent.end),
   ]);
+  // Tree order, subcategories labeled "Transporte › Uber/99" and placed under their parent.
+  const allCategories = labeledTree(categoryRows);
+  const ownName = new Map(categoryRows.map((c) => [c.id, c.name]));
+  const rootOf = rootResolver(categoryRows);
   const budget = resolveBudget(lines, shares, month);
   const committed = addParts(posted, still);
-  const plan = budgetPlan({ budget, committed, variableAverage: averages });
-  const none: CommittedParts = { installments: 0, fixed: 0 };
+  const plan = budgetPlan({ budget, committed, variableAverage: averages, rootOf });
+  const planned = new Map(plan.caps.map((c) => [c.categoryId, c]));
+
+  // A top-level category's cap measures the whole family; a subcategory's, only itself.
+  const scoped = <T>(map: ReadonlyMap<string | null, T>, id: string, valueOf: (value: T) => number) =>
+    sumInScope(map, id, rootOf, valueOf);
+  const parts = (id: string): CommittedParts => ({
+    installments: scoped(committed, id, (p) => p.installments),
+    fixed: scoped(committed, id, (p) => p.fixed),
+  });
+  const committedTotal = (id: string) => scoped(committed, id, (p) => p.installments + p.fixed);
 
   const caps = allCategories.flatMap((category): BudgetCap[] => {
     const value = budget.caps.get(category.id);
     if (!value) return [];
-    const remaining = still.get(category.id) ?? none;
+    const net = scoped(nets, category.id, (n) => n);
+    const remaining = scoped(still, category.id, (p) => p.installments + p.fixed);
     return [
       {
         categoryId: category.id,
+        parentId: category.parentId,
         name: category.name,
+        ownName: ownName.get(category.id) ?? category.name,
         color: category.color,
         value,
-        committed: committed.get(category.id) ?? none,
-        average: averages.get(category.id) ?? 0,
-        progress: capProgress(value.amount, nets.get(category.id) ?? 0, remaining.installments + remaining.fixed),
+        committed: parts(category.id),
+        average: scoped(averages, category.id, (a) => a),
+        progress: capProgress(value.amount, net, remaining),
+        childCaps: planned.get(category.id)?.childCaps ?? 0,
       },
     ];
   });
-  const committedTotal = (id: string) => {
-    const parts = committed.get(id) ?? none;
-    return parts.installments + parts.fixed;
-  };
 
   return {
     month,
@@ -251,6 +272,6 @@ export const getBudgetMonth = cache(async (month: YearMonth): Promise<BudgetMont
     reality: await reality(averages),
     uncapped: allCategories
       .filter((c) => !budget.caps.has(c.id))
-      .map(({ id, name }) => ({ id, name, average: averages.get(id) ?? 0, committed: committedTotal(id) })),
+      .map(({ id, name }) => ({ id, name, average: scoped(averages, id, (a) => a), committed: committedTotal(id) })),
   };
 });

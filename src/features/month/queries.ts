@@ -22,7 +22,7 @@ export async function getMonthSummary(month: YearMonth): Promise<MonthOverview> 
       .from(transactions)
       .where(and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.isTransfer, false)))
       .groupBy(transactions.categoryId),
-    db.select({ id: categories.id, name: categories.name, color: categories.color }).from(categories),
+    db.select({ id: categories.id, name: categories.name, color: categories.color, parentId: categories.parentId }).from(categories),
     db
       .select({ total: sql<string>`coalesce(sum(${transactions.amount}), 0)` })
       .from(transactions)
