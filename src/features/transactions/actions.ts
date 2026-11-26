@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -17,6 +17,9 @@ export type RuleSuggestion = { pattern: string; categoryId: string };
 
 export type SetCategoryResult = { ok: true; suggestion: RuleSuggestion | null } | { ok: false; message: string };
 
+/** A manual edit is a decision: the transaction leaves the Inbox (the first review time is kept). */
+const reviewed = { reviewedAt: sql`coalesce(${transactions.reviewedAt}, now())` };
+
 const setCategorySchema = z.object({ id: z.uuid(), categoryId: z.uuid().nullable() });
 
 /**
@@ -30,7 +33,7 @@ export async function setTransactionCategory(id: string, categoryId: string | nu
 
   const [updated] = await db
     .update(transactions)
-    .set({ categoryId: input.data.categoryId })
+    .set({ categoryId: input.data.categoryId, ...reviewed })
     .where(eq(transactions.id, input.data.id))
     .returning({ normalizedDescription: transactions.normalizedDescription });
   if (!updated) return { ok: false, message: "Transação não encontrada" };
@@ -53,7 +56,7 @@ export async function setTransactionTransfer(id: string, isTransfer: boolean): P
   if (!input.data.isTransfer) await unpairTransfers([input.data.id]);
   const updated = await db
     .update(transactions)
-    .set({ isTransfer: input.data.isTransfer })
+    .set({ isTransfer: input.data.isTransfer, ...reviewed })
     .where(eq(transactions.id, input.data.id))
     .returning({ id: transactions.id });
   refresh();
@@ -98,7 +101,7 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
     c.kind === "category" || c.kind === "project"
       ? await db
           .update(transactions)
-          .set(c.kind === "category" ? { categoryId: c.categoryId } : { projectId: c.projectId })
+          .set(c.kind === "category" ? { categoryId: c.categoryId, ...reviewed } : { projectId: c.projectId })
           .where(scope)
           .returning({ id: transactions.id })
       : await (async () => {
@@ -111,7 +114,7 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
           }
           return db
             .update(transactions)
-            .set({ isTransfer: c.isTransfer })
+            .set({ isTransfer: c.isTransfer, ...reviewed })
             .where(and(scope, isNull(transactions.paymentForBillId)))
             .returning({ id: transactions.id });
         })();

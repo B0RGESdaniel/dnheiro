@@ -237,10 +237,14 @@ export const transactions = pgTable(
     // Own-account transfers detected automatically: the other leg (set on both sides).
     transferPeerId: uuid("transfer_peer_id").references((): AnyPgColumn => transactions.id, { onDelete: "set null" }),
     source: transactionSourceEnum("source").notNull(),
+    // Seen in the Inbox: null = new, waiting to be classified or confirmed. Set by the Inbox and
+    // by any manual edit of the category or the transfer flag.
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt,
   },
   (t) => [
     uniqueIndex("transactions_account_external_id_uq").on(t.accountId, t.externalId),
+    index("transactions_unreviewed_idx").on(t.date).where(sql`${t.reviewedAt} IS NULL`),
     index("transactions_date_idx").on(t.date),
     index("transactions_account_date_idx").on(t.accountId, t.date),
     index("transactions_category_idx").on(t.categoryId),

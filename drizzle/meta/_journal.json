@@ -204,6 +204,13 @@
       "when": 1795721014539,
       "tag": "0028_subcategories",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795722176682,
+      "tag": "0029_transactions_reviewed",
+      "breakpoints": true
     }
   ]
 }

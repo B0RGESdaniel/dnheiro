@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, transactions, transferRejections } from "@/db/schema";
 import { matchTransfers, pairKey, type TransferReview } from "./match";
@@ -31,16 +31,20 @@ export async function previewTransferMatch(): Promise<{ pairs: number; review: T
   return { pairs: pairs.length, review };
 }
 
-/** Marks both legs as a transfer, pointing at each other; skipped if either was taken meanwhile. */
-export async function pairLegs(outflowId: string, inflowId: string): Promise<boolean> {
+/**
+ * Marks both legs as a transfer, pointing at each other; skipped if either was taken meanwhile.
+ * `reviewed` when the user picked the pair: both legs leave the Inbox's new transactions.
+ */
+export async function pairLegs(outflowId: string, inflowId: string, { reviewed = false } = {}): Promise<boolean> {
   const free = await db
     .select({ id: transactions.id })
     .from(transactions)
     .where(and(inArray(transactions.id, [outflowId, inflowId]), eq(transactions.isTransfer, false)));
   if (free.length !== 2) return false;
+  const review = reviewed ? { reviewedAt: sql`coalesce(${transactions.reviewedAt}, now())` } : {};
   await db.batch([
-    db.update(transactions).set({ isTransfer: true, transferPeerId: inflowId }).where(eq(transactions.id, outflowId)),
-    db.update(transactions).set({ isTransfer: true, transferPeerId: outflowId }).where(eq(transactions.id, inflowId)),
+    db.update(transactions).set({ isTransfer: true, transferPeerId: inflowId, ...review }).where(eq(transactions.id, outflowId)),
+    db.update(transactions).set({ isTransfer: true, transferPeerId: outflowId, ...review }).where(eq(transactions.id, inflowId)),
   ]);
   return true;
 }

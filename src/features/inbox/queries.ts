@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, projects, recurringCharges, recurringExpenses, transactions } from "@/db/schema";
 import { isOverdue } from "@/features/debts/debts";
@@ -12,6 +12,7 @@ import { previewRecurringMatch } from "@/features/recurring/service";
 import { previewTransferMatch } from "@/features/transfers/service";
 import type { Cadence, Direction, Period } from "@/features/recurring/schedule";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
+import { splitNewTransactions, type NewTransaction } from "./new-transactions";
 
 /** How far from the expected date the "pick the transaction" list looks. */
 const PICKER_DAYS = 15;
@@ -241,6 +242,30 @@ export async function listInboxItems(): Promise<InboxItem[]> {
   return [...items.filter((i): i is InboxItem => i !== null), ...others].sort((a, b) => a.period.localeCompare(b.period));
 }
 
+/** Transactions not reviewed yet, in the Inbox's two blocks. */
+export async function listNewTransactions() {
+  const rows: NewTransaction[] = await db
+    .select({
+      id: transactions.id,
+      date: transactions.date,
+      amount: transactions.amount,
+      description: transactions.description,
+      accountName: accounts.name,
+      accountColor: accounts.color,
+      categoryId: transactions.categoryId,
+      isTransfer: transactions.isTransfer,
+      paysBill: sql<boolean>`${transactions.paymentForBillId} is not null`,
+      recurringName: recurringExpenses.name,
+    })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .leftJoin(recurringExpenses, eq(recurringExpenses.id, transactions.recurringExpenseId))
+    .where(isNull(transactions.reviewedAt))
+    .orderBy(desc(transactions.date));
+  return splitNewTransactions(rows);
+}
+
 export async function inboxCount(): Promise<number> {
-  return (await listInboxItems()).length;
+  const [items, fresh] = await Promise.all([listInboxItems(), listNewTransactions()]);
+  return items.length + fresh.uncategorized.length + fresh.automatic.length;
 }

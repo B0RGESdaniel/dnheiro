@@ -14,7 +14,7 @@ export async function pairTransfer(outflowId: string, inflowId: string): Promise
   await requireSession();
   const input = z.object({ outflowId: z.uuid(), inflowId: z.uuid() }).safeParse({ outflowId, inflowId });
   if (!input.success) return { ok: false, message: "Dados inválidos" };
-  if (!(await pairLegs(input.data.outflowId, input.data.inflowId))) {
+  if (!(await pairLegs(input.data.outflowId, input.data.inflowId, { reviewed: true }))) {
     return { ok: false, message: "Uma das transações já foi marcada como transferência" };
   }
   refresh();

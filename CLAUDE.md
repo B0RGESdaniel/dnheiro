@@ -55,7 +55,7 @@ Sempre nesta ordem: `autoLinkBillPayments` → `runTransferMatch` → `runRecurr
 
 ### Vínculos automáticos e o Inbox
 
-Padrão comum a faturas, transferências e fixos: só vincula sozinho quando o caso é **inequívoco**; o resto vira item de revisão. O **Inbox é derivado** (recalculado a cada render a partir de `previewRecurringMatch` / `previewTransferMatch`), nada de tabela de pendências. Toda decisão do usuário é **gravada para não ser perguntada de novo** (`recurring_rejections`, `recurring_skips`, `transfer_rejections`). Edições manuais (categoria, transferência) nunca são sobrescritas por regras ou vínculos.
+Padrão comum a faturas, transferências e fixos: só vincula sozinho quando o caso é **inequívoco**; o resto vira item de revisão. Transação que chega (sync ou importação) entra com `reviewed_at` nulo e aparece no Inbox (sem categoria / classificada automaticamente) até ser confirmada ou editada à mão. Fora isso, o **Inbox é derivado** (recalculado a cada render a partir de `previewRecurringMatch` / `previewTransferMatch`), nada de tabela de pendências. Toda decisão do usuário é **gravada para não ser perguntada de novo** (`recurring_rejections`, `recurring_skips`, `transfer_rejections`). Edições manuais (categoria, transferência) nunca são sobrescritas por regras ou vínculos.
 
 Fixos: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), garantido pelo índice único `transactions_recurring_period_uq`.
 
