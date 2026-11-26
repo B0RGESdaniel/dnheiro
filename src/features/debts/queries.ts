@@ -25,6 +25,8 @@ export type DebtListItem = {
   dueDate: IsoDate | null;
   startDate: IsoDate;
   closedAt: IsoDate | null;
+  /** Created by "Dividir" on an expense: its payments are settlements. */
+  split: boolean;
   paid: number;
   remaining: number;
   status: DebtStatus;
@@ -78,6 +80,7 @@ export const listDebts = cache(async (): Promise<DebtListItem[]> => {
       dueDate: d.dueDate,
       startDate: d.startDate,
       closedAt: d.closedAt,
+      split: d.split,
       paid,
       remaining,
       status: debtStatus(remaining, d.closedAt),

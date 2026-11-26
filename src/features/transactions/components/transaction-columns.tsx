@@ -29,7 +29,6 @@ export type RowState = {
   isTransfer: boolean;
   error: string | null;
   changeCategory: (categoryId: string) => void;
-  toggleTransfer: () => void;
 };
 
 export const RowStateContext = createContext<RowState | null>(null);
@@ -77,6 +76,24 @@ function DescriptionCell({ tx }: { tx: TransactionListItem }) {
       {tx.recurringName && (
         <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800" title="Ocorrência de um recorrente">
           recorrente · {tx.recurringName}
+        </span>
+      )}
+      {tx.split && (
+        <span
+          className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-800"
+          title="Dividida: conta só a sua parte; o resto está em A receber"
+        >
+          {tx.split.received >= tx.split.expected || tx.split.closed
+            ? `${tx.split.received >= -tx.amount ? "reembolso" : "rateio"} · ${tx.split.closed ? "encerrado" : "recebido"}`
+            : `a receber ${formatBRL(tx.split.expected - tx.split.received)}`}
+        </span>
+      )}
+      {tx.settles && (
+        <span
+          className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600"
+          title="Abate uma despesa dividida: essa parte não conta como receita"
+        >
+          acerto{tx.settles.amount < tx.amount ? ` ${formatBRL(tx.settles.amount)}` : ""} · {tx.settles.name}
         </span>
       )}
       {isTransfer && (
@@ -128,31 +145,21 @@ function CategoryCell() {
   );
 }
 
-function AmountCell({ amount }: { amount: number }) {
+function AmountCell({ tx }: { tx: TransactionListItem }) {
   const { isTransfer } = useRowState();
   return (
-    <span className={isTransfer ? "text-zinc-400" : amount > 0 ? "text-green-700" : ""}>{formatBRL(amount)}</span>
-  );
-}
-
-function TransferCell({ tx }: { tx: TransactionListItem }) {
-  const { isTransfer, pending, toggleTransfer } = useRowState();
-  return (
-    <button
-      type="button"
-      onClick={toggleTransfer}
-      disabled={pending || tx.paysBill}
+    <span
+      className={isTransfer || (tx.settles && tx.settles.amount >= tx.amount) ? "text-zinc-400" : tx.amount > 0 ? "text-green-700" : ""}
       title={
-        tx.paysBill
-          ? "Vinculado a uma fatura: desvincule na página de faturas do cartão"
-          : isTransfer
-            ? "Desmarcar transferência"
-            : "Marcar como transferência (não conta nos totais)"
+        tx.split
+          ? `Sua parte: ${formatBRL(Math.min(0, tx.amount + (tx.split.closed ? Math.min(tx.split.received, tx.split.expected) : tx.split.expected)))}`
+          : tx.settles && tx.settles.amount < tx.amount
+            ? `Conta como receita: ${formatBRL(tx.amount - tx.settles.amount)}`
+            : undefined
       }
-      className="rounded px-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
     >
-      ⇄
-    </button>
+      {formatBRL(tx.amount)}
+    </span>
   );
 }
 
@@ -165,7 +172,6 @@ export const COLUMN_CLASS: Record<string, string> = {
   account: "whitespace-nowrap text-zinc-500",
   category: "w-48",
   amount: "text-right whitespace-nowrap tabular-nums",
-  transfer: "w-8 text-right",
 };
 
 export const columns = helper.columns([
@@ -188,6 +194,5 @@ export const columns = helper.columns([
     cell: ({ row }) => <AccountName name={row.original.accountName} color={row.original.accountColor} />,
   }),
   helper.accessor("categoryId", { id: "category", header: "Categoria", cell: () => <CategoryCell /> }),
-  helper.accessor("amount", { header: "Valor", cell: ({ getValue }) => <AmountCell amount={getValue()} /> }),
-  helper.display({ id: "transfer", cell: ({ row }) => <TransferCell tx={row.original} /> }),
+  helper.accessor("amount", { header: "Valor", cell: ({ row }) => <AmountCell tx={row.original} /> }),
 ]);

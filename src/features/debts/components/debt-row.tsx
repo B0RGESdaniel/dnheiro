@@ -58,6 +58,11 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
     <li className={`space-y-2 py-3 text-sm ${pending ? "opacity-60" : ""} ${open ? "" : "text-zinc-500"}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium">{debt.name}</span>
+        {debt.split && (
+          <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-800" title="Despesa dividida: os pagamentos não contam como receita">
+            rateio
+          </span>
+        )}
         {debt.status === "settled" && <span className="rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-800">quitada</span>}
         {debt.status === "closed" && <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">encerrada</span>}
         {overdue && <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">vencida</span>}

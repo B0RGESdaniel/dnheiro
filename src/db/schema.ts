@@ -509,6 +509,16 @@ export const debts = pgTable(
     startDate: date("start_date", { mode: "string" }).notNull(),
     // Closed by hand with a balance left (forgiven, given up).
     closedAt: date("closed_at", { mode: "string" }),
+    // Split ("Dividir"): an expense others pay back. Its amount is what is expected back; only my
+    // part counts as spending, and its payments are settlements (neither income nor spending).
+    split: boolean("split").notNull().default(false),
+    // The split expense. Kept as a plain receivable if the transaction goes away.
+    sourceTransactionId: uuid("source_transaction_id")
+      .unique()
+      .references(() => transactions.id, { onDelete: "set null" }),
+    // How it was split, to reopen the helper; the expected amount stays editable.
+    people: integer("people"),
+    includesMe: boolean("includes_me"),
     createdAt,
   },
   (t) => [
@@ -527,16 +537,20 @@ export const debtPayments = pgTable(
     debtId: uuid("debt_id")
       .notNull()
       .references(() => debts.id, { onDelete: "cascade" }),
-    // A transaction pays at most one debt.
-    transactionId: uuid("transaction_id")
-      .unique()
-      .references(() => transactions.id, { onDelete: "cascade" }),
+    // A transaction pays a debt once. A plain debt takes it whole; splits may share one inflow,
+    // each taking part of it (the rest of it is income).
+    transactionId: uuid("transaction_id").references(() => transactions.id, { onDelete: "cascade" }),
     // Cents, positive.
     amount: integer("amount").notNull(),
     date: date("date", { mode: "string" }).notNull(),
     createdAt,
   },
-  (t) => [index("debt_payments_debt_idx").on(t.debtId), check("debt_payments_amount_ck", sql`${t.amount} > 0`)],
+  (t) => [
+    index("debt_payments_debt_idx").on(t.debtId),
+    uniqueIndex("debt_payments_debt_transaction_uq").on(t.debtId, t.transactionId),
+    index("debt_payments_transaction_idx").on(t.transactionId),
+    check("debt_payments_amount_ck", sql`${t.amount} > 0`),
+  ],
 );
 
 // "This transaction is not a payment of that debt": the Inbox never asks again.

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createRecurring, draftRecurring } from "@/features/recurring/actions";
+import { SplitDialog } from "@/features/debts/components/split-dialog";
 import { RecurringForm } from "@/features/recurring/components/recurring-form";
 import type { RecurringInput } from "@/features/recurring/schema";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,7 +15,6 @@ import { RuleForm } from "@/features/rules/components/rule-form";
 import {
   bulkUpdateTransactions,
   setTransactionCategory,
-  setTransactionTransfer,
   type BulkChange,
   type BulkTarget,
   type RuleSuggestion,
@@ -51,6 +51,7 @@ export function TransactionTable({ rows, categories, projects, accounts, total, 
   const [allMatching, setAllMatching] = useState(false);
   // One rule suggestion at a time: categorizing another row replaces it.
   const [panel, setPanel] = useState<Panel>(null);
+  const [splitting, setSplitting] = useState<string | null>(null);
   const panelOpen = panel !== null;
   useEffect(() => {
     if (!panelOpen) return;
@@ -91,6 +92,7 @@ export function TransactionTable({ rows, categories, projects, accounts, total, 
         accounts={accounts}
         selectedRows={rows.filter((r) => rowSelection[r.id])}
         onDone={clear}
+        onSplit={setSplitting}
       />
 
       {pageSelected && total > rows.length && (
@@ -138,6 +140,8 @@ export function TransactionTable({ rows, categories, projects, accounts, total, 
           ))}
         </TableBody>
       </Table>
+
+      <SplitDialog transactionId={splitting} onClose={() => setSplitting(null)} />
     </div>
   );
 }
@@ -163,7 +167,6 @@ function TransactionRow({
   const [error, setError] = useState<string | null>(null);
   // Show the new value right away; the server refresh replaces it with the real one.
   const [categoryId, setOptimisticCategory] = useOptimistic(tx.categoryId);
-  const [isTransfer, setOptimisticTransfer] = useOptimistic(tx.isTransfer);
   const showApply = useCallback(() => onPanel({ rowId: tx.id, stage: "apply" }), [onPanel, tx.id]);
 
   function changeCategory(nextCategoryId: string) {
@@ -176,18 +179,11 @@ function TransactionRow({
     });
   }
 
-  function toggleTransfer() {
-    startTransition(async () => {
-      setOptimisticTransfer(!isTransfer);
-      await setTransactionTransfer(tx.id, !isTransfer);
-    });
-  }
-
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? "";
 
   return (
     <RowStateContext
-      value={{ categories, pending, categoryId, isTransfer, error, changeCategory, toggleTransfer }}
+      value={{ categories, pending, categoryId, isTransfer: tx.isTransfer, error, changeCategory }}
     >
       <TableRow data-state={row.getIsSelected() ? "selected" : undefined} className={pending ? "opacity-60" : undefined}>
         {row.getAllCells().map((cell) => (
@@ -239,12 +235,14 @@ type BulkBarProps = {
   /** Selected rows on this page (empty in "all matching" mode). */
   selectedRows: TransactionListItem[];
   onDone: () => void;
+  /** Opens the "Dividir" helper for one expense. */
+  onSplit: (transactionId: string) => void;
 };
 
 /** Select value for "leave this field as it is". */
 const KEEP = "keep";
 
-function BulkBar({ count, target, total, categories, projects, accounts, selectedRows, onDone }: BulkBarProps) {
+function BulkBar({ count, target, total, categories, projects, accounts, selectedRows, onDone, onSplit }: BulkBarProps) {
   const [categoryId, setCategoryId] = useState(KEEP);
   const [projectId, setProjectId] = useState(KEEP);
   // null until clicked: untouched, each transaction keeps its flag.
@@ -261,6 +259,9 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
     ...(isTransfer !== null ? { isTransfer } : {}),
   };
   const hasChange = Object.keys(change).length > 0;
+  // Dividir works on a single expense.
+  const [single] = selectedRows;
+  const splittable = selectedRows.length === 1 && single && single.amount < 0 && !single.isTransfer ? single : null;
 
   function makeRecurring() {
     if (target.kind !== "ids") return;
@@ -366,6 +367,17 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
               title="Criar um recorrente (despesa ou entrada) a partir destas ocorrências"
             >
               Tornar recorrente
+            </Button>
+          )}
+          {target.kind === "ids" && splittable && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onSplit(splittable.id)}
+              disabled={pending}
+              title="Rateio ou reembolso: conta só a sua parte e o resto vai para A receber"
+            >
+              {splittable.split ? "Editar divisão" : "Dividir"}
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={onDone} disabled={pending} className="ml-auto">

@@ -20,6 +20,7 @@ import {
   type ShareLine,
 } from "./budget";
 import { capProgress, committedByCategory, type CapProgress, type CommittedParts } from "./progress";
+import { ownAmount } from "@/features/debts/split-sql";
 
 /** Months of history behind the income reference. */
 const INCOME_MONTHS = 6;
@@ -54,7 +55,7 @@ function recentMonths(months: number): { start: string; end: string } {
 async function categoryNets(month: YearMonth): Promise<Map<string, number>> {
   const { start, end } = monthRange(month);
   const rows = await db
-    .select({ categoryId: transactions.categoryId, net: sql<string>`sum(${transactions.amount})` })
+    .select({ categoryId: transactions.categoryId, net: sql<string>`sum(${ownAmount})` })
     .from(transactions)
     .where(
       and(
@@ -92,8 +93,8 @@ async function postedCommitted(start: string, end: string): Promise<Map<string |
   const rows = await db
     .select({
       categoryId: transactions.categoryId,
-      fixed: sql<string>`coalesce(-sum(${transactions.amount}) filter (where ${transactions.recurringExpenseId} is not null), 0)`,
-      installments: sql<string>`coalesce(-sum(${transactions.amount}) filter (where ${transactions.recurringExpenseId} is null), 0)`,
+      fixed: sql<string>`coalesce(-sum(${ownAmount}) filter (where ${transactions.recurringExpenseId} is not null), 0)`,
+      installments: sql<string>`coalesce(-sum(${ownAmount}) filter (where ${transactions.recurringExpenseId} is null), 0)`,
     })
     .from(transactions)
     .where(
@@ -130,8 +131,8 @@ async function variableAverages(): Promise<Map<string | null, number>> {
   const rows = await db
     .select({
       categoryId: transactions.categoryId,
-      net: sql<string>`sum(${transactions.amount})`,
-      outflow: sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} < 0), 0)`,
+      net: sql<string>`sum(${ownAmount})`,
+      outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
     })
     .from(transactions)
     .where(
@@ -155,7 +156,7 @@ async function variableAverages(): Promise<Map<string | null, number>> {
 /** Money that came in per month (transfers excluded) over [start, end). */
 async function monthlyIncome(start: string, end: string): Promise<number[]> {
   const rows = await db
-    .select({ total: sql<string>`sum(${transactions.amount})` })
+    .select({ total: sql<string>`sum(${ownAmount})` })
     .from(transactions)
     .where(and(gte(transactions.date, start), lt(transactions.date, end), gt(transactions.amount, 0), eq(transactions.isTransfer, false)))
     .groupBy(sql`date_trunc('month', ${transactions.date})`);

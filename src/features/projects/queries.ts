@@ -8,6 +8,7 @@ import { db } from "@/db";
 import { investmentProjects, investments, projectItems, projects, transactions } from "@/db/schema";
 import { potBalance, potGathered, savingsPace, undecidedInvestments, type SavingsPace } from "./pot";
 import { emptySummary, summarizeProjects, type ProjectMonthRow, type ProjectSummary } from "./summary";
+import { ownAmount } from "@/features/debts/split-sql";
 
 export type ProjectOption = { id: string; name: string; color: string };
 
@@ -178,8 +179,8 @@ export async function listProjects(): Promise<ProjectListItem[]> {
       .select({
         projectId: sql<string>`${transactions.projectId}`,
         month,
-        income: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} > 0), 0)::bigint`,
-        expense: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} < 0), 0)::bigint`,
+        income: sql<number>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} > 0), 0)::bigint`,
+        expense: sql<number>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)::bigint`,
         count: count(),
       })
       .from(transactions)
@@ -194,7 +195,8 @@ export async function listProjects(): Promise<ProjectListItem[]> {
         projectId: sql<string>`${transactions.projectId}`,
         id: transactions.id,
         date: transactions.date,
-        amount: transactions.amount,
+        // My part of a split: the project counts what it cost me.
+        amount: sql<number>`${ownAmount}`.mapWith(Number),
         description: transactions.description,
       })
       .from(transactions)

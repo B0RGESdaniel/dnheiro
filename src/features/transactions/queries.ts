@@ -2,10 +2,11 @@ import "server-only";
 import { and, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { accounts, bills, categories, projects, recurringExpenses, transactions } from "@/db/schema";
+import { accounts, bills, categories, debtPayments, debts, projects, recurringExpenses, transactions } from "@/db/schema";
 import { labeledTree } from "@/features/categories/tree";
 import { normalizeDescription } from "@/features/import/normalize";
 import { escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
+import { ownAmount } from "@/features/debts/split-sql";
 
 export type TransactionListItem = {
   id: string;
@@ -26,10 +27,21 @@ export type TransactionListItem = {
   recurringName: string | null;
   /** Detected own-account transfer: the account of the other leg. */
   peerAccountName: string | null;
+  /** Split expense ("Dividir"): what others owe back and what came back so far. */
+  split: { expected: number; received: number; closed: boolean } | null;
+  /** Paying back splits: their expenses' descriptions and how much of this inflow went to them. */
+  settles: { name: string; amount: number } | null;
 };
 
 const peer = alias(transactions, "peer");
 const peerAccount = alias(accounts, "peer_account");
+const splitDebt = alias(debts, "split_debt");
+const settledDebt = alias(debts, "settled_debt");
+const settledPayment = alias(debtPayments, "settled_payment");
+/** One inflow may pay back several splits. */
+// In raw SQL an alias renders as its name only, so the tables are spelled out.
+const settledBy = sql`from ${debtPayments} ${settledPayment} inner join ${debts} ${settledDebt} on ${settledDebt.id} = ${settledPayment.debtId}
+  where ${settledPayment.transactionId} = ${transactions.id} and ${settledDebt.split}`;
 
 export type TransactionTotals = { income: number; expense: number; count: number };
 
@@ -82,6 +94,11 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
       projectColor: projects.color,
       recurringName: recurringExpenses.name,
       peerAccountName: peerAccount.name,
+      splitExpected: splitDebt.amount,
+      splitClosed: sql<boolean>`${splitDebt.closedAt} is not null`,
+      splitReceived: sql<number>`(select coalesce(sum(${debtPayments.amount}), 0) from ${debtPayments} where ${debtPayments.debtId} = ${splitDebt.id})`.mapWith(Number),
+      settlesName: sql<string | null>`(select string_agg(${settledDebt.name}, ' + ' order by ${settledDebt.name}) ${settledBy})`,
+      settlesAmount: sql<number | null>`(select sum(${settledPayment.amount}) ${settledBy})`.mapWith(Number),
     })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
@@ -89,13 +106,16 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
     .leftJoin(projects, eq(projects.id, transactions.projectId))
     .leftJoin(peer, eq(peer.id, transactions.transferPeerId))
     .leftJoin(peerAccount, eq(peerAccount.id, peer.accountId))
+    .leftJoin(splitDebt, eq(splitDebt.sourceTransactionId, transactions.id))
     .where(transactionsWhere(f))
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
     .limit(PAGE_SIZE)
     .offset((f.page - 1) * PAGE_SIZE);
 
-  return rows.map(({ installmentNumber, installmentTotal, projectName, projectColor, ...row }) => ({
+  return rows.map(({ installmentNumber, installmentTotal, projectName, projectColor, splitExpected, splitClosed, splitReceived, settlesName, settlesAmount, ...row }) => ({
     ...row,
+    settles: settlesName !== null && settlesAmount !== null ? { name: settlesName, amount: settlesAmount } : null,
+    split: splitExpected !== null ? { expected: splitExpected, received: splitReceived, closed: splitClosed } : null,
     project: projectName && projectColor ? { name: projectName, color: projectColor } : null,
     installment: installmentNumber && installmentTotal ? `${installmentNumber}/${installmentTotal}` : null,
   }));
@@ -105,8 +125,8 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
 export async function sumTransactions(f: TransactionFilters): Promise<TransactionTotals> {
   const [row] = await db
     .select({
-      income: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} > 0 and not ${transactions.isTransfer}), 0)::bigint`,
-      expense: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} < 0 and not ${transactions.isTransfer}), 0)::bigint`,
+      income: sql<number>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} > 0 and not ${transactions.isTransfer}), 0)::bigint`,
+      expense: sql<number>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0 and not ${transactions.isTransfer}), 0)::bigint`,
       count: count(),
     })
     .from(transactions)

@@ -14,6 +14,7 @@ import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { currentYearMonth, monthRange, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { estimate, forecastMonth, HISTORY_MONTHS, type ForecastCategory, type MonthForecast } from "./forecast";
+import { ownAmount } from "@/features/debts/split-sql";
 
 const UNCATEGORIZED_COLOR = "#a1a1aa";
 
@@ -37,8 +38,8 @@ async function categoryHistory(): Promise<ForecastCategory[]> {
       .select({
         categoryId: transactions.categoryId,
         month: sql<string>`to_char(${transactions.date}, 'YYYY-MM')`,
-        net: sql<string>`sum(${transactions.amount})`,
-        outflow: sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} < 0), 0)`,
+        net: sql<string>`sum(${ownAmount})`,
+        outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
       })
       .from(transactions)
       .where(

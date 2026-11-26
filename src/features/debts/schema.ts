@@ -52,3 +52,13 @@ export type DebtFormValues = z.input<typeof debtInputSchema>;
 export const manualPaymentSchema = z.object({ amount: money, date: isoDate });
 export type ManualPaymentValues = z.input<typeof manualPaymentSchema>;
 
+
+/** The "Dividir" helper. `expectedBack` comes prefilled from people/includesMe and stays editable. */
+export const splitInputSchema = z.object({
+  people: z.int().min(1).max(50).nullable(),
+  includesMe: z.boolean(),
+  expectedBack: money,
+  /** Inflows paying it back and how much of each (the rest of an inflow stays income). */
+  settlements: z.array(z.object({ id: z.uuid(), amount: z.int().positive() })).max(50),
+});
+export type SplitInputValues = z.input<typeof splitInputSchema>;
