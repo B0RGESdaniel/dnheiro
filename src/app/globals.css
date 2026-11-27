@@ -173,7 +173,7 @@ body {
   --faint: oklch(0.552 0.016 285.938);
   --divider: oklch(0.21 0.006 285.885);
   --sunken: oklch(0.185 0.005 285.823);
-  --bar: oklch(0.871 0.006 286.286);
+  --bar: oklch(0.705 0.015 286.067);
   --bar-muted: oklch(0.552 0.016 285.938);
   --bar-soft: oklch(0.37 0.013 285.805);
   --negative: oklch(0.75 0.15 22);
