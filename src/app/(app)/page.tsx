@@ -246,7 +246,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
             {stillDue > 0 && (
               <>
                 {" · "}
-                <Link href="/recurring" className="underline">
+                <Link href="/planning/recurring" className="underline">
                   {formatBRL(stillDue)} de fixos ainda previstos
                 </Link>
               </>
@@ -382,7 +382,7 @@ function DueSection({
       <p className="text-sm text-muted-foreground tabular-nums">
         {nothing && <>{nothing} </>}
         {undated.length > 0 && <>{undated.join(" · ")}, fora da lista. </>}
-        <Link href="/debts" className="underline">
+        <Link href="/planning/debts" className="underline">
           Ver pendências
         </Link>
       </p>

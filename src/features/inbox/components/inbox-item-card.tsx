@@ -252,7 +252,7 @@ function DebtOverdueCard({ item }: { item: Extract<InboxItem, { kind: "debt-over
         >
           Encerrar
         </Button>
-        <Link href="/debts" className="text-sm underline">
+        <Link href="/planning/debts" className="text-sm underline">
           Registrar pagamento
         </Link>
       </div>

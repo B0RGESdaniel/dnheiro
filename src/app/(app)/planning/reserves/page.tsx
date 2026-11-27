@@ -76,7 +76,7 @@ async function ReserveList() {
           <p className={`text-sm tabular-nums ${askedWithYield > budgeted ? "text-negative" : "text-soft"}`}>
             As metas pedem {formatBRL(asked)}/mês sem rendimento · ~{formatBRL(askedWithYield)}/mês com rendimento · no orçamento{" "}
             {formatBRL(budgeted)}/mês{" "}
-            <Link href="/budget#reserves" className="text-xs underline">
+            <Link href="/planning#reserves" className="text-xs underline">
               ajustar
             </Link>
           </p>

@@ -25,7 +25,7 @@ import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth, ty
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
-export default function BudgetPage({ searchParams }: PageProps<"/budget">) {
+export default function BudgetPage({ searchParams }: PageProps<"/planning">) {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
       <BudgetView searchParams={searchParams} />
@@ -55,7 +55,7 @@ const REMAINING_TONE: Record<CapStatus, string> = {
 function href(month: YearMonth, scope: "default" | "month"): string {
   const params = new URLSearchParams({ m: month });
   if (scope === "month") params.set("scope", "month");
-  return `/budget?${params}`;
+  return `/planning?${params}`;
 }
 
 const pctOf = (cents: number, income: number) => (income > 0 ? `${Math.round((cents / income) * 100)}%` : "—");
@@ -67,7 +67,7 @@ type Badge = (
   reset: Parameters<typeof MonthBadge>[0]["reset"],
 ) => ReactNode;
 
-async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchParams">) {
+async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "searchParams">) {
   await requireSession();
   const { m, scope: rawScope } = await searchParams;
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
@@ -243,7 +243,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
             ))}
           </ul>
         )}
-        <Link href="/recurring" className="text-sm underline">
+        <Link href="/planning/recurring" className="text-sm underline">
           Recorrentes
         </Link>
       </section>
@@ -256,7 +256,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
         {plan.reserves.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Nenhuma reserva ativa.{" "}
-            <Link href="/reserves" className="underline">
+            <Link href="/planning/reserves" className="underline">
               Criar em Reservas
             </Link>
           </p>

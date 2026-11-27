@@ -37,7 +37,7 @@ async function CardsView({ searchParams }: Pick<PageProps<"/bills">, "searchPara
     return (
       <p className="text-sm text-muted-foreground">
         Nenhum cartão cadastrado. Adicione em{" "}
-        <Link href="/accounts" className="underline">
+        <Link href="/settings" className="underline">
           Contas e cartões
         </Link>
         .
@@ -129,7 +129,7 @@ async function CardDetail({ card }: { card: CardOverview }) {
         {forecast === null ? (
           <p className="text-sm text-muted-foreground">
             Defina o dia de fechamento e de vencimento em{" "}
-            <Link href="/accounts" className="underline">
+            <Link href="/settings" className="underline">
               Contas e cartões
             </Link>{" "}
             para prever as faturas.
@@ -188,7 +188,7 @@ async function CardDetail({ card }: { card: CardOverview }) {
         {bills.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Nenhuma fatura ainda. Importe uma em{" "}
-            <Link href="/data" className="underline">
+            <Link href="/settings/data" className="underline">
               Importar
             </Link>
             .

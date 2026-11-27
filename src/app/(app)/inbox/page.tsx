@@ -39,7 +39,7 @@ async function InboxView() {
   if (items.length === 0 && fresh.uncategorized.length === 0 && fresh.automatic.length === 0) {
     return (
       <p className="text-sm text-soft">
-        Nada pendente. Não há transações novas, as <Link href="/recurring" className="underline">recorrentes</Link> estão em
+        Nada pendente. Não há transações novas, as <Link href="/planning/recurring" className="underline">recorrentes</Link> estão em
         dia e não há transferências para confirmar.
       </p>
     );

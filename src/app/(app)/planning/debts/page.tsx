@@ -101,7 +101,7 @@ function ProjectIncome({ items }: { items: PlannedProjectIncome[] }) {
       </ul>
       <p className="text-xs text-muted-foreground">
         Marque o recebimento no item, em{" "}
-        <Link href="/projects" className="underline">
+        <Link href="/planning/projects" className="underline">
           Projetos
         </Link>
         .

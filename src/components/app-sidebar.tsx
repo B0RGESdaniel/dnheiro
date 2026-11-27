@@ -38,8 +38,8 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <Link href="/" className="px-2 py-1 text-base font-semibold group-data-[collapsible=icon]:hidden">
-          dnheiro
+        <Link href="/" className="px-2 py-1 text-base font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
+          dnheiro<span className="text-primary">.</span>
         </Link>
       </SidebarHeader>
       <SidebarContent>
@@ -69,7 +69,7 @@ async function SidebarAccount() {
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton asChild tooltip="Sincronizar Open Finance">
-          <Link href="/accounts">
+          <Link href="/settings/data">
             <RefreshCw />
             <span className="flex flex-col leading-tight">
               <span>Sincronizar</span>

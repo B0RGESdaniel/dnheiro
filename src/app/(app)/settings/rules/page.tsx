@@ -9,7 +9,7 @@ import { RuleRow } from "@/features/rules/components/rule-row";
 import { listRules } from "@/features/rules/queries";
 import { requireSession } from "@/lib/session";
 
-export default function RulesPage({ searchParams }: PageProps<"/rules">) {
+export default function RulesPage({ searchParams }: PageProps<"/settings/rules">) {
   return (
     <div className="space-y-8">
       <PageHeader
@@ -28,7 +28,7 @@ export default function RulesPage({ searchParams }: PageProps<"/rules">) {
   );
 }
 
-async function RuleSection({ searchParams }: Pick<PageProps<"/rules">, "searchParams">) {
+async function RuleSection({ searchParams }: Pick<PageProps<"/settings/rules">, "searchParams">) {
   await requireSession();
   const { category } = await searchParams;
   const [rules, categories] = await Promise.all([listRules(), listCategories()]);
@@ -43,7 +43,7 @@ async function RuleSection({ searchParams }: Pick<PageProps<"/rules">, "searchPa
         <p className="flex items-center gap-2 text-sm">
           <span className="size-3 rounded-full" style={{ backgroundColor: filter.color }} />
           Regras de <strong>{filter.name}</strong> ·{" "}
-          <Link href="/rules" className="underline">
+          <Link href="/settings/rules" className="underline">
             ver todas
           </Link>
         </p>

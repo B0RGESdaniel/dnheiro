@@ -41,7 +41,7 @@ const CHART_MONTHS = 12;
 const MATURITIES = 5;
 const DIMENSIONS = Object.keys(DIMENSION_LABELS) as Dimension[];
 
-export default function InvestmentsPage({ searchParams }: PageProps<"/investments">) {
+export default function InvestmentsPage({ searchParams }: PageProps<"/net-worth">) {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
       <InvestmentsView searchParams={searchParams} />
@@ -53,7 +53,7 @@ const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
 const tone = (cents: number) => (cents < 0 ? "text-negative" : cents > 0 ? "text-positive" : "");
 const money = (cents: number | null) => (cents === null ? <span className="text-faint">—</span> : formatBRL(cents));
 
-async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">, "searchParams">) {
+async function InvestmentsView({ searchParams }: Pick<PageProps<"/net-worth">, "searchParams">) {
   await requireSession();
   const { by } = await searchParams;
   const dimension: Dimension = DIMENSIONS.includes(by as Dimension) ? (by as Dimension) : "class";
@@ -94,7 +94,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             <span className="text-soft">
               {" "}
               · {formatBRL(reserved)} em{" "}
-              <Link href="/reserves" className="underline">
+              <Link href="/planning/reserves" className="underline">
                 reservas
               </Link>
             </span>
@@ -125,7 +125,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           </p>
           <p className="text-xs text-muted-foreground">
             Saldos líquidos de impostos da última sincronização{updatedAt && <> ({formatDateTime(updatedAt)})</>}.{" "}
-            <Link href="/data" className="underline">
+            <Link href="/settings/data" className="underline">
               Sincronizar
             </Link>
           </p>
@@ -173,7 +173,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             {DIMENSIONS.map((d) => (
               <Link
                 key={d}
-                href={d === "class" ? "/investments" : `/investments?by=${d}`}
+                href={d === "class" ? "/net-worth" : `/net-worth?by=${d}`}
                 className={`rounded px-2 py-0.5 ${d === dimension ? "bg-primary text-primary-foreground" : "text-soft hover:bg-muted"}`}
               >
                 {DIMENSION_LABELS[d]}
@@ -208,7 +208,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           <p className="text-sm text-muted-foreground">
             Diga de qual reserva é cada ativo, inteiro ou em parte. Cada depósito numa caixinha vira um CDB separado, sem o
             nome da caixinha; os novos aparecem no Inbox.{" "}
-            <Link href="/reserves" className="underline">
+            <Link href="/planning/reserves" className="underline">
               Reservas
             </Link>
           </p>

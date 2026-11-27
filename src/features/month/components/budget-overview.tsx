@@ -42,7 +42,7 @@ function BudgetHeader({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
           {plan.toAssign > 0 && <> · falta distribuir {formatBRL(plan.toAssign)}</>}
         </span>
       )}
-      <Link href={`/budget?m=${month}`} className="ml-auto text-sm underline">
+      <Link href={`/planning?m=${month}`} className="ml-auto text-sm underline">
         Ajustar orçamento
       </Link>
     </div>

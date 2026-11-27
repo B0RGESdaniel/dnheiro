@@ -55,13 +55,13 @@ export function CategoryRow({
         {(category.ruleCount > 0 || category.fixedNames.length > 0) && (
           <p className="truncate text-xs text-muted-foreground">
             {category.ruleCount > 0 && (
-              <Link href={`/rules?category=${category.id}`} className="hover:underline">
+              <Link href={`/settings/rules?category=${category.id}`} className="hover:underline">
                 {plural(category.ruleCount, "regra", "regras")} · ver
               </Link>
             )}
             {category.ruleCount > 0 && category.fixedNames.length > 0 && " · "}
             {category.fixedNames.length > 0 && (
-              <Link href="/recurring" title={category.fixedNames.join("\n")} className="hover:underline">
+              <Link href="/planning/recurring" title={category.fixedNames.join("\n")} className="hover:underline">
                 Recorrentes: {shortList(category.fixedNames)}
               </Link>
             )}

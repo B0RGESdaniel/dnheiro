@@ -57,8 +57,8 @@ export function ForecastDetail({
         <h2 className="text-lg font-semibold">Entradas previstas</h2>
         <ul className="divide-y divide-divider text-sm">
           <CategoryRows lines={income.categories} />
-          <ItemRows items={income.recurring} note="recorrente" href="/recurring" />
-          <ItemRows items={income.receivable} note="a receber" href="/debts" />
+          <ItemRows items={income.recurring} note="recorrente" href="/planning/recurring" />
+          <ItemRows items={income.receivable} note="a receber" href="/planning/debts" />
           {income.planned.map((item, i) =>
             item.note ? (
               <Row
@@ -66,7 +66,7 @@ export function ForecastDetail({
                 label={item.name}
                 amount={item.amount}
                 note={item.note}
-                href={item.note === "projeto" ? "/projects" : "/budget#salary-extras"}
+                href={item.note === "projeto" ? "/planning/projects" : "/planning#salary-extras"}
               />
             ) : null,
           )}
@@ -80,11 +80,11 @@ export function ForecastDetail({
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Saídas previstas</h2>
         <ul className="divide-y divide-divider text-sm">
-          {expense.fixed > 0 && <Row label="Fixos" amount={expense.fixed} href="/recurring" />}
+          {expense.fixed > 0 && <Row label="Fixos" amount={expense.fixed} href="/planning/recurring" />}
           {expense.installments > 0 && <Row label="Parcelas" amount={expense.installments} href="/bills" />}
-          <ItemRows items={expense.payable} note="a pagar" href="/debts" />
+          <ItemRows items={expense.payable} note="a pagar" href="/planning/debts" />
           {expense.planned.map((item, i) =>
-            item.note ? <Row key={`${item.name}-${i}`} label={item.name} amount={item.amount} note={item.note} href="/projects" /> : null,
+            item.note ? <Row key={`${item.name}-${i}`} label={item.name} amount={item.amount} note={item.note} href="/planning/projects" /> : null,
           )}
           <CategoryRows lines={expense.categories} />
         </ul>

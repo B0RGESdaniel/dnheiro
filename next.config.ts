@@ -4,16 +4,29 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Pages merged into others.
+  // Pages merged into others, and the routes before the four areas (Início, Transações, Planejamento,
+  // Patrimônio) + Ajustes.
   async redirects() {
+    const moved: [string, string][] = [
+      ["/budget", "/planning"],
+      ["/recurring", "/planning/recurring"],
+      ["/projects", "/planning/projects"],
+      ["/reserves", "/planning/reserves"],
+      ["/debts", "/planning/debts"],
+      ["/investments", "/net-worth"],
+      ["/accounts", "/settings"],
+      ["/categories", "/settings/categories"],
+      ["/rules", "/settings/rules"],
+      ["/data", "/settings/data"],
+      ["/cash-flow", "/"],
+      ["/month", "/"],
+      ["/goals", "/planning/projects"],
+      ["/installments", "/bills"],
+      ["/cards", "/bills"],
+    ];
     return [
-      { source: "/cash-flow", destination: "/", permanent: false },
-      { source: "/month", destination: "/", permanent: false },
-      { source: "/net-worth", destination: "/investments", permanent: false },
-      { source: "/goals", destination: "/projects", permanent: false },
-      { source: "/installments", destination: "/bills", permanent: false },
-      { source: "/cards", destination: "/bills", permanent: false },
       { source: "/accounts/:id/bills", destination: "/bills?card=:id", permanent: false },
+      ...moved.map(([source, destination]) => ({ source, destination, permanent: false })),
     ];
   },
   turbopack: {

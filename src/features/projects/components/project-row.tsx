@@ -114,7 +114,7 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
               <span className="size-2.5 rounded-full" style={{ backgroundColor: reserve.color }} />
               Reserva: {reserve.name}
               {reserve.archived && <span className="text-xs text-muted-foreground">(arquivada)</span>}
-              <Link href="/reserves" className="text-xs underline">
+              <Link href="/planning/reserves" className="text-xs underline">
                 ver em Reservas
               </Link>
             </p>

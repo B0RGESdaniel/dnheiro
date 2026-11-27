@@ -64,7 +64,7 @@ async function ImportFormLoader() {
       <p className="text-sm text-soft">
         Todas as contas estão conectadas ao Open Finance e são sincronizadas acima. Para importar arquivos,
         desconecte a conta em{" "}
-        <Link href="/accounts" className="underline">
+        <Link href="/settings" className="underline">
           Contas e cartões
         </Link>
         .
@@ -75,7 +75,7 @@ async function ImportFormLoader() {
     return (
       <p className="text-sm text-soft">
         Cadastre uma conta ou cartão em{" "}
-        <Link href="/accounts" className="underline">
+        <Link href="/settings" className="underline">
           Contas e cartões
         </Link>{" "}
         antes de importar.

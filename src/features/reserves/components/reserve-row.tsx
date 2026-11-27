@@ -89,7 +89,7 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
               <span className="size-2.5 rounded-full" style={{ backgroundColor: reserve.project.color }} />
               Projeto: {reserve.project.name}
               {reserve.spent > 0 && <span className="text-muted-foreground tabular-nums">· já gastou {formatBRL(reserve.spent)}</span>}
-              <Link href="/projects" className="text-xs underline">
+              <Link href="/planning/projects" className="text-xs underline">
                 ver em Projetos
               </Link>
             </p>
@@ -133,7 +133,7 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
                 </li>
               )}
             </ul>
-            <Link href="/investments" className="text-xs underline">
+            <Link href="/net-worth" className="text-xs underline">
               alocar ativos em Investimentos
             </Link>
             {reserve.allocated.length === 0 && (
