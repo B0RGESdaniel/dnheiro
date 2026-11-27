@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capProgress, committedByCategory, type CommittedRecurring } from "./progress";
+import { capProgress, committedByCategory, openRecurringByKind, type CommittedRecurring } from "./progress";
 
 describe("capProgress", () => {
   it("measures a cap by the category's net spending, refunds included", () => {
@@ -62,5 +62,34 @@ describe("committedByCategory", () => {
       null: { installments: 999, fixed: 0 },
       streaming: { installments: 0, fixed: 5590 },
     });
+  });
+});
+
+describe("openRecurringByKind", () => {
+  const item = (overrides: Partial<CommittedRecurring>): CommittedRecurring => ({
+    cadence: "monthly",
+    day: 10,
+    month: null,
+    windowDays: 2,
+    startDate: "2026-01-01",
+    endedAt: null,
+    direction: "out",
+    kind: "subscription",
+    expectedAmount: 5590,
+    categoryId: "streaming",
+    settledPeriods: new Set(),
+    ...overrides,
+  });
+
+  it("sums the outflows still expected in the month by kind", () => {
+    const totals = openRecurringByKind("2026-12", [
+      item({}),
+      item({ expectedAmount: 4000 }),
+      item({ kind: "bill", expectedAmount: 20000 }),
+      item({ kind: "bill", settledPeriods: new Set(["2026-12"]) }),
+      item({ direction: "in", kind: "other", expectedAmount: 500000 }),
+      item({ kind: undefined, expectedAmount: 100 }),
+    ]);
+    expect(totals).toEqual(new Map([["subscription", 9590], ["bill", 20000], ["other", 100]]));
   });
 });

@@ -46,7 +46,7 @@ type Props = {
 
 /**
  * Spending by category, ranked, each top-level category followed by its subcategories. A
- * category with a cap shows its bar against the cap (what's still committed for the month in a
+ * category with a cap shows its day-to-day spending against the cap (installments still to fall in a
  * lighter shade); the others share one neutral scale. The category's own color is the dot by
  * its name, so identity never relies on the bar's color.
  */
@@ -95,10 +95,17 @@ export function SpendingList({ items, caps, hrefFor, empty }: Props) {
               <span className={`truncate ${row.categoryId ? "" : "text-zinc-500 italic"}`}>{row.name}</span>
             </span>
             {row.cap ? <CapBar cap={row.cap} /> : <PlainBar amount={row.amount} max={max} muted={!row.categoryId} />}
-            <span className="text-right whitespace-nowrap tabular-nums">
-              {formatBRL(row.amount)}
-              {row.cap && <span className="text-zinc-500"> de {formatBRL(row.cap.value.amount)}</span>}
-            </span>
+            {row.cap ? (
+              <span
+                className="text-right whitespace-nowrap tabular-nums"
+                title={row.amount > row.cap.progress.actual ? `total da categoria ${formatBRL(row.amount)}, com recorrentes (fora do teto)` : undefined}
+              >
+                {formatBRL(row.cap.progress.actual)}
+                <span className="text-zinc-500"> de {formatBRL(row.cap.value.amount)}</span>
+              </span>
+            ) : (
+              <span className="text-right whitespace-nowrap tabular-nums">{formatBRL(row.amount)}</span>
+            )}
             <span
               className={`col-span-3 text-xs whitespace-nowrap sm:col-span-1 sm:text-right ${row.cap ? TONE[row.cap.progress.status].text : "text-zinc-500"}`}
             >
@@ -132,7 +139,7 @@ function CapBar({ cap }: { cap: BudgetCap }) {
   return (
     <span
       className="relative h-2 overflow-hidden rounded-full bg-zinc-100"
-      title={committed > 0 ? `inclui ${formatBRL(committed)} de parcelas e recorrentes ainda previstos` : undefined}
+      title={committed > 0 ? `inclui ${formatBRL(committed)} de parcelas ainda previstas` : undefined}
     >
       <span className={`absolute inset-y-0 left-0 ${tone.bar}`} style={{ width: pct(actual) }} />
       {committed > 0 && <span className={`absolute inset-y-0 ${tone.bar} opacity-35`} style={{ left: pct(actual), width: pct(committed) }} />}

@@ -40,6 +40,8 @@ export type CommittedParts = { installments: number; fixed: number };
 
 export type CommittedRecurring = Schedule & {
   direction: Direction;
+  /** bill, subscription, membership, other. */
+  kind?: string;
   expectedAmount: number;
   categoryId: string | null;
   /** Periods that already have an occurrence, or that the user skipped. */
@@ -77,6 +79,17 @@ export function committedByCategory(input: {
 
   for (const item of input.recurring) {
     if (item.direction === "out" && isOpenInMonth(item, input.month)) add(item.categoryId, "fixed", item.expectedAmount);
+  }
+  return totals;
+}
+
+/** Recurring outflows expected in the month and not paid yet, by recurring kind. */
+export function openRecurringByKind(month: YearMonth, recurring: readonly CommittedRecurring[]): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const item of recurring) {
+    if (item.direction !== "out" || !isOpenInMonth(item, month)) continue;
+    const kind = item.kind ?? "other";
+    totals.set(kind, (totals.get(kind) ?? 0) + item.expectedAmount);
   }
   return totals;
 }

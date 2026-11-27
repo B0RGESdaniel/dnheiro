@@ -4,7 +4,7 @@ import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { budgetLines, budgetShares } from "@/db/schema";
+import { budgetLines, budgetShares, categories } from "@/db/schema";
 import { isValidYearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import type { BudgetGroup } from "./budget";
@@ -31,6 +31,7 @@ function whereLine(key: BudgetKey): SQL | undefined {
     monthIs(budgetLines.month, key.month),
     eq(budgetLines.kind, key.kind),
     key.categoryId === null ? isNull(budgetLines.categoryId) : eq(budgetLines.categoryId, key.categoryId),
+    key.reserveId === null ? isNull(budgetLines.reserveId) : eq(budgetLines.reserveId, key.reserveId),
   );
 }
 
@@ -88,7 +89,7 @@ export async function removeBudgetShare(key: ShareKey): Promise<ActionResult> {
   return { ok: true };
 }
 
-/** Writes the four group shares of a model at once (the default, or one month). */
+/** Writes the group shares of a model at once (the default, or one month). */
 export async function applyModel(month: string | null, shares: Record<BudgetGroup, number>): Promise<ActionResult> {
   await requireSession();
   const parsedMonth = z.string().refine(isValidYearMonth).nullable().safeParse(month);
@@ -101,6 +102,18 @@ export async function applyModel(month: string | null, shares: Record<BudgetGrou
       Object.entries(parsedShares.data).map(([group, shareBp]) => ({ month: target, group: group as BudgetGroup, shareBp })),
     ),
   ]);
+  refresh();
+  return { ok: true };
+}
+
+const prioritySchema = z.object({ categoryId: z.uuid(), priority: z.union([z.literal(3), z.literal(4)]) });
+
+/** Moves a category's spending between Essenciais (3) and Estilo de vida (4). */
+export async function setCategoryPriority(categoryId: string, priority: 3 | 4): Promise<ActionResult> {
+  await requireSession();
+  const parsed = prioritySchema.safeParse({ categoryId, priority });
+  if (!parsed.success) return INVALID;
+  await db.update(categories).set({ budgetPriority: parsed.data.priority }).where(eq(categories.id, parsed.data.categoryId));
   refresh();
   return { ok: true };
 }

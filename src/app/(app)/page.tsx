@@ -50,7 +50,13 @@ function transactionsHref(month: YearMonth, categoryId?: string | null): string 
 /** Months ahead in the current month's forecast table. */
 const FORECAST_MONTHS = 6;
 
-const GROUP_LABELS: Record<BudgetGroup, string> = { fixed: "Fixas", variable: "Variáveis", save: "Guardar", invest: "Investir" };
+const GROUP_LABELS: Record<BudgetGroup, string> = {
+  fixed: "Fixos",
+  reserves: "Reservas",
+  invest: "Investir",
+  essential: "Essenciais",
+  lifestyle: "Estilo de vida",
+};
 
 async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await requireSession();
@@ -251,7 +257,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
   );
 }
 
-/** The month's plan in one line: each group's share of the income, against its target, and what's free. */
+/** The month's plan in one line: each group's share of the income, against its target, and what's left to assign. */
 function BudgetLine({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
   const adjust = (
     <Link href={`/budget?m=${month}`} className="text-sm underline">
@@ -274,7 +280,7 @@ function BudgetLine({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
         <h2 className="text-lg font-semibold">Orçamento</h2>
         {BUDGET_GROUPS.map((group) => {
           const row = plan.groups[group];
-          const over = row.target !== null && row.planned > row.target && (group === "fixed" || group === "variable");
+          const over = row.target !== null && row.planned > row.target && group !== "reserves" && group !== "invest";
           return (
             <span key={group} className={`tabular-nums ${over ? "text-red-700" : ""}`}>
               {GROUP_LABELS[group]} {pct(row.planned)}
@@ -282,8 +288,8 @@ function BudgetLine({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
             </span>
           );
         })}
-        <span className={`font-medium tabular-nums ${plan.free < 0 ? "text-red-700" : "text-green-700"}`}>
-          Livre {formatBRL(plan.free)}
+        <span className={`font-medium tabular-nums ${plan.toAssign < 0 ? "text-red-700" : "text-green-700"}`}>
+          A atribuir {formatBRL(plan.toAssign)}
         </span>
         <span className="ml-auto">{adjust}</span>
       </div>

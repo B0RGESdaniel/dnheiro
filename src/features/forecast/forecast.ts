@@ -102,17 +102,19 @@ export function forecastMonth(input: MonthForecastInput): MonthForecast {
   for (const category of input.categories) {
     const parts = input.committed.get(category.id);
     const committedOut = parts ? parts.installments + parts.fixed : 0;
+    // A cap is day-to-day spending: installments are inside it, recurring items come on top.
+    const insideCap = parts ? parts.installments : 0;
     const line = { categoryId: category.id, name: category.name, color: category.color };
     const cap = category.id === null ? undefined : input.caps.get(category.id);
     if (cap !== undefined) {
-      const amount = Math.max(cap - committedOut, 0);
+      const amount = Math.max(cap - insideCap, 0);
       if (amount > 0) expenseLines.push({ ...line, amount, basis: "cap" });
       continue;
     }
     const value = estimate(category.method, category.history);
     const floor = category.id === null ? 0 : (input.childCaps?.get(category.id) ?? 0);
     if (floor > 0 && floor >= -value) {
-      const amount = Math.max(floor - committedOut, 0);
+      const amount = Math.max(floor - insideCap, 0);
       if (amount > 0) expenseLines.push({ ...line, amount, basis: "cap" });
     } else if (value < 0) {
       const amount = Math.max(-value - committedOut, 0);

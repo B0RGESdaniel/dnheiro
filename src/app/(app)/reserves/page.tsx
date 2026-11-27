@@ -49,7 +49,8 @@ async function ReserveList() {
   const goalTotal = active.filter((r) => r.kind === "goal").reduce((s, r) => s + r.balance, 0);
   const asked = active.reduce((s, r) => s + r.pace.perMonth, 0);
   const askedWithYield = active.reduce((s, r) => s + r.pace.perMonthWithYield, 0);
-  const saveTarget = budget.plan.groups.save.target;
+  // What the budget sets aside for the reserves this month (each reserve's line, or its suggestion).
+  const budgeted = budget.plan.groups.reserves.planned;
   const coverage = emergency ? coverageMonths(emergency.balance, expense.amount) : null;
   const projectChoices = projects.map(({ id, name }) => ({ id, name }));
   const months = expense.months;
@@ -74,10 +75,10 @@ async function ReserveList() {
           />
         </div>
         {asked > 0 && (
-          <p className={`text-sm tabular-nums ${saveTarget !== null && askedWithYield > saveTarget ? "text-red-700" : "text-zinc-600"}`}>
-            As metas pedem {formatBRL(asked)}/mês sem rendimento · ~{formatBRL(askedWithYield)}/mês com rendimento
-            {saveTarget !== null ? <> · meta de Guardar no orçamento {formatBRL(saveTarget)}</> : " · sem meta de Guardar no orçamento"}{" "}
-            <Link href="/budget" className="text-xs underline">
+          <p className={`text-sm tabular-nums ${askedWithYield > budgeted ? "text-red-700" : "text-zinc-600"}`}>
+            As metas pedem {formatBRL(asked)}/mês sem rendimento · ~{formatBRL(askedWithYield)}/mês com rendimento · no orçamento{" "}
+            {formatBRL(budgeted)}/mês{" "}
+            <Link href="/budget#reserves" className="text-xs underline">
               ajustar
             </Link>
           </p>

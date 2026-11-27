@@ -73,6 +73,16 @@ describe("forecastMonth", () => {
     expect(f.expense.total).toBe(100000);
   });
 
+  it("keeps recurring items out of the cap: they come on top of it", () => {
+    const f = forecastMonth({
+      ...base,
+      categories: [category("food", [-200000, -200000, -200000])],
+      caps: new Map([["food", 100000]]),
+      committed: new Map([["food", { installments: 30000, fixed: 20000 }]]),
+    });
+    expect(f.expense.categories.map((l) => l.amount)).toEqual([70000]);
+  });
+
   it("takes the subcategories' caps as a floor when the parent has none", () => {
     const run = (history: number[]) =>
       forecastMonth({ ...base, categories: [category("transport", history)], childCaps: new Map([["transport", 75000]]) })

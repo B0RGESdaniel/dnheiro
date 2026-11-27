@@ -9,9 +9,10 @@ import {
   removeBudgetShare,
   setBudgetAmount,
   setBudgetShare,
+  setCategoryPriority,
   type ActionResult,
 } from "../actions";
-import { shareBpOf, shareOf, type BudgetGroup, type BudgetModel } from "../budget";
+import { BUDGET_GROUPS, shareBpOf, shareOf, type BudgetGroup, type BudgetModel, type SpendingGroup } from "../budget";
 import type { BudgetKey, ShareKey } from "../schema";
 
 /** Rounds up to R$ 10, for suggested caps. */
@@ -139,7 +140,7 @@ export function IncomeInput({ target, cents, reference }: Target & { cents: numb
   const { pending, error, run } = useRun();
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const key: BudgetKey = { month: target, kind: "income", categoryId: null };
+  const key: BudgetKey = { month: target, kind: "income", categoryId: null, reserveId: null };
 
   function commit() {
     if (draft === null) return;
@@ -209,7 +210,7 @@ export function ShareInput({ target, group, label, bp, income }: Target & { grou
 
 export function CapInput({ target, categoryId, label, cents, income }: Target & { categoryId: string; label: string; cents: number; income: number }) {
   const { pending, error, run } = useRun();
-  const key: BudgetKey = { month: target, kind: "cap", categoryId };
+  const key: BudgetKey = { month: target, kind: "cap", categoryId, reserveId: null };
   return (
     <>
       <MoneyPercentInput
@@ -219,6 +220,78 @@ export function CapInput({ target, categoryId, label, cents, income }: Target & 
         disabled={pending}
         onCommit={({ cents: next }) => run(() => setBudgetAmount(key, next))}
       />
+      {error && <span className="block text-xs text-red-600">{error}</span>}
+    </>
+  );
+}
+
+/** A reserve's monthly amount, in R$ or % of the income; "usar sugestão" puts back what its goal needs. */
+export function ReserveLineInput({
+  target,
+  reserveId,
+  label,
+  cents,
+  suggested,
+  income,
+}: Target & { reserveId: string; label: string; cents: number; suggested: number; income: number }) {
+  const { pending, error, run } = useRun();
+  const key: BudgetKey = { month: target, kind: "reserve", categoryId: null, reserveId };
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <MoneyPercentInput
+        label={label}
+        cents={cents}
+        income={income}
+        disabled={pending}
+        onCommit={({ cents: next }) => run(() => setBudgetAmount(key, next))}
+      />
+      {suggested > 0 && suggested !== cents && (
+        <Button type="button" size="sm" variant="link" disabled={pending} onClick={() => run(() => setBudgetAmount(key, suggested))}>
+          usar {formatBRL(suggested)}
+        </Button>
+      )}
+      {error && <span className="block text-xs text-red-600">{error}</span>}
+    </span>
+  );
+}
+
+/** Sets a cap to the suggested lower amount. */
+export function UseSuggestion({ target, categoryId, cents }: Target & { categoryId: string; cents: number }) {
+  const { pending, run } = useRun();
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="link"
+      className="h-auto p-0 text-xs"
+      disabled={pending}
+      onClick={() => run(() => setBudgetAmount({ month: target, kind: "cap", categoryId, reserveId: null }, cents))}
+    >
+      usar {formatBRL(cents)}
+    </Button>
+  );
+}
+
+const GROUP_SHORT: Record<SpendingGroup, string> = { essential: "Essencial", lifestyle: "Estilo de vida" };
+
+/** Moves a category between Essenciais and Estilo de vida (for every month). */
+export function PrioritySelect({ categoryId, name, group }: { categoryId: string; name: string; group: SpendingGroup }) {
+  const { pending, error, run } = useRun();
+  return (
+    <>
+      <select
+        aria-label={`Grupo de ${name}`}
+        value={group}
+        disabled={pending}
+        onChange={(e) => run(() => setCategoryPriority(categoryId, e.target.value === "essential" ? 3 : 4))}
+        className="input h-7 w-32 py-0 text-xs"
+      >
+        {(["essential", "lifestyle"] as const).map((g) => (
+          <option key={g} value={g}>
+            {GROUP_SHORT[g]}
+          </option>
+        ))}
+      </select>
       {error && <span className="block text-xs text-red-600">{error}</span>}
     </>
   );
@@ -269,11 +342,11 @@ export function ModelButtons({
   models,
   current,
   income,
-}: Target & { models: BudgetModel[]; current: Record<BudgetGroup, number | null>; income: number }) {
+  labels,
+}: Target & { models: BudgetModel[]; current: Record<BudgetGroup, number | null>; income: number; labels: Record<BudgetGroup, string> }) {
   const { pending, error, run } = useRun();
-  const matches = (model: BudgetModel) => (Object.keys(model.shares) as BudgetGroup[]).every((g) => current[g] === model.shares[g]);
-  const describe = (model: BudgetModel) =>
-    `Fixas ${formatPct(model.shares.fixed)}% · Variáveis ${formatPct(model.shares.variable)}% · Guardar ${formatPct(model.shares.save)}% · Investir ${formatPct(model.shares.invest)}%`;
+  const matches = (model: BudgetModel) => BUDGET_GROUPS.every((g) => current[g] === model.shares[g]);
+  const describe = (model: BudgetModel) => BUDGET_GROUPS.map((g) => `${labels[g]} ${formatPct(model.shares[g])}%`).join(" · ");
 
   return (
     <div className="space-y-2">
@@ -289,14 +362,13 @@ export function ModelButtons({
             onClick={() => {
               const amounts =
                 income > 0
-                  ? `\n\nCom a renda de ${formatBRL(income)}: guardar ${formatBRL(shareOf(income, model.shares.save))}, investir ${formatBRL(shareOf(income, model.shares.invest))}.`
+                  ? `\n\nCom a renda de ${formatBRL(income)}: reservas ${formatBRL(shareOf(income, model.shares.reserves))}, investir ${formatBRL(shareOf(income, model.shares.invest))}.`
                   : "";
               if (!window.confirm(`Aplicar o modelo ${model.label}?\n${describe(model)}${amounts}`)) return;
               run(() => applyModel(target, model.shares));
             }}
           >
-            {model.label} {formatPct(model.shares.fixed)}/{formatPct(model.shares.variable)}/{formatPct(model.shares.save)}/
-            {formatPct(model.shares.invest)}
+            {model.label} {BUDGET_GROUPS.map((g) => formatPct(model.shares[g])).join("/")}
           </Button>
         ))}
       </div>
@@ -308,12 +380,12 @@ export function ModelButtons({
 export function AddCap({
   target,
   categories,
-}: Target & { categories: { id: string; name: string; average: number; committed: number }[] }) {
+}: Target & { categories: { id: string; name: string; average: number; installments: number }[] }) {
   const { pending, error, run } = useRun();
   const [categoryId, setCategoryId] = useState("");
   const chosen = categories.find((c) => c.id === categoryId);
-  // The cap covers the whole category: its day-to-day average plus what is already committed this month.
-  const suggestion = chosen ? roundUp(chosen.average + chosen.committed) : 0;
+  // The cap covers the day-to-day average plus the month's installments (recurring items are in Fixos).
+  const suggestion = chosen ? roundUp(chosen.average + chosen.installments) : 0;
 
   return (
     <form
@@ -321,7 +393,7 @@ export function AddCap({
       onSubmit={(e) => {
         e.preventDefault();
         if (!chosen) return;
-        run(() => setBudgetAmount({ month: target, kind: "cap", categoryId: chosen.id }, suggestion));
+        run(() => setBudgetAmount({ month: target, kind: "cap", categoryId: chosen.id, reserveId: null }, suggestion));
         setCategoryId("");
       }}
     >
@@ -339,7 +411,7 @@ export function AddCap({
       {chosen && (
         <span className="text-xs text-zinc-500">
           média de 3 meses {formatBRL(chosen.average)}
-          {chosen.committed > 0 && ` + ${formatBRL(chosen.committed)} de parcelas e recorrentes no mês`}
+          {chosen.installments > 0 && ` + ${formatBRL(chosen.installments)} de parcelas no mês`}
         </span>
       )}
       {error && <span className="text-red-600">{error}</span>}
@@ -358,7 +430,7 @@ export function RemoveCap({ target, categoryId, name }: Target & { categoryId: s
       disabled={pending}
       onClick={() => {
         if (!window.confirm(`Remover o teto de ${name}${target === null ? " (de todos os meses)" : ""}?`)) return;
-        run(() => removeBudgetLine({ month: target, kind: "cap", categoryId }));
+        run(() => removeBudgetLine({ month: target, kind: "cap", categoryId, reserveId: null }));
       }}
     >
       Remover

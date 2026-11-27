@@ -10,6 +10,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -32,8 +33,10 @@ export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"
 // What kind of commitment a recurring item is (a bill, a subscription, a membership), to group the Fixos.
 export const recurringKindEnum = pgEnum("recurring_kind", ["bill", "subscription", "membership", "other"]);
 export const reserveKindEnum = pgEnum("reserve_kind", ["emergency", "goal"]);
-export const budgetKindEnum = pgEnum("budget_kind", ["income", "cap"]);
-export const budgetGroupEnum = pgEnum("budget_group", ["fixed", "variable", "save", "invest"]);
+export const budgetKindEnum = pgEnum("budget_kind", ["income", "cap", "reserve"]);
+// The budget's groups, funded by the income in this order: fixos (1), reserves and invest (2),
+// essential spending (3), lifestyle (4).
+export const budgetGroupEnum = pgEnum("budget_group", ["fixed", "reserves", "invest", "essential", "lifestyle"]);
 // How a category's next months are estimated from its history: median of 6 months, average of 3, or not at all.
 export const projectionMethodEnum = pgEnum("projection_method", ["median6", "avg3", "none"]);
 
@@ -82,9 +85,16 @@ export const categories = pgTable(
     // Subcategory of a top-level category (one level only, checked on save). Totals, caps and the
     // forecast roll subcategories up into the parent; a parent with subcategories can't be deleted.
     parentId: uuid("parent_id").references((): AnyPgColumn => categories.id, { onDelete: "restrict" }),
+    // Budget priority of its spending: 3 = Essenciais, 4 = Estilo de vida. A subcategory without one
+    // follows its parent; none at all counts as 4.
+    budgetPriority: smallint("budget_priority"),
     createdAt,
   },
-  (t) => [index("categories_parent_idx").on(t.parentId), check("categories_parent_ck", sql`${t.parentId} <> ${t.id}`)],
+  (t) => [
+    index("categories_parent_idx").on(t.parentId),
+    check("categories_parent_ck", sql`${t.parentId} <> ${t.id}`),
+    check("categories_budget_priority_ck", sql`${t.budgetPriority} IN (3, 4)`),
+  ],
 );
 
 // Groups transactions across categories (a side job, a trip); a transaction belongs to at most one.
@@ -391,7 +401,8 @@ export const netWorthSnapshots = pgTable("net_worth_snapshots", {
   takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
 });
 
-// The monthly budget's amounts: expected income (income) and spending caps per category (cap).
+// The monthly budget's amounts: expected income (income), spending caps per category (cap) and the
+// monthly amount set aside for each reserve (reserve).
 // Lines with no month are the default, valid every month; a line for a month overrides the
 // default with the same kind (and category) in that month only.
 export const budgetLines = pgTable(
@@ -401,24 +412,28 @@ export const budgetLines = pgTable(
     // YYYY-MM, or null for the default.
     month: text("month"),
     kind: budgetKindEnum("kind").notNull(),
-    // Caps only. A cap measures the category's net in the month (categories are neutral).
+    // Caps only. A cap measures the category's day-to-day net in the month (categories are neutral):
+    // installments inside, recurring items out (they're in Fixos).
     categoryId: uuid("category_id").references(() => categories.id, { onDelete: "cascade" }),
+    // Reserve lines only.
+    reserveId: uuid("reserve_id").references((): AnyPgColumn => reserves.id, { onDelete: "cascade" }),
     // Cents.
     amount: integer("amount").notNull(),
     createdAt,
   },
   (t) => [
-    unique("budget_lines_key_uq").on(t.month, t.kind, t.categoryId).nullsNotDistinct(),
+    unique("budget_lines_key_uq").on(t.month, t.kind, t.categoryId, t.reserveId).nullsNotDistinct(),
     check(
       "budget_lines_values_ck",
       sql`${t.amount} >= 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')
-        AND ((${t.kind} = 'cap') = (${t.categoryId} IS NOT NULL))`,
+        AND ((${t.kind} = 'cap') = (${t.categoryId} IS NOT NULL))
+        AND ((${t.kind} = 'reserve') = (${t.reserveId} IS NOT NULL))`,
     ),
   ],
 );
 
-// Target share of the expected income for each group of the budget: fixed (fixos + installments),
-// variable (day-to-day spending), save (short and mid term, for projects) and invest (long term).
+// Target share of the expected income for each group of the budget: fixed (recurring items),
+// reserves (emergency and goals), invest (long term), essential and lifestyle (day-to-day spending).
 // Same default/month override as budget_lines.
 export const budgetShares = pgTable(
   "budget_shares",
