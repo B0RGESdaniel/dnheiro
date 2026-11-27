@@ -23,7 +23,7 @@ export function ForecastTable({ months, cash }: { months: MonthForecast[]; cash:
   const balanceOf = new Map(cash?.map((c) => [c.month, c.endBalance]));
   const row = (label: string, cell: (m: MonthForecast) => ReactNode, className = "") => (
     <tr className={className}>
-      <th scope="row" className="sticky left-0 bg-background py-1.5 pr-4 text-left font-normal text-muted-foreground">
+      <th scope="row" className="sticky left-0 bg-background py-1.5 pr-4 text-left font-normal whitespace-nowrap text-muted-foreground">
         {label}
       </th>
       {months.map((m) => (

@@ -35,15 +35,19 @@ export function UpcomingList({ events }: Pick<Projection, "events">) {
   return (
     <ul className="divide-y divide-divider border-y border-border text-sm">
       {events.map((e, i) => (
-        <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-          <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(e.date)}</span>
-          <span className="min-w-0 flex-1">
+        <li key={i} className="grid grid-cols-[5rem_1fr_auto] items-baseline gap-x-3 gap-y-0.5 py-2 sm:grid-cols-[5rem_1fr_7rem_7rem]">
+          <span className="text-muted-foreground tabular-nums">{formatIsoDate(e.date)}</span>
+          <span className="min-w-0">
             <EventLabel event={e} />
             {e.parts && <span className="ml-2 text-xs text-muted-foreground">{partsNote(e.parts)}</span>}
             {e.late && <span className="ml-2 rounded bg-negative-soft px-1.5 py-0.5 text-xs text-negative">atrasado</span>}
           </span>
-          <span className="w-28 text-right tabular-nums">{formatBRL(e.amount)}</span>
-          <span className={`w-28 text-right tabular-nums ${e.balance < 0 ? "text-negative" : "text-muted-foreground"}`} title="Saldo depois">
+          <span className="text-right tabular-nums">{formatBRL(e.amount)}</span>
+          {/* Phone: the running balance sits under the amount, smaller. */}
+          <span
+            className={`col-start-3 text-right text-xs tabular-nums sm:col-start-auto sm:text-sm ${e.balance < 0 ? "text-negative" : "text-muted-foreground"}`}
+            title="Saldo depois"
+          >
             {formatBRL(e.balance)}
           </span>
         </li>

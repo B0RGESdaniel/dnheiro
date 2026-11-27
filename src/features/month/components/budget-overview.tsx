@@ -44,7 +44,13 @@ type Props = {
   hrefFor: (categoryId: string | null) => string;
 };
 
-const ROW_GRID = "grid grid-cols-[minmax(8rem,14rem)_1fr_auto] items-center gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(8rem,14rem)_1fr_11rem_10rem]";
+/**
+ * Phone: name and amount, then bar and status underneath. From sm: one line, four columns.
+ * The bar and status cells carry the order classes so the DOM reads in desktop order.
+ */
+const ROW_GRID = "grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(8rem,14rem)_1fr_11rem_10rem] sm:gap-y-0.5";
+const BAR_CELL = "order-3 sm:order-none";
+const STATUS_CELL = "order-4 text-right text-xs whitespace-nowrap sm:order-none";
 
 /**
  * The month's budget, expected × real, group by group in the order the income funds them.
@@ -79,12 +85,12 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, href
             <li key={group} className="space-y-1">
               <div className={`${ROW_GRID} px-2 py-1 font-medium`}>
                 <span>{GROUP_LABELS[group]}</span>
-                {real === null ? <span /> : <AmountBar actual={real} expected={row.planned} />}
+                {real === null ? <span className={BAR_CELL} /> : <AmountBar actual={real} expected={row.planned} />}
                 <span className="text-right whitespace-nowrap tabular-nums">
                   {real === null ? formatBRL(row.planned) : formatBRL(real)}
                   {real !== null && <span className="font-normal text-muted-foreground"> de {formatBRL(row.planned)}</span>}
                 </span>
-                <span className="col-span-3 text-xs font-normal whitespace-nowrap text-muted-foreground sm:col-span-1 sm:text-right">
+                <span className={`${STATUS_CELL} font-normal text-muted-foreground`}>
                   {real === null ? "plano" : real > row.planned ? `passou ${formatBRL(real - row.planned)}` : `falta ${formatBRL(row.planned - real)}`}
                 </span>
               </div>
@@ -127,7 +133,7 @@ function CategoryRow({ row, href }: { row: BudgetRow<BudgetCap>; href: string })
           <span className="text-muted-foreground"> {cap ? `de ${formatBRL(cap.value.amount)}` : `média ${formatBRL(row.average)}`}</span>
         </span>
         <span
-          className={`col-span-3 text-xs whitespace-nowrap sm:col-span-1 sm:text-right ${cap ? TONE[cap.progress.status].text : "text-muted-foreground"}`}
+          className={`${STATUS_CELL} ${cap ? TONE[cap.progress.status].text : "text-muted-foreground"}`}
         >
           {cap ? capStatus(cap.progress) : "sem teto"}
         </span>
@@ -142,7 +148,7 @@ function AmountBar({ actual, expected, muted = false }: { actual: number; expect
   const pct = (v: number) => `${(Math.max(v, 0) / scale) * 100}%`;
   const over = expected > 0 && actual > expected;
   return (
-    <span className="relative h-2 overflow-hidden rounded-full bg-muted">
+    <span className={`relative h-2 overflow-hidden rounded-full bg-muted ${BAR_CELL}`}>
       <span
         className={`absolute inset-y-0 left-0 ${over && !muted ? "bg-negative-strong" : muted ? "bg-bar-muted" : "bg-bar"}`}
         style={{ width: pct(actual) }}
@@ -161,7 +167,7 @@ function CapBar({ cap }: { cap: BudgetCap }) {
   const tone = TONE[status];
   return (
     <span
-      className="relative h-2 overflow-hidden rounded-full bg-muted"
+      className={`relative h-2 overflow-hidden rounded-full bg-muted ${BAR_CELL}`}
       title={committed > 0 ? `inclui ${formatBRL(committed)} de parcelas ainda previstas` : undefined}
     >
       <span className={`absolute inset-y-0 left-0 ${tone.bar}`} style={{ width: pct(actual) }} />

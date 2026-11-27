@@ -25,13 +25,19 @@ export function ApproxBillList({ bills }: { bills: ApproxBill[] }) {
   return (
     <ul className="divide-y divide-divider text-sm">
       {bills.map((b) => (
-        <li key={`${b.cardId}-${b.due}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-1.5">
-          <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(b.due)}</span>
-          <Link href={`/bills?card=${b.cardId}`} className="hover:underline">
+        <li
+          key={`${b.cardId}-${b.due}`}
+          className="grid grid-cols-[5rem_1fr_auto] items-baseline gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[5rem_auto_1fr_7rem]"
+        >
+          <span className="text-muted-foreground tabular-nums">{formatIsoDate(b.due)}</span>
+          <Link href={`/bills?card=${b.cardId}`} className="min-w-0 hover:underline">
             <AccountName name={b.name} color={b.color} />
           </Link>
-          <span className="flex-1 text-xs text-muted-foreground tabular-nums">{partsNote(b)}</span>
-          <span className="w-28 text-right tabular-nums">{formatBRL(b.total)}</span>
+          {/* Phone: the breakdown drops to a second line under the name. */}
+          <span className="order-last col-span-2 col-start-2 text-xs text-muted-foreground tabular-nums sm:order-none sm:col-span-1 sm:col-start-auto">
+            {partsNote(b)}
+          </span>
+          <span className="text-right tabular-nums">{formatBRL(b.total)}</span>
         </li>
       ))}
     </ul>
