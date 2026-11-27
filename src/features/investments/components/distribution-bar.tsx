@@ -2,7 +2,7 @@ import { formatBRL } from "@/lib/money";
 import type { Slice } from "../investments";
 
 /** Neutral to strong, then accents: enough for the few slices a portfolio has. */
-const SHADES = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5", "bg-emerald-600", "bg-rose-500", "bg-violet-500"];
+const SHADES = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5", "bg-chart-6", "bg-chart-7", "bg-chart-8"];
 
 /** One bar split by slice, like a phone's storage bar; a legend under it. */
 export function DistributionBar({ slices }: { slices: Slice[] }) {

@@ -99,7 +99,7 @@ export function BillCard({ bill }: { bill: BillListItem }) {
           {visible.length === 0 ? (
             <p className="text-muted-foreground">Nenhuma saída sem vínculo entre um mês antes do fechamento e 7 dias após o vencimento.</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-divider">
               {visible.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-3 py-1.5">
                   <span className="w-20 text-muted-foreground">{formatIsoDate(c.date)}</span>

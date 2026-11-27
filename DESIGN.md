@@ -157,7 +157,7 @@ A neutral zinc scale for everything structural, plus four semantic hues reserved
 ### Named Rules
 **The Color Means Something Rule.** A value is colored only when the color changes what the reader should do: a negative result, a cap exceeded, an overdue item. Ordinary incomes and expenses in lists stay in text color. If removing the color loses no information, remove it.
 
-**The Semantic Token Rule.** UI uses only semantic tokens, never raw `zinc-*`, `red-*`, `bg-white` or `bg-black`. Neutral: `bg-background`, `bg-card`/`bg-popover` (floating), `bg-sunken`, `bg-muted`, `text-foreground`, `text-soft`, `text-muted-foreground`, `text-faint`, `border-border`, `border-input`, `divide-divider`. Status: `text-negative`/`-positive`/`-warning`/`-info` with `bg-*-soft` for badges and `bg-*-strong` for bars; `text-destructive` for errors and delete actions. Bars and charts: `bg-bar`, `bg-bar-muted`, `bg-bar-soft`, `bg-chart-1..5`. A new role gets a new token in both themes, not a `dark:` override.
+**The Semantic Token Rule.** UI uses only semantic tokens, never raw `zinc-*`, `red-*`, `bg-white` or `bg-black`. Neutral: `bg-background`, `bg-card`/`bg-popover` (floating), `bg-sunken`, `bg-muted`, `text-foreground`, `text-soft`, `text-muted-foreground`, `text-faint`, `border-border`, `border-input`, `divide-divider`. Status: `text-negative`/`-positive`/`-warning`/`-info` with `bg-*-soft` for badges and `bg-*-strong` for bars; `text-destructive` for errors and delete actions. Bars and charts: `bg-bar`, `bg-bar-muted`, `bg-bar-soft`, `bg-chart-1..8`. A new role gets a new token in both themes, not a `dark:` override.
 
 ## Typography
 

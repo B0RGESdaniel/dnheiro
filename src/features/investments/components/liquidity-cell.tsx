@@ -44,7 +44,7 @@ export function LiquidityCell({ id, label, override }: { id: string; label: stri
         aria-label="Liquidez"
         className="input h-7 w-32 py-0 text-xs"
       />
-      {error && <span className="block text-xs text-negative">{error}</span>}
+      {error && <span className="block text-xs text-destructive">{error}</span>}
     </form>
   );
 }
