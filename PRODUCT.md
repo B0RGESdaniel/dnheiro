@@ -30,7 +30,7 @@ Built around one person's real finances and decisions, not a generic budgeting p
 - Routes: month (home), inbox, transactions, accounts, bills, budget, categories, rules, recurring (fixos), debts, projects, reserves, investments, data (sync + import).
 - Money in integer cents; dates are calendar days in America/Sao_Paulo.
 - Categories are neutral; the month's net decides where they show. Bill payments and own-account transfers stay out of income/expenses.
-- Budget = income split by groups (Fixas, Variáveis, Guardar, Investir) with caps typed in R$ or %; no sliders for amounts. Guardar (short/mid term) is distinct from Investir (long term).
+- Budget = income split by priority groups (Fixos, Reservas, Investir, Essenciais, Estilo de vida) with caps typed in R$ or %; no sliders for amounts. Reservas (short/mid term) are distinct from Investir (long term).
 - UI copy in pt-BR; code in English.
 - Single user; not deployed yet.
 
