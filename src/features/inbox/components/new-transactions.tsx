@@ -43,12 +43,12 @@ export function NewTransactions({
   return (
     <>
       {panel && (
-        <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm">
+        <div className="space-y-2 rounded-lg border border-border bg-sunken p-3 text-sm">
           {panel.stage === "suggest" ? (
             <>
               <div className="flex items-center justify-between gap-3">
                 <p>
-                  <span className="text-zinc-500">{panel.description}</span> foi para{" "}
+                  <span className="text-muted-foreground">{panel.description}</span> foi para{" "}
                   <strong>{categoryName(panel.suggestion.categoryId)}</strong>. Criar uma regra para as próximas?
                 </p>
                 <button type="button" onClick={() => setPanel(null)} className="btn-secondary">
@@ -73,13 +73,13 @@ export function NewTransactions({
         <section className="space-y-3">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">
-              Sem categoria <span className="text-sm font-normal text-zinc-500">({uncategorized.length})</span>
+              Sem categoria <span className="text-sm font-normal text-muted-foreground">({uncategorized.length})</span>
             </h2>
-            <p className="text-sm text-zinc-500">
+            <p className="text-sm text-muted-foreground">
               Escolha a categoria, marque como transferência ou confirme assim mesmo; cada uma sai da lista ao decidir.
             </p>
           </div>
-          <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 px-3">
+          <ul className="divide-y divide-divider rounded-lg border border-border px-3">
             {uncategorized.map((tx) => (
               <NewRow
                 key={tx.id}
@@ -114,16 +114,16 @@ function AutomaticSection({ items, categories }: { items: AutoClassified[]; cate
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1 space-y-1">
           <h2 className="text-lg font-semibold">
-            Classificadas automaticamente <span className="text-sm font-normal text-zinc-500">({items.length})</span>
+            Classificadas automaticamente <span className="text-sm font-normal text-muted-foreground">({items.length})</span>
           </h2>
-          <p className="text-sm text-zinc-500">Confira e corrija o que estiver errado; o resto confirme de uma vez.</p>
+          <p className="text-sm text-muted-foreground">Confira e corrija o que estiver errado; o resto confirme de uma vez.</p>
         </div>
         <Button onClick={confirmAll} disabled={pending}>
           {pending ? "Confirmando…" : `Confirmar todas (${items.length})`}
         </Button>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 px-3">
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <ul className="divide-y divide-divider rounded-lg border border-border px-3">
         {items.map((tx) => (
           <NewRow key={tx.id} tx={tx} categories={categories} reason={tx.reason} />
         ))}
@@ -180,25 +180,25 @@ function NewRow({
 
   return (
     <li className={`flex flex-wrap items-center gap-3 py-2 text-sm ${pending ? "opacity-60" : ""}`}>
-      <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(tx.date)}</span>
+      <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(tx.date)}</span>
       <span className="min-w-0 flex-1 truncate" title={tx.description}>
         {tx.description}
-        <AccountName name={tx.accountName} color={tx.accountColor} className="ml-2 align-middle text-xs text-zinc-500" />
+        <AccountName name={tx.accountName} color={tx.accountColor} className="ml-2 align-middle text-xs text-muted-foreground" />
         {reason && (
-          <span className="ml-2 text-xs text-zinc-500">
+          <span className="ml-2 text-xs text-muted-foreground">
             · {REASON_LABELS[reason]}
             {reason === "recurring" && tx.recurringName && `: ${tx.recurringName}`}
           </span>
         )}
       </span>
-      <span className={`w-24 text-right tabular-nums ${tx.isTransfer ? "text-zinc-400" : tx.amount > 0 ? "text-green-700" : ""}`}>
+      <span className={`w-24 text-right tabular-nums ${tx.isTransfer ? "text-faint" : tx.amount > 0 ? "text-positive" : ""}`}>
         {formatBRL(tx.amount)}
       </span>
       {tx.isTransfer ? (
-        <span className="flex w-56 items-center justify-between gap-2 text-zinc-500">
+        <span className="flex w-56 items-center justify-between gap-2 text-muted-foreground">
           Transferência
           {!tx.paysBill && (
-            <button type="button" className="text-xs hover:text-zinc-800" disabled={pending} onClick={() => markTransfer(false)}>
+            <button type="button" className="text-xs hover:text-foreground" disabled={pending} onClick={() => markTransfer(false)}>
               não é
             </button>
           )}
@@ -238,7 +238,7 @@ function NewRow({
           ✓
         </Button>
       </span>
-      {error && <p className="w-full text-xs text-red-600">{error}</p>}
+      {error && <p className="w-full text-xs text-destructive">{error}</p>}
     </li>
   );
 }

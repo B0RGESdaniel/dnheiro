@@ -25,10 +25,10 @@ const periodLabel = (period: string) => (period.length === 4 ? period : formatYe
 function TxLine({ tx, children }: { tx: InboxTransaction; children?: React.ReactNode }) {
   return (
     <li className="flex flex-wrap items-center gap-3 py-1.5 text-sm">
-      <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(tx.date)}</span>
+      <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(tx.date)}</span>
       <span className="min-w-0 flex-1 truncate" title={tx.description}>
         {tx.description}
-        <AccountName name={tx.accountName} color={tx.accountColor} className="ml-2 align-middle text-xs text-zinc-500" />
+        <AccountName name={tx.accountName} color={tx.accountColor} className="ml-2 align-middle text-xs text-muted-foreground" />
       </span>
       <span className="w-24 text-right tabular-nums">{formatBRL(tx.amount)}</span>
       {children}
@@ -62,10 +62,10 @@ function TransferCard({ item }: { item: Extract<InboxItem, { kind: "transfer" }>
   const { pending, error, run } = useAction();
   const { outflow, inflows } = item;
   return (
-    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+    <li className={`space-y-2 rounded-lg border border-border p-4 ${pending ? "opacity-60" : ""}`}>
       <p className="text-sm">
         <span className="font-medium">Transferência entre suas contas?</span>
-        <span className="text-zinc-500">
+        <span className="text-muted-foreground">
           {" "}
           · {formatBRL(-outflow.amount)} saiu de {outflow.accountName}
         </span>
@@ -73,10 +73,10 @@ function TransferCard({ item }: { item: Extract<InboxItem, { kind: "transfer" }>
       <ul>
         <TxLine tx={outflow} />
       </ul>
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-soft">
         {inflows.length > 1 ? "Entrou o mesmo valor em mais de uma conta. Qual é a outra ponta?" : "A mesma entrada combina com outra saída. É esta a outra ponta?"}
       </p>
-      <ul className="divide-y divide-zinc-100">
+      <ul className="divide-y divide-divider">
         {inflows.map((tx) => (
           <TxLine key={tx.id} tx={tx}>
             <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => pairTransfer(outflow.id, tx.id))}>
@@ -93,7 +93,7 @@ function TransferCard({ item }: { item: Extract<InboxItem, { kind: "transfer" }>
       >
         Não é transferência
       </Button>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </li>
   );
 }
@@ -103,12 +103,12 @@ function ProjectCard({ item }: { item: Extract<InboxItem, { kind: "project" }> }
   const { transaction: tx, projects } = item;
   const single = projects.length === 1 ? projects[0] : undefined;
   return (
-    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+    <li className={`space-y-2 rounded-lg border border-border p-4 ${pending ? "opacity-60" : ""}`}>
       <p className="text-sm">
         <span className="font-medium">
           {single ? `É do projeto ${single.name}?` : "É de algum destes projetos?"}
         </span>
-        <span className="text-zinc-500">
+        <span className="text-muted-foreground">
           {" "}
           · {tx.amount > 0 ? "entrada" : "saída"} de {formatBRL(Math.abs(tx.amount))}
         </span>
@@ -132,7 +132,7 @@ function ProjectCard({ item }: { item: Extract<InboxItem, { kind: "project" }> }
           {single ? "Não é" : "Nenhum"}
         </Button>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </li>
   );
 }
@@ -141,16 +141,16 @@ function InvestmentCard({ item }: { item: Extract<InboxItem, { kind: "investment
   const { pending, error, run } = useAction();
   const { investment: inv, reserves } = item;
   return (
-    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+    <li className={`space-y-2 rounded-lg border border-border p-4 ${pending ? "opacity-60" : ""}`}>
       <p className="text-sm">
         <span className="font-medium">{investmentLabel(inv)}</span>
-        <span className="text-zinc-500">
+        <span className="text-muted-foreground">
           {" "}
           · saldo {formatBRL(inv.balance)}
           {inv.investedAmount !== null && ` · aplicado ${formatBRL(inv.investedAmount)}`} · apareceu em {formatIsoDate(inv.firstSeen)}
         </span>
       </p>
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-soft">
         Investimento novo. É de qual reserva? (Para dividir entre reservas, use a tela Reservas.)
       </p>
       <div className="flex flex-wrap gap-2">
@@ -163,7 +163,7 @@ function InvestmentCard({ item }: { item: Extract<InboxItem, { kind: "investment
           Nenhum
         </Button>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </li>
   );
 }
@@ -178,13 +178,13 @@ function DebtPaymentCard({ item }: { item: Extract<InboxItem, { kind: "debt" }> 
   const effect = (remaining: number) =>
     paid >= remaining ? "quita" : `abate ${formatBRL(paid)}, ficam ${formatBRL(remaining - paid)}`;
   return (
-    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+    <li className={`space-y-2 rounded-lg border border-border p-4 ${pending ? "opacity-60" : ""}`}>
       <p className="text-sm">
         <span className="font-medium">
           {single ? `É pagamento de "${single.name}"?` : "É pagamento de alguma destas pendências?"}
         </span>
         {single && (
-          <span className="text-zinc-500">
+          <span className="text-muted-foreground">
             {" "}
             · {debtLabel(single.direction)} · falta {formatBRL(single.remaining)} de {formatBRL(single.amount)} · {effect(single.remaining)}
           </span>
@@ -210,7 +210,7 @@ function DebtPaymentCard({ item }: { item: Extract<InboxItem, { kind: "debt" }> 
           {single ? "Não é" : "Nenhuma"}
         </Button>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </li>
   );
 }
@@ -220,10 +220,10 @@ function DebtOverdueCard({ item }: { item: Extract<InboxItem, { kind: "debt-over
   const [dueDate, setDueDate] = useState("");
   const { debt } = item;
   return (
-    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+    <li className={`space-y-2 rounded-lg border border-border p-4 ${pending ? "opacity-60" : ""}`}>
       <p className="text-sm">
         <span className="font-medium">{debt.name}</span>
-        <span className="text-zinc-500">
+        <span className="text-muted-foreground">
           {" "}
           · {debtLabel(debt.direction)} · venceu em {formatIsoDate(debt.dueDate)} · falta {formatBRL(debt.remaining)}
         </span>
@@ -256,7 +256,7 @@ function DebtOverdueCard({ item }: { item: Extract<InboxItem, { kind: "debt-over
           Registrar pagamento
         </Link>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </li>
   );
 }
@@ -271,7 +271,7 @@ function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfe
   const title = (
     <p className="text-sm">
       <span className="font-medium">{expense.name}</span>
-      <span className="text-zinc-500">
+      <span className="text-muted-foreground">
         {" "}
         · {periodLabel(period)} · esperado {formatBRL(expense.expectedAmount)}
       </span>
@@ -279,13 +279,13 @@ function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfe
   );
 
   return (
-    <li className={`space-y-2 rounded-lg border border-zinc-200 p-4 ${pending ? "opacity-60" : ""}`}>
+    <li className={`space-y-2 rounded-lg border border-border p-4 ${pending ? "opacity-60" : ""}`}>
       {title}
 
       {item.kind === "ambiguous" && (
         <>
-          <p className="text-sm text-zinc-600">Mais de uma transação bate. Qual é a deste período?</p>
-          <ul className="divide-y divide-zinc-100">
+          <p className="text-sm text-soft">Mais de uma transação bate. Qual é a deste período?</p>
+          <ul className="divide-y divide-divider">
             {item.transactions.map((tx) => (
               <TxLine key={tx.id} tx={tx}>
                 <Button size="sm" variant="outline" disabled={pending} onClick={() => link(tx.id)}>
@@ -307,7 +307,7 @@ function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfe
 
       {item.kind === "check" && (
         <>
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-soft">
             {item.reason === "amount"
               ? `No dia, mas com valor diferente de ${formatBRL(expense.expectedAmount)}. É a deste período?`
               : "Valor bate, mas fora da margem de dias. É a deste período?"}
@@ -344,7 +344,7 @@ function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfe
 
       {item.kind === "missing" && (
         <>
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-soft">
             Não apareceu em {formatIsoDate(item.expected)} (nem perto disso, com o padrão e o valor esperados).
           </p>
           <div className="flex flex-wrap gap-2">
@@ -369,9 +369,9 @@ function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfe
           </div>
           {picking &&
             (item.candidates.length === 0 ? (
-              <p className="text-sm text-zinc-500">{expense.direction === "in" ? "Nenhuma entrada" : "Nenhuma saída"} sem vínculo perto dessa data.</p>
+              <p className="text-sm text-muted-foreground">{expense.direction === "in" ? "Nenhuma entrada" : "Nenhuma saída"} sem vínculo perto dessa data.</p>
             ) : (
-              <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto">
+              <ul className="max-h-72 divide-y divide-divider overflow-y-auto">
                 {item.candidates.map((tx) => (
                   <TxLine key={tx.id} tx={tx}>
                     <Button size="sm" variant="outline" disabled={pending} onClick={() => link(tx.id)}>
@@ -384,7 +384,7 @@ function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfe
         </>
       )}
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </li>
   );
 }

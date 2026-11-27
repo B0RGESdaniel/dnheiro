@@ -14,7 +14,7 @@ function Row({ label, amount, note, href }: { label: ReactNode; amount: number; 
   return (
     <li className="flex items-baseline gap-3 py-1.5">
       <span className="flex-1">{href ? <Link href={href} className="hover:underline">{label}</Link> : label}</span>
-      {note && <span className="text-xs text-zinc-500">{note}</span>}
+      {note && <span className="text-xs text-muted-foreground">{note}</span>}
       <span className="w-28 text-right tabular-nums">{formatBRL(amount)}</span>
     </li>
   );
@@ -55,7 +55,7 @@ export function ForecastDetail({
     <div className="grid gap-8 lg:grid-cols-2">
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Entradas previstas</h2>
-        <ul className="divide-y divide-zinc-100 text-sm">
+        <ul className="divide-y divide-divider text-sm">
           <CategoryRows lines={income.categories} />
           <ItemRows items={income.recurring} note="recorrente" href="/recurring" />
           <ItemRows items={income.receivable} note="a receber" href="/debts" />
@@ -72,14 +72,14 @@ export function ForecastDetail({
           )}
         </ul>
         {income.categories.length + income.recurring.length + income.receivable.length === 0 && (
-          <p className="text-sm text-zinc-500">Nenhuma entrada estimada. Escolha o método de projeção de cada categoria em Categorias.</p>
+          <p className="text-sm text-muted-foreground">Nenhuma entrada estimada. Escolha o método de projeção de cada categoria em Categorias.</p>
         )}
         <h3 className="pt-2 text-sm font-semibold">Entradas planejadas à mão</h3>
         {plannedIn}
       </section>
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Saídas previstas</h2>
-        <ul className="divide-y divide-zinc-100 text-sm">
+        <ul className="divide-y divide-divider text-sm">
           {expense.fixed > 0 && <Row label="Recorrentes" amount={expense.fixed} href="/recurring" />}
           {expense.installments > 0 && <Row label="Parcelas" amount={expense.installments} href="/bills" />}
           <ItemRows items={expense.payable} note="a pagar" href="/debts" />
@@ -88,7 +88,7 @@ export function ForecastDetail({
           )}
           <CategoryRows lines={expense.categories} />
         </ul>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted-foreground">
           Cada categoria soma o teto do orçamento ou o histórico dela, descontado o que já está em recorrentes e parcelas.
         </p>
         <h3 className="pt-2 text-sm font-semibold">Saídas planejadas à mão</h3>

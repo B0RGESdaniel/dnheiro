@@ -119,14 +119,14 @@ dnheiro is a reading instrument. Open it and the month answers first: how much w
 
 Density is moderate-high: small body text (14px), compact rows, many numbers per screen, organized by bordered blocks and thin dividers rather than whitespace or decoration. Color is withheld from ordinary values and spent only where a number needs attention: a negative balance, a blown cap, an overdue bill. The same frame must hold in light and dark themes.
 
-The implementation is Tailwind v4 + shadcn/ui (new-york, neutral base) with Geist. Today most screens hard-code the light `zinc` scale; the shadcn primitives already carry semantic tokens with a `.dark` variant. Migrating screens to semantic tokens is the open debt this document names.
+The implementation is Tailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token defined in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in this file's frontmatter are the light theme.
 
 **Key Characteristics:**
 - Numbers first: tabular figures, right-aligned in columns, one dominant figure per block.
 - Neutral zinc frame; color only for meaning (negative, positive result, warning, info).
 - Flat: borders and dividers structure the page; shadows only on floating layers.
 - Sidebar navigation in three groups; content capped at 1280px.
-- Light and dark themes are both first-class (dark still to be implemented on screens).
+- Light and dark themes are both first-class: dark sits on zinc-950, cards and sidebar one step up, status hues lifted in lightness.
 
 ## Colors
 
@@ -145,7 +145,7 @@ A neutral zinc scale for everything structural, plus four semantic hues reserved
 - **Divider** (#f4f4f5): row separators inside lists and cards.
 - **Text Secondary** (#52525b): supporting values and descriptions.
 - **Text Muted** (#71717a): the workhorse secondary color: labels, captions, metadata, loading states. The most used color in the app.
-- **Text Faint** (#a1a1aa): placeholders, disabled glyphs, icon buttons at rest.
+- **Text Faint** (#a1a1aa): disabled glyphs, empty-value dashes, icon buttons at rest. Below 4.5:1 in light: never for information the reader needs. Placeholders use Text Muted.
 
 ### Semantic
 - **Negative** (#b91c1c): negative balances, overspent caps, overdue bills, deficits ("a renda não cobre…"). Text and `atrasado` badge on Negative Bg (#fef2f2). Bars use the brighter Negative Bar (#dc2626).
@@ -157,7 +157,7 @@ A neutral zinc scale for everything structural, plus four semantic hues reserved
 ### Named Rules
 **The Color Means Something Rule.** A value is colored only when the color changes what the reader should do: a negative result, a cap exceeded, an overdue item. Ordinary incomes and expenses in lists stay in text color. If removing the color loses no information, remove it.
 
-**The Semantic Token Rule.** New UI uses semantic tokens (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-muted`) and semantic status classes that have a dark counterpart, never raw `zinc-*`, `bg-white` or `bg-black`. Hard-coded zinc on existing screens is debt: migrate a screen fully when touching it, not half.
+**The Semantic Token Rule.** UI uses only semantic tokens, never raw `zinc-*`, `red-*`, `bg-white` or `bg-black`. Neutral: `bg-background`, `bg-card`/`bg-popover` (floating), `bg-sunken`, `bg-muted`, `text-foreground`, `text-soft`, `text-muted-foreground`, `text-faint`, `border-border`, `border-input`, `divide-divider`. Status: `text-negative`/`-positive`/`-warning`/`-info` with `bg-*-soft` for badges and `bg-*-strong` for bars; `text-destructive` for errors and delete actions. Bars and charts: `bg-bar`, `bg-bar-muted`, `bg-bar-soft`, `bg-chart-1..5`. A new role gets a new token in both themes, not a `dark:` override.
 
 ## Typography
 
@@ -234,12 +234,12 @@ A thin horizontal progress bar per group or category: Surface Chip track, Ink Ho
 - **Do** put the answer to "como está o mês" in the first viewport of the home, with the dominant figure at Stat size.
 - **Do** use `tabular-nums` and right alignment for every amount; format with `formatBRL`.
 - **Do** link a figure to the transactions that compose it when it can be drilled into.
-- **Do** use semantic tokens for every new surface, text and border so it works in dark mode.
+- **Do** check every new screen in both themes; use semantic tokens for every surface, text and border.
 - **Do** show a category's color as a small dot beside its name.
 
 ### Don't:
 - **Don't** color ordinary income/expense values red or green in lists; color only results and problems.
-- **Don't** add new raw `zinc-*`, `bg-white` or `bg-black` classes.
+- **Don't** use raw palette classes (`zinc-*`, `red-*`, `bg-white`) or per-element `dark:` color overrides.
 - **Don't** add shadows to in-page blocks.
 - **Don't** use sliders for monetary amounts.
 - **Don't** use a charting library; charts are hand-written SVG.

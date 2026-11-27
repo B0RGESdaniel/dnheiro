@@ -85,7 +85,7 @@ function ProjectRuleForm({ projectId, rule, today, onDone }: Omit<Props, "trigge
       {rootError && <FieldError>{rootError}</FieldError>}
       <DialogFooter className="sm:justify-between">
         {rule ? (
-          <Button type="button" variant="ghost" className="text-red-600" disabled={pending || removing} onClick={remove}>
+          <Button type="button" variant="ghost" className="text-destructive" disabled={pending || removing} onClick={remove}>
             Remover regra
           </Button>
         ) : (

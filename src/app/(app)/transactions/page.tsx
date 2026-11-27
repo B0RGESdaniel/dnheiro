@@ -13,7 +13,7 @@ export default function TransactionsPage({ searchParams }: PageProps<"/transacti
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Transações</h1>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <TransactionsView searchParams={searchParams} />
       </Suspense>
     </div>
@@ -37,7 +37,7 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
   return (
     <>
       {filters.billId ? (
-        <p className="flex flex-wrap items-center gap-3 rounded-md bg-zinc-50 px-3 py-2 text-sm">
+        <p className="flex flex-wrap items-center gap-3 rounded-md bg-sunken px-3 py-2 text-sm">
           {filters.billId === OPEN_BILL
             ? `Mostrando a fatura atual${openCard ? ` do ${openCard.name}` : ""}: compras ainda não faturadas.`
             : "Mostrando os lançamentos de uma fatura, de todos os meses."}
@@ -56,15 +56,15 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
         />
       )}
 
-      <p className="text-sm text-zinc-600 tabular-nums">
+      <p className="text-sm text-soft tabular-nums">
         {totals.count} {totals.count === 1 ? "transação" : "transações"} · entradas{" "}
-        <span className="text-green-700">{formatBRL(totals.income)}</span> · saídas {formatBRL(totals.expense)} · saldo{" "}
+        <span className="text-positive">{formatBRL(totals.income)}</span> · saídas {formatBRL(totals.expense)} · saldo{" "}
         <span className="font-semibold">{formatBRL(totals.income + totals.expense)}</span>
-        <span className="text-xs text-zinc-500"> (sem transferências)</span>
+        <span className="text-xs text-muted-foreground"> (sem transferências)</span>
       </p>
 
       {rows.length === 0 ? (
-        <p className="text-sm text-zinc-500">Nenhuma transação encontrada.</p>
+        <p className="text-sm text-muted-foreground">Nenhuma transação encontrada.</p>
       ) : (
         <TransactionTable
           key={`table${filtersToSearch(filters)}`}
@@ -84,7 +84,7 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
               Anterior
             </Link>
           )}
-          <span className="text-zinc-500">
+          <span className="text-muted-foreground">
             Página {filters.page} de {lastPage}
           </span>
           {filters.page < lastPage && (

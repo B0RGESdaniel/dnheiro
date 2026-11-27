@@ -19,12 +19,12 @@ export default function ProjectsPage() {
             }
           />
         </div>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           Uma viagem, um trabalho extra. Agrupam transações de qualquer categoria (a categoria continua valendo no mês).
           O dinheiro guardado para eles fica em Reservas.
         </p>
       </div>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <ProjectList />
       </Suspense>
     </section>
@@ -37,9 +37,9 @@ async function ProjectList() {
   const today = todayInSaoPaulo();
 
   return projects.length === 0 ? (
-    <p className="text-sm text-zinc-500">Nenhum projeto.</p>
+    <p className="text-sm text-muted-foreground">Nenhum projeto.</p>
   ) : (
-    <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+    <ul className="divide-y divide-border border-y border-border">
       {projects.map((project) => (
         <ProjectRow key={project.id} project={project} today={today} />
       ))}

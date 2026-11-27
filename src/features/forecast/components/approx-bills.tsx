@@ -23,14 +23,14 @@ function partsNote(bill: ApproxBill): string {
 /** The bills due in a month, with what each is made of. */
 export function ApproxBillList({ bills }: { bills: ApproxBill[] }) {
   return (
-    <ul className="divide-y divide-zinc-100 text-sm">
+    <ul className="divide-y divide-divider text-sm">
       {bills.map((b) => (
         <li key={`${b.cardId}-${b.due}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-1.5">
-          <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(b.due)}</span>
+          <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(b.due)}</span>
           <Link href={`/bills?card=${b.cardId}`} className="hover:underline">
             <AccountName name={b.name} color={b.color} />
           </Link>
-          <span className="flex-1 text-xs text-zinc-500 tabular-nums">{partsNote(b)}</span>
+          <span className="flex-1 text-xs text-muted-foreground tabular-nums">{partsNote(b)}</span>
           <span className="w-28 text-right tabular-nums">{formatBRL(b.total)}</span>
         </li>
       ))}

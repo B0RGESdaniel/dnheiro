@@ -18,8 +18,8 @@ export function LiquidityCell({ id, label, override }: { id: string; label: stri
         className="text-left hover:underline"
         title={override ? "Definida por você · clique para mudar" : "Calculada · clique para definir"}
       >
-        {label ?? <span className="text-zinc-400">—</span>}
-        {override && <span className="text-zinc-400">*</span>}
+        {label ?? <span className="text-faint">—</span>}
+        {override && <span className="text-faint">*</span>}
       </button>
     );
   }
@@ -44,7 +44,7 @@ export function LiquidityCell({ id, label, override }: { id: string; label: stri
         aria-label="Liquidez"
         className="input h-7 w-32 py-0 text-xs"
       />
-      {error && <span className="block text-xs text-red-700">{error}</span>}
+      {error && <span className="block text-xs text-negative">{error}</span>}
     </form>
   );
 }

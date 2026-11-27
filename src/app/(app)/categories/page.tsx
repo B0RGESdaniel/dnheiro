@@ -13,7 +13,7 @@ export default function CategoriesPage() {
           <NewCategory />
         </Suspense>
       </div>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <CategoryList />
       </Suspense>
     </div>
@@ -41,11 +41,11 @@ async function NewCategory() {
 async function CategoryList() {
   await requireSession();
   const categories = await listCategories();
-  if (categories.length === 0) return <p className="text-sm text-zinc-500">Nenhuma categoria.</p>;
+  if (categories.length === 0) return <p className="text-sm text-muted-foreground">Nenhuma categoria.</p>;
   const parents = topLevel(categories);
   const withChildren = new Set(categories.flatMap((c) => (c.parentId ? [c.parentId] : [])));
   return (
-    <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+    <ul className="divide-y divide-border border-y border-border">
       {categories.map((category) => (
         <CategoryRow key={category.id} category={category} parents={parents} hasChildren={withChildren.has(category.id)} />
       ))}

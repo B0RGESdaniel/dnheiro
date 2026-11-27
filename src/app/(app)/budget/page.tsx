@@ -25,7 +25,7 @@ import { requireSession } from "@/lib/session";
 
 export default function BudgetPage({ searchParams }: PageProps<"/budget">) {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
       <BudgetView searchParams={searchParams} />
     </Suspense>
   );
@@ -44,10 +44,10 @@ const SHORT_LABELS = Object.fromEntries(BUDGET_GROUPS.map((g) => [g, GROUP_LABEL
 const KIND_PLURAL: Record<string, string> = { bill: "Contas", subscription: "Assinaturas", membership: "Mensalidades", other: "Outros" };
 
 const REMAINING_TONE: Record<CapStatus, string> = {
-  over: "text-red-700",
-  "will-exceed": "text-amber-800",
-  near: "text-amber-800",
-  ok: "text-green-700",
+  over: "text-negative",
+  "will-exceed": "text-warning",
+  near: "text-warning",
+  ok: "text-positive",
 };
 
 function href(month: YearMonth, scope: "default" | "month"): string {
@@ -118,7 +118,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
           </Link>
         </nav>
       </header>
-      <p className="-mt-6 text-sm text-zinc-500">
+      <p className="-mt-6 text-sm text-muted-foreground">
         {scope === "default"
           ? "Os valores salvos aqui valem para todos os meses, menos os ajustados à parte."
           : `Os valores salvos aqui valem só para ${label}; o resto continua no padrão.`}
@@ -130,13 +130,13 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
           {badge(budget.income, formatBRL, { kind: "line", key: { kind: "income", categoryId: null, reserveId: null } })}
         </h2>
         <IncomeInput key={`${target}:${income}`} target={target} cents={income} reference={budget.incomeReference} />
-        {income === 0 && <p className="text-sm text-zinc-500">Informe a renda para dividir em proporções.</p>}
+        {income === 0 && <p className="text-sm text-muted-foreground">Informe a renda para dividir em proporções.</p>}
       </section>
 
       <section id="salary-extras" className="space-y-3">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">13º e férias de {year}</h2>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted-foreground">
             Entram na previsão dos próximos meses como receitas previstas. Vale para o ano todo, não só para este mês.
           </p>
         </div>
@@ -146,7 +146,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">Divisão da renda</h2>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted-foreground">
             A renda cobre os grupos na ordem da prioridade: primeiro os fixos, depois reservas e investimento, por fim o dia a dia.
             A meta de cada grupo é em % da renda; o plano é o que as linhas de dentro somam.
           </p>
@@ -159,8 +159,8 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
           labels={SHORT_LABELS}
         />
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-zinc-500">
-            <tr className="border-b border-zinc-200">
+          <thead className="text-left text-xs text-muted-foreground">
+            <tr className="border-b border-border">
               <th className="w-10 py-2 font-normal">Prior.</th>
               <th className="py-2 font-normal">Grupo</th>
               <th className="py-2 font-normal">Meta</th>
@@ -172,13 +172,13 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
             {BUDGET_GROUPS.map((group) => {
               const row = plan.groups[group];
               return (
-                <tr key={group} className="border-b border-zinc-100 align-top">
-                  <td className="py-3 text-zinc-500 tabular-nums">{row.priority}</td>
+                <tr key={group} className="border-b border-divider align-top">
+                  <td className="py-3 text-muted-foreground tabular-nums">{row.priority}</td>
                   <td className="py-3 pr-4">
                     <a href={`#${group}`} className="font-medium hover:underline">
                       {GROUP_LABELS[group].label}
                     </a>
-                    <p className="text-xs text-zinc-500">{GROUP_LABELS[group].hint}</p>
+                    <p className="text-xs text-muted-foreground">{GROUP_LABELS[group].hint}</p>
                     {badge(budget.shares.get(group), pctText, { kind: "share", group })}
                   </td>
                   <td className="py-3 pr-4">
@@ -193,12 +193,12 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
                   </td>
                   <td className="py-3 text-right tabular-nums">
                     {formatBRL(row.planned)}
-                    <span className="block text-xs text-zinc-500">{pctOf(row.planned, income)} da renda</span>
+                    <span className="block text-xs text-muted-foreground">{pctOf(row.planned, income)} da renda</span>
                   </td>
                   <td className="py-3 pl-4 text-xs">
                     <GroupStatus row={row} />
                     {income > 0 && row.funded < row.planned && (
-                      <p className="mt-1 text-red-700">a renda não cobre {formatBRL(row.planned - row.funded)}</p>
+                      <p className="mt-1 text-negative">a renda não cobre {formatBRL(row.planned - row.funded)}</p>
                     )}
                   </td>
                 </tr>
@@ -209,18 +209,18 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
             <tr>
               <td />
               <td className="py-3 font-medium">A atribuir</td>
-              <td className="py-3 text-xs text-zinc-500">
+              <td className="py-3 text-xs text-muted-foreground">
                 {plan.shareTotal > 0 && (
-                  <span className={plan.shareTotal === 10000 ? "" : "text-amber-800"}>
+                  <span className={plan.shareTotal === 10000 ? "" : "text-warning"}>
                     metas somam {pctText(plan.shareTotal)}
                     {plan.shareTotal !== 10000 && (plan.shareTotal < 10000 ? " (sobra sem destino)" : " (passa da renda)")}
                   </span>
                 )}
               </td>
-              <td className={`py-3 text-right text-base font-semibold tabular-nums ${plan.toAssign < 0 ? "text-red-700" : "text-green-700"}`}>
+              <td className={`py-3 text-right text-base font-semibold tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
                 {formatBRL(plan.toAssign)}
               </td>
-              <td className="py-3 pl-4 text-xs text-zinc-500">
+              <td className="py-3 pl-4 text-xs text-muted-foreground">
                 {plan.toAssign < 0 ? `o plano passa da renda em ${formatBRL(-plan.toAssign)}` : "renda ainda sem destino"}
               </td>
             </tr>
@@ -234,9 +234,9 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
           aqui: contam no teto da categoria da compra.
         </GroupHeading>
         {plan.groups.fixed.planned === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhum recorrente no mês.</p>
+          <p className="text-sm text-muted-foreground">Nenhum recorrente no mês.</p>
         ) : (
-          <ul className="divide-y divide-zinc-100 text-sm">
+          <ul className="divide-y divide-divider text-sm">
             {RECURRING_KINDS.filter((kind) => (plan.fixedByKind.get(kind) ?? 0) > 0).map((kind) => (
               <li key={kind} className="flex justify-between py-1.5">
                 <span title={KIND_LABELS[kind]}>{KIND_PLURAL[kind]}</span>
@@ -256,7 +256,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
           prazo, então o valor é seu.
         </GroupHeading>
         {plan.reserves.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted-foreground">
             Nenhuma reserva ativa.{" "}
             <Link href="/reserves" className="underline">
               Criar em Reservas
@@ -266,13 +266,13 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
           <table className="w-full text-sm">
             <tbody>
               {plan.reserves.map((r) => (
-                <tr key={r.reserveId} className="border-b border-zinc-100">
+                <tr key={r.reserveId} className="border-b border-divider">
                   <td className="py-2 pr-4">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{r.name}</span>
                       {badge(r.value, formatBRL, { kind: "line", key: { kind: "reserve", categoryId: null, reserveId: r.reserveId } })}
                     </span>
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-muted-foreground">
                       {r.suggested > 0 ? `a meta pede ${formatBRL(r.suggested)}/mês` : "sem prazo"}
                       {r.value === null && r.suggested > 0 && " · usando a sugestão"}
                     </span>
@@ -306,11 +306,11 @@ function GroupHeading({ group, row, children }: { group: BudgetGroup; row: Group
   return (
     <div className="space-y-1">
       <h2 className="flex flex-wrap items-baseline gap-2 text-lg font-semibold">
-        <span className="text-sm font-normal text-zinc-500">P{row.priority}</span>
+        <span className="text-sm font-normal text-muted-foreground">P{row.priority}</span>
         <span className="flex-1">{GROUP_LABELS[group].label}</span>
         <span className="tabular-nums">{formatBRL(row.planned)}</span>
       </h2>
-      <p className="text-sm text-zinc-500">{children}</p>
+      <p className="text-sm text-muted-foreground">{children}</p>
     </div>
   );
 }
@@ -342,8 +342,8 @@ function SpendingSection({
       </GroupHeading>
       {caps.length > 0 && (
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-zinc-500">
-            <tr className="border-b border-zinc-200">
+          <thead className="text-left text-xs text-muted-foreground">
+            <tr className="border-b border-border">
               <th className="py-2 font-normal">Categoria</th>
               <th className="py-2 font-normal">Teto</th>
               <th className="py-2 text-right font-normal">Parcelas</th>
@@ -362,15 +362,15 @@ function SpendingSection({
       )}
       {estimated.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-zinc-600">
+          <summary className="cursor-pointer text-soft">
             Sem teto, estimado pela média + parcelas:{" "}
             <span className="tabular-nums">{formatBRL(plan.uncapped[group])}</span> ({estimated.length})
           </summary>
-          <ul className="mt-2 divide-y divide-zinc-100">
+          <ul className="mt-2 divide-y divide-divider">
             {estimated.map((c) => (
               <li key={c.id} className="flex items-center gap-3 py-1.5">
                 <span className="flex-1">{c.name}</span>
-                <span className="text-zinc-500 tabular-nums">
+                <span className="text-muted-foreground tabular-nums">
                   {formatBRL(c.average)}
                   {c.installments > 0 && ` + ${formatBRL(c.installments)} parcelas`}
                 </span>
@@ -389,7 +389,7 @@ function CapRow({ cap, target, income, badge }: { cap: BudgetCap; target: string
   const removable = target === null ? cap.value.source === "default" : cap.value.source === "month";
   const { progress } = cap;
   return (
-    <tr className="border-b border-zinc-100 align-top">
+    <tr className="border-b border-divider align-top">
       <td className={`py-2 pr-4 ${cap.parentId ? "pl-6" : ""}`}>
         <span className="flex flex-wrap items-center gap-2">
           <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: cap.color }} />
@@ -400,7 +400,7 @@ function CapRow({ cap, target, income, badge }: { cap: BudgetCap; target: string
           <PrioritySelect categoryId={cap.categoryId} name={cap.name} group={cap.group} />
         </span>
         {cap.childCaps > cap.value.amount && (
-          <span className="mt-0.5 block text-xs text-amber-800">os tetos das subcategorias somam {formatBRL(cap.childCaps)}, mais que este</span>
+          <span className="mt-0.5 block text-xs text-warning">os tetos das subcategorias somam {formatBRL(cap.childCaps)}, mais que este</span>
         )}
       </td>
       <td className="py-2 pr-4">
@@ -413,34 +413,34 @@ function CapRow({ cap, target, income, badge }: { cap: BudgetCap; target: string
           income={income}
         />
         {cap.suggestion !== null && (
-          <span className="mt-1 block text-xs text-zinc-500">
+          <span className="mt-1 block text-xs text-muted-foreground">
             sugestão {formatBRL(cap.suggestion)} · <UseSuggestion target={target} categoryId={cap.categoryId} cents={cap.suggestion} />
           </span>
         )}
       </td>
-      <td className={`py-2 text-right tabular-nums ${cap.installments > cap.value.amount ? "text-red-700" : ""}`}>
+      <td className={`py-2 text-right tabular-nums ${cap.installments > cap.value.amount ? "text-negative" : ""}`}>
         {formatBRL(cap.installments)}
       </td>
       <td className="py-2 text-right tabular-nums">{formatBRL(progress.actual)}</td>
       <td className={`py-2 text-right font-medium tabular-nums ${REMAINING_TONE[progress.status]}`}>
         {formatBRL(progress.remaining)}
         {progress.committed > 0 && (
-          <span className="block text-xs font-normal text-zinc-500">após {formatBRL(progress.committed)} a cair</span>
+          <span className="block text-xs font-normal text-muted-foreground">após {formatBRL(progress.committed)} a cair</span>
         )}
       </td>
-      <td className="py-2 text-right tabular-nums text-zinc-500">{formatBRL(cap.average)}</td>
+      <td className="py-2 text-right tabular-nums text-muted-foreground">{formatBRL(cap.average)}</td>
       <td className="py-2 text-right">{removable && <RemoveCap target={target} categoryId={cap.categoryId} name={cap.name} />}</td>
     </tr>
   );
 }
 
 function GroupStatus({ row }: { row: GroupPlan }): ReactNode {
-  if (row.target === null) return <span className="text-zinc-500">sem meta</span>;
-  if (row.group === "invest") return <span className="text-zinc-500">reservado</span>;
+  if (row.target === null) return <span className="text-muted-foreground">sem meta</span>;
+  if (row.group === "invest") return <span className="text-muted-foreground">reservado</span>;
   const diff = row.target - row.planned;
   return diff >= 0 ? (
-    <span className="text-green-700">dentro da meta · folga {formatBRL(diff)}</span>
+    <span className="text-positive">dentro da meta · folga {formatBRL(diff)}</span>
   ) : (
-    <span className="text-red-700">passa da meta em {formatBRL(-diff)}</span>
+    <span className="text-negative">passa da meta em {formatBRL(-diff)}</span>
   );
 }

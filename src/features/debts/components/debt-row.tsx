@@ -55,18 +55,18 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
   }
 
   return (
-    <li className={`space-y-2 py-3 text-sm ${pending ? "opacity-60" : ""} ${open ? "" : "text-zinc-500"}`}>
+    <li className={`space-y-2 py-3 text-sm ${pending ? "opacity-60" : ""} ${open ? "" : "text-muted-foreground"}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium">{debt.name}</span>
         {debt.split && (
-          <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-800" title="Despesa dividida: os pagamentos não contam como receita">
+          <span className="rounded bg-positive-soft px-1.5 py-0.5 text-xs text-positive" title="Despesa dividida: os pagamentos não contam como receita">
             rateio
           </span>
         )}
-        {debt.status === "settled" && <span className="rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-800">quitada</span>}
-        {debt.status === "closed" && <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">encerrada</span>}
-        {overdue && <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">vencida</span>}
-        {debt.dueDate && <span className="text-zinc-500">vence {formatIsoDate(debt.dueDate)}</span>}
+        {debt.status === "settled" && <span className="rounded bg-positive-soft px-1.5 py-0.5 text-xs text-positive">quitada</span>}
+        {debt.status === "closed" && <span className="rounded bg-muted px-1.5 py-0.5 text-xs">encerrada</span>}
+        {overdue && <span className="rounded bg-negative-soft px-1.5 py-0.5 text-xs text-negative">vencida</span>}
+        {debt.dueDate && <span className="text-muted-foreground">vence {formatIsoDate(debt.dueDate)}</span>}
         <span className="ml-auto tabular-nums">
           {open ? (
             <>
@@ -79,15 +79,15 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
       </div>
 
       {debt.paid > 0 && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100" aria-hidden>
-          <div className="h-full bg-green-600" style={{ width: `${progress}%` }} />
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div className="h-full bg-positive-strong" style={{ width: `${progress}%` }} />
         </div>
       )}
 
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         {debt.pattern ? (
           <>
-            Inbox: {debt.matchType === "regex" ? "regex" : "contém"} <code className="rounded bg-zinc-100 px-1">{debt.pattern}</code>, qualquer valor
+            Inbox: {debt.matchType === "regex" ? "regex" : "contém"} <code className="rounded bg-muted px-1">{debt.pattern}</code>, qualquer valor
           </>
         ) : (
           <>Inbox: só no valor exato do que falta</>
@@ -96,10 +96,10 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
       </p>
 
       {debt.payments.length > 0 && (
-        <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-100">
+        <ul className="divide-y divide-divider rounded-md border border-divider">
           {debt.payments.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-3 px-2 py-1">
-              <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(p.date)}</span>
+              <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(p.date)}</span>
               <span className="min-w-0 flex-1 truncate" title={p.transaction?.description}>
                 {p.transaction ? (
                   <>
@@ -107,11 +107,11 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
                     <AccountName
                       name={p.transaction.accountName}
                       color={p.transaction.accountColor}
-                      className="ml-2 align-middle text-xs text-zinc-500"
+                      className="ml-2 align-middle text-xs text-muted-foreground"
                     />
                   </>
                 ) : (
-                  <span className="text-zinc-500">Registrado à mão</span>
+                  <span className="text-muted-foreground">Registrado à mão</span>
                 )}
               </span>
               <span className="w-24 text-right tabular-nums">{formatBRL(p.amount)}</span>
@@ -119,7 +119,7 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
                 type="button"
                 disabled={pending}
                 onClick={() => run(() => removeDebtPayment(p.id))}
-                className="text-xs text-zinc-400 hover:text-red-600"
+                className="text-xs text-faint hover:text-destructive"
                 title="Remover este pagamento"
               >
                 ✕
@@ -172,7 +172,7 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
           size="sm"
           variant="ghost"
           disabled={pending}
-          className="text-red-600"
+          className="text-destructive"
           onClick={() => {
             if (window.confirm(`Excluir "${debt.name}" e os pagamentos registrados? As transações não mudam.`)) run(() => deleteDebt(debt.id));
           }}
@@ -182,23 +182,23 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
       </div>
 
       {panel === "link" && (
-        <div className="space-y-2 rounded-md bg-zinc-50 p-3">
-          <p className="text-xs text-zinc-600">
+        <div className="space-y-2 rounded-md bg-sunken p-3">
+          <p className="text-xs text-soft">
             {debt.direction === "in" ? "Entradas" : "Saídas"} desde {formatIsoDate(debt.startDate)} que não pagam outra pendência. O valor
             inteiro da transação abate.
           </p>
           {candidates === null ? (
-            <p className="text-xs text-zinc-500">Carregando…</p>
+            <p className="text-xs text-muted-foreground">Carregando…</p>
           ) : candidates.length === 0 ? (
-            <p className="text-xs text-zinc-500">Nenhuma transação disponível.</p>
+            <p className="text-xs text-muted-foreground">Nenhuma transação disponível.</p>
           ) : (
-            <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto">
+            <ul className="max-h-72 divide-y divide-divider overflow-y-auto">
               {candidates.map((tx) => (
                 <li key={tx.id} className="flex flex-wrap items-center gap-3 py-1.5">
-                  <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(tx.date)}</span>
+                  <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(tx.date)}</span>
                   <span className="min-w-0 flex-1 truncate" title={tx.description}>
                     {tx.description}
-                    <AccountName name={tx.accountName} color={tx.accountColor} className="ml-2 align-middle text-xs text-zinc-500" />
+                    <AccountName name={tx.accountName} color={tx.accountColor} className="ml-2 align-middle text-xs text-muted-foreground" />
                   </span>
                   <span className="w-24 text-right tabular-nums">{formatBRL(tx.amount)}</span>
                   <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => linkDebtPayment(debt.id, tx.id), close)}>
@@ -214,7 +214,7 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
         </div>
       )}
 
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <p className="text-destructive">{error}</p>}
     </li>
   );
 }

@@ -50,7 +50,7 @@ export function ProjectItems({
       <div className="flex items-baseline gap-3">
         <h3 className="flex-1 font-semibold">Itens</h3>
         {items.length > 0 && (
-          <span className="text-xs text-zinc-500 tabular-nums">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {[totals.expense > 0 && `custos ${formatBRL(totals.expense)}`, totals.income > 0 && `receitas ${formatBRL(totals.income)}`]
               .filter(Boolean)
               .join(" · ")}
@@ -58,12 +58,12 @@ export function ProjectItems({
         )}
       </div>
       {items.length > 0 && (
-        <ul className={`divide-y divide-zinc-100 ${pending ? "opacity-60" : ""}`}>
+        <ul className={`divide-y divide-divider ${pending ? "opacity-60" : ""}`}>
           {items.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-3 py-1.5">
               <span className="min-w-0 flex-1">
                 {item.name}
-                <span className="block text-xs text-zinc-500">
+                <span className="block text-xs text-muted-foreground">
                   {item.direction === "in" ? "receita · " : ""}
                   {item.paid
                     ? `${item.direction === "in" ? "recebido" : "pago"} em ${formatIsoDate(item.paid.date)} · estimado ${formatBRL(item.amount)}`
@@ -72,7 +72,7 @@ export function ProjectItems({
                       : "sem mês: fora da previsão"}
                 </span>
               </span>
-              <span className={`w-24 text-right tabular-nums ${item.direction === "in" ? "text-green-700" : ""}`}>
+              <span className={`w-24 text-right tabular-nums ${item.direction === "in" ? "text-positive" : ""}`}>
                 {item.direction === "in" ? "+" : ""}
                 {formatBRL(item.paid?.amount ?? item.amount)}
               </span>
@@ -106,7 +106,7 @@ export function ProjectItems({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="text-red-600"
+                className="text-destructive"
                 disabled={pending}
                 onClick={() => window.confirm(`Remover "${item.name}"?`) && run(() => deleteProjectItem(item.id))}
               >
@@ -116,7 +116,7 @@ export function ProjectItems({
           ))}
         </ul>
       )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
       <ItemDialog
         projectId={projectId}
         trigger={

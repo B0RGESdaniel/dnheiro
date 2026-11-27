@@ -42,15 +42,15 @@ const DIMENSIONS = Object.keys(DIMENSION_LABELS) as Dimension[];
 
 export default function InvestmentsPage({ searchParams }: PageProps<"/investments">) {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
       <InvestmentsView searchParams={searchParams} />
     </Suspense>
   );
 }
 
 const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
-const tone = (cents: number) => (cents < 0 ? "text-red-700" : cents > 0 ? "text-green-700" : "");
-const money = (cents: number | null) => (cents === null ? <span className="text-zinc-400">—</span> : formatBRL(cents));
+const tone = (cents: number) => (cents < 0 ? "text-negative" : cents > 0 ? "text-positive" : "");
+const money = (cents: number | null) => (cents === null ? <span className="text-faint">—</span> : formatBRL(cents));
 
 async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">, "searchParams">) {
   await requireSession();
@@ -85,11 +85,11 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   return (
     <div className="space-y-10">
       <section aria-label="Resumo" className="space-y-2">
-        <h1 className="text-sm font-medium text-zinc-500">Investimentos</h1>
+        <h1 className="text-sm font-medium text-muted-foreground">Investimentos</h1>
         <p className="text-4xl font-semibold tabular-nums">{formatBRL(total)}</p>
         <p className="text-sm">
           <span className="font-medium">Investido livre {formatBRL(total - reserved)}</span>
-          <span className="text-zinc-600">
+          <span className="text-soft">
             {" "}
             · {formatBRL(reserved)} em{" "}
             <Link href="/reserves" className="underline">
@@ -97,7 +97,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             </Link>
           </span>
         </p>
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-soft">
           Rendimento em {formatYearMonth(current)}:{" "}
           {measured !== null ? (
             <span className={tone(measured)}>{signed(measured)}</span>
@@ -121,7 +121,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             </>
           )}
         </p>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted-foreground">
           Saldos líquidos de impostos da última sincronização{updatedAt && <> ({formatDateTime(updatedAt)})</>}.{" "}
           <Link href="/data" className="underline">
             Sincronizar
@@ -132,28 +132,28 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Crescimento</h2>
         {bars.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhum saldo gravado ainda. Ele é gravado a cada sincronização.</p>
+          <p className="text-sm text-muted-foreground">Nenhum saldo gravado ainda. Ele é gravado a cada sincronização.</p>
         ) : (
           <>
             <GrowthChart bars={bars} />
-            <ul className="flex flex-wrap gap-x-4 text-xs text-zinc-600">
+            <ul className="flex flex-wrap gap-x-4 text-xs text-soft">
               <li className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-sm bg-zinc-700" />
+                <span className="size-2.5 rounded-sm bg-bar" />
                 Aportes líquidos
               </li>
               <li className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-sm bg-green-600" />
+                <span className="size-2.5 rounded-sm bg-positive-strong" />
                 Rendimento
               </li>
               {bars.some((b) => b.rebuilt) && (
                 <li className="flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-sm bg-zinc-300" />
+                  <span className="size-2.5 rounded-sm bg-bar-soft" />
                   Reconstruído pelas movimentações
                 </li>
               )}
             </ul>
             {firstDay && (
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted-foreground">
                 O rendimento é medido a partir do primeiro saldo gravado ({formatIsoDate(firstDay)}); o que rendeu antes disso
                 fica dentro dos aportes. Meses anteriores são o saldo de {formatIsoDate(firstDay)} menos os aportes e resgates
                 feitos depois.
@@ -171,7 +171,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
               <Link
                 key={d}
                 href={d === "class" ? "/investments" : `/investments?by=${d}`}
-                className={`rounded px-2 py-0.5 ${d === dimension ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}
+                className={`rounded px-2 py-0.5 ${d === dimension ? "bg-primary text-primary-foreground" : "text-soft hover:bg-muted"}`}
               >
                 {DIMENSION_LABELS[d]}
               </Link>
@@ -184,13 +184,13 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
       {maturities.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Próximos vencimentos</h2>
-          <ul className="divide-y divide-zinc-100 text-sm">
+          <ul className="divide-y divide-divider text-sm">
             {maturities.map((inv) => (
               <li key={inv.id} className="flex items-baseline gap-3 py-1.5">
                 <span className="w-24 tabular-nums">{formatIsoDate(inv.dueDate)}</span>
                 <span className="min-w-0 flex-1 truncate" title={inv.name}>
                   {shortInvestmentName(inv.name)}
-                  {rateLabel(inv) && <span className="text-zinc-500"> · {rateLabel(inv)}</span>}
+                  {rateLabel(inv) && <span className="text-muted-foreground"> · {rateLabel(inv)}</span>}
                 </span>
                 <span className="text-right tabular-nums">{formatBRL(inv.balance)}</span>
               </li>
@@ -202,7 +202,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Ativos</h2>
         {reserves.length > 0 && (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted-foreground">
             Diga de qual reserva é cada ativo, inteiro ou em parte. Cada depósito numa caixinha vira um CDB separado, sem o
             nome da caixinha; os novos aparecem no Inbox.{" "}
             <Link href="/reserves" className="underline">
@@ -211,10 +211,10 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           </p>
         )}
         {groups.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhum investimento com saldo.</p>
+          <p className="text-sm text-muted-foreground">Nenhum investimento com saldo.</p>
         ) : (
           <table className="w-full text-sm">
-            <thead className="text-left text-zinc-500">
+            <thead className="text-left text-muted-foreground">
               <tr>
                 <th className="py-1 font-normal">Ativo</th>
                 <th className="py-1 font-normal">Tipo</th>
@@ -228,7 +228,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             </thead>
             {groups.map((group) => (
               <tbody key={group.label}>
-                <tr className="border-b border-zinc-200">
+                <tr className="border-b border-border">
                   <th colSpan={6} className="pt-4 pb-1 text-left font-medium">
                     {group.label}
                   </th>
@@ -240,18 +240,18 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
                   const income = income12.get(inv.externalId) ?? 0;
                   const choice = choiceById.get(inv.id);
                   return [
-                    <tr key={inv.id} className={choice && reserves.length > 0 ? "" : "border-b border-zinc-100"}>
+                    <tr key={inv.id} className={choice && reserves.length > 0 ? "" : "border-b border-divider"}>
                       <td className="max-w-64 py-1.5">
                         <span className="block truncate" title={inv.name}>
                           {shortInvestmentName(inv.name)}
                         </span>
-                        {income > 0 && <span className="block text-xs text-zinc-500">proventos 12m {formatBRL(income)}</span>}
+                        {income > 0 && <span className="block text-xs text-muted-foreground">proventos 12m {formatBRL(income)}</span>}
                       </td>
                       <td className="py-1.5">{assetClassLabel(inv)}</td>
                       <td className="max-w-48 truncate py-1.5" title={inv.institution ?? inv.issuer ?? undefined}>
-                        {institutionLabel(inv) ?? <span className="text-zinc-400">—</span>}
+                        {institutionLabel(inv) ?? <span className="text-faint">—</span>}
                       </td>
-                      <td className="py-1.5">{rateLabel(inv) ?? <span className="text-zinc-400">—</span>}</td>
+                      <td className="py-1.5">{rateLabel(inv) ?? <span className="text-faint">—</span>}</td>
                       <td className="py-1.5 text-right tabular-nums">{money(inv.investedAmount)}</td>
                       <td className="py-1.5 text-right tabular-nums">{money(inv.grossAmount)}</td>
                       <td className="py-1.5 text-right tabular-nums">
@@ -267,7 +267,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
                       </td>
                     </tr>,
                     choice && reserves.length > 0 && (
-                      <tr key={`${inv.id}-allocation`} className="border-b border-zinc-100">
+                      <tr key={`${inv.id}-allocation`} className="border-b border-divider">
                         <td colSpan={8} className="pb-1.5">
                           <AllocationEditor investment={choice} reserves={reserves} />
                         </td>

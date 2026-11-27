@@ -33,17 +33,17 @@ function EventLabel({ event }: { event: CashFlowEvent }) {
 /** What's still to leave the checking accounts, oldest first, with the balance after each one. */
 export function UpcomingList({ events }: Pick<Projection, "events">) {
   return (
-    <ul className="divide-y divide-zinc-100 border-y border-zinc-200 text-sm">
+    <ul className="divide-y divide-divider border-y border-border text-sm">
       {events.map((e, i) => (
         <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-          <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(e.date)}</span>
+          <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(e.date)}</span>
           <span className="min-w-0 flex-1">
             <EventLabel event={e} />
-            {e.parts && <span className="ml-2 text-xs text-zinc-500">{partsNote(e.parts)}</span>}
-            {e.late && <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">atrasado</span>}
+            {e.parts && <span className="ml-2 text-xs text-muted-foreground">{partsNote(e.parts)}</span>}
+            {e.late && <span className="ml-2 rounded bg-negative-soft px-1.5 py-0.5 text-xs text-negative">atrasado</span>}
           </span>
           <span className="w-28 text-right tabular-nums">{formatBRL(e.amount)}</span>
-          <span className={`w-28 text-right tabular-nums ${e.balance < 0 ? "text-red-700" : "text-zinc-500"}`} title="Saldo depois">
+          <span className={`w-28 text-right tabular-nums ${e.balance < 0 ? "text-negative" : "text-muted-foreground"}`} title="Saldo depois">
             {formatBRL(e.balance)}
           </span>
         </li>

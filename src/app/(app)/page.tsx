@@ -39,7 +39,7 @@ import { requireSession } from "@/lib/session";
 
 export default function MonthPage({ searchParams }: PageProps<"/">) {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
       <MonthView searchParams={searchParams} />
     </Suspense>
   );
@@ -70,8 +70,8 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         <Link href={`/?m=${shiftYearMonth(month, 1)}`} className="btn-secondary" aria-label="Próximo mês">
           →
         </Link>
-        {month > current && <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-800">previsão</span>}
-        {month < current && <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">fechado</span>}
+        {month > current && <span className="rounded bg-info-soft px-2 py-0.5 text-xs text-info">previsão</span>}
+        {month < current && <span className="rounded bg-muted px-2 py-0.5 text-xs text-soft">fechado</span>}
         {month !== current && (
           <Link href="/" className="text-sm underline">
             {month > current ? "←" : "→"} Voltar para {formatYearMonth(current)} (hoje)
@@ -101,7 +101,7 @@ async function FutureMonth({ month }: { month: YearMonth }) {
           <Tile label="Saídas previstas" value={forecast.expense.total} detail={<CommittedNote forecast={forecast} />} />
           <Tile label="Resultado do mês" value={forecast.balance} detail="entradas − saídas" />
         </dl>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted-foreground">
           Estimado pelo histórico de cada categoria, pelo orçamento e pelo que já está comprometido. Guardar e investir
           saem do resultado.
         </p>
@@ -132,39 +132,39 @@ function CommittedNote({ forecast }: { forecast: MonthForecast }) {
 
 /** The checking balance through the month on a cash basis, and the bills due in it. */
 function CashSection({ month }: { month: CashMonth }) {
-  const tone = (cents: number) => (cents < 0 ? "text-red-700" : "");
+  const tone = (cents: number) => (cents < 0 ? "text-negative" : "");
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">Saldo projetado</h2>
       <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm tabular-nums">
         <div>
-          <dt className="text-zinc-500">Início do mês</dt>
+          <dt className="text-muted-foreground">Início do mês</dt>
           <dd className={`text-xl ${tone(month.startBalance)}`}>{formatBRL(month.startBalance)}</dd>
         </div>
         <div>
-          <dt className="text-zinc-500">Entra nas contas</dt>
+          <dt className="text-muted-foreground">Entra nas contas</dt>
           <dd className="text-xl">+ {formatBRL(month.income)}</dd>
         </div>
         <div>
-          <dt className="text-zinc-500">Sai das contas</dt>
+          <dt className="text-muted-foreground">Sai das contas</dt>
           <dd className="text-xl">− {formatBRL(month.outflow)}</dd>
         </div>
         <div>
-          <dt className="text-zinc-500">Fim do mês</dt>
+          <dt className="text-muted-foreground">Fim do mês</dt>
           <dd className={`text-xl font-medium ${tone(month.endBalance)}`}>{formatBRL(month.endBalance)}</dd>
         </div>
       </dl>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         Regime de caixa, a partir do saldo de hoje nas contas: compras no cartão saem no vencimento da fatura, por isso o
         que sai das contas difere das saídas do mês.
       </p>
       <h3 className="pt-1 text-sm font-semibold">Faturas do mês (aproximadas)</h3>
       {month.bills.length === 0 ? (
-        <p className="text-sm text-zinc-500">Nenhuma fatura vence neste mês.</p>
+        <p className="text-sm text-muted-foreground">Nenhuma fatura vence neste mês.</p>
       ) : (
         <ApproxBillList bills={month.bills} />
       )}
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         Parcelas e recorrentes no cartão, mais a parte do gasto estimado das categorias que costuma ir para cada cartão
         (últimos 3 meses).
       </p>
@@ -200,12 +200,12 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
             {hasBalance && flow ? (
               <>
                 <p className="text-2xl tabular-nums">{formatBRL(flow.startBalance)}</p>
-                <div className="mt-1 text-xs text-zinc-500 tabular-nums">
+                <div className="mt-1 text-xs text-muted-foreground tabular-nums">
                   <BalanceList balances={balances} />
                 </div>
               </>
             ) : (
-              <p className="text-sm text-zinc-500">Sem saldo do banco.</p>
+              <p className="text-sm text-muted-foreground">Sem saldo do banco.</p>
             )}
           </Panel>
         )}
@@ -216,16 +216,16 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
         )}
         <Panel title="Resultado do mês">
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm tabular-nums">
-            <dt className="text-zinc-500">Entradas</dt>
+            <dt className="text-muted-foreground">Entradas</dt>
             <dd className="text-right">{formatBRL(summary.income)}</dd>
-            <dt className="text-zinc-500">Saídas</dt>
+            <dt className="text-muted-foreground">Saídas</dt>
             <dd className="text-right">{formatBRL(summary.expense)}</dd>
             <dt className="font-medium">Resultado</dt>
-            <dd className={`text-right font-medium ${summary.balance < 0 ? "text-red-700" : "text-green-700"}`}>
+            <dd className={`text-right font-medium ${summary.balance < 0 ? "text-negative" : "text-positive"}`}>
               {formatBRL(summary.balance)}
             </dd>
           </dl>
-          <p className="mt-1 text-xs text-zinc-500 tabular-nums">
+          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
             saídas fixas {formatBRL(summary.fixedExpense)} · variáveis {formatBRL(variable)}
             {stillDue > 0 && (
               <>
@@ -236,7 +236,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
               </>
             )}
           </p>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Sem transferências e pagamentos de fatura.{" "}
             <Link href={transactionsHref(month)} className="underline">
               Ver transações
@@ -250,17 +250,17 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
           <div className="space-y-2">
             <h2 className="text-lg font-semibold">A pagar até {formatIsoDate(flow.end)}</h2>
             {flow.events.length === 0 ? (
-              <p className="text-sm text-zinc-500">Nada comprometido até o fim do mês.</p>
+              <p className="text-sm text-muted-foreground">Nada comprometido até o fim do mês.</p>
             ) : (
               <UpcomingList events={flow.events} />
             )}
             {hasBalance && flow.shortfall && (
-              <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+              <p className="rounded-md bg-negative-soft px-3 py-2 text-sm text-negative">
                 Se nada entrar, o saldo fica negativo em {formatIsoDate(flow.shortfall)}.
               </p>
             )}
             {flow.undatedPayable > 0 && (
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted-foreground">
                 {formatBRL(flow.undatedPayable)} a pagar sem data, fora da lista.{" "}
                 <Link href="/debts" className="underline">
                   Ver pendências
@@ -271,22 +271,22 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
           <div className="space-y-2">
             <h2 className="text-lg font-semibold">A receber até {formatIsoDate(flow.end)}</h2>
             {receivable.length === 0 ? (
-              <p className="text-sm text-zinc-500">Nada a receber com data neste mês.</p>
+              <p className="text-sm text-muted-foreground">Nada a receber com data neste mês.</p>
             ) : (
-              <ul className="divide-y divide-zinc-100 border-y border-zinc-200 text-sm">
+              <ul className="divide-y divide-divider border-y border-border text-sm">
                 {receivable.map((d) => (
                   <li key={d.id} className="flex items-baseline gap-3 py-2">
-                    <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(d.dueDate!)}</span>
+                    <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(d.dueDate!)}</span>
                     <span className="flex-1">
                       {d.name}
-                      {d.dueDate! < today && <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">atrasado</span>}
+                      {d.dueDate! < today && <span className="ml-2 rounded bg-negative-soft px-1.5 py-0.5 text-xs text-negative">atrasado</span>}
                     </span>
                     <span className="tabular-nums">{formatBRL(d.remaining)}</span>
                   </li>
                 ))}
               </ul>
             )}
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted-foreground">
               {undatedReceivable.length > 0 && (
                 <>
                   {formatBRL(undatedReceivable.reduce((sum, d) => sum + d.remaining, 0))} a receber sem data.{" "}
@@ -331,7 +331,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
       {isCurrent && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Próximos meses</h2>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted-foreground">
             Previsão de entradas e saídas: histórico de cada categoria, tetos do orçamento, recorrentes, parcelas, 13º e férias,
             entradas e saídas planejadas e o que vence. O saldo projetado parte do saldo de hoje e segue em regime de caixa
             (compras no cartão saem no vencimento da fatura). Abra um mês para ver o detalhe.
@@ -354,7 +354,7 @@ function BudgetLine({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
     return (
       <section className="flex flex-wrap items-baseline gap-3 text-sm">
         <h2 className="text-lg font-semibold">Orçamento</h2>
-        <span className="flex-1 text-zinc-500">Defina a renda esperada e a divisão em proporções.</span>
+        <span className="flex-1 text-muted-foreground">Defina a renda esperada e a divisão em proporções.</span>
         {adjust}
       </section>
     );
@@ -368,18 +368,18 @@ function BudgetLine({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
           const row = plan.groups[group];
           const over = row.target !== null && row.planned > row.target && group !== "reserves" && group !== "invest";
           return (
-            <span key={group} className={`tabular-nums ${over ? "text-red-700" : ""}`}>
+            <span key={group} className={`tabular-nums ${over ? "text-negative" : ""}`}>
               {GROUP_LABELS[group]} {pct(row.planned)}
-              {row.shareBp !== null && <span className="text-zinc-500"> / {Math.round(row.shareBp / 100)}%</span>}
+              {row.shareBp !== null && <span className="text-muted-foreground"> / {Math.round(row.shareBp / 100)}%</span>}
             </span>
           );
         })}
-        <span className={`font-medium tabular-nums ${plan.toAssign < 0 ? "text-red-700" : "text-green-700"}`}>
+        <span className={`font-medium tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
           A atribuir {formatBRL(plan.toAssign)}
         </span>
         <span className="ml-auto">{adjust}</span>
       </div>
-      <p className="text-xs text-zinc-500">Plano do mês sobre a renda esperada de {formatBRL(plan.income)}; depois da barra, a meta.</p>
+      <p className="text-xs text-muted-foreground">Plano do mês sobre a renda esperada de {formatBRL(plan.income)}; depois da barra, a meta.</p>
     </section>
   );
 }
@@ -403,18 +403,18 @@ function BalanceList({ balances }: { balances: AccountBalance[] }) {
 
 function Tile({ label, value, detail }: { label: string; value: number; detail?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-zinc-200 px-4 py-3">
-      <dt className="text-sm text-zinc-500">{label}</dt>
+    <div className="rounded-lg border border-border px-4 py-3">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="text-2xl tabular-nums">{formatBRL(value)}</dd>
-      {detail && <dd className="mt-1 text-xs text-zinc-500 tabular-nums">{detail}</dd>}
+      {detail && <dd className="mt-1 text-xs text-muted-foreground tabular-nums">{detail}</dd>}
     </div>
   );
 }
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-zinc-200 px-4 py-3">
-      <h2 className="mb-1 text-sm text-zinc-500">{title}</h2>
+    <div className="rounded-lg border border-border px-4 py-3">
+      <h2 className="mb-1 text-sm text-muted-foreground">{title}</h2>
       {children}
     </div>
   );

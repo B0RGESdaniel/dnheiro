@@ -12,7 +12,7 @@ export function ApplyRulesButton() {
         {pending ? "Aplicando…" : "Aplicar regras às transações sem categoria"}
       </button>
       {result && !pending && (
-        <span className="text-sm text-zinc-600">
+        <span className="text-sm text-soft">
           {result.categorized} categorizadas · {result.transfers} marcadas como transferência · {result.remaining}{" "}
           continuam sem categoria
         </span>

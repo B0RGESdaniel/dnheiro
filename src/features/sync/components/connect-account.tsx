@@ -68,12 +68,12 @@ export function ConnectAccount({ accountId, accountType, connected }: Props) {
               </option>
             ))}
           </select>
-          <button type="button" onClick={() => setOptions(null)} className="text-xs text-zinc-500 underline">
+          <button type="button" onClick={() => setOptions(null)} className="text-xs text-muted-foreground underline">
             cancelar
           </button>
         </>
       )}
-      {error && <span className="w-full text-xs text-red-600">{error}</span>}
+      {error && <span className="w-full text-xs text-destructive">{error}</span>}
     </div>
   );
 }

@@ -29,7 +29,7 @@ export function FilterBar({ filters, accounts, categories, projects }: Props) {
           </Link>
         </div>
       ) : (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-soft">
           Período personalizado ·{" "}
           <Link href={`/transactions${filtersToSearch({ ...filters, month: filters.from.slice(0, 7) }, { page: 1 })}`} className="underline">
             voltar para navegação por mês
@@ -84,7 +84,7 @@ export function FilterBar({ filters, accounts, categories, projects }: Props) {
         {month ? (
           <details className="relative">
             <summary className="btn-secondary cursor-pointer list-none">Período…</summary>
-            <div className="absolute left-0 z-20 mt-1 rounded-md border border-zinc-200 bg-white p-3 shadow-sm">
+            <div className="absolute left-0 z-20 mt-1 rounded-md border border-border bg-popover p-3 shadow-sm">
               <DateRange from="" to="" />
             </div>
           </details>
@@ -112,11 +112,11 @@ function DateRange({ from, to }: { from: string; to: string }) {
   return (
     <div className="flex items-center gap-2 text-sm">
       <label className="flex items-center gap-1.5">
-        <span className="text-zinc-600">De</span>
+        <span className="text-soft">De</span>
         <input name="from" type="date" defaultValue={from} className="input w-auto" />
       </label>
       <label className="flex items-center gap-1.5">
-        <span className="text-zinc-600">até</span>
+        <span className="text-soft">até</span>
         <input name="to" type="date" defaultValue={to} className="input w-auto" />
       </label>
     </div>

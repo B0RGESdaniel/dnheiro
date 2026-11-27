@@ -107,7 +107,7 @@ export function SalaryExtrasEditor({ config, salaryEstimate }: { config: SalaryE
         <label className="space-y-1">
           <span className="block font-medium">Salário líquido</span>
           <span className="flex items-center gap-1">
-            <span className="text-zinc-500">R$</span>
+            <span className="text-muted-foreground">R$</span>
             <input
               value={draft.salary}
               onChange={(e) => set({ salary: e.target.value })}
@@ -170,20 +170,20 @@ export function SalaryExtrasEditor({ config, salaryEstimate }: { config: SalaryE
           </label>
         ))}
       </div>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         {draft.salary.trim() === "" && <>Salário estimado pelo histórico: {formatBRL(salaryEstimate)}. </>}
         Férias entram só com o 1/3 a mais (o salário dos dias já está na estimativa), pago 2 dias antes do início. Os valores
         são aproximados; digite o valor certo quando souber.
       </p>
       {entries.length > 0 && (
-        <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200 px-3">
+        <ul className="divide-y divide-divider rounded-md border border-border px-3">
           {entries.map((entry) => (
             <li key={entry.key} className="flex flex-wrap items-center gap-3 py-1.5">
-              <span className="w-24 text-zinc-500 tabular-nums">{formatIsoDate(entry.date)}</span>
+              <span className="w-24 text-muted-foreground tabular-nums">{formatIsoDate(entry.date)}</span>
               <span className="flex-1">{entry.name}</span>
-              {entry.status === "estimated" && <span className="text-xs text-zinc-500">estimado</span>}
+              {entry.status === "estimated" && <span className="text-xs text-muted-foreground">estimado</span>}
               <span className="flex items-center gap-1">
-                <span className="text-zinc-500">R$</span>
+                <span className="text-muted-foreground">R$</span>
                 <input
                   value={draft.amounts[entry.key] ?? ""}
                   onChange={(e) => set({ amounts: { ...draft.amounts, [entry.key]: e.target.value } })}
@@ -218,9 +218,9 @@ export function SalaryExtrasEditor({ config, salaryEstimate }: { config: SalaryE
             Voltar ao padrão
           </Button>
         )}
-        {saved && <span className="text-green-700">Salvo</span>}
-        {config.isDefault && !saved && <span className="text-xs text-zinc-500">usando o padrão</span>}
-        {error && <span className="text-red-600">{error}</span>}
+        {saved && <span className="text-positive">Salvo</span>}
+        {config.isDefault && !saved && <span className="text-xs text-muted-foreground">usando o padrão</span>}
+        {error && <span className="text-destructive">{error}</span>}
       </div>
     </div>
   );

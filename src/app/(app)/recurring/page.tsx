@@ -13,7 +13,7 @@ export default function RecurringPage() {
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold">Recorrentes</h1>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <RecurringView />
       </Suspense>
     </div>
@@ -32,7 +32,7 @@ async function RecurringView() {
 
   if (items.length === 0) {
     return (
-      <p className="max-w-prose text-sm text-zinc-600">
+      <p className="max-w-prose text-sm text-soft">
         Nenhum recorrente ainda. Em{" "}
         <Link href="/transactions" className="underline">
           Transações
@@ -77,7 +77,7 @@ async function RecurringView() {
         .map((section) => (
           <section key={section.title} className="space-y-1">
             <h2 className="text-lg font-semibold">{section.title}</h2>
-            <ul className="divide-y divide-zinc-100 border-y border-zinc-200">
+            <ul className="divide-y divide-divider border-y border-border">
               {section.list
                 .sort((a, b) => Number(!!a.item.endedAt) - Number(!!b.item.endedAt))
                 .map(({ item, status }) => (
@@ -92,10 +92,10 @@ async function RecurringView() {
 
 function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="rounded-lg border border-zinc-200 px-4 py-3">
-      <dt className="text-sm text-zinc-500">{label}</dt>
+    <div className="rounded-lg border border-border px-4 py-3">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="text-2xl tabular-nums">{value}</dd>
-      {detail && <dd className="text-xs text-zinc-500">{detail}</dd>}
+      {detail && <dd className="text-xs text-muted-foreground">{detail}</dd>}
     </div>
   );
 }

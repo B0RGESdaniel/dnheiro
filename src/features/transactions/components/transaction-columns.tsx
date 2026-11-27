@@ -58,29 +58,29 @@ function DescriptionCell({ tx }: { tx: TransactionListItem }) {
   return (
     <>
       {tx.description}
-      {tx.installment && <span className="ml-2 text-xs text-zinc-500">{tx.installment}</span>}
+      {tx.installment && <span className="ml-2 text-xs text-muted-foreground">{tx.installment}</span>}
       {tx.isPending && (
         <span
-          className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800"
+          className="ml-2 rounded bg-warning-soft px-1.5 py-0.5 text-xs text-warning"
           title="Ainda não confirmada pelo banco: pode mudar até a fatura fechar"
         >
           pendente
         </span>
       )}
       {tx.project && (
-        <span className="ml-2 inline-flex items-center gap-1 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-700" title="Projeto">
+        <span className="ml-2 inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-xs text-foreground" title="Projeto">
           <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: tx.project.color }} />
           {tx.project.name}
         </span>
       )}
       {tx.recurringName && (
-        <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800" title="Ocorrência de um recorrente">
+        <span className="ml-2 rounded bg-info-soft px-1.5 py-0.5 text-xs text-info" title="Ocorrência de um recorrente">
           recorrente · {tx.recurringName}
         </span>
       )}
       {tx.split && (
         <span
-          className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-800"
+          className="ml-2 rounded bg-positive-soft px-1.5 py-0.5 text-xs text-positive"
           title="Dividida: conta só a sua parte; o resto está em A receber"
         >
           {tx.split.received >= tx.split.expected || tx.split.closed
@@ -90,14 +90,14 @@ function DescriptionCell({ tx }: { tx: TransactionListItem }) {
       )}
       {tx.settles && (
         <span
-          className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600"
+          className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-soft"
           title="Abate uma despesa dividida: essa parte não conta como receita"
         >
           acerto{tx.settles.amount < tx.amount ? ` ${formatBRL(tx.settles.amount)}` : ""} · {tx.settles.name}
         </span>
       )}
       {isTransfer && (
-        <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">
+        <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-soft">
           {tx.paysBill
             ? "pagamento de fatura"
             : tx.peerAccountName
@@ -105,7 +105,7 @@ function DescriptionCell({ tx }: { tx: TransactionListItem }) {
               : "transferência"}
         </span>
       )}
-      {error && <span className="ml-2 text-xs text-red-600">{error}</span>}
+      {error && <span className="ml-2 text-xs text-destructive">{error}</span>}
     </>
   );
 }
@@ -115,7 +115,7 @@ export function CategoryDot({ color }: { color: string | null }) {
   return (
     <span
       aria-hidden
-      className={`size-2.5 shrink-0 rounded-full ${color ? "" : "border border-zinc-400"}`}
+      className={`size-2.5 shrink-0 rounded-full ${color ? "" : "border border-faint"}`}
       style={color ? { backgroundColor: color } : undefined}
     />
   );
@@ -132,7 +132,7 @@ function CategoryCell() {
         value={categoryId ?? ""}
         onChange={(e) => changeCategory(e.target.value)}
         disabled={pending}
-        className="w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-zinc-300"
+        className="w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-input"
       >
         <option value="">Sem categoria</option>
         {categories.map((c) => (
@@ -149,7 +149,7 @@ function AmountCell({ tx }: { tx: TransactionListItem }) {
   const { isTransfer } = useRowState();
   return (
     <span
-      className={isTransfer || (tx.settles && tx.settles.amount >= tx.amount) ? "text-zinc-400" : tx.amount > 0 ? "text-green-700" : ""}
+      className={isTransfer || (tx.settles && tx.settles.amount >= tx.amount) ? "text-faint" : tx.amount > 0 ? "text-positive" : ""}
       title={
         tx.split
           ? `Sua parte: ${formatBRL(Math.min(0, tx.amount + (tx.split.closed ? Math.min(tx.split.received, tx.split.expected) : tx.split.expected)))}`
@@ -169,7 +169,7 @@ const helper = createColumnHelper<Features, TransactionListItem>();
 export const COLUMN_CLASS: Record<string, string> = {
   select: "w-8",
   date: "whitespace-nowrap",
-  account: "whitespace-nowrap text-zinc-500",
+  account: "whitespace-nowrap text-muted-foreground",
   category: "w-48",
   amount: "text-right whitespace-nowrap tabular-nums",
 };

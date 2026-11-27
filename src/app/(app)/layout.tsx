@@ -8,7 +8,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        <header className="flex h-12 items-center border-b border-zinc-200 px-3">
+        <header className="flex h-12 items-center border-b border-border px-3">
           <SidebarTrigger aria-label="Mostrar ou esconder o menu" />
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">{children}</main>

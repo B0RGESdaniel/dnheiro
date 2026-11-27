@@ -32,13 +32,13 @@ export function AccountRow({ account }: { account: AccountListItem }) {
           <AccountName name={account.name} color={account.color} />
           <span
             className={`rounded px-1.5 py-0.5 text-xs font-normal ${
-              account.source === "pluggy" ? "bg-sky-50 text-sky-800" : "bg-zinc-100 text-zinc-600"
+              account.source === "pluggy" ? "bg-info-soft text-info" : "bg-muted text-soft"
             }`}
           >
             {account.source === "pluggy" ? "Open Finance" : "Manual"}
           </span>
         </p>
-        <p className="pl-4 text-zinc-500">{details.join(" · ")}</p>
+        <p className="pl-4 text-muted-foreground">{details.join(" · ")}</p>
       </div>
       <ConnectAccount accountId={account.id} accountType={account.type} connected={account.source === "pluggy"} />
       {account.type === "credit" && (
@@ -66,12 +66,12 @@ export function AccountRow({ account }: { account: AccountListItem }) {
           type="submit"
           disabled={deleting || hasTransactions}
           title={hasTransactions ? "Não é possível excluir porque há transações" : undefined}
-          className="btn-secondary text-red-600 disabled:text-zinc-400"
+          className="btn-secondary text-destructive disabled:text-faint"
         >
           Excluir
         </button>
       </form>
-      {deleteState.message && !deleteState.ok && <p className="w-full text-red-600">{deleteState.message}</p>}
+      {deleteState.message && !deleteState.ok && <p className="w-full text-destructive">{deleteState.message}</p>}
     </li>
   );
 }

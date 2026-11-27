@@ -27,10 +27,10 @@ export function GrowthChart({ bars }: { bars: GrowthBar[] }) {
         return (
           <g key={b.month}>
             <title>{title}</title>
-            <rect x={x} y={y(base)} width={width} height={plot - y(base)} className={b.rebuilt ? "fill-zinc-300" : "fill-zinc-700"} />
-            {b.growth > 0 && <rect x={x} y={y(b.total)} width={width} height={y(base) - y(b.total)} className="fill-green-600" />}
-            {b.growth < 0 && <rect x={x} y={y(b.contributed)} width={width} height={y(b.total) - y(b.contributed)} className="fill-red-300" />}
-            <text x={x + width / 2} y={HEIGHT - 4} textAnchor="middle" className="fill-zinc-500 text-[11px] capitalize">
+            <rect x={x} y={y(base)} width={width} height={plot - y(base)} className={b.rebuilt ? "fill-bar-soft" : "fill-bar"} />
+            {b.growth > 0 && <rect x={x} y={y(b.total)} width={width} height={y(base) - y(b.total)} className="fill-positive-strong" />}
+            {b.growth < 0 && <rect x={x} y={y(b.contributed)} width={width} height={y(b.total) - y(b.contributed)} className="fill-negative-strong/40" />}
+            <text x={x + width / 2} y={HEIGHT - 4} textAnchor="middle" className="fill-muted-foreground text-[11px] capitalize">
               {shortMonth(b.month)}
             </text>
           </g>

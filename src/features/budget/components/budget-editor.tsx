@@ -97,12 +97,12 @@ export function MoneyPercentInput({ label, cents, income, onCommit, disabled = f
       setInvalid(false);
     }
   };
-  const border = invalid ? "border-red-500" : "";
+  const border = invalid ? "border-destructive" : "";
 
   return (
     <span className="inline-flex items-center gap-2">
       <label className="flex items-center gap-1">
-        <span className="text-zinc-500">R$</span>
+        <span className="text-muted-foreground">R$</span>
         <input
           inputMode="decimal"
           aria-label={`${label} em reais`}
@@ -127,7 +127,7 @@ export function MoneyPercentInput({ label, cents, income, onCommit, disabled = f
           onKeyDown={onKeyDown}
           className={`input w-16 py-1 text-right tabular-nums ${border}`}
         />
-        <span className="text-zinc-500">%</span>
+        <span className="text-muted-foreground">%</span>
       </label>
     </span>
   );
@@ -157,7 +157,7 @@ export function IncomeInput({ target, cents, reference }: Target & { cents: numb
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm">
       <label className="flex items-center gap-1">
-        <span className="text-zinc-500">R$</span>
+        <span className="text-muted-foreground">R$</span>
         <input
           inputMode="decimal"
           aria-label="Renda esperada em reais"
@@ -167,11 +167,11 @@ export function IncomeInput({ target, cents, reference }: Target & { cents: numb
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), commit())}
-          className={`input w-36 text-right text-base tabular-nums ${invalid ? "border-red-500" : ""}`}
+          className={`input w-36 text-right text-base tabular-nums ${invalid ? "border-destructive" : ""}`}
         />
       </label>
       {reference !== null && (
-        <span className="text-zinc-500">
+        <span className="text-muted-foreground">
           Mediana das entradas nos últimos 6 meses: {formatBRL(reference)}
           {reference !== cents && (
             <Button
@@ -186,7 +186,7 @@ export function IncomeInput({ target, cents, reference }: Target & { cents: numb
           )}
         </span>
       )}
-      {error && <span className="text-red-600">{error}</span>}
+      {error && <span className="text-destructive">{error}</span>}
     </div>
   );
 }
@@ -203,7 +203,7 @@ export function ShareInput({ target, group, label, bp, income }: Target & { grou
         disabled={pending}
         onCommit={({ bp: next }) => run(() => setBudgetShare(key, next))}
       />
-      {error && <span className="block text-xs text-red-600">{error}</span>}
+      {error && <span className="block text-xs text-destructive">{error}</span>}
     </>
   );
 }
@@ -220,7 +220,7 @@ export function CapInput({ target, categoryId, label, cents, income }: Target & 
         disabled={pending}
         onCommit={({ cents: next }) => run(() => setBudgetAmount(key, next))}
       />
-      {error && <span className="block text-xs text-red-600">{error}</span>}
+      {error && <span className="block text-xs text-destructive">{error}</span>}
     </>
   );
 }
@@ -250,7 +250,7 @@ export function ReserveLineInput({
           usar {formatBRL(suggested)}
         </Button>
       )}
-      {error && <span className="block text-xs text-red-600">{error}</span>}
+      {error && <span className="block text-xs text-destructive">{error}</span>}
     </span>
   );
 }
@@ -292,7 +292,7 @@ export function PrioritySelect({ categoryId, name, group }: { categoryId: string
           </option>
         ))}
       </select>
-      {error && <span className="block text-xs text-red-600">{error}</span>}
+      {error && <span className="block text-xs text-destructive">{error}</span>}
     </>
   );
 }
@@ -312,7 +312,7 @@ export function MonthBadge({
 }) {
   const { pending, run } = useRun();
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800">
+    <span className="inline-flex flex-wrap items-center gap-x-2 rounded bg-info-soft px-1.5 py-0.5 text-xs text-info">
       só em {monthLabel}
       {defaultText !== null && (
         <>
@@ -372,7 +372,7 @@ export function ModelButtons({
           </Button>
         ))}
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
@@ -409,12 +409,12 @@ export function AddCap({
         Adicionar{chosen ? ` com ${formatBRL(suggestion)}` : ""}
       </Button>
       {chosen && (
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs text-muted-foreground">
           média de 3 meses {formatBRL(chosen.average)}
           {chosen.installments > 0 && ` + ${formatBRL(chosen.installments)} de parcelas no mês`}
         </span>
       )}
-      {error && <span className="text-red-600">{error}</span>}
+      {error && <span className="text-destructive">{error}</span>}
     </form>
   );
 }
@@ -426,7 +426,7 @@ export function RemoveCap({ target, categoryId, name }: Target & { categoryId: s
       type="button"
       size="sm"
       variant="ghost"
-      className="text-red-600"
+      className="text-destructive"
       disabled={pending}
       onClick={() => {
         if (!window.confirm(`Remover o teto de ${name}${target === null ? " (de todos os meses)" : ""}?`)) return;

@@ -22,12 +22,12 @@ export default function InboxPage() {
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">Inbox</h1>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           As transações novas, para classificar ou confirmar, e o que o app não conseguiu decidir sozinho. Cada resposta
           fica guardada e não é perguntada de novo.
         </p>
       </div>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <InboxView />
       </Suspense>
     </div>
@@ -40,7 +40,7 @@ async function InboxView() {
 
   if (items.length === 0 && fresh.uncategorized.length === 0 && fresh.automatic.length === 0) {
     return (
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-soft">
         Nada pendente. Não há transações novas, as <Link href="/recurring" className="underline">recorrentes</Link> estão em
         dia e não há transferências para confirmar.
       </p>
@@ -62,7 +62,7 @@ function DecisionSections({ items }: { items: InboxItem[] }) {
     return (
       <section key={kind} className="space-y-3">
         <h2 className="text-lg font-semibold">
-          {title} <span className="text-sm font-normal text-zinc-500">({list.length})</span>
+          {title} <span className="text-sm font-normal text-muted-foreground">({list.length})</span>
         </h2>
         <ul className="space-y-3">
           {list.map((item) => (

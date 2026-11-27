@@ -25,7 +25,7 @@ function transactionsHref(projectId: string, first: YearMonth | null, last: Year
 }
 
 function Amount({ value }: { value: number }) {
-  return <span className={`tabular-nums ${value > 0 ? "text-green-700" : ""}`}>{formatBRL(value)}</span>;
+  return <span className={`tabular-nums ${value > 0 ? "text-positive" : ""}`}>{formatBRL(value)}</span>;
 }
 
 const DIRECTION_LABEL = { in: "entradas", out: "saídas" } as const;
@@ -53,15 +53,15 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
         : `gasto ${formatBRL(-summary.net)}`;
 
   return (
-    <li className={`text-sm ${project.completedOn ? "text-zinc-500" : ""}`}>
+    <li className={`text-sm ${project.completedOn ? "text-muted-foreground" : ""}`}>
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-3 py-3 text-left">
-        <span className="w-3 text-zinc-400">{open ? "▾" : "▸"}</span>
+        <span className="w-3 text-faint">{open ? "▾" : "▸"}</span>
         <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
         <span className="font-medium">{project.name}</span>
         {project.completedOn && (
-          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">concluído em {formatIsoDate(project.completedOn)}</span>
+          <span className="rounded bg-muted px-1.5 py-0.5 text-xs">concluído em {formatIsoDate(project.completedOn)}</span>
         )}
-        <span className="text-zinc-500">
+        <span className="text-muted-foreground">
           {flow && `${flow}${months > 0 ? ` em ${months} ${months === 1 ? "mês" : "meses"}` : ""}`}
         </span>
       </button>
@@ -92,16 +92,16 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
             <CompleteButton project={project} />
             <form action={deleteAction} onSubmit={confirmDelete}>
               <input type="hidden" name="id" value={project.id} />
-              <button type="submit" disabled={deleting} className="btn-secondary text-red-600">
+              <button type="submit" disabled={deleting} className="btn-secondary text-destructive">
                 Excluir
               </button>
             </form>
           </div>
 
           {project.rule && (
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted-foreground">
               Inbox: {project.rule.matchType === "regex" ? "regex" : "contém"}{" "}
-              <code className="rounded bg-zinc-100 px-1">{project.rule.pattern}</code>
+              <code className="rounded bg-muted px-1">{project.rule.pattern}</code>
               {" · "}
               {project.rule.direction ? `só ${DIRECTION_LABEL[project.rule.direction]}` : "entradas e saídas"} · desde{" "}
               {formatIsoDate(project.rule.since)}
@@ -113,7 +113,7 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
             <p className="flex items-center gap-2">
               <span className="size-2.5 rounded-full" style={{ backgroundColor: reserve.color }} />
               Reserva: {reserve.name}
-              {reserve.archived && <span className="text-xs text-zinc-500">(arquivada)</span>}
+              {reserve.archived && <span className="text-xs text-muted-foreground">(arquivada)</span>}
               <Link href="/reserves" className="text-xs underline">
                 ver em Reservas
               </Link>
@@ -125,7 +125,7 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
           <section className="space-y-2">
             <h3 className="font-semibold">Transações</h3>
             {summary.count === 0 ? (
-              <p className="text-zinc-500">
+              <p className="text-muted-foreground">
                 Nenhuma ainda. Marque em{" "}
                 <Link href="/transactions" className="underline">
                   Transações
@@ -149,7 +149,7 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
                   </Link>
                 </p>
                 <table className="text-sm sm:max-w-xl">
-                  <thead className="text-left text-xs text-zinc-500">
+                  <thead className="text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="py-1 pr-6 font-normal">Mês</th>
                       <th className="py-1 pr-6 text-right font-normal">Entradas</th>
@@ -159,7 +159,7 @@ export function ProjectRow({ project, today }: { project: ProjectListItem; today
                   </thead>
                   <tbody>
                     {summary.months.map((m) => (
-                      <tr key={m.month} className="border-t border-zinc-100">
+                      <tr key={m.month} className="border-t border-divider">
                         <td className="py-1 pr-6 capitalize">{formatYearMonth(m.month)}</td>
                         <td className="py-1 pr-6 text-right">
                           <Amount value={m.income} />

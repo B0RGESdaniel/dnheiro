@@ -19,15 +19,15 @@ function StatusBadge({ status, income }: { status: PeriodStatus; income: boolean
   const base = "rounded px-1.5 py-0.5 text-xs whitespace-nowrap";
   switch (status.kind) {
     case "paid":
-      return <span className={`${base} bg-green-50 text-green-800`}>✓ {income ? "recebido" : "pago"} em {formatIsoDate(status.date).slice(0, 5)}</span>;
+      return <span className={`${base} bg-positive-soft text-positive`}>✓ {income ? "recebido" : "pago"} em {formatIsoDate(status.date).slice(0, 5)}</span>;
     case "upcoming":
-      return <span className={`${base} bg-zinc-100 text-zinc-600`}>◷ previsto {formatIsoDate(status.expected).slice(0, 5)}</span>;
+      return <span className={`${base} bg-muted text-soft`}>◷ previsto {formatIsoDate(status.expected).slice(0, 5)}</span>;
     case "due":
-      return <span className={`${base} bg-amber-50 text-amber-800`}>◷ esperado {formatIsoDate(status.expected).slice(0, 5)}</span>;
+      return <span className={`${base} bg-warning-soft text-warning`}>◷ esperado {formatIsoDate(status.expected).slice(0, 5)}</span>;
     case "late":
-      return <span className={`${base} bg-red-50 text-red-700`}>⚠ não apareceu ({formatIsoDate(status.expected).slice(0, 5)})</span>;
+      return <span className={`${base} bg-negative-soft text-negative`}>⚠ não apareceu ({formatIsoDate(status.expected).slice(0, 5)})</span>;
     case "ended":
-      return <span className={`${base} bg-zinc-100 text-zinc-500`}>encerrada</span>;
+      return <span className={`${base} bg-muted text-muted-foreground`}>encerrada</span>;
   }
 }
 
@@ -58,17 +58,17 @@ export function RecurringCard({
   }
 
   return (
-    <li className={`py-3 ${pending ? "opacity-60" : ""} ${item.endedAt ? "text-zinc-500" : ""}`}>
+    <li className={`py-3 ${pending ? "opacity-60" : ""} ${item.endedAt ? "text-muted-foreground" : ""}`}>
       <details className="group">
         <summary className="flex cursor-pointer list-none items-center gap-3">
           <span
             aria-hidden
-            className={`size-2.5 shrink-0 rounded-full ${item.categoryColor ? "" : "border border-zinc-400"}`}
+            className={`size-2.5 shrink-0 rounded-full ${item.categoryColor ? "" : "border border-faint"}`}
             style={item.categoryColor ? { backgroundColor: item.categoryColor } : undefined}
           />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{item.name}</span>
-            <span className="block text-xs text-zinc-500">
+            <span className="block text-xs text-muted-foreground">
               {item.direction === "out" && item.kind !== "other" && `${KIND_LABELS[item.kind]} · `}
               {schedule}
               {item.charges.length > 1 && ` · ${item.charges.length} cobranças`}
@@ -77,18 +77,18 @@ export function RecurringCard({
             </span>
           </span>
           <StatusBadge status={status} income={item.direction === "in"} />
-          <span className={`w-28 text-right tabular-nums ${item.direction === "in" ? "text-green-700" : ""}`}>
+          <span className={`w-28 text-right tabular-nums ${item.direction === "in" ? "text-positive" : ""}`}>
             {formatBRL(item.direction === "in" ? item.expectedAmount : -item.expectedAmount)}
           </span>
-          <span className="text-zinc-400 transition-transform group-open:rotate-90">›</span>
+          <span className="text-faint transition-transform group-open:rotate-90">›</span>
         </summary>
 
         <div className="mt-3 space-y-3 pl-5">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="space-y-0.5">
               {item.charges.map((c) => (
                 <span key={c.id} className="block">
-                  <code className="rounded bg-zinc-100 px-1">{c.pattern}</code>
+                  <code className="rounded bg-muted px-1">{c.pattern}</code>
                   {c.matchType === "regex" && " (regex)"} · {formatBRL(c.expectedAmount)}
                   {c.tolerancePct > 0 && ` ±${c.tolerancePct}%`}
                 </span>
@@ -113,7 +113,7 @@ export function RecurringCard({
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-red-700"
+                className="text-negative"
                 disabled={pending}
                 onClick={() => {
                   if (window.confirm(`Excluir "${item.name}"? As transações continuam, só deixam de ser ocorrências.`)) {
@@ -125,28 +125,28 @@ export function RecurringCard({
               </Button>
             </span>
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
 
           {item.occurrences.length === 0 ? (
-            <p className="text-sm text-zinc-500">Nenhuma ocorrência reconhecida ainda.</p>
+            <p className="text-sm text-muted-foreground">Nenhuma ocorrência reconhecida ainda.</p>
           ) : (
-            <ul className="divide-y divide-zinc-100 text-sm">
+            <ul className="divide-y divide-divider text-sm">
               {item.occurrences.map((o) => {
                 const expected = o.chargeId ? chargeAmount.get(o.chargeId) : undefined;
                 const differs = expected !== undefined && Math.abs(o.amount) !== expected;
                 return (
                   <li key={o.id} className="flex items-center gap-3 py-1">
-                    <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(o.date)}</span>
+                    <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(o.date)}</span>
                     <span className="min-w-0 flex-1 truncate">{o.description}</span>
                     <span
-                      className={`w-24 text-right tabular-nums ${differs ? "text-amber-700" : ""}`}
+                      className={`w-24 text-right tabular-nums ${differs ? "text-warning" : ""}`}
                       title={differs ? `Diferente do valor esperado (${formatBRL(expected)})` : undefined}
                     >
                       {formatBRL(o.amount)}
                     </span>
                     <button
                       type="button"
-                      className="text-xs text-zinc-400 hover:text-zinc-700"
+                      className="text-xs text-faint hover:text-foreground"
                       disabled={pending}
                       onClick={() => run(() => unlinkOccurrence(o.id))}
                       title="Não é deste recorrente (não será reconhecida de novo)"

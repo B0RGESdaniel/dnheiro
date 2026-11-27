@@ -52,11 +52,11 @@ function SplitLoader({ transactionId, onClose }: { transactionId: string; onClos
         </DialogDescription>
       </DialogHeader>
       {error ? (
-        <p className="text-sm text-red-600">{error}</p>
+        <p className="text-sm text-destructive">{error}</p>
       ) : state ? (
         <SplitForm state={state} onClose={onClose} />
       ) : (
-        <p className="text-sm text-zinc-500">Carregando…</p>
+        <p className="text-sm text-muted-foreground">Carregando…</p>
       )}
     </>
   );
@@ -145,13 +145,13 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
 
   return (
     <div className="space-y-4 text-sm">
-      <p className="rounded-md bg-zinc-50 px-3 py-2 tabular-nums">
+      <p className="rounded-md bg-sunken px-3 py-2 tabular-nums">
         <span className="font-medium">{expense.description}</span> · {formatIsoDate(expense.date)} · {formatBRL(total)}
       </p>
 
       <div className="flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1">
-          <span className="text-zinc-600">Dividido entre quantas pessoas?</span>
+          <span className="text-soft">Dividido entre quantas pessoas?</span>
           <input
             type="number"
             min={1}
@@ -167,7 +167,7 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
           Você está incluído
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-zinc-600">A receber (R$)</span>
+          <span className="text-soft">A receber (R$)</span>
           <input
             inputMode="decimal"
             value={expectedValue}
@@ -183,7 +183,7 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
         )}
       </div>
       {expectedCents !== null && (
-        <p className="text-zinc-600 tabular-nums">
+        <p className="text-soft tabular-nums">
           Sua parte: <span className="font-medium">{formatBRL(Math.max(0, total - expectedCents))}</span>
         </p>
       )}
@@ -191,18 +191,18 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="font-medium">Entradas que abatem</h3>
-          <span className="text-zinc-600 tabular-nums">
+          <span className="text-soft tabular-nums">
             recebido {formatBRL(received)}
             {expectedCents !== null && ` de ${formatBRL(expectedCents)}`}
             {received > 0 && ` · ${KIND_LABELS[splitKind(received, total)]}`}
           </span>
         </div>
         {manualPaid > 0 && (
-          <p className="text-xs text-zinc-500">Inclui {formatBRL(manualPaid)} de acertos sem transação, registrados em A receber.</p>
+          <p className="text-xs text-muted-foreground">Inclui {formatBRL(manualPaid)} de acertos sem transação, registrados em A receber.</p>
         )}
-        {overInflow && <p className="text-xs text-red-600">Uma entrada não pode abater mais do que tem livre.</p>}
+        {overInflow && <p className="text-xs text-destructive">Uma entrada não pode abater mais do que tem livre.</p>}
         {candidates.length === 0 ? (
-          <p className="text-zinc-500">Nenhuma entrada perto da data da despesa. Dá para vincular depois em A receber.</p>
+          <p className="text-muted-foreground">Nenhuma entrada perto da data da despesa. Dá para vincular depois em A receber.</p>
         ) : (
           <>
           <input
@@ -213,30 +213,30 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
             aria-label="Buscar entradas"
             className="input"
           />
-          {shown.length === 0 && <p className="text-zinc-500">Nenhuma entrada com “{query.trim()}”.</p>}
-          <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto rounded-md border border-zinc-200">
+          {shown.length === 0 && <p className="text-muted-foreground">Nenhuma entrada com “{query.trim()}”.</p>}
+          <ul className="max-h-72 divide-y divide-divider overflow-y-auto rounded-md border border-border">
             {shown.map((c) => (
-              <li key={c.id} className="flex items-center gap-2 pr-3 hover:bg-zinc-50">
+              <li key={c.id} className="flex items-center gap-2 pr-3 hover:bg-sunken">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-1.5 pl-3">
                   <Checkbox checked={allocations.has(c.id)} onCheckedChange={() => toggle(c.id, c.available)} disabled={pending} />
-                  <span className="w-12 shrink-0 text-zinc-500 tabular-nums">{formatIsoDate(c.date).slice(0, 5)}</span>
+                  <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{formatIsoDate(c.date).slice(0, 5)}</span>
                   <span className="min-w-0 flex-1 truncate" title={c.description}>
                     {c.description}
                   </span>
-                  <span className="shrink-0 text-zinc-500">
+                  <span className="shrink-0 text-muted-foreground">
                     <AccountName name={c.accountName} color={c.accountColor} />
                   </span>
-                  <span className="w-24 shrink-0 text-right text-green-700 tabular-nums">
+                  <span className="w-24 shrink-0 text-right text-positive tabular-nums">
                     {formatBRL(c.amount)}
                     {c.available < c.amount && (
-                      <span className="block text-xs text-zinc-500" title="O resto já abate outras despesas divididas">
+                      <span className="block text-xs text-muted-foreground" title="O resto já abate outras despesas divididas">
                         livre {formatBRL(c.available)}
                       </span>
                     )}
                   </span>
                 </label>
                 {allocations.has(c.id) && (
-                  <label className="flex shrink-0 items-center gap-1 text-xs text-zinc-600" title="Quanto desta entrada abate a despesa; o resto conta como receita">
+                  <label className="flex shrink-0 items-center gap-1 text-xs text-soft" title="Quanto desta entrada abate a despesa; o resto conta como receita">
                     abate
                     <input
                       inputMode="decimal"
@@ -255,7 +255,7 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
         )}
       </div>
 
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <p className="text-destructive">{error}</p>}
 
       <DialogFooter className="gap-2 sm:justify-between">
         {split ? (

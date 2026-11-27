@@ -26,7 +26,7 @@ export default function AccountsPage() {
               }
             />
           </div>
-          <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
             <AccountList type={section.type} empty={section.empty} />
           </Suspense>
         </section>
@@ -39,9 +39,9 @@ async function AccountList({ type, empty }: { type: AccountType; empty: string }
   await requireSession();
   const accounts = (await listAccounts()).filter((a) => a.type === type);
 
-  if (accounts.length === 0) return <p className="text-sm text-zinc-500">{empty}</p>;
+  if (accounts.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
-    <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+    <ul className="divide-y divide-border border-y border-border">
       {accounts.map((account) => (
         <AccountRow key={account.id} account={account} />
       ))}

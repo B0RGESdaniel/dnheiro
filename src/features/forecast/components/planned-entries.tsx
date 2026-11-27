@@ -35,7 +35,7 @@ export function PlannedEntryList({ month, direction, items }: { month: YearMonth
   return (
     <div className="space-y-2">
       {items.length > 0 && (
-        <ul className="divide-y divide-zinc-100 text-sm">
+        <ul className="divide-y divide-divider text-sm">
           {items.map((item) => (
             <li key={item.id} className="flex items-center gap-3 py-1.5">
               <span className="flex-1">{item.name}</span>
@@ -54,7 +54,7 @@ export function PlannedEntryList({ month, direction, items }: { month: YearMonth
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="text-red-600"
+                className="text-destructive"
                 disabled={pending}
                 onClick={() => {
                   if (!window.confirm(`Remover "${item.name}"?`)) return;

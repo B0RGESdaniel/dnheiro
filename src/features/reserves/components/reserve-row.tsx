@@ -28,8 +28,8 @@ export function ProgressBar({ value, target, alert = false }: { value: number; t
   const share = target > 0 ? Math.min(1, value / target) : 0;
   return (
     <span className="inline-flex items-center gap-2">
-      <span className="h-2 w-28 rounded-full bg-zinc-100">
-        <span className={`block h-2 rounded-full ${alert ? "bg-red-500" : "bg-zinc-700"}`} style={{ width: `${share * 100}%` }} />
+      <span className="h-2 w-28 rounded-full bg-muted">
+        <span className={`block h-2 rounded-full ${alert ? "bg-negative-strong" : "bg-bar"}`} style={{ width: `${share * 100}%` }} />
       </span>
       <span className="tabular-nums">{Math.floor(share * 100)}%</span>
     </span>
@@ -51,17 +51,17 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
   }
 
   return (
-    <li className={`text-sm ${reserve.archived ? "text-zinc-500" : ""}`}>
+    <li className={`text-sm ${reserve.archived ? "text-muted-foreground" : ""}`}>
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-3 py-3 text-left">
-        <span className="w-3 text-zinc-400">{open ? "▾" : "▸"}</span>
+        <span className="w-3 text-faint">{open ? "▾" : "▸"}</span>
         <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: reserve.color }} />
         <span className="font-medium">{reserve.name}</span>
-        {reserve.archived && <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs">arquivada</span>}
+        {reserve.archived && <span className="rounded bg-muted px-1.5 py-0.5 text-xs">arquivada</span>}
         <ProgressBar value={reserve.gathered} target={reserve.targetAmount} alert={reserve.pace.status === "overdue"} />
         <span className="tabular-nums">
           {formatBRL(reserve.gathered)} de {formatBRL(reserve.targetAmount)}
         </span>
-        <span className="text-zinc-500">{summary ?? paceText(reserve)}</span>
+        <span className="text-muted-foreground">{summary ?? paceText(reserve)}</span>
       </button>
 
       {open && (
@@ -79,7 +79,7 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
             <button type="button" className="btn-secondary" disabled={pending} onClick={() => run(() => setReserveArchived(reserve.id, !reserve.archived))}>
               {reserve.archived ? "Reativar" : "Arquivar"}
             </button>
-            <button type="button" className="btn-secondary text-red-600" disabled={pending} onClick={confirmDelete}>
+            <button type="button" className="btn-secondary text-destructive" disabled={pending} onClick={confirmDelete}>
               Excluir
             </button>
           </div>
@@ -88,7 +88,7 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
             <p className="flex items-center gap-2">
               <span className="size-2.5 rounded-full" style={{ backgroundColor: reserve.project.color }} />
               Projeto: {reserve.project.name}
-              {reserve.spent > 0 && <span className="text-zinc-500 tabular-nums">· já gastou {formatBRL(reserve.spent)}</span>}
+              {reserve.spent > 0 && <span className="text-muted-foreground tabular-nums">· já gastou {formatBRL(reserve.spent)}</span>}
               <Link href="/projects" className="text-xs underline">
                 ver em Projetos
               </Link>
@@ -97,14 +97,14 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
 
           <section className="space-y-1">
             <h3 className="font-semibold">Onde está</h3>
-            <p className="tabular-nums text-zinc-600">
+            <p className="tabular-nums text-soft">
               {formatBRL(reserve.balance)} guardado
               {reserve.spent > 0 && <> + {formatBRL(reserve.spent)} já gasto no projeto</>} = {formatBRL(reserve.gathered)}
               {reserve.monthlyRate > 0 && (
                 <> · rende ~{(reserve.monthlyRate * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% a.m. pelos ativos</>
               )}
             </p>
-            <ul className="divide-y divide-zinc-100 text-xs text-zinc-600">
+            <ul className="divide-y divide-divider text-xs text-soft">
               {reserve.allocated.map((inv) => (
                 <li key={inv.id} className="flex items-center gap-3 py-1">
                   <span className="flex-1 truncate" title={inv.name}>
@@ -114,7 +114,7 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
                   <span className="tabular-nums">{formatBRL(inv.value)}</span>
                   <button
                     type="button"
-                    className="text-zinc-400 hover:text-red-600"
+                    className="text-faint hover:text-destructive"
                     aria-label={`Tirar ${investmentLabel(inv)} da reserva`}
                     disabled={pending}
                     onClick={() => run(() => removeAllocation(inv.id, reserve.id))}
@@ -137,18 +137,18 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
               alocar ativos em Investimentos
             </Link>
             {reserve.allocated.length === 0 && (
-              <p className="text-xs text-zinc-500">Nenhum ativo alocado.</p>
+              <p className="text-xs text-muted-foreground">Nenhum ativo alocado.</p>
             )}
           </section>
 
           <section className="space-y-2">
             <h3 className="font-semibold">Marcos</h3>
             {reserve.milestones.length > 0 && (
-              <ul className="divide-y divide-zinc-100">
+              <ul className="divide-y divide-divider">
                 {reserve.milestones.map((m) => (
                   <li key={m.id} className="flex items-center gap-3 py-1">
                     <span className="w-24 tabular-nums">{formatBRL(m.amount)}</span>
-                    <span className={`flex-1 text-xs ${m.reachedOn ? "text-green-700" : "text-zinc-500"}`}>
+                    <span className={`flex-1 text-xs ${m.reachedOn ? "text-positive" : "text-muted-foreground"}`}>
                       {m.reachedOn
                         ? `alcançado em ${formatIsoDate(m.reachedOn)}`
                         : m.amount === reserve.nextStep
@@ -157,7 +157,7 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
                     </span>
                     <button
                       type="button"
-                      className="text-zinc-400 hover:text-red-600"
+                      className="text-faint hover:text-destructive"
                       aria-label={`Excluir marco de ${formatBRL(m.amount)}`}
                       disabled={pending}
                       onClick={() => run(() => deleteMilestone(m.id))}
@@ -187,9 +187,9 @@ export function ReserveRow({ reserve, projects, summary }: Props) {
                 Adicionar marco
               </Button>
             </form>
-            <p className="text-xs text-zinc-500">Etapas até a meta; cada uma guarda a data em que foi alcançada.</p>
+            <p className="text-xs text-muted-foreground">Etapas até a meta; cada uma guarda a data em que foi alcançada.</p>
           </section>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
       )}
     </li>

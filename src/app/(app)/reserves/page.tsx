@@ -19,12 +19,12 @@ export default function ReservesPage() {
     <section className="space-y-4">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">Reservas</h1>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           Dinheiro com objetivo: a reserva de emergência e as reservas com meta. Cada uma aponta para os ativos onde está
           guardada (inteiros ou em parte); uma reserva pode pagar um projeto.
         </p>
       </div>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <ReserveList />
       </Suspense>
     </section>
@@ -61,7 +61,7 @@ async function ReserveList() {
         <div className="flex flex-wrap items-center gap-3">
           <p className="flex-1 text-sm tabular-nums">
             <span className="font-medium">Guardado {formatBRL(total)}</span>
-            <span className="text-zinc-600">
+            <span className="text-soft">
               {emergency && !emergency.archived && <> · emergência {formatBRL(emergency.balance)}</>} · metas {formatBRL(goalTotal)}
             </span>
           </p>
@@ -75,7 +75,7 @@ async function ReserveList() {
           />
         </div>
         {asked > 0 && (
-          <p className={`text-sm tabular-nums ${askedWithYield > budgeted ? "text-red-700" : "text-zinc-600"}`}>
+          <p className={`text-sm tabular-nums ${askedWithYield > budgeted ? "text-negative" : "text-soft"}`}>
             As metas pedem {formatBRL(asked)}/mês sem rendimento · ~{formatBRL(askedWithYield)}/mês com rendimento · no orçamento{" "}
             {formatBRL(budgeted)}/mês{" "}
             <Link href="/budget#reserves" className="text-xs underline">
@@ -83,7 +83,7 @@ async function ReserveList() {
             </Link>
           </p>
         )}
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted-foreground">
           {cdi
             ? `Rendimento estimado pela taxa de cada ativo (ex.: 115% do CDI) sobre o CDI de ${(cdi.annual * 100).toLocaleString("pt-BR")}% a.a. (Banco Central, ${formatIsoDate(cdi.date)}), sem IR. O que fica fora dos ativos não rende.`
             : "Sem CDI ainda: sincronize para estimar o rendimento das reservas."}
@@ -93,7 +93,7 @@ async function ReserveList() {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Emergência</h2>
         {emergency ? (
-          <ul className="border-y border-zinc-200">
+          <ul className="border-y border-border">
             <ReserveRow
               reserve={emergency}
               projects={projectChoices}
@@ -105,16 +105,16 @@ async function ReserveList() {
             />
           </ul>
         ) : (
-          <p className="text-sm text-zinc-500">Nenhuma. Crie uma reserva do tipo &quot;Reserva de emergência&quot;.</p>
+          <p className="text-sm text-muted-foreground">Nenhuma. Crie uma reserva do tipo &quot;Reserva de emergência&quot;.</p>
         )}
       </section>
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Reservas com meta</h2>
         {goals.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhuma.</p>
+          <p className="text-sm text-muted-foreground">Nenhuma.</p>
         ) : (
-          <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+          <ul className="divide-y divide-border border-y border-border">
             {goals.map((r) => (
               <ReserveRow key={r.id} reserve={r} projects={projectChoices} />
             ))}

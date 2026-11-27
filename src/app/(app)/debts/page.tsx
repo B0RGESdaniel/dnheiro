@@ -13,12 +13,12 @@ export default function DebtsPage() {
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">A receber e a pagar</h1>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           Quem te deve e o que você deve. Pagamentos que chegam vão para o Inbox para você confirmar; o que você deve com
           data entra no fluxo de caixa.
         </p>
       </div>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <DebtsView />
       </Suspense>
     </div>
@@ -48,8 +48,8 @@ async function DebtsView() {
 
       {done.length > 0 && (
         <details className="space-y-2">
-          <summary className="cursor-pointer text-sm font-medium text-zinc-600">Quitadas e encerradas ({done.length})</summary>
-          <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+          <summary className="cursor-pointer text-sm font-medium text-soft">Quitadas e encerradas ({done.length})</summary>
+          <ul className="divide-y divide-border border-y border-border">
             {done.map((d) => (
               <DebtRow key={d.id} debt={d} today={today} />
             ))}
@@ -66,12 +66,12 @@ function Section({ title, debts, today }: { title: string; debts: DebtListItem[]
     <section className="space-y-2">
       <h2 className="text-lg font-semibold">
         {title}{" "}
-        {debts.length > 0 && <span className="text-sm font-normal text-zinc-500 tabular-nums">{formatBRL(total)}</span>}
+        {debts.length > 0 && <span className="text-sm font-normal text-muted-foreground tabular-nums">{formatBRL(total)}</span>}
       </h2>
       {debts.length === 0 ? (
-        <p className="text-sm text-zinc-500">Nada em aberto.</p>
+        <p className="text-sm text-muted-foreground">Nada em aberto.</p>
       ) : (
-        <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+        <ul className="divide-y divide-border border-y border-border">
           {debts.map((d) => (
             <DebtRow key={d.id} debt={d} today={today} />
           ))}
@@ -87,21 +87,21 @@ function ProjectIncome({ items }: { items: PlannedProjectIncome[] }) {
   return (
     <section className="space-y-2">
       <h3 className="font-medium">
-        Receitas previstas de projetos <span className="text-sm font-normal text-zinc-500 tabular-nums">{formatBRL(total)}</span>
+        Receitas previstas de projetos <span className="text-sm font-normal text-muted-foreground tabular-nums">{formatBRL(total)}</span>
       </h3>
-      <ul className="divide-y divide-zinc-100 text-sm">
+      <ul className="divide-y divide-divider text-sm">
         {items.map((i) => (
           <li key={i.id} className="flex items-center gap-3 py-1.5">
             <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: i.project.color }} />
             <span className="min-w-0 flex-1 truncate">
               {i.project.name} · {i.name}
             </span>
-            <span className="w-24 text-xs text-zinc-500 capitalize">{i.month ? formatYearMonth(i.month) : "sem mês"}</span>
-            <span className="w-24 text-right text-green-700 tabular-nums">{formatBRL(i.amount)}</span>
+            <span className="w-24 text-xs text-muted-foreground capitalize">{i.month ? formatYearMonth(i.month) : "sem mês"}</span>
+            <span className="w-24 text-right text-positive tabular-nums">{formatBRL(i.amount)}</span>
           </li>
         ))}
       </ul>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         Marque o recebimento no item, em{" "}
         <Link href="/projects" className="underline">
           Projetos

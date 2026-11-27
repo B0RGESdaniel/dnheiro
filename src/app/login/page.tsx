@@ -38,7 +38,7 @@ async function LoginStatus({ searchParams }: Pick<PageProps<"/login">, "searchPa
   const { error } = await searchParams;
   if (typeof error !== "string") return null;
   return (
-    <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+    <p className="rounded-md bg-negative-soft px-3 py-2 text-sm text-negative">
       {ERROR_MESSAGES[error] ?? "Não foi possível entrar. Tente de novo."}
     </p>
   );

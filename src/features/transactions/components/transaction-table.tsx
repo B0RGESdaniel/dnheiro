@@ -96,7 +96,7 @@ export function TransactionTable({ rows, categories, projects, accounts, total, 
       />
 
       {pageSelected && total > rows.length && (
-        <p className="rounded-md bg-zinc-50 px-3 py-2 text-sm">
+        <p className="rounded-md bg-sunken px-3 py-2 text-sm">
           {allMatching ? (
             <>
               Todas as {total} transações do filtro estão selecionadas.{" "}
@@ -195,7 +195,7 @@ function TransactionRow({
 
       {panel && (
         <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={row.getAllCells().length} className="bg-zinc-50 px-3 py-3 whitespace-normal">
+          <TableCell colSpan={row.getAllCells().length} className="bg-sunken px-3 py-3 whitespace-normal">
             {panel.stage === "suggest" ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3 text-sm">
@@ -304,7 +304,7 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
   return (
     <>
       {count > 0 ? (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-md border border-input bg-popover px-3 py-2 text-sm shadow-sm">
           <span className="font-medium">
             {count} {count === 1 ? "selecionada" : "selecionadas"}
           </span>
@@ -385,9 +385,9 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
           </Button>
         </div>
       ) : (
-        <p className="text-xs text-zinc-500">Marque linhas para alterar várias de uma vez. Shift+clique seleciona um intervalo.</p>
+        <p className="text-xs text-muted-foreground">Marque linhas para alterar várias de uma vez. Shift+clique seleciona um intervalo.</p>
       )}
-      {message && <p className={`text-sm ${message.error ? "text-red-600" : "text-green-700"}`}>{message.text}</p>}
+      {message && <p className={`text-sm ${message.error ? "text-destructive" : "text-positive"}`}>{message.text}</p>}
 
       <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
         <DialogContent className="sm:max-w-2xl">

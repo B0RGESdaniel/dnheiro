@@ -15,10 +15,10 @@ export const GROUP_LABELS: Record<BudgetGroup, string> = {
 };
 
 const TONE: Record<CapStatus, { bar: string; text: string }> = {
-  over: { bar: "bg-red-600", text: "text-red-700" },
-  "will-exceed": { bar: "bg-amber-500", text: "text-amber-800" },
-  near: { bar: "bg-amber-500", text: "text-amber-800" },
-  ok: { bar: "bg-zinc-700", text: "text-zinc-500" },
+  over: { bar: "bg-negative-strong", text: "text-negative" },
+  "will-exceed": { bar: "bg-warning-strong", text: "text-warning" },
+  near: { bar: "bg-warning-strong", text: "text-warning" },
+  ok: { bar: "bg-bar", text: "text-muted-foreground" },
 };
 
 function capStatus({ status, remaining }: BudgetCap["progress"]): string {
@@ -64,11 +64,11 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, href
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h2 className="text-lg font-semibold">Orçamento</h2>
-        <span className="text-sm text-zinc-500">real × esperado</span>
-        {plan.income > 0 && <span className="text-sm text-zinc-500 tabular-nums">renda esperada {formatBRL(plan.income)}</span>}
+        <span className="text-sm text-muted-foreground">real × esperado</span>
+        {plan.income > 0 && <span className="text-sm text-muted-foreground tabular-nums">renda esperada {formatBRL(plan.income)}</span>}
         <span className="ml-auto">{adjust}</span>
       </div>
-      {plan.income <= 0 && <p className="text-sm text-zinc-500">Defina a renda esperada e a divisão em proporções para ver o plano do mês.</p>}
+      {plan.income <= 0 && <p className="text-sm text-muted-foreground">Defina a renda esperada e a divisão em proporções para ver o plano do mês.</p>}
       <ul className="space-y-2 text-sm">
         {BUDGET_GROUPS.map((group) => {
           const row = plan.groups[group];
@@ -82,9 +82,9 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, href
                 {real === null ? <span /> : <AmountBar actual={real} expected={row.planned} />}
                 <span className="text-right whitespace-nowrap tabular-nums">
                   {real === null ? formatBRL(row.planned) : formatBRL(real)}
-                  {real !== null && <span className="font-normal text-zinc-500"> de {formatBRL(row.planned)}</span>}
+                  {real !== null && <span className="font-normal text-muted-foreground"> de {formatBRL(row.planned)}</span>}
                 </span>
-                <span className="col-span-3 text-xs font-normal whitespace-nowrap text-zinc-500 sm:col-span-1 sm:text-right">
+                <span className="col-span-3 text-xs font-normal whitespace-nowrap text-muted-foreground sm:col-span-1 sm:text-right">
                   {real === null ? "plano" : real > row.planned ? `passou ${formatBRL(real - row.planned)}` : `falta ${formatBRL(row.planned - real)}`}
                 </span>
               </div>
@@ -100,11 +100,11 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, href
         })}
       </ul>
       {plan.income > 0 && (
-        <p className={`text-sm font-medium tabular-nums ${plan.toAssign < 0 ? "text-red-700" : "text-green-700"}`}>
+        <p className={`text-sm font-medium tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
           A atribuir {formatBRL(plan.toAssign)}
         </p>
       )}
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         Esperado: recorrentes em Fixos, tetos (com parcelas) ou a média das categorias sem teto. Real: o que já aconteceu no mês;
         sem categoria fica de fora até ser classificado.
       </p>
@@ -116,7 +116,7 @@ function CategoryRow({ row, href }: { row: BudgetRow<BudgetCap>; href: string })
   const cap = row.cap;
   return (
     <li>
-      <Link href={href} className={`${ROW_GRID} rounded-md py-1 pr-2 pl-6 hover:bg-zinc-50`}>
+      <Link href={href} className={`${ROW_GRID} rounded-md py-1 pr-2 pl-6 hover:bg-sunken`}>
         <span className="flex min-w-0 items-center gap-2">
           <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
           <span className="truncate">{row.name}</span>
@@ -124,10 +124,10 @@ function CategoryRow({ row, href }: { row: BudgetRow<BudgetCap>; href: string })
         {cap ? <CapBar cap={cap} /> : <AmountBar actual={row.actual} expected={row.average} muted />}
         <span className="text-right whitespace-nowrap tabular-nums">
           {formatBRL(row.actual)}
-          <span className="text-zinc-500"> {cap ? `de ${formatBRL(cap.value.amount)}` : `média ${formatBRL(row.average)}`}</span>
+          <span className="text-muted-foreground"> {cap ? `de ${formatBRL(cap.value.amount)}` : `média ${formatBRL(row.average)}`}</span>
         </span>
         <span
-          className={`col-span-3 text-xs whitespace-nowrap sm:col-span-1 sm:text-right ${cap ? TONE[cap.progress.status].text : "text-zinc-500"}`}
+          className={`col-span-3 text-xs whitespace-nowrap sm:col-span-1 sm:text-right ${cap ? TONE[cap.progress.status].text : "text-muted-foreground"}`}
         >
           {cap ? capStatus(cap.progress) : "sem teto"}
         </span>
@@ -142,12 +142,12 @@ function AmountBar({ actual, expected, muted = false }: { actual: number; expect
   const pct = (v: number) => `${(Math.max(v, 0) / scale) * 100}%`;
   const over = expected > 0 && actual > expected;
   return (
-    <span className="relative h-2 overflow-hidden rounded-full bg-zinc-100">
+    <span className="relative h-2 overflow-hidden rounded-full bg-muted">
       <span
-        className={`absolute inset-y-0 left-0 ${over && !muted ? "bg-red-600" : muted ? "bg-zinc-400" : "bg-zinc-700"}`}
+        className={`absolute inset-y-0 left-0 ${over && !muted ? "bg-negative-strong" : muted ? "bg-bar-muted" : "bg-bar"}`}
         style={{ width: pct(actual) }}
       />
-      {over && <span className="absolute inset-y-0 w-0.5 bg-zinc-900" style={{ left: pct(expected) }} />}
+      {over && <span className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: pct(expected) }} />}
     </span>
   );
 }
@@ -161,12 +161,12 @@ function CapBar({ cap }: { cap: BudgetCap }) {
   const tone = TONE[status];
   return (
     <span
-      className="relative h-2 overflow-hidden rounded-full bg-zinc-100"
+      className="relative h-2 overflow-hidden rounded-full bg-muted"
       title={committed > 0 ? `inclui ${formatBRL(committed)} de parcelas ainda previstas` : undefined}
     >
       <span className={`absolute inset-y-0 left-0 ${tone.bar}`} style={{ width: pct(actual) }} />
       {committed > 0 && <span className={`absolute inset-y-0 ${tone.bar} opacity-35`} style={{ left: pct(actual), width: pct(committed) }} />}
-      {scale > amount && <span className="absolute inset-y-0 w-0.5 bg-zinc-900" style={{ left: pct(amount) }} />}
+      {scale > amount && <span className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: pct(amount) }} />}
     </span>
   );
 }

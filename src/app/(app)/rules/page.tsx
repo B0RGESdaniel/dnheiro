@@ -13,12 +13,12 @@ export default function RulesPage({ searchParams }: PageProps<"/rules">) {
     <div className="space-y-4">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">Regras</h1>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           Avaliadas de cima para baixo: a de maior prioridade vence; no empate, a mais antiga. Comparam com a descrição
           normalizada (maiúsculas, sem acentos, sem &quot;PARC 3/10&quot;).
         </p>
       </div>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <RuleSection searchParams={searchParams} />
       </Suspense>
     </div>
@@ -46,9 +46,9 @@ async function RuleSection({ searchParams }: Pick<PageProps<"/rules">, "searchPa
         </p>
       )}
       {shown.length === 0 ? (
-        <p className="text-sm text-zinc-500">{filter ? "Nenhuma regra para esta categoria." : "Nenhuma regra ainda."}</p>
+        <p className="text-sm text-muted-foreground">{filter ? "Nenhuma regra para esta categoria." : "Nenhuma regra ainda."}</p>
       ) : (
-        <ul className="divide-y divide-zinc-200 border-y border-zinc-200">
+        <ul className="divide-y divide-border border-y border-border">
           {shown.map((rule) => (
             <RuleRow key={rule.id} rule={rule} categories={options} />
           ))}

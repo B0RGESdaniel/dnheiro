@@ -50,10 +50,10 @@ export function CategoryRow({
       <div className="min-w-0 flex-1">
         <p className="font-medium">
           {category.name}
-          {projection && <span className="ml-2 text-xs font-normal text-zinc-500">projeção: {projection.toLowerCase()}</span>}
+          {projection && <span className="ml-2 text-xs font-normal text-muted-foreground">projeção: {projection.toLowerCase()}</span>}
         </p>
         {(category.ruleCount > 0 || category.fixedNames.length > 0) && (
-          <p className="truncate text-xs text-zinc-500">
+          <p className="truncate text-xs text-muted-foreground">
             {category.ruleCount > 0 && (
               <Link href={`/rules?category=${category.id}`} className="hover:underline">
                 {plural(category.ruleCount, "regra", "regras")} · ver
@@ -68,7 +68,7 @@ export function CategoryRow({
           </p>
         )}
       </div>
-      <span className="text-zinc-500">{usage}</span>
+      <span className="text-muted-foreground">{usage}</span>
       <CategoryDialog
         category={category}
         parents={hasChildren ? [] : parents.filter((p) => p.id !== category.id)}
@@ -82,7 +82,7 @@ export function CategoryRow({
         <input type="hidden" name="id" value={category.id} />
         <button
           type="submit"
-          className="btn-secondary text-red-600 disabled:opacity-50"
+          className="btn-secondary text-destructive disabled:opacity-50"
           disabled={hasChildren}
           title={hasChildren ? "Mova ou exclua as subcategorias antes" : undefined}
         >

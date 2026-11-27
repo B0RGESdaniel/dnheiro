@@ -21,7 +21,7 @@ export default function BillsPage({ searchParams }: PageProps<"/bills">) {
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold">Faturas</h1>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <CardsView searchParams={searchParams} />
       </Suspense>
     </div>
@@ -34,7 +34,7 @@ async function CardsView({ searchParams }: Pick<PageProps<"/bills">, "searchPara
   const cards = await listCardOverviews();
   if (cards.length === 0) {
     return (
-      <p className="text-sm text-zinc-500">
+      <p className="text-sm text-muted-foreground">
         Nenhum cartão cadastrado. Adicione em{" "}
         <Link href="/accounts" className="underline">
           Contas e cartões
@@ -99,10 +99,10 @@ async function CardDetail({ card }: { card: CardOverview }) {
 
   return (
     <div className="space-y-10">
-      <section aria-label="Agora" className="space-y-2 rounded-lg border border-zinc-200 p-4">
+      <section aria-label="Agora" className="space-y-2 rounded-lg border border-border p-4">
         <p className="flex flex-wrap items-baseline gap-x-3">
           <AccountName name={card.name} color={card.color} className="font-medium" />
-          <span className="flex-1 text-sm text-zinc-500">
+          <span className="flex-1 text-sm text-muted-foreground">
             fatura atual{card.expectedClose && ` · fecha ${formatIsoDate(card.expectedClose)}`}
             {card.pendingCount > 0 && ` · ${card.pendingCount} pendentes`}
           </span>
@@ -114,7 +114,7 @@ async function CardDetail({ card }: { card: CardOverview }) {
           </Link>
         </p>
         {card.unpaid.map((bill) => (
-          <p key={bill.id} className={`flex items-baseline gap-3 text-sm ${bill.overdue ? "text-red-700" : "text-zinc-600"}`}>
+          <p key={bill.id} className={`flex items-baseline gap-3 text-sm ${bill.overdue ? "text-negative" : "text-soft"}`}>
             <span className="flex-1">
               {bill.overdue ? "Fatura vencida em" : "Fatura fechada, a pagar até"} {formatIsoDate(bill.dueDate)}
             </span>
@@ -126,7 +126,7 @@ async function CardDetail({ card }: { card: CardOverview }) {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Próximas faturas</h2>
         {forecast === null ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted-foreground">
             Defina o dia de fechamento e de vencimento em{" "}
             <Link href="/accounts" className="underline">
               Contas e cartões
@@ -137,17 +137,17 @@ async function CardDetail({ card }: { card: CardOverview }) {
           <>
             <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               {forecast.slice(0, CYCLES).map(({ cycle, parts, total }, i) => (
-                <li key={cycle.due} className="rounded-md border border-zinc-200 px-3 py-2">
-                  <p className="text-xs text-zinc-500">
+                <li key={cycle.due} className="rounded-md border border-border px-3 py-2">
+                  <p className="text-xs text-muted-foreground">
                     vence {formatIsoDate(cycle.due)}
                     {i === 0 && " · atual"}
                   </p>
                   <p className="tabular-nums">{formatBRL(total)}</p>
-                  {total > 0 && <p className="text-xs text-zinc-500 tabular-nums">{partsNote(parts)}</p>}
+                  {total > 0 && <p className="text-xs text-muted-foreground tabular-nums">{partsNote(parts)}</p>}
                 </li>
               ))}
             </ol>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted-foreground">
               O que já está comprometido: compras na fatura atual, parcelas que faltam e recorrentes no cartão. Compras novas
               não entram.
             </p>
@@ -158,20 +158,20 @@ async function CardDetail({ card }: { card: CardOverview }) {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Parcelas ativas</h2>
         {own.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhuma compra parcelada em andamento.</p>
+          <p className="text-sm text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
         ) : (
           <>
-            <p className="text-sm text-zinc-600">
+            <p className="text-sm text-soft">
               {own.length} {own.length === 1 ? "compra" : "compras"} · comprometido nos próximos meses{" "}
               <span className="tabular-nums">{formatBRL(remaining)}</span>
               {lastDate && <> · a última termina em {monthOf(lastDate)}</>}
             </p>
-            <ul className="divide-y divide-zinc-100 border-y border-zinc-200 text-sm">
+            <ul className="divide-y divide-divider border-y border-border text-sm">
               {own.map((p) => (
                 <PlanRow key={p.key} plan={p} categoryColor={p.categoryId ? (colorOf.get(p.categoryId) ?? null) : null} />
               ))}
             </ul>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted-foreground">
               Calculado das parcelas já importadas: as que faltam são previstas no valor da última.
             </p>
           </>
@@ -180,12 +180,12 @@ async function CardDetail({ card }: { card: CardOverview }) {
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Faturas</h2>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           Vincule o pagamento feito pela conta corrente a cada fatura: ele passa a contar como transferência, e o gasto
           fica só nas compras.
         </p>
         {bills.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted-foreground">
             Nenhuma fatura ainda. Importe uma em{" "}
             <Link href="/data" className="underline">
               Importar

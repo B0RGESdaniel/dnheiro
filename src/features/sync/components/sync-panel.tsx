@@ -46,17 +46,17 @@ export function SyncPanel() {
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-zinc-200 p-4">
+    <div className="space-y-3 rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
           <h2 className="font-semibold">Open Finance</h2>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted-foreground">
             O Meu Pluggy atualiza os bancos a cada 24h. Sincronizar traz o que for novo; repetir não duplica.
           </p>
         </div>
         {pending ? (
           <>
-            <span className="text-sm text-zinc-500">
+            <span className="text-sm text-muted-foreground">
               {intent === "preview" ? "Consultando…" : "Sincronizando…"}
             </span>
             <button type="button" onClick={() => controller.current?.abort()} className="btn-secondary">
@@ -83,15 +83,15 @@ export function SyncPanel() {
       </div>
 
       {state.status === "cancelled" && !pending && (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-soft">
           {state.intent === "preview"
             ? "Prévia cancelada."
             : "Sincronização cancelada. As contas já processadas foram gravadas; a que estava em andamento termina de ser gravada inteira."}
         </p>
       )}
-      {state.status === "error" && !pending && <p className="text-sm text-red-600">{state.message}</p>}
+      {state.status === "error" && !pending && <p className="text-sm text-destructive">{state.message}</p>}
       {state.status === "done" && !pending && (
-        <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
+        <p className="rounded-md bg-positive-soft px-3 py-2 text-sm text-positive">
           {run?.cancelled ? "Sincronização interrompida" : "Sincronizado"}: {totalNew} transações novas
           {run && run.linkedPayments > 0 && ` · ${run.linkedPayments} pagamentos de fatura vinculados`}
           {run && run.pairedTransfers > 0 && ` · ${run.pairedTransfers} transferências entre contas detectadas`}
@@ -100,34 +100,34 @@ export function SyncPanel() {
         </p>
       )}
       {run?.investments?.error && !pending && (
-        <p className="text-sm text-red-600">Investimentos: {run.investments.error}</p>
+        <p className="text-sm text-destructive">Investimentos: {run.investments.error}</p>
       )}
       {state.status === "preview" && !pending && run?.investments && !run.investments.error && (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-soft">
           {run.investments.active} investimentos com saldo, total {formatBRL(run.investments.total)}.
         </p>
       )}
 
       {state.status === "preview" && !pending && run && run.pairedTransfers > 0 && (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-soft">
           {run.pairedTransfers} pares de transferência entre suas contas serão marcados (saem de Entradas e Saídas).
         </p>
       )}
       {state.status === "preview" && !pending && run && run.linkedPayments > 0 && (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-soft">
           {run.linkedPayments} pagamentos de fatura já importados serão vinculados às faturas.
         </p>
       )}
       {results && !pending && (
-        <ul className="divide-y divide-zinc-100 text-sm">
+        <ul className="divide-y divide-divider text-sm">
           {results.map((r) => (
             <li key={r.accountId} className="space-y-1 py-2">
               <p>
                 <span className="font-medium">{r.accountName}</span>
                 {r.error ? (
-                  <span className="ml-2 text-red-600">{r.error}</span>
+                  <span className="ml-2 text-destructive">{r.error}</span>
                 ) : (
-                  <span className="ml-2 text-zinc-600">
+                  <span className="ml-2 text-soft">
                     {r.newCount} novas · {r.existingCount} já existentes
                     {r.pendingCount > 0 && ` · ${r.pendingCount} pendentes`}
                     {r.carriedOver > 0 && ` · ${r.carriedOver} pendentes lançadas (mantêm categoria e vínculos)`}
@@ -139,7 +139,7 @@ export function SyncPanel() {
                 )}
               </p>
               {state.status === "preview" && r.sample.length > 0 && (
-                <ul className="pl-4 text-xs text-zinc-500">
+                <ul className="pl-4 text-xs text-muted-foreground">
                   {r.sample.map((t, i) => (
                     <li key={i} className="flex gap-3">
                       <span className="w-20">{formatIsoDate(t.date)}</span>

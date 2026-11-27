@@ -24,13 +24,13 @@ export function AllocationEditor({ investment: inv, reserves }: { investment: In
     <div className={`space-y-1 ${pending ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
         {inv.allocations.map((a) => (
-          <span key={a.reserveId} className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5 text-xs">
+          <span key={a.reserveId} className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-xs">
             {nameOf(a.reserveId)} · {formatPercentBp(a.shareBp)}%
             {a.shareBp < 10000 && ` (${formatBRL(allocatedValue(inv.balance, a.shareBp))})`}
             <button
               type="button"
               aria-label={`Tirar de ${nameOf(a.reserveId)}`}
-              className="text-zinc-400 hover:text-red-600"
+              className="text-faint hover:text-destructive"
               disabled={pending}
               onClick={() => run(() => removeAllocation(inv.id, a.reserveId))}
             >
@@ -38,7 +38,7 @@ export function AllocationEditor({ investment: inv, reserves }: { investment: In
             </button>
           </span>
         ))}
-        {inv.dismissed && inv.allocations.length === 0 && <span className="text-xs text-zinc-500">fora das reservas</span>}
+        {inv.dismissed && inv.allocations.length === 0 && <span className="text-xs text-muted-foreground">fora das reservas</span>}
         {used < 10000 && free.length > 0 && (
           <form
             className="inline-flex items-center gap-1"
@@ -69,7 +69,7 @@ export function AllocationEditor({ investment: inv, reserves }: { investment: In
                   aria-label="Percentual do ativo"
                   className="input h-7 w-16 py-0 text-right text-xs"
                 />
-                <span className="text-xs text-zinc-500">%</span>
+                <span className="text-xs text-muted-foreground">%</span>
                 <Button type="submit" size="sm" variant="outline" className="h-7" disabled={pending}>
                   Alocar
                 </Button>
@@ -83,7 +83,7 @@ export function AllocationEditor({ investment: inv, reserves }: { investment: In
           </Button>
         )}
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }

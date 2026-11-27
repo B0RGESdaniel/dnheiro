@@ -6,7 +6,7 @@ import type { CashMonth } from "../cash";
 import type { MonthForecast } from "../forecast";
 
 const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
-const tone = (cents: number) => (cents < 0 ? "text-red-700" : "text-green-700");
+const tone = (cents: number) => (cents < 0 ? "text-negative" : "text-positive");
 
 /** "dez/26". */
 const shortMonth = (month: YearMonth) => {
@@ -23,7 +23,7 @@ export function ForecastTable({ months, cash }: { months: MonthForecast[]; cash:
   const balanceOf = new Map(cash?.map((c) => [c.month, c.endBalance]));
   const row = (label: string, cell: (m: MonthForecast) => ReactNode, className = "") => (
     <tr className={className}>
-      <th scope="row" className="sticky left-0 bg-white py-1.5 pr-4 text-left font-normal text-zinc-500">
+      <th scope="row" className="sticky left-0 bg-background py-1.5 pr-4 text-left font-normal text-muted-foreground">
         {label}
       </th>
       {months.map((m) => (
@@ -38,7 +38,7 @@ export function ForecastTable({ months, cash }: { months: MonthForecast[]; cash:
       <table className="w-full text-sm tabular-nums">
         <thead>
           <tr>
-            <th className="sticky left-0 bg-white" />
+            <th className="sticky left-0 bg-background" />
             {months.map((m) => (
               <th key={m.month} scope="col" className="px-2 py-1 text-right font-medium">
                 <Link href={`/?m=${m.month}`} className="hover:underline" title={formatYearMonth(m.month)}>
@@ -48,7 +48,7 @@ export function ForecastTable({ months, cash }: { months: MonthForecast[]; cash:
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-100">
+        <tbody className="divide-y divide-divider">
           {row("Entradas", (m) => formatBRL(m.income.total))}
           {row("Saídas", (m) => formatBRL(m.expense.total))}
           {row("Resultado", (m) => <span className={tone(m.balance)}>{signed(m.balance)}</span>)}
@@ -57,7 +57,7 @@ export function ForecastTable({ months, cash }: { months: MonthForecast[]; cash:
               "Saldo projetado",
               (m) => {
                 const balance = balanceOf.get(m.month);
-                return balance === undefined ? "—" : <span className={balance < 0 ? "text-red-700" : ""}>{formatBRL(balance)}</span>;
+                return balance === undefined ? "—" : <span className={balance < 0 ? "text-negative" : ""}>{formatBRL(balance)}</span>;
               },
               "font-medium",
             )}

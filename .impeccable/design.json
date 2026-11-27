@@ -1,37 +1,169 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-26T00:00:00-03:00",
+  "generatedAt": "2026-11-26T23:00:00-03:00",
   "title": "Design System: dnheiro",
   "extensions": {
     "colorMeta": {
-      "ink": { "role": "primary", "displayName": "Ink", "canonical": "zinc-900", "tonalRamp": ["#09090b", "#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7"] },
-      "ink-hover": { "role": "primary", "displayName": "Ink Hover", "canonical": "zinc-700" },
-      "text-muted": { "role": "neutral", "displayName": "Text Muted", "canonical": "zinc-500", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#d4d4d8", "#f4f4f5"] },
-      "border": { "role": "neutral", "displayName": "Border", "canonical": "zinc-200" },
-      "surface": { "role": "neutral", "displayName": "Surface", "canonical": "white (light) / oklch(0.145 0 0) background in .dark" },
-      "negative": { "role": "semantic", "displayName": "Negative", "canonical": "red-700", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fecaca", "#fef2f2"] },
-      "positive": { "role": "semantic", "displayName": "Positive", "canonical": "green-700", "tonalRamp": ["#052e16", "#14532d", "#166534", "#15803d", "#16a34a", "#4ade80", "#bbf7d0", "#f0fdf4"] },
-      "warning": { "role": "semantic", "displayName": "Warning", "canonical": "amber-800", "tonalRamp": ["#451a03", "#78350f", "#92400e", "#b45309", "#d97706", "#fbbf24", "#fde68a", "#fffbeb"] },
-      "info": { "role": "semantic", "displayName": "Info", "canonical": "sky-800", "tonalRamp": ["#082f49", "#0c4a6e", "#075985", "#0369a1", "#0284c7", "#38bdf8", "#bae6fd", "#f0f9ff"] }
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "zinc-900",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#a1a1aa",
+          "#e4e4e7"
+        ]
+      },
+      "ink-hover": {
+        "role": "primary",
+        "displayName": "Ink Hover",
+        "canonical": "zinc-700"
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Text Muted",
+        "canonical": "zinc-500",
+        "tonalRamp": [
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#a1a1aa",
+          "#d4d4d8",
+          "#f4f4f5"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "zinc-200"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "white (light) / oklch(0.145 0 0) background in .dark"
+      },
+      "negative": {
+        "role": "semantic",
+        "displayName": "Negative",
+        "canonical": "red-700",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#991b1b",
+          "#b91c1c",
+          "#dc2626",
+          "#f87171",
+          "#fecaca",
+          "#fef2f2"
+        ]
+      },
+      "positive": {
+        "role": "semantic",
+        "displayName": "Positive",
+        "canonical": "green-700",
+        "tonalRamp": [
+          "#052e16",
+          "#14532d",
+          "#166534",
+          "#15803d",
+          "#16a34a",
+          "#4ade80",
+          "#bbf7d0",
+          "#f0fdf4"
+        ]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Warning",
+        "canonical": "amber-800",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fde68a",
+          "#fffbeb"
+        ]
+      },
+      "info": {
+        "role": "semantic",
+        "displayName": "Info",
+        "canonical": "sky-800",
+        "tonalRamp": [
+          "#082f49",
+          "#0c4a6e",
+          "#075985",
+          "#0369a1",
+          "#0284c7",
+          "#38bdf8",
+          "#bae6fd",
+          "#f0f9ff"
+        ]
+      }
     },
     "typographyMeta": {
-      "headline": { "displayName": "Headline", "purpose": "Page titles (h1), incl. the centered month name." },
-      "stat": { "displayName": "Stat", "purpose": "Dominant figure of a block; tabular, lighter than the headline." },
-      "title": { "displayName": "Title", "purpose": "Section headings (h2)." },
-      "body": { "displayName": "Body", "purpose": "Rows, tables, forms, buttons." },
-      "label": { "displayName": "Label", "purpose": "Captions, metadata, badges." }
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles (h1), incl. the centered month name."
+      },
+      "stat": {
+        "displayName": "Stat",
+        "purpose": "Dominant figure of a block; tabular, lighter than the headline."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings (h2)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Rows, tables, forms, buttons."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Captions, metadata, badges."
+      }
     },
     "shadows": [
-      { "name": "floating", "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)", "purpose": "Dialogs and sheets only (shadcn shadow-lg)." },
-      { "name": "overlay", "value": "rgb(0 0 0 / 0.5)", "purpose": "Backdrop behind modals." }
+      {
+        "name": "floating",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Dialogs and sheets only (shadcn shadow-lg)."
+      },
+      {
+        "name": "overlay",
+        "value": "rgb(0 0 0 / 0.5)",
+        "purpose": "Backdrop behind modals."
+      }
     ],
     "motion": [
-      { "name": "tw-animate", "value": "tw-animate-css defaults", "purpose": "Enter/exit of dialogs, sheets and tooltips only." }
+      {
+        "name": "tw-animate",
+        "value": "tw-animate-css defaults",
+        "purpose": "Enter/exit of dialogs, sheets and tooltips only."
+      }
     ],
     "breakpoints": [
-      { "name": "sm", "value": "640px" },
-      { "name": "md", "value": "768px" },
-      { "name": "content-max", "value": "1280px" }
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "content-max",
+        "value": "1280px"
+      }
     ]
   },
   "components": [
@@ -99,31 +231,51 @@
   ],
   "narrative": {
     "northStar": "O Painel do Mês",
-    "overview": "dnheiro is a reading instrument. Open it and the month answers first: how much went out, how much is left, whether the budget holds. Everything else (forecast, bills, categories, transactions) sits one step behind, reachable by a link on the number that raised the question. The interface is a quiet neutral frame so the figures carry the page.\n\nDensity is moderate-high: small body text (14px), compact rows, many numbers per screen, organized by bordered blocks and thin dividers rather than whitespace or decoration. Color is withheld from ordinary values and spent only where a number needs attention: a negative balance, a blown cap, an overdue bill. The same frame must hold in light and dark themes.\n\nThe implementation is Tailwind v4 + shadcn/ui (new-york, neutral base) with Geist. Today most screens hard-code the light `zinc` scale; the shadcn primitives already carry semantic tokens with a `.dark` variant. Migrating screens to semantic tokens is the open debt this document names.",
+    "overview": "dnheiro is a reading instrument. Open it and the month answers first: how much went out, how much is left, whether the budget holds. Everything else (forecast, bills, categories, transactions) sits one step behind, reachable by a link on the number that raised the question. The interface is a quiet neutral frame so the figures carry the page.\n\nDensity is moderate-high: small body text (14px), compact rows, many numbers per screen, organized by bordered blocks and thin dividers rather than whitespace or decoration. Color is withheld from ordinary values and spent only where a number needs attention: a negative balance, a blown cap, an overdue bill. The same frame must hold in light and dark themes.\n\nThe implementation is Tailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token defined in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in this file's frontmatter are the light theme.",
     "keyCharacteristics": [
       "Numbers first: tabular figures, right-aligned in columns, one dominant figure per block.",
       "Neutral zinc frame; color only for meaning (negative, positive result, warning, info).",
       "Flat: borders and dividers structure the page; shadows only on floating layers.",
       "Sidebar navigation in three groups; content capped at 1280px.",
-      "Light and dark themes are both first-class (dark still to be implemented on screens)."
+      "Light and dark themes are both first-class: dark sits on zinc-950, cards and sidebar one step up, status hues lifted in lightness."
     ],
     "rules": [
-      { "name": "The Color Means Something Rule", "body": "A value is colored only when the color changes what the reader should do: a negative result, a cap exceeded, an overdue item. Ordinary incomes and expenses in lists stay in text color. If removing the color loses no information, remove it.", "section": "colors" },
-      { "name": "The Semantic Token Rule", "body": "New UI uses semantic tokens (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-muted`) and semantic status classes that have a dark counterpart, never raw `zinc-*`, `bg-white` or `bg-black`. Hard-coded zinc on existing screens is debt: migrate a screen fully when touching it, not half.", "section": "colors" },
-      { "name": "The Tabular Figures Rule", "body": "Every monetary value and every column of numbers uses `tabular-nums` and right alignment, so digits line up across rows. Amounts come from `formatBRL`; never hand-format currency.", "section": "typography" },
-      { "name": "The No Shouting Rule", "body": "No uppercase labels, no letter-spacing tricks, no bold beyond 600. Emphasis is one weight step or one size step.", "section": "typography" },
-      { "name": "The Flat Page Rule", "body": "Nothing that lives in the page flow casts a shadow. If a block needs separation, give it a border or a divider.", "section": "elevation" }
+      {
+        "name": "The Color Means Something Rule",
+        "body": "A value is colored only when the color changes what the reader should do: a negative result, a cap exceeded, an overdue item. Ordinary incomes and expenses in lists stay in text color. If removing the color loses no information, remove it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Token Rule",
+        "body": "UI uses only semantic tokens, never raw `zinc-*`, `red-*`, `bg-white` or `bg-black`. Neutral: `bg-background`, `bg-card`/`bg-popover` (floating), `bg-sunken`, `bg-muted`, `text-foreground`, `text-soft`, `text-muted-foreground`, `text-faint`, `border-border`, `border-input`, `divide-divider`. Status: `text-negative`/`-positive`/`-warning`/`-info` with `bg-*-soft` for badges and `bg-*-strong` for bars; `text-destructive` for errors and delete actions. Bars and charts: `bg-bar`, `bg-bar-muted`, `bg-bar-soft`, `bg-chart-1..5`. A new role gets a new token in both themes, not a `dark:` override.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every monetary value and every column of numbers uses `tabular-nums` and right alignment, so digits line up across rows. Amounts come from `formatBRL`; never hand-format currency.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Shouting Rule",
+        "body": "No uppercase labels, no letter-spacing tricks, no bold beyond 600. Emphasis is one weight step or one size step.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Page Rule",
+        "body": "Nothing that lives in the page flow casts a shadow. If a block needs separation, give it a border or a divider.",
+        "section": "elevation"
+      }
     ],
     "dos": [
       "Do put the answer to \"como está o mês\" in the first viewport of the home, with the dominant figure at Stat size.",
       "Do use `tabular-nums` and right alignment for every amount; format with `formatBRL`.",
       "Do link a figure to the transactions that compose it when it can be drilled into.",
-      "Do use semantic tokens for every new surface, text and border so it works in dark mode.",
+      "Do check every new screen in both themes; use semantic tokens for every surface, text and border.",
       "Do show a category's color as a small dot beside its name."
     ],
     "donts": [
       "Don't color ordinary income/expense values red or green in lists; color only results and problems.",
-      "Don't add new raw `zinc-*`, `bg-white` or `bg-black` classes.",
+      "Don't use raw palette classes (`zinc-*`, `red-*`, `bg-white`) or per-element `dark:` color overrides.",
       "Don't add shadows to in-page blocks.",
       "Don't use sliders for monetary amounts.",
       "Don't use a charting library; charts are hand-written SVG.",

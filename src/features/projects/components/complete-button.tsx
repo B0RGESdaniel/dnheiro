@@ -57,7 +57,7 @@ export function CompleteButton({ project }: { project: ProjectListItem }) {
       <button type="button" className="btn-secondary" disabled={pending} onClick={start}>
         Concluir
       </button>
-      {error && <span className="text-xs text-red-600">{error}</span>}
+      {error && <span className="text-xs text-destructive">{error}</span>}
       {reserve && (
         <Dialog open={asking} onOpenChange={setAsking}>
           <DialogContent className="sm:max-w-sm">
@@ -71,11 +71,11 @@ export function CompleteButton({ project }: { project: ProjectListItem }) {
               <Button disabled={pending} onClick={() => run(() => completeProject(project.id, true))}>
                 Arquivar a reserva também
               </Button>
-              <p className="text-xs text-zinc-500">O saldo deixa de estar reservado (os ativos continuam em Investimentos).</p>
+              <p className="text-xs text-muted-foreground">O saldo deixa de estar reservado (os ativos continuam em Investimentos).</p>
               <Button variant="outline" disabled={pending} onClick={() => run(() => completeProject(project.id, false))}>
                 Manter a reserva ativa
               </Button>
-              {error && <p className="text-sm text-red-600">{error}</p>}
+              {error && <p className="text-sm text-destructive">{error}</p>}
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -10,7 +10,7 @@ import type { CardOverview } from "../overview-queries";
  * with its expected closing and due dates when the card has them.
  */
 export function CurrentBills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
-  if (cards.length === 0) return <p className="text-xs text-zinc-500">Nenhum cartão.</p>;
+  if (cards.length === 0) return <p className="text-xs text-muted-foreground">Nenhum cartão.</p>;
   return (
     <ul className="space-y-1.5">
       {cards.map((card) => {
@@ -24,12 +24,12 @@ export function CurrentBills({ cards, today }: { cards: CardOverview[]; today: I
               <AccountName name={card.name} color={card.color} className="flex-1" />
               <span className="tabular-nums">{formatBRL(card.openAmount)}</span>
             </Link>
-            <p className="text-xs text-zinc-500 tabular-nums">
+            <p className="text-xs text-muted-foreground tabular-nums">
               aberta{cycle ? ` · fecha ${formatIsoDate(cycle.close)} · vence ${formatIsoDate(cycle.due)}` : ""}
               {card.pendingCount > 0 && ` · ${card.pendingCount} pendente${card.pendingCount > 1 ? "s" : ""}`}
             </p>
             {card.unpaid.map((bill) => (
-              <p key={bill.id} className={`text-xs tabular-nums ${bill.overdue ? "text-red-700" : "text-zinc-500"}`}>
+              <p key={bill.id} className={`text-xs tabular-nums ${bill.overdue ? "text-negative" : "text-muted-foreground"}`}>
                 fechada {formatBRL(bill.owed)} · {bill.overdue ? "venceu" : "vence"} {formatIsoDate(bill.dueDate)}
               </p>
             ))}

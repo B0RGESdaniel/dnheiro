@@ -54,7 +54,7 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      {note && <p className="text-sm text-zinc-600">{note}</p>}
+      {note && <p className="text-sm text-soft">{note}</p>}
 
       <FieldGroup className="gap-4">
         <div className="grid grid-cols-[1fr_7rem_9rem] gap-3">
@@ -89,7 +89,7 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="mt-6 text-red-700"
+                className="mt-6 text-negative"
                 disabled={charges.fields.length === 1}
                 onClick={() => charges.remove(i)}
                 aria-label="Remover cobrança"
@@ -99,7 +99,7 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
             </div>
           ))}
           {chargesError && <FieldError>{chargesError}</FieldError>}
-          <p className="flex items-center gap-3 text-xs text-zinc-500">
+          <p className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex-1">
               Variação 0 para assinaturas; ~30 para contas como luz. Mais de uma cobrança quando o serviço cobra em partes
               no mesmo mês (ex.: valor e IOF).

@@ -56,11 +56,11 @@ export function ImportForm({ accounts }: { accounts: AccountOption[] }) {
     <form onSubmit={handleSubmit} onChange={(e) => isSourceField(e.target) && setPreview(null)} className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-zinc-600">Arquivo (CSV ou OFX)</span>
+          <span className="text-soft">Arquivo (CSV ou OFX)</span>
           <input name="file" type="file" accept=".csv,.ofx,text/csv" required className="input" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-zinc-600">Destino</span>
+          <span className="text-soft">Destino</span>
           <select name="accountId" required defaultValue="" className="input">
             <option value="" disabled>
               Escolha…
@@ -87,11 +87,11 @@ export function ImportForm({ accounts }: { accounts: AccountOption[] }) {
       </div>
 
       {state.status === "error" && !pending && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{state.message}</p>
+        <p className="rounded-md bg-negative-soft px-3 py-2 text-sm text-negative">{state.message}</p>
       )}
 
       {state.status === "done" && !pending && (
-        <div className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
+        <div className="rounded-md bg-positive-soft px-3 py-2 text-sm text-positive">
           {state.inserted} {state.inserted === 1 ? "transação importada" : "transações importadas"}
           {state.skipped > 0 && `, ${state.skipped} já existiam`}
           {state.linkedToBill && " · fatura salva"}.{" "}
@@ -118,7 +118,7 @@ export function ImportForm({ accounts }: { accounts: AccountOption[] }) {
                 ? "Salvar fatura"
                 : `Importar ${preview.newCount} ${preview.newCount === 1 ? "nova" : "novas"}`}
           </button>
-          <span className="text-sm text-zinc-500">O arquivo é lido de novo ao confirmar.</span>
+          <span className="text-sm text-muted-foreground">O arquivo é lido de novo ao confirmar.</span>
         </div>
       )}
     </form>
@@ -132,7 +132,7 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
         <h2 className="text-lg font-semibold">
           {KIND_LABELS[preview.kind]} {BANK_LABELS[preview.bank]} → {preview.accountName}
         </h2>
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-soft">
           <strong>{preview.newCount}</strong> novas, <strong>{preview.existingCount}</strong> já existentes
           {preview.skippedByCutover > 0 && (
             <>
@@ -143,18 +143,18 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
       </div>
 
       {preview.bill && (
-        <fieldset className="grid gap-3 rounded-md border border-zinc-200 p-4 sm:grid-cols-3">
+        <fieldset className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-3">
           <legend className="px-1 text-sm font-medium">Fatura</legend>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="text-zinc-600">Fechamento</span>
+            <span className="text-soft">Fechamento</span>
             <input name="closeDate" type="date" required defaultValue={preview.bill.closeDate} className="input" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="text-zinc-600">Vencimento</span>
+            <span className="text-soft">Vencimento</span>
             <input name="dueDate" type="date" required defaultValue={preview.bill.dueDate} className="input" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="text-zinc-600">Total (R$)</span>
+            <span className="text-soft">Total (R$)</span>
             <input
               name="totalAmount"
               inputMode="decimal"
@@ -163,7 +163,7 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
               className="input"
             />
           </label>
-          <p className="text-xs text-zinc-500 sm:col-span-3">
+          <p className="text-xs text-muted-foreground sm:col-span-3">
             Total calculado pela soma das linhas, sem o pagamento da fatura anterior. Confira com o app do banco.
           </p>
         </fieldset>
@@ -171,7 +171,7 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="border-b border-zinc-200 text-left text-zinc-500">
+          <thead className="border-b border-border text-left text-muted-foreground">
             <tr>
               <th className="py-2 pr-3 font-medium">Data</th>
               <th className="py-2 pr-3 font-medium">Descrição</th>
@@ -180,20 +180,20 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
               <th className="py-2 text-right font-medium">Valor</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-divider">
             {preview.rows.map((row) => (
-              <tr key={row.key} className={row.exists ? "text-zinc-400" : undefined}>
+              <tr key={row.key} className={row.exists ? "text-faint" : undefined}>
                 <td className="py-1.5 pr-3 whitespace-nowrap">{formatIsoDate(row.date)}</td>
                 <td className="py-1.5 pr-3">
                   {row.description}
                   {row.isTransfer && (
-                    <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600">transferência</span>
+                    <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-soft">transferência</span>
                   )}
                   {row.exists && <span className="ml-2 text-xs">(já existe)</span>}
                 </td>
                 <td className="py-1.5 pr-3">{row.installment ?? ""}</td>
-                <td className="py-1.5 pr-3">{row.categoryName ?? <span className="text-zinc-400">Sem categoria</span>}</td>
-                <td className={`py-1.5 text-right whitespace-nowrap tabular-nums ${row.amount < 0 ? "" : "text-green-700"}`}>
+                <td className="py-1.5 pr-3">{row.categoryName ?? <span className="text-faint">Sem categoria</span>}</td>
+                <td className={`py-1.5 text-right whitespace-nowrap tabular-nums ${row.amount < 0 ? "" : "text-positive"}`}>
                   {formatBRL(row.amount)}
                 </td>
               </tr>

@@ -20,11 +20,11 @@ export default function DataPage() {
       <section className="space-y-6">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">Importar arquivo</h2>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted-foreground">
             Extratos e faturas do C6 e do Nubank (CSV) ou qualquer OFX. Reimportar o mesmo arquivo não duplica nada.
           </p>
         </div>
-        <Suspense fallback={<p className="text-sm text-zinc-500">Carregando…</p>}>
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
           <ImportFormLoader />
         </Suspense>
       </section>
@@ -39,12 +39,12 @@ async function ConnectedAccounts() {
   if (connected.length === 0) return null;
   return (
     <div className="space-y-1">
-      <h2 className="text-sm font-medium text-zinc-500">Última leitura do banco pelo Meu Pluggy</h2>
+      <h2 className="text-sm font-medium text-muted-foreground">Última leitura do banco pelo Meu Pluggy</h2>
       <ul className="space-y-1 text-sm sm:max-w-md">
         {connected.map((a) => (
           <li key={a.id} className="flex items-baseline gap-3">
             <AccountName name={a.name} color={a.color} className="flex-1" />
-            <span className="text-zinc-500">
+            <span className="text-muted-foreground">
               {a.providerUpdatedAt ? formatDateTime(a.providerUpdatedAt) : "após a próxima sincronização"}
             </span>
           </li>
@@ -60,7 +60,7 @@ async function ImportFormLoader() {
   const accounts = all.filter((a) => a.source === "manual");
   if (all.length > 0 && accounts.length === 0) {
     return (
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-soft">
         Todas as contas estão conectadas ao Open Finance e são sincronizadas acima. Para importar arquivos,
         desconecte a conta em{" "}
         <Link href="/accounts" className="underline">
@@ -72,7 +72,7 @@ async function ImportFormLoader() {
   }
   if (accounts.length === 0) {
     return (
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-soft">
         Cadastre uma conta ou cartão em{" "}
         <Link href="/accounts" className="underline">
           Contas e cartões
