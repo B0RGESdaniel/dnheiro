@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { upcomingCycles } from "@/features/bills/cycles";
-import { addDays, formatIsoDate, type IsoDate } from "@/lib/dates";
+import { addDays, formatShortDate, type IsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import type { CardOverview } from "../overview-queries";
 
@@ -25,12 +25,12 @@ export function CurrentBills({ cards, today }: { cards: CardOverview[]; today: I
               <span className="tabular-nums">{formatBRL(card.openAmount)}</span>
             </Link>
             <p className="text-xs text-muted-foreground tabular-nums">
-              aberta{cycle ? ` · fecha ${formatIsoDate(cycle.close)} · vence ${formatIsoDate(cycle.due)}` : ""}
+              aberta{cycle ? ` · fecha ${formatShortDate(cycle.close)} · vence ${formatShortDate(cycle.due)}` : ""}
               {card.pendingCount > 0 && ` · ${card.pendingCount} pendente${card.pendingCount > 1 ? "s" : ""}`}
             </p>
             {card.unpaid.map((bill) => (
               <p key={bill.id} className={`text-xs tabular-nums ${bill.overdue ? "text-negative" : "text-muted-foreground"}`}>
-                fechada {formatBRL(bill.owed)} · {bill.overdue ? "venceu" : "vence"} {formatIsoDate(bill.dueDate)}
+                fechada {formatBRL(bill.owed)} · {bill.overdue ? "venceu" : "vence"} {formatShortDate(bill.dueDate)}
               </p>
             ))}
           </li>

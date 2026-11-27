@@ -116,6 +116,12 @@ export function formatDateTime(date: Date): string {
   return dateTime.format(date);
 }
 
+/** "2026-11-24" → "24/11", where the year is clear from context. */
+export function formatShortDate(date: IsoDate): string {
+  const [, m, d] = date.split("-");
+  return `${d}/${m}`;
+}
+
 /** "2026-11-24" → "24/11/2026". */
 export function formatIsoDate(date: IsoDate): string {
   const [y, m, d] = date.split("-");

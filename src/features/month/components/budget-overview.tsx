@@ -32,7 +32,8 @@ export function toAssignLabel(cents: number): string {
   return cents === 0 ? toAssignTitle(cents) : `${toAssignTitle(cents)} ${formatBRL(Math.abs(cents))}`;
 }
 
-function groupStatus(real: number, planned: number, closed: boolean): string {
+function groupStatus(real: number, planned: number, closed: boolean, reached = "no limite"): string {
+  if (real === planned) return reached;
   if (real > planned) return `passou ${formatBRL(real - planned)}`;
   return closed ? `ficou ${formatBRL(planned - real)} abaixo` : `falta ${formatBRL(planned - real)}`;
 }
@@ -112,7 +113,7 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, fixe
                   {real !== null && <span className="font-normal text-muted-foreground"> de {formatBRL(row.planned)}</span>}
                 </span>
                 <span className={`${STATUS_CELL} font-normal text-muted-foreground`}>
-                  {real === null ? "plano" : groupStatus(real, row.planned, closed)}
+                  {real === null ? "plano" : groupStatus(real, row.planned, closed, group === "fixed" ? "pago" : undefined)}
                 </span>
               </div>
               {group === "fixed" && fixed.length > 0 && (
@@ -235,7 +236,7 @@ function FixedCategoryRow({ row, closed, href }: { row: FixedRow; closed: boolea
       <Link href={href} className={`${ROW_GRID} rounded-md py-1 pr-2 pl-6 hover:bg-sunken`}>
         <span className="flex min-w-0 items-center gap-2">
           <Dot color={row.color} />
-          <span className={`truncate ${row.categoryId ? "" : "text-muted-foreground italic"}`}>{row.name}</span>
+          <span className={`sm:truncate ${row.categoryId ? "" : "text-muted-foreground italic"}`}>{row.name}</span>
         </span>
         <AmountBar actual={row.actual} expected={row.planned} />
         <span className="text-right whitespace-nowrap tabular-nums">
@@ -243,7 +244,7 @@ function FixedCategoryRow({ row, closed, href }: { row: FixedRow; closed: boolea
           <span className="text-muted-foreground"> de {formatBRL(row.planned)}</span>
         </span>
         <span className={`${STATUS_CELL} text-muted-foreground`}>
-          {row.actual === row.planned ? "pago" : groupStatus(row.actual, row.planned, closed)}
+          {groupStatus(row.actual, row.planned, closed, "pago")}
         </span>
       </Link>
     </li>
@@ -257,7 +258,7 @@ function CategoryRow({ row, href }: { row: BudgetRow<BudgetCap>; href: string })
       <Link href={href} className={`${ROW_GRID} rounded-md py-1 pr-2 pl-6 hover:bg-sunken`}>
         <span className="flex min-w-0 items-center gap-2">
           <Dot color={row.color} />
-          <span className="truncate">{row.name}</span>
+          <span className="sm:truncate">{row.name}</span>
         </span>
         {cap ? <CapBar cap={cap} /> : <AmountBar actual={row.actual} expected={row.average} muted />}
         <span className="text-right whitespace-nowrap tabular-nums">

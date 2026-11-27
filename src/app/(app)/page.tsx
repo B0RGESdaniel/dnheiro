@@ -25,7 +25,7 @@ import {
   addDays,
   currentYearMonth,
   formatDateTime,
-  formatIsoDate,
+  formatShortDate,
   formatYearMonth,
   isValidYearMonth,
   monthRange,
@@ -233,14 +233,14 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
             <dt className="text-muted-foreground">Entradas</dt>
             <dd className="text-right">{formatBRL(summary.income)}</dd>
             <dt className="text-muted-foreground">Saídas</dt>
-            <dd className="text-right">{formatBRL(summary.expense)}</dd>
+            <dd className="text-right">{formatBRL(Math.abs(summary.expense))}</dd>
             <dt className="font-medium">Resultado</dt>
             <dd className={`text-right font-medium ${summary.balance < 0 ? "text-negative" : "text-positive"}`}>
               {formatBRL(summary.balance)}
             </dd>
           </dl>
           <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-            fixos {formatBRL(summary.fixedExpense)} · variáveis {formatBRL(variable)}
+            fixos {formatBRL(Math.abs(summary.fixedExpense))} · variáveis {formatBRL(Math.abs(variable))}
             {stillDue > 0 && (
               <>
                 {" · "}
@@ -262,7 +262,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
       {isCurrent && flow && (
         <section className="grid gap-8 lg:grid-cols-2">
           <div className="space-y-2">
-            <h2 className="text-lg font-semibold">A pagar até {formatIsoDate(flow.end)}</h2>
+            <h2 className="text-lg font-semibold">A pagar até {formatShortDate(flow.end)}</h2>
             {flow.events.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nada comprometido até o fim do mês.</p>
             ) : (
@@ -270,7 +270,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
             )}
             {hasBalance && flow.shortfall && (
               <p className="rounded-md bg-negative-soft px-3 py-2 text-sm text-negative">
-                Se nada entrar, o saldo fica negativo em {formatIsoDate(flow.shortfall)}.
+                Se nada entrar, o saldo fica negativo em {formatShortDate(flow.shortfall)}.
               </p>
             )}
             {flow.undatedPayable > 0 && (
@@ -283,14 +283,14 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
             )}
           </div>
           <div className="space-y-2">
-            <h2 className="text-lg font-semibold">A receber até {formatIsoDate(flow.end)}</h2>
+            <h2 className="text-lg font-semibold">A receber até {formatShortDate(flow.end)}</h2>
             {receivable.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nada a receber com data neste mês.</p>
             ) : (
               <ul className="divide-y divide-divider border-y border-border text-sm">
                 {receivable.map((d) => (
                   <li key={d.id} className="flex items-baseline gap-3 py-2">
-                    <span className="w-20 text-muted-foreground tabular-nums">{formatIsoDate(d.dueDate!)}</span>
+                    <span className="w-12 text-muted-foreground tabular-nums">{formatShortDate(d.dueDate!)}</span>
                     <span className="flex-1">
                       {d.name}
                       {d.dueDate! < today && <span className="ml-2 rounded bg-negative-soft px-1.5 py-0.5 text-xs text-negative">atrasado</span>}

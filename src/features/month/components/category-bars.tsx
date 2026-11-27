@@ -11,7 +11,8 @@ type Props = {
   empty: string;
 };
 
-const ROW = "grid grid-cols-[minmax(6rem,10rem)_1fr_auto] items-center gap-2 rounded-md px-2 py-1 text-sm";
+/** Phone: name and amount, the bar underneath. From sm: one line, bar in the middle. */
+const ROW = "grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 rounded-md px-2 py-1 text-sm sm:grid-cols-[minmax(6rem,10rem)_1fr_auto]";
 
 function Dot({ color, small = false }: { color: string | null; small?: boolean }) {
   return (
@@ -29,7 +30,7 @@ function Cells({ item, max, small = false }: { item: CategoryShare; max: number;
         <Dot color={item.color} small={small} />
         <span className={`truncate ${item.categoryId ? "" : "text-muted-foreground italic"}`}>{item.name}</span>
       </span>
-      <span className="h-1.5 rounded-full bg-muted">
+      <span className="order-3 col-span-2 h-1.5 rounded-full bg-muted sm:order-none sm:col-span-1">
         <span
           className={`block h-1.5 rounded-full ${item.categoryId ? "bg-bar" : "bg-bar-muted"}`}
           style={{ width: `${Math.max((item.amount / max) * 100, 1)}%` }}
