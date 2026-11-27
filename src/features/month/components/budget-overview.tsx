@@ -153,6 +153,73 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, fixe
   );
 }
 
+/** Groups that should reach their target and may pass it: more saved is not a problem. */
+const SAVING_GROUPS: readonly BudgetGroup[] = ["reserves", "invest"];
+
+/**
+ * A future month's budget: what the plan takes of each group against its target share of the
+ * expected income. Nothing is real yet, so there are no categories to open: the forecast's
+ * expenses below carry that detail.
+ */
+export function BudgetPlanBars({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
+  const pct = (cents: number) => `${Math.round((cents / plan.income) * 100)}%`;
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h2 className="text-lg font-semibold">Orçamento</h2>
+        {plan.income > 0 && <span className="text-sm text-muted-foreground tabular-nums">renda esperada {formatBRL(plan.income)}</span>}
+        <Link href={`/budget?m=${month}`} className="ml-auto text-sm underline">
+          Ajustar orçamento
+        </Link>
+      </div>
+      {plan.income <= 0 ? (
+        <p className="text-sm text-muted-foreground">Defina a renda esperada e a divisão em proporções para ver o plano do mês.</p>
+      ) : (
+        <>
+          <ul className="space-y-1 text-sm">
+            {BUDGET_GROUPS.map((group) => {
+              const row = plan.groups[group];
+              if (row.planned <= 0 && row.target === null) return null;
+              const over = row.target !== null && row.planned > row.target;
+              const bad = over && !SAVING_GROUPS.includes(group);
+              return (
+                <li key={group} className={`${ROW_GRID} px-2 py-1 font-medium`}>
+                  <span>{GROUP_LABELS[group]}</span>
+                  <PlanBar planned={row.planned} target={row.target} bad={bad} />
+                  <span className="text-right whitespace-nowrap tabular-nums">
+                    {formatBRL(row.planned)}
+                    {row.target !== null && <span className="font-normal text-muted-foreground"> de {formatBRL(row.target)}</span>}
+                  </span>
+                  <span className={`${STATUS_CELL} font-normal ${bad ? "text-negative" : "text-muted-foreground"}`}>
+                    {bad && row.target !== null
+                      ? `passou ${formatBRL(row.planned - row.target)}`
+                      : `${pct(row.planned)} · ${row.shareBp === null ? "sem meta" : `meta ${Math.round(row.shareBp / 100)}%`}`}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className={`text-sm font-medium tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
+            {toAssignLabel(plan.toAssign)}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The plan against the target; the target is marked when the plan passes it. Without a target, a plain bar. */
+function PlanBar({ planned, target, bad }: { planned: number; target: number | null; bad: boolean }) {
+  const scale = Math.max(target ?? planned, planned, 1);
+  const pct = (v: number) => `${(Math.max(v, 0) / scale) * 100}%`;
+  return (
+    <span className={`relative h-2 overflow-hidden rounded-full bg-muted ${BAR_CELL}`}>
+      <span className={`absolute inset-y-0 left-0 ${bad ? "bg-negative-strong" : "bg-bar"}`} style={{ width: pct(planned) }} />
+      {target !== null && planned > target && <span className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: pct(target) }} />}
+    </span>
+  );
+}
+
 function Dot({ color }: { color: string | null }) {
   return (
     <span

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { MonthNav } from "@/components/page-header";
 import { AccountName } from "@/features/accounts/components/account-name";
-import { BUDGET_GROUPS, type BudgetPlan } from "@/features/budget/budget";
 import { getBudgetMonth } from "@/features/budget/queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { listOpenDebts } from "@/features/debts/queries";
@@ -14,7 +13,7 @@ import { PlannedEntryList } from "@/features/forecast/components/planned-entries
 import type { MonthForecast } from "@/features/forecast/forecast";
 import { getCashForecast, getForecasts, listPlannedEntries } from "@/features/forecast/queries";
 import { CategoryBars } from "@/features/month/components/category-bars";
-import { BudgetOverview, GROUP_LABELS, toAssignLabel } from "@/features/month/components/budget-overview";
+import { BudgetOverview, BudgetPlanBars } from "@/features/month/components/budget-overview";
 import { CurrentBills } from "@/features/month/components/current-bills";
 import { UpcomingList } from "@/features/month/components/upcoming-list";
 import { listBalances, listCardOverviews, type AccountBalance } from "@/features/month/overview-queries";
@@ -100,7 +99,7 @@ async function FutureMonth({ month }: { month: YearMonth }) {
         </dl>
       </section>
       {cashMonth && <CashSection month={cashMonth} />}
-      <BudgetLine month={month} plan={budget.plan} />
+      <BudgetPlanBars month={month} plan={budget.plan} />
       <ForecastDetail
         forecast={forecast}
         plannedIn={<PlannedEntryList month={month} direction="in" items={inMonth.filter((p) => p.direction === "in")} />}
@@ -132,7 +131,7 @@ async function FutureMonth({ month }: { month: YearMonth }) {
             ? [
                 {
                   title: "Orçamento",
-                  text: `Quanto do plano do mês cada grupo leva da renda esperada de ${formatBRL(budget.plan.income)}; depois da barra, a meta do grupo.`,
+                  text: "Quanto o plano do mês leva em cada grupo, contra a meta do grupo (a proporção dele na renda esperada). Reservas e Investir podem passar da meta; os outros, não deveriam.",
                 },
               ]
             : []),
@@ -359,46 +358,6 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
         ]}
       />
     </>
-  );
-}
-
-/** The month's plan in one line: each group's share of the income, against its target, and what's left to assign. */
-function BudgetLine({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
-  const adjust = (
-    <Link href={`/budget?m=${month}`} className="text-sm underline">
-      Ajustar orçamento
-    </Link>
-  );
-  if (plan.income <= 0) {
-    return (
-      <section className="flex flex-wrap items-baseline gap-3 text-sm">
-        <h2 className="text-lg font-semibold">Orçamento</h2>
-        <span className="flex-1 text-muted-foreground">Defina a renda esperada e a divisão em proporções.</span>
-        {adjust}
-      </section>
-    );
-  }
-  const pct = (cents: number) => `${Math.round((cents / plan.income) * 100)}%`;
-  return (
-    <section>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
-        <h2 className="text-lg font-semibold">Orçamento</h2>
-        {BUDGET_GROUPS.map((group) => {
-          const row = plan.groups[group];
-          const over = row.target !== null && row.planned > row.target && group !== "reserves" && group !== "invest";
-          return (
-            <span key={group} className={`tabular-nums ${over ? "text-negative" : ""}`}>
-              {GROUP_LABELS[group]} {pct(row.planned)}
-              {row.shareBp !== null && <span className="text-muted-foreground"> / {Math.round(row.shareBp / 100)}%</span>}
-            </span>
-          );
-        })}
-        <span className={`font-medium tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
-          {toAssignLabel(plan.toAssign)}
-        </span>
-        <span className="ml-auto">{adjust}</span>
-      </div>
-    </section>
   );
 }
 
