@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { formatYearMonth } from "@/lib/dates";
+import type { ReactNode } from "react";
+import { formatYearMonth, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import type { CashMonth } from "../cash";
 import type { MonthForecast } from "../forecast";
@@ -7,45 +8,61 @@ import type { MonthForecast } from "../forecast";
 const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
 const tone = (cents: number) => (cents < 0 ? "text-red-700" : "text-green-700");
 
+/** "dez/26". */
+const shortMonth = (month: YearMonth) => {
+  const label = formatYearMonth(month);
+  return `${label.slice(0, 3)}/${month.slice(2, 4)}`;
+};
+
 /**
- * One row per future month: income, expenses and the month's result, plus the checking balance
- * projected at its end (cash basis) when there are bank balances.
+ * The months ahead side by side, one column each: income, expenses and the month's result,
+ * plus the checking balance projected at its end (cash basis) when there are bank balances.
+ * Scrolls sideways on narrow screens.
  */
 export function ForecastTable({ months, cash }: { months: MonthForecast[]; cash: CashMonth[] | null }) {
   const balanceOf = new Map(cash?.map((c) => [c.month, c.endBalance]));
+  const row = (label: string, cell: (m: MonthForecast) => ReactNode, className = "") => (
+    <tr className={className}>
+      <th scope="row" className="sticky left-0 bg-white py-1.5 pr-4 text-left font-normal text-zinc-500">
+        {label}
+      </th>
+      {months.map((m) => (
+        <td key={m.month} className="px-2 py-1.5 text-right whitespace-nowrap">
+          {cell(m)}
+        </td>
+      ))}
+    </tr>
+  );
   return (
-    <table className="w-full text-sm tabular-nums">
-      <thead className="text-left text-zinc-500">
-        <tr>
-          <th className="py-1 font-normal">Mês</th>
-          <th className="py-1 text-right font-normal">Entradas</th>
-          <th className="py-1 text-right font-normal">Saídas</th>
-          <th className="py-1 text-right font-normal">Resultado</th>
-          {cash && <th className="py-1 text-right font-normal">Saldo projetado</th>}
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-zinc-100">
-        {months.map((m) => {
-          const balance = balanceOf.get(m.month);
-          return (
-            <tr key={m.month}>
-              <td className="py-1.5">
-                <Link href={`/?m=${m.month}`} className="capitalize hover:underline">
-                  {formatYearMonth(m.month)}
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm tabular-nums">
+        <thead>
+          <tr>
+            <th className="sticky left-0 bg-white" />
+            {months.map((m) => (
+              <th key={m.month} scope="col" className="px-2 py-1 text-right font-medium">
+                <Link href={`/?m=${m.month}`} className="hover:underline" title={formatYearMonth(m.month)}>
+                  {shortMonth(m.month)}
                 </Link>
-              </td>
-              <td className="py-1.5 text-right">{formatBRL(m.income.total)}</td>
-              <td className="py-1.5 text-right">{formatBRL(m.expense.total)}</td>
-              <td className={`py-1.5 text-right ${tone(m.balance)}`}>{signed(m.balance)}</td>
-              {cash && (
-                <td className={`py-1.5 text-right ${balance !== undefined && balance < 0 ? "text-red-700" : ""}`}>
-                  {balance === undefined ? "—" : formatBRL(balance)}
-                </td>
-              )}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-zinc-100">
+          {row("Entradas", (m) => formatBRL(m.income.total))}
+          {row("Saídas", (m) => formatBRL(m.expense.total))}
+          {row("Resultado", (m) => <span className={tone(m.balance)}>{signed(m.balance)}</span>)}
+          {cash &&
+            row(
+              "Saldo projetado",
+              (m) => {
+                const balance = balanceOf.get(m.month);
+                return balance === undefined ? "—" : <span className={balance < 0 ? "text-red-700" : ""}>{formatBRL(balance)}</span>;
+              },
+              "font-medium",
+            )}
+        </tbody>
+      </table>
+    </div>
   );
 }

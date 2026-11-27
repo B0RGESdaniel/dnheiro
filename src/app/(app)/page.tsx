@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { AccountName } from "@/features/accounts/components/account-name";
-import { BUDGET_GROUPS, type BudgetGroup, type BudgetPlan } from "@/features/budget/budget";
+import { BUDGET_GROUPS, type BudgetPlan } from "@/features/budget/budget";
 import { getBudgetMonth } from "@/features/budget/queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
+import { listOpenDebts } from "@/features/debts/queries";
 import type { CashMonth } from "@/features/forecast/cash";
 import { ApproxBillList } from "@/features/forecast/components/approx-bills";
 import { ForecastDetail } from "@/features/forecast/components/forecast-detail";
@@ -12,9 +13,10 @@ import { PlannedEntryList } from "@/features/forecast/components/planned-entries
 import type { MonthForecast } from "@/features/forecast/forecast";
 import { getCashForecast, getForecasts, listPlannedEntries } from "@/features/forecast/queries";
 import { CategoryBars } from "@/features/month/components/category-bars";
-import { SpendingList } from "@/features/month/components/spending-list";
+import { BudgetOverview, GROUP_LABELS } from "@/features/month/components/budget-overview";
+import { CurrentBills } from "@/features/month/components/current-bills";
 import { UpcomingList } from "@/features/month/components/upcoming-list";
-import { listBalances, type AccountBalance } from "@/features/month/overview-queries";
+import { listBalances, listCardOverviews, type AccountBalance } from "@/features/month/overview-queries";
 import { getMonthSummary } from "@/features/month/queries";
 import { listRecurringExpenses } from "@/features/recurring/queries";
 import { summarizeRecurring } from "@/features/recurring/summary";
@@ -52,14 +54,6 @@ function transactionsHref(month: YearMonth, categoryId?: string | null): string 
 /** Months ahead in the current month's forecast table. */
 const FORECAST_MONTHS = 6;
 
-const GROUP_LABELS: Record<BudgetGroup, string> = {
-  fixed: "Fixos",
-  reserves: "Reservas",
-  invest: "Investir",
-  essential: "Essenciais",
-  lifestyle: "Estilo de vida",
-};
-
 async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await requireSession();
   const { m } = await searchParams;
@@ -76,12 +70,13 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         <Link href={`/?m=${shiftYearMonth(month, 1)}`} className="btn-secondary" aria-label="Próximo mês">
           →
         </Link>
+        {month > current && <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-800">previsão</span>}
+        {month < current && <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">fechado</span>}
         {month !== current && (
           <Link href="/" className="text-sm underline">
-            mês atual
+            {month > current ? "←" : "→"} Voltar para {formatYearMonth(current)} (hoje)
           </Link>
         )}
-        {month > current && <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-800">previsão</span>}
       </header>
       {month > current ? <FutureMonth month={month} /> : <RealizedMonth month={month} isCurrent={month === current} />}
     </div>
@@ -179,107 +174,159 @@ function CashSection({ month }: { month: CashMonth }) {
 
 async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent: boolean }) {
   const lastDay = addDays(monthRange(month).end, -1);
-  const [summary, recurring, budget, balances, flow, forecasts, cash] = await Promise.all([
+  const today = todayInSaoPaulo();
+  const [summary, recurring, budget, balances, cards, debts, flow, forecasts, cash] = await Promise.all([
     getMonthSummary(month),
     isCurrent ? listRecurringExpenses() : Promise.resolve([]),
     getBudgetMonth(month),
     isCurrent ? listBalances() : Promise.resolve([]),
+    isCurrent ? listCardOverviews() : Promise.resolve([]),
+    isCurrent ? listOpenDebts() : Promise.resolve([]),
     isCurrent ? getCashFlow(lastDay) : Promise.resolve(null),
     isCurrent ? getForecasts(shiftYearMonth(month, 1), FORECAST_MONTHS) : Promise.resolve([]),
     isCurrent ? getCashForecast(FORECAST_MONTHS) : Promise.resolve(null),
   ]);
-  const stillDue = isCurrent ? summarizeRecurring(recurring, todayInSaoPaulo()).stillDue : 0;
+  const stillDue = isCurrent ? summarizeRecurring(recurring, today).stillDue : 0;
   const variable = summary.expense - summary.fixedExpense;
   const hasBalance = flow?.hasBalance ?? false;
+  const receivable = debts.filter((d) => d.direction === "in" && d.remaining > 0 && d.dueDate !== null && d.dueDate <= lastDay);
+  const undatedReceivable = debts.filter((d) => d.direction === "in" && d.remaining > 0 && d.dueDate === null);
 
   return (
     <>
-      <section aria-label="Resumo" className="space-y-2">
-        <dl className={`grid gap-3 ${isCurrent && hasBalance ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
-          {isCurrent && hasBalance && flow && (
-            <Tile label="Saldo nas contas" value={flow.startBalance} detail={<BalanceList balances={balances} />} />
-          )}
-          <Tile label="Entradas" value={summary.income} />
-          <Tile
-            label="Saídas"
-            value={summary.expense}
-            detail={
-              summary.fixedExpense !== 0 || stillDue > 0 ? (
-                <>
-                  fixas {formatBRL(summary.fixedExpense)} · variáveis {formatBRL(variable)}
-                  {stillDue > 0 && (
-                    <>
-                      <br />
-                      <Link href="/recurring" className="underline">
-                        + {formatBRL(stillDue)} de recorrentes ainda previstos
-                      </Link>
-                    </>
-                  )}
-                </>
-              ) : undefined
-            }
-          />
-          {isCurrent && flow ? (
-            <Tile
-              label="A receber até o fim do mês"
-              value={flow.receivable}
-              detail={
-                <Link href="/debts" className="underline">
-                  ver pendências
+      <section aria-label="Resumo" className={`grid gap-3 ${isCurrent ? "md:grid-cols-3" : ""}`}>
+        {isCurrent && (
+          <Panel title="Saldo nas contas">
+            {hasBalance && flow ? (
+              <>
+                <p className="text-2xl tabular-nums">{formatBRL(flow.startBalance)}</p>
+                <div className="mt-1 text-xs text-zinc-500 tabular-nums">
+                  <BalanceList balances={balances} />
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-zinc-500">Sem saldo do banco.</p>
+            )}
+          </Panel>
+        )}
+        {isCurrent && (
+          <Panel title="Faturas atuais">
+            <CurrentBills cards={cards} today={today} />
+          </Panel>
+        )}
+        <Panel title="Resultado do mês">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm tabular-nums">
+            <dt className="text-zinc-500">Entradas</dt>
+            <dd className="text-right">{formatBRL(summary.income)}</dd>
+            <dt className="text-zinc-500">Saídas</dt>
+            <dd className="text-right">{formatBRL(summary.expense)}</dd>
+            <dt className="font-medium">Resultado</dt>
+            <dd className={`text-right font-medium ${summary.balance < 0 ? "text-red-700" : "text-green-700"}`}>
+              {formatBRL(summary.balance)}
+            </dd>
+          </dl>
+          <p className="mt-1 text-xs text-zinc-500 tabular-nums">
+            saídas fixas {formatBRL(summary.fixedExpense)} · variáveis {formatBRL(variable)}
+            {stillDue > 0 && (
+              <>
+                {" · "}
+                <Link href="/recurring" className="underline">
+                  {formatBRL(stillDue)} de recorrentes ainda previstos
                 </Link>
-              }
-            />
-          ) : (
-            <Tile label="Entradas − saídas" value={summary.balance} />
-          )}
-        </dl>
-        <p className="text-xs text-zinc-500">
-          {isCurrent && <>Entradas − saídas no mês: {formatBRL(summary.balance)}. </>}
-          Transferências entre contas e pagamentos de fatura não entram.{" "}
-          <Link href={transactionsHref(month)} className="underline">
-            Ver transações do mês
-          </Link>
-        </p>
-      </section>
-
-      <BudgetLine month={month} plan={budget.plan} />
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Gastos por categoria</h2>
-        <SpendingList
-          items={summary.spending}
-          caps={budget.caps}
-          hrefFor={(id) => transactionsHref(month, id)}
-          empty="Nenhum gasto neste mês."
-        />
-      </section>
-
-      {isCurrent && flow && hasBalance && (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Próximos dias</h2>
-          <p className="text-sm text-zinc-500">
-            O que ainda sai das contas até {formatIsoDate(flow.end)}: faturas, parcelas, recorrentes e o que você deve com data.
+              </>
+            )}
           </p>
-          {flow.events.length === 0 ? (
-            <p className="text-sm text-zinc-500">Nada comprometido até o fim do mês.</p>
-          ) : (
-            <UpcomingList events={flow.events} />
-          )}
-          {flow.shortfall && (
-            <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
-              Se nada entrar, o saldo fica negativo em {formatIsoDate(flow.shortfall)}.
-            </p>
-          )}
-          {flow.undatedPayable > 0 && (
+          <p className="mt-1 text-xs text-zinc-500">
+            Sem transferências e pagamentos de fatura.{" "}
+            <Link href={transactionsHref(month)} className="underline">
+              Ver transações
+            </Link>
+          </p>
+        </Panel>
+      </section>
+
+      {isCurrent && flow && (
+        <section className="grid gap-8 lg:grid-cols-2">
+          <div className="space-y-2">
+            <h2 className="text-lg font-semibold">A pagar até {formatIsoDate(flow.end)}</h2>
+            {flow.events.length === 0 ? (
+              <p className="text-sm text-zinc-500">Nada comprometido até o fim do mês.</p>
+            ) : (
+              <UpcomingList events={flow.events} />
+            )}
+            {hasBalance && flow.shortfall && (
+              <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+                Se nada entrar, o saldo fica negativo em {formatIsoDate(flow.shortfall)}.
+              </p>
+            )}
+            {flow.undatedPayable > 0 && (
+              <p className="text-xs text-zinc-500">
+                {formatBRL(flow.undatedPayable)} a pagar sem data, fora da lista.{" "}
+                <Link href="/debts" className="underline">
+                  Ver pendências
+                </Link>
+              </p>
+            )}
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-lg font-semibold">A receber até {formatIsoDate(flow.end)}</h2>
+            {receivable.length === 0 ? (
+              <p className="text-sm text-zinc-500">Nada a receber com data neste mês.</p>
+            ) : (
+              <ul className="divide-y divide-zinc-100 border-y border-zinc-200 text-sm">
+                {receivable.map((d) => (
+                  <li key={d.id} className="flex items-baseline gap-3 py-2">
+                    <span className="w-20 text-zinc-500 tabular-nums">{formatIsoDate(d.dueDate!)}</span>
+                    <span className="flex-1">
+                      {d.name}
+                      {d.dueDate! < today && <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">atrasado</span>}
+                    </span>
+                    <span className="tabular-nums">{formatBRL(d.remaining)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <p className="text-xs text-zinc-500">
-              {formatBRL(flow.undatedPayable)} a pagar sem data, fora da lista.{" "}
+              {undatedReceivable.length > 0 && (
+                <>
+                  {formatBRL(undatedReceivable.reduce((sum, d) => sum + d.remaining, 0))} a receber sem data.{" "}
+                </>
+              )}
               <Link href="/debts" className="underline">
                 Ver pendências
               </Link>
             </p>
-          )}
+          </div>
         </section>
       )}
+
+      <BudgetOverview
+        month={month}
+        plan={budget.plan}
+        caps={budget.caps}
+        uncapped={budget.uncapped}
+        nets={budget.nets}
+        actual={budget.actual}
+        hrefFor={(id) => transactionsHref(month, id)}
+      />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Por categoria</h2>
+        <div className="grid gap-8 lg:grid-cols-2">
+          <CategoryBars
+            title="Entradas"
+            items={summary.earnings}
+            hrefFor={(id) => transactionsHref(month, id)}
+            empty="Nenhuma entrada neste mês."
+          />
+          <CategoryBars
+            title="Saídas"
+            items={summary.spending}
+            hrefFor={(id) => transactionsHref(month, id)}
+            empty="Nenhum gasto neste mês."
+          />
+        </div>
+      </section>
 
       {isCurrent && (
         <section className="space-y-2">
@@ -292,11 +339,6 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
           <ForecastTable months={forecasts} cash={cash?.months ?? null} />
         </section>
       )}
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Entradas por categoria</h2>
-        <CategoryBars items={summary.earnings} hrefFor={(id) => transactionsHref(month, id)} empty="Nenhuma entrada neste mês." />
-      </section>
     </>
   );
 }
@@ -365,6 +407,15 @@ function Tile({ label, value, detail }: { label: string; value: number; detail?:
       <dt className="text-sm text-zinc-500">{label}</dt>
       <dd className="text-2xl tabular-nums">{formatBRL(value)}</dd>
       {detail && <dd className="mt-1 text-xs text-zinc-500 tabular-nums">{detail}</dd>}
+    </div>
+  );
+}
+
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-lg border border-zinc-200 px-4 py-3">
+      <h2 className="mb-1 text-sm text-zinc-500">{title}</h2>
+      {children}
     </div>
   );
 }

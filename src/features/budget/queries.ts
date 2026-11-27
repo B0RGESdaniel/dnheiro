@@ -23,6 +23,7 @@ import {
   type ShareLine,
   type SpendingGroup,
 } from "./budget";
+import { actualByGroup, type GroupActual } from "./actual";
 import { capProgress, committedByCategory, openRecurringByKind, type CapProgress } from "./progress";
 import { ownAmount } from "@/features/debts/split-sql";
 
@@ -205,7 +206,7 @@ export type BudgetCap = {
   suggestion: number | null;
 };
 
-export type UncappedCategory = { id: string; name: string; group: SpendingGroup; average: number; installments: number };
+export type UncappedCategory = { id: string; name: string; color: string; group: SpendingGroup; average: number; installments: number };
 
 export type BudgetMonth = {
   month: YearMonth;
@@ -219,6 +220,10 @@ export type BudgetMonth = {
   reality: BudgetModel;
   /** Spending categories without a cap in force this month, with their average, to add one. */
   uncapped: UncappedCategory[];
+  /** Non-recurring net of each category in the month (signed cents; uncategorized left out). */
+  nets: Map<string, number>;
+  /** What the month really took of Fixos and the spending groups. */
+  actual: GroupActual;
 };
 
 /** The budget in force in the month, with each cap's progress and the month's plan. Deduped per request. */
@@ -304,6 +309,15 @@ export const getBudgetMonth = cache(async (month: YearMonth): Promise<BudgetMont
     reality: await reality(averages, groupOf),
     uncapped: allCategories
       .filter((c) => !budget.caps.has(c.id))
-      .map(({ id, name }) => ({ id, name, group: groupOf(id), average: sumOf(averages, id), installments: sumOf(installments, id) })),
+      .map(({ id, name, color }) => ({
+        id,
+        name,
+        color,
+        group: groupOf(id),
+        average: sumOf(averages, id),
+        installments: sumOf(installments, id),
+      })),
+    nets,
+    actual: actualByGroup({ fixedPosted: [...recurringPosted.values()].reduce((a, b) => a + b, 0), nets, groupOf }),
   };
 });

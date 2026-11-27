@@ -1,0 +1,172 @@
+import Link from "next/link";
+import { rowsByGroup, type BudgetRow, type GroupActual } from "@/features/budget/actual";
+import { BUDGET_GROUPS, type BudgetGroup, type BudgetPlan } from "@/features/budget/budget";
+import type { CapStatus } from "@/features/budget/progress";
+import type { BudgetCap, UncappedCategory } from "@/features/budget/queries";
+import type { YearMonth } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
+
+export const GROUP_LABELS: Record<BudgetGroup, string> = {
+  fixed: "Fixos",
+  reserves: "Reservas",
+  invest: "Investir",
+  essential: "Essenciais",
+  lifestyle: "Estilo de vida",
+};
+
+const TONE: Record<CapStatus, { bar: string; text: string }> = {
+  over: { bar: "bg-red-600", text: "text-red-700" },
+  "will-exceed": { bar: "bg-amber-500", text: "text-amber-800" },
+  near: { bar: "bg-amber-500", text: "text-amber-800" },
+  ok: { bar: "bg-zinc-700", text: "text-zinc-500" },
+};
+
+function capStatus({ status, remaining }: BudgetCap["progress"]): string {
+  switch (status) {
+    case "over":
+      return `estourou ${formatBRL(-remaining)}`;
+    case "will-exceed":
+      return `vai estourar ${formatBRL(-remaining)}`;
+    case "near":
+      return `perto · sobra ${formatBRL(remaining)}`;
+    case "ok":
+      return `sobra ${formatBRL(remaining)}`;
+  }
+}
+
+type Props = {
+  month: YearMonth;
+  plan: BudgetPlan;
+  caps: BudgetCap[];
+  uncapped: UncappedCategory[];
+  nets: ReadonlyMap<string, number>;
+  actual: GroupActual;
+  hrefFor: (categoryId: string | null) => string;
+};
+
+const ROW_GRID = "grid grid-cols-[minmax(8rem,14rem)_1fr_auto] items-center gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(8rem,14rem)_1fr_11rem_10rem]";
+
+/**
+ * The month's budget, expected × real, group by group in the order the income funds them.
+ * Fixos and the spending groups show what they really took; the spending groups open into
+ * their categories, against the cap when there is one, else against their average. Reservas
+ * and Investir are the plan only: what goes into them isn't measured here.
+ */
+export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, hrefFor }: Props) {
+  const adjust = (
+    <Link href={`/budget?m=${month}`} className="text-sm underline">
+      Ajustar orçamento
+    </Link>
+  );
+  const rows = rowsByGroup({ caps, uncapped, nets });
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h2 className="text-lg font-semibold">Orçamento</h2>
+        <span className="text-sm text-zinc-500">real × esperado</span>
+        {plan.income > 0 && <span className="text-sm text-zinc-500 tabular-nums">renda esperada {formatBRL(plan.income)}</span>}
+        <span className="ml-auto">{adjust}</span>
+      </div>
+      {plan.income <= 0 && <p className="text-sm text-zinc-500">Defina a renda esperada e a divisão em proporções para ver o plano do mês.</p>}
+      <ul className="space-y-2 text-sm">
+        {BUDGET_GROUPS.map((group) => {
+          const row = plan.groups[group];
+          const real = group === "reserves" || group === "invest" ? null : actual[group];
+          const groupRows = group === "essential" || group === "lifestyle" ? rows[group] : [];
+          if (row.planned <= 0 && (real ?? 0) <= 0 && groupRows.length === 0) return null;
+          return (
+            <li key={group} className="space-y-1">
+              <div className={`${ROW_GRID} px-2 py-1 font-medium`}>
+                <span>{GROUP_LABELS[group]}</span>
+                {real === null ? <span /> : <AmountBar actual={real} expected={row.planned} />}
+                <span className="text-right whitespace-nowrap tabular-nums">
+                  {real === null ? formatBRL(row.planned) : formatBRL(real)}
+                  {real !== null && <span className="font-normal text-zinc-500"> de {formatBRL(row.planned)}</span>}
+                </span>
+                <span className="col-span-3 text-xs font-normal whitespace-nowrap text-zinc-500 sm:col-span-1 sm:text-right">
+                  {real === null ? "plano" : real > row.planned ? `passou ${formatBRL(real - row.planned)}` : `falta ${formatBRL(row.planned - real)}`}
+                </span>
+              </div>
+              {groupRows.length > 0 && (
+                <ul className="space-y-0.5">
+                  {groupRows.map((r) => (
+                    <CategoryRow key={r.categoryId} row={r} href={hrefFor(r.categoryId)} />
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {plan.income > 0 && (
+        <p className={`text-sm font-medium tabular-nums ${plan.toAssign < 0 ? "text-red-700" : "text-green-700"}`}>
+          A atribuir {formatBRL(plan.toAssign)}
+        </p>
+      )}
+      <p className="text-xs text-zinc-500">
+        Esperado: recorrentes em Fixos, tetos (com parcelas) ou a média das categorias sem teto. Real: o que já aconteceu no mês;
+        sem categoria fica de fora até ser classificado.
+      </p>
+    </section>
+  );
+}
+
+function CategoryRow({ row, href }: { row: BudgetRow<BudgetCap>; href: string }) {
+  const cap = row.cap;
+  return (
+    <li>
+      <Link href={href} className={`${ROW_GRID} rounded-md py-1 pr-2 pl-6 hover:bg-zinc-50`}>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
+          <span className="truncate">{row.name}</span>
+        </span>
+        {cap ? <CapBar cap={cap} /> : <AmountBar actual={row.actual} expected={row.average} muted />}
+        <span className="text-right whitespace-nowrap tabular-nums">
+          {formatBRL(row.actual)}
+          <span className="text-zinc-500"> {cap ? `de ${formatBRL(cap.value.amount)}` : `média ${formatBRL(row.average)}`}</span>
+        </span>
+        <span
+          className={`col-span-3 text-xs whitespace-nowrap sm:col-span-1 sm:text-right ${cap ? TONE[cap.progress.status].text : "text-zinc-500"}`}
+        >
+          {cap ? capStatus(cap.progress) : "sem teto"}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** Real against expected; the expected mark shows when the real passes it. */
+function AmountBar({ actual, expected, muted = false }: { actual: number; expected: number; muted?: boolean }) {
+  const scale = Math.max(expected, actual, 1);
+  const pct = (v: number) => `${(Math.max(v, 0) / scale) * 100}%`;
+  const over = expected > 0 && actual > expected;
+  return (
+    <span className="relative h-2 overflow-hidden rounded-full bg-zinc-100">
+      <span
+        className={`absolute inset-y-0 left-0 ${over && !muted ? "bg-red-600" : muted ? "bg-zinc-400" : "bg-zinc-700"}`}
+        style={{ width: pct(actual) }}
+      />
+      {over && <span className="absolute inset-y-0 w-0.5 bg-zinc-900" style={{ left: pct(expected) }} />}
+    </span>
+  );
+}
+
+/** Spent and still committed against the cap; the cap is marked when spending passes it. */
+function CapBar({ cap }: { cap: BudgetCap }) {
+  const { actual, committed, status } = cap.progress;
+  const amount = cap.value.amount;
+  const scale = Math.max(amount, actual + committed, 1);
+  const pct = (v: number) => `${(v / scale) * 100}%`;
+  const tone = TONE[status];
+  return (
+    <span
+      className="relative h-2 overflow-hidden rounded-full bg-zinc-100"
+      title={committed > 0 ? `inclui ${formatBRL(committed)} de parcelas ainda previstas` : undefined}
+    >
+      <span className={`absolute inset-y-0 left-0 ${tone.bar}`} style={{ width: pct(actual) }} />
+      {committed > 0 && <span className={`absolute inset-y-0 ${tone.bar} opacity-35`} style={{ left: pct(actual), width: pct(committed) }} />}
+      {scale > amount && <span className="absolute inset-y-0 w-0.5 bg-zinc-900" style={{ left: pct(amount) }} />}
+    </span>
+  );
+}
