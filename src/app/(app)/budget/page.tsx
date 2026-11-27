@@ -17,6 +17,7 @@ import {
 import type { CapStatus } from "@/features/budget/progress";
 import { getBudgetMonth, type BudgetCap, type BudgetMonth } from "@/features/budget/queries";
 import { salaryReference } from "@/features/forecast/queries";
+import { toAssignTitle } from "@/features/month/components/budget-overview";
 import { KIND_LABELS, RECURRING_KINDS } from "@/features/recurring/schema";
 import { SalaryExtrasEditor } from "@/features/salary-extras/components/salary-extras-editor";
 import { getSalaryExtrasYear } from "@/features/salary-extras/queries";
@@ -205,7 +206,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
           <tfoot>
             <tr>
               <td />
-              <td className="py-3 font-medium">A atribuir</td>
+              <td className="py-3 font-medium">{toAssignTitle(plan.toAssign)}</td>
               <td className="py-3 text-xs text-muted-foreground">
                 {plan.shareTotal > 0 && (
                   <span className={plan.shareTotal === 10000 ? "" : "text-warning"}>
@@ -215,10 +216,10 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
                 )}
               </td>
               <td className={`py-3 text-right text-base font-semibold tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
-                {formatBRL(plan.toAssign)}
+                {formatBRL(Math.abs(plan.toAssign))}
               </td>
               <td className="py-3 pl-4 text-xs text-muted-foreground">
-                {plan.toAssign < 0 ? `o plano passa da renda em ${formatBRL(-plan.toAssign)}` : "renda ainda sem destino"}
+                {plan.toAssign < 0 ? "o plano passa da renda" : plan.toAssign > 0 ? "renda ainda sem destino" : null}
               </td>
             </tr>
           </tfoot>

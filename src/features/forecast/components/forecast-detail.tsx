@@ -80,7 +80,7 @@ export function ForecastDetail({
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Saídas previstas</h2>
         <ul className="divide-y divide-divider text-sm">
-          {expense.fixed > 0 && <Row label="Recorrentes" amount={expense.fixed} href="/recurring" />}
+          {expense.fixed > 0 && <Row label="Fixos" amount={expense.fixed} href="/recurring" />}
           {expense.installments > 0 && <Row label="Parcelas" amount={expense.installments} href="/bills" />}
           <ItemRows items={expense.payable} note="a pagar" href="/debts" />
           {expense.planned.map((item, i) =>
@@ -88,9 +88,6 @@ export function ForecastDetail({
           )}
           <CategoryRows lines={expense.categories} />
         </ul>
-        <p className="text-xs text-muted-foreground">
-          Cada categoria soma o teto do orçamento ou o histórico dela, descontado o que já está em recorrentes e parcelas.
-        </p>
         <h3 className="pt-2 text-sm font-semibold">Saídas planejadas à mão</h3>
         {plannedOut}
       </section>

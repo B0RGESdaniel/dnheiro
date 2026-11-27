@@ -14,7 +14,7 @@ import { PlannedEntryList } from "@/features/forecast/components/planned-entries
 import type { MonthForecast } from "@/features/forecast/forecast";
 import { getCashForecast, getForecasts, listPlannedEntries } from "@/features/forecast/queries";
 import { CategoryBars } from "@/features/month/components/category-bars";
-import { BudgetOverview, GROUP_LABELS } from "@/features/month/components/budget-overview";
+import { BudgetOverview, GROUP_LABELS, toAssignLabel } from "@/features/month/components/budget-overview";
 import { CurrentBills } from "@/features/month/components/current-bills";
 import { UpcomingList } from "@/features/month/components/upcoming-list";
 import { listBalances, listCardOverviews, type AccountBalance } from "@/features/month/overview-queries";
@@ -92,16 +92,12 @@ async function FutureMonth({ month }: { month: YearMonth }) {
   const cashMonth = cash?.months.at(-1);
   return (
     <>
-      <section aria-label="Resumo" className="space-y-2">
+      <section aria-label="Resumo">
         <dl className="grid gap-3 sm:grid-cols-3">
           <Tile label="Entradas previstas" value={forecast.income.total} />
           <Tile label="Saídas previstas" value={forecast.expense.total} detail={<CommittedNote forecast={forecast} />} />
           <Tile label="Resultado do mês" value={forecast.balance} detail="entradas − saídas" />
         </dl>
-        <p className="text-xs text-muted-foreground">
-          Estimado pelo histórico de cada categoria, pelo orçamento e pelo que já está comprometido. Guardar e investir
-          saem do resultado.
-        </p>
       </section>
       {cashMonth && <CashSection month={cashMonth} />}
       <BudgetLine month={month} plan={budget.plan} />
@@ -110,19 +106,49 @@ async function FutureMonth({ month }: { month: YearMonth }) {
         plannedIn={<PlannedEntryList month={month} direction="in" items={inMonth.filter((p) => p.direction === "in")} />}
         plannedOut={<PlannedEntryList month={month} direction="out" items={inMonth.filter((p) => p.direction === "out")} />}
       />
+      <HowWeCalculate
+        items={[
+          {
+            title: "Previsão do mês",
+            text: "Estimada pelo histórico de cada categoria, pelo orçamento e pelo que já está comprometido: fixos, parcelas, contas a pagar e saídas planejadas. Guardar e investir saem do resultado.",
+          },
+          {
+            title: "Saídas previstas",
+            text: "Cada categoria soma o teto do orçamento ou o histórico dela, descontado o que já está em fixos e parcelas.",
+          },
+          ...(cashMonth
+            ? [
+                {
+                  title: "Saldo projetado",
+                  text: "Parte do saldo de hoje nas contas e segue pelo que entra e sai delas: compras no cartão só saem no vencimento da fatura, por isso o que sai das contas difere das saídas do mês.",
+                },
+                {
+                  title: "Faturas do mês",
+                  text: "Aproximadas: parcelas e fixos no cartão, mais a parte do gasto estimado das categorias que costuma ir para cada cartão (últimos 3 meses).",
+                },
+              ]
+            : []),
+          ...(budget.plan.income > 0
+            ? [
+                {
+                  title: "Orçamento",
+                  text: `Quanto do plano do mês cada grupo leva da renda esperada de ${formatBRL(budget.plan.income)}; depois da barra, a meta do grupo.`,
+                },
+              ]
+            : []),
+        ]}
+      />
     </>
   );
 }
 
-/** "62% já comprometido": recurring, installments, debts and planned outflows over all expected expenses. */
+/** "62% já comprometido": fixed, installments, debts and planned outflows over all expected expenses. */
 function CommittedNote({ forecast }: { forecast: MonthForecast }) {
   const { committed, total } = forecast.expense;
   if (total <= 0) return null;
   return (
     <>
       {Math.round((committed / total) * 100)}% já comprometido ({formatBRL(committed)})
-      <br />
-      recorrentes, parcelas, a pagar e planejadas
     </>
   );
 }
@@ -151,20 +177,12 @@ function CashSection({ month }: { month: CashMonth }) {
           <dd className={`text-xl font-medium ${tone(month.endBalance)}`}>{formatBRL(month.endBalance)}</dd>
         </div>
       </dl>
-      <p className="text-xs text-muted-foreground">
-        Regime de caixa, a partir do saldo de hoje nas contas: compras no cartão saem no vencimento da fatura, por isso o
-        que sai das contas difere das saídas do mês.
-      </p>
       <h3 className="pt-1 text-sm font-semibold">Faturas do mês (aproximadas)</h3>
       {month.bills.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhuma fatura vence neste mês.</p>
       ) : (
         <ApproxBillList bills={month.bills} />
       )}
-      <p className="text-xs text-muted-foreground">
-        Parcelas e recorrentes no cartão, mais a parte do gasto estimado das categorias que costuma ir para cada cartão
-        (últimos 3 meses).
-      </p>
     </section>
   );
 }
@@ -223,12 +241,12 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
             </dd>
           </dl>
           <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-            saídas fixas {formatBRL(summary.fixedExpense)} · variáveis {formatBRL(variable)}
+            fixos {formatBRL(summary.fixedExpense)} · variáveis {formatBRL(variable)}
             {stillDue > 0 && (
               <>
                 {" · "}
                 <Link href="/recurring" className="underline">
-                  {formatBRL(stillDue)} de recorrentes ainda previstos
+                  {formatBRL(stillDue)} de fixos ainda previstos
                 </Link>
               </>
             )}
@@ -304,6 +322,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
         uncapped={budget.uncapped}
         nets={budget.nets}
         actual={budget.actual}
+        closed={!isCurrent}
         hrefFor={(id) => transactionsHref(month, id)}
       />
 
@@ -328,14 +347,26 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
       {isCurrent && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Próximos meses</h2>
-          <p className="text-sm text-muted-foreground">
-            Previsão de entradas e saídas: histórico de cada categoria, tetos do orçamento, recorrentes, parcelas, 13º e férias,
-            entradas e saídas planejadas e o que vence. O saldo projetado parte do saldo de hoje e segue em regime de caixa
-            (compras no cartão saem no vencimento da fatura). Abra um mês para ver o detalhe.
-          </p>
           <ForecastTable months={forecasts} cash={cash?.months ?? null} />
         </section>
       )}
+
+      <HowWeCalculate
+        items={[
+          {
+            title: "Orçamento",
+            text: "Esperado: fixos, tetos (com parcelas) ou a média das categorias sem teto. Real: o que já aconteceu no mês; sem categoria fica de fora até ser classificado.",
+          },
+          ...(isCurrent
+            ? [
+                {
+                  title: "Próximos meses",
+                  text: "Previsão pelo histórico de cada categoria, tetos do orçamento, fixos, parcelas, 13º e férias, entradas e saídas planejadas e o que vence. O saldo projetado parte do saldo de hoje e segue pelo que entra e sai das contas: compras no cartão só saem no vencimento da fatura. Clique num mês para ver o detalhe.",
+                },
+              ]
+            : []),
+        ]}
+      />
     </>
   );
 }
@@ -358,7 +389,7 @@ function BudgetLine({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
   }
   const pct = (cents: number) => `${Math.round((cents / plan.income) * 100)}%`;
   return (
-    <section className="space-y-1">
+    <section>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
         <h2 className="text-lg font-semibold">Orçamento</h2>
         {BUDGET_GROUPS.map((group) => {
@@ -372,12 +403,28 @@ function BudgetLine({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
           );
         })}
         <span className={`font-medium tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
-          A atribuir {formatBRL(plan.toAssign)}
+          {toAssignLabel(plan.toAssign)}
         </span>
         <span className="ml-auto">{adjust}</span>
       </div>
-      <p className="text-xs text-muted-foreground">Plano do mês sobre a renda esperada de {formatBRL(plan.income)}; depois da barra, a meta.</p>
     </section>
+  );
+}
+
+/** The page's explanations, folded at the bottom so the sections carry only titles and figures. */
+function HowWeCalculate({ items }: { items: { title: string; text: string }[] }) {
+  return (
+    <details className="border-t border-border pt-4 text-sm">
+      <summary className="cursor-pointer text-muted-foreground">Como calculamos</summary>
+      <dl className="mt-3 max-w-prose space-y-3">
+        {items.map((item) => (
+          <div key={item.title}>
+            <dt className="font-medium">{item.title}</dt>
+            <dd className="text-muted-foreground">{item.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 

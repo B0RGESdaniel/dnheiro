@@ -21,6 +21,22 @@ const TONE: Record<CapStatus, { bar: string; text: string }> = {
   ok: { bar: "bg-bar", text: "text-muted-foreground" },
 };
 
+/** The name of what's left of the expected income once the plan is laid out; its amount reads unsigned. */
+export function toAssignTitle(cents: number): string {
+  if (cents === 0) return "Renda toda distribuída";
+  return cents > 0 ? "Falta distribuir" : "Distribuído a mais";
+}
+
+/** "Falta distribuir R$ 300,00". */
+export function toAssignLabel(cents: number): string {
+  return cents === 0 ? toAssignTitle(cents) : `${toAssignTitle(cents)} ${formatBRL(Math.abs(cents))}`;
+}
+
+function groupStatus(real: number, planned: number, closed: boolean): string {
+  if (real > planned) return `passou ${formatBRL(real - planned)}`;
+  return closed ? `ficou ${formatBRL(planned - real)} abaixo` : `falta ${formatBRL(planned - real)}`;
+}
+
 function capStatus({ status, remaining }: BudgetCap["progress"]): string {
   switch (status) {
     case "over":
@@ -41,6 +57,8 @@ type Props = {
   uncapped: UncappedCategory[];
   nets: ReadonlyMap<string, number>;
   actual: GroupActual;
+  /** A past month: what's left under the plan is no longer "missing". */
+  closed: boolean;
   hrefFor: (categoryId: string | null) => string;
 };
 
@@ -58,7 +76,7 @@ const STATUS_CELL = "order-4 text-right text-xs whitespace-nowrap sm:order-none"
  * their categories, against the cap when there is one, else against their average. Reservas
  * and Investir are the plan only: what goes into them isn't measured here.
  */
-export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, hrefFor }: Props) {
+export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, closed, hrefFor }: Props) {
   const adjust = (
     <Link href={`/budget?m=${month}`} className="text-sm underline">
       Ajustar orçamento
@@ -70,7 +88,6 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, href
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h2 className="text-lg font-semibold">Orçamento</h2>
-        <span className="text-sm text-muted-foreground">real × esperado</span>
         {plan.income > 0 && <span className="text-sm text-muted-foreground tabular-nums">renda esperada {formatBRL(plan.income)}</span>}
         <span className="ml-auto">{adjust}</span>
       </div>
@@ -91,7 +108,7 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, href
                   {real !== null && <span className="font-normal text-muted-foreground"> de {formatBRL(row.planned)}</span>}
                 </span>
                 <span className={`${STATUS_CELL} font-normal text-muted-foreground`}>
-                  {real === null ? "plano" : real > row.planned ? `passou ${formatBRL(real - row.planned)}` : `falta ${formatBRL(row.planned - real)}`}
+                  {real === null ? "plano" : groupStatus(real, row.planned, closed)}
                 </span>
               </div>
               {groupRows.length > 0 && (
@@ -107,13 +124,9 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, href
       </ul>
       {plan.income > 0 && (
         <p className={`text-sm font-medium tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
-          A atribuir {formatBRL(plan.toAssign)}
+          {toAssignLabel(plan.toAssign)}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        Esperado: recorrentes em Fixos, tetos (com parcelas) ou a média das categorias sem teto. Real: o que já aconteceu no mês;
-        sem categoria fica de fora até ser classificado.
-      </p>
     </section>
   );
 }
