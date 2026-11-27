@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-26T00:00:00-03:00",
+  "title": "Design System: dnheiro",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "primary", "displayName": "Ink", "canonical": "zinc-900", "tonalRamp": ["#09090b", "#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7"] },
+      "ink-hover": { "role": "primary", "displayName": "Ink Hover", "canonical": "zinc-700" },
+      "text-muted": { "role": "neutral", "displayName": "Text Muted", "canonical": "zinc-500", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#d4d4d8", "#f4f4f5"] },
+      "border": { "role": "neutral", "displayName": "Border", "canonical": "zinc-200" },
+      "surface": { "role": "neutral", "displayName": "Surface", "canonical": "white (light) / oklch(0.145 0 0) background in .dark" },
+      "negative": { "role": "semantic", "displayName": "Negative", "canonical": "red-700", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fecaca", "#fef2f2"] },
+      "positive": { "role": "semantic", "displayName": "Positive", "canonical": "green-700", "tonalRamp": ["#052e16", "#14532d", "#166534", "#15803d", "#16a34a", "#4ade80", "#bbf7d0", "#f0fdf4"] },
+      "warning": { "role": "semantic", "displayName": "Warning", "canonical": "amber-800", "tonalRamp": ["#451a03", "#78350f", "#92400e", "#b45309", "#d97706", "#fbbf24", "#fde68a", "#fffbeb"] },
+      "info": { "role": "semantic", "displayName": "Info", "canonical": "sky-800", "tonalRamp": ["#082f49", "#0c4a6e", "#075985", "#0369a1", "#0284c7", "#38bdf8", "#bae6fd", "#f0f9ff"] }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Page titles (h1), incl. the centered month name." },
+      "stat": { "displayName": "Stat", "purpose": "Dominant figure of a block; tabular, lighter than the headline." },
+      "title": { "displayName": "Title", "purpose": "Section headings (h2)." },
+      "body": { "displayName": "Body", "purpose": "Rows, tables, forms, buttons." },
+      "label": { "displayName": "Label", "purpose": "Captions, metadata, badges." }
+    },
+    "shadows": [
+      { "name": "floating", "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)", "purpose": "Dialogs and sheets only (shadcn shadow-lg)." },
+      { "name": "overlay", "value": "rgb(0 0 0 / 0.5)", "purpose": "Backdrop behind modals." }
+    ],
+    "motion": [
+      { "name": "tw-animate", "value": "tw-animate-css defaults", "purpose": "Enter/exit of dialogs, sheets and tooltips only." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "content-max", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action of a form or dialog; one per context.",
+      "html": "<button class=\"ds-btn-primary\">Salvar</button>",
+      "css": ".ds-btn-primary { background: #18181b; color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font: 500 14px/20px Geist, system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-primary:hover { background: #3f3f46; } .ds-btn-primary:focus-visible { outline: 3px solid rgb(161 161 170 / .5); outline-offset: 1px; } .ds-btn-primary:disabled { opacity: .5; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Default for most actions.",
+      "html": "<button class=\"ds-btn-secondary\">Cancelar</button>",
+      "css": ".ds-btn-secondary { background: transparent; color: #18181b; border: 1px solid #d4d4d8; border-radius: 8px; padding: 8px 12px; font: 400 14px/20px Geist, system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-secondary:hover { background: #fafafa; } .ds-btn-secondary:focus-visible { outline: 3px solid rgb(161 161 170 / .5); outline-offset: 1px; }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text and money fields; money typed in R$ or %.",
+      "html": "<input class=\"ds-input\" placeholder=\"R$ 0,00\" />",
+      "css": ".ds-input { width: 100%; background: #fff; color: #18181b; border: 1px solid #d4d4d8; border-radius: 8px; padding: 8px 12px; font: 400 14px/20px Geist, system-ui, sans-serif; outline: none; font-variant-numeric: tabular-nums; } .ds-input::placeholder { color: #a1a1aa; } .ds-input:focus { border-color: #71717a; box-shadow: 0 0 0 2px #e4e4e7; }"
+    },
+    {
+      "name": "Stat Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Bordered block with a label and one dominant tabular figure.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-label\">Saldo do mês</p><p class=\"ds-card-stat\">R$ 1.234,56</p><p class=\"ds-card-meta\">entradas R$ 8.000,00 · saídas R$ 6.765,44</p></div>",
+      "css": ".ds-card { background: #fff; border: 1px solid #e4e4e7; border-radius: 10px; padding: 16px; font-family: Geist, system-ui, sans-serif; } .ds-card-label { margin: 0; font-size: 14px; color: #71717a; } .ds-card-stat { margin: 4px 0 0; font-size: 24px; line-height: 32px; font-variant-numeric: tabular-nums; color: #18181b; } .ds-card-meta { margin: 4px 0 0; font-size: 12px; color: #71717a; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Row List",
+      "kind": "custom",
+      "description": "Bordered list with dividers; label left, tabular amount right.",
+      "html": "<ul class=\"ds-list\"><li><span><i class=\"ds-dot\" style=\"background:#f59e0b\"></i>Mercado</span><span class=\"ds-amt\">R$ 812,40</span></li><li><span><i class=\"ds-dot\" style=\"background:#6366f1\"></i>Transporte</span><span class=\"ds-amt\">R$ 230,00</span></li><li><span>Saldo</span><span class=\"ds-amt ds-neg\">−R$ 42,10</span></li></ul>",
+      "css": ".ds-list { list-style: none; margin: 0; padding: 0 12px; border: 1px solid #e4e4e7; border-radius: 10px; font: 400 14px/20px Geist, system-ui, sans-serif; color: #18181b; } .ds-list li { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid #f4f4f5; } .ds-list li:first-child { border-top: none; } .ds-dot { display: inline-block; width: 8px; height: 8px; border-radius: 9999px; margin-right: 8px; } .ds-amt { font-variant-numeric: tabular-nums; text-align: right; } .ds-neg { color: #b91c1c; font-weight: 500; }"
+    },
+    {
+      "name": "Budget Bar",
+      "kind": "custom",
+      "description": "Progress of spending against a cap; red only when exceeded.",
+      "html": "<div class=\"ds-bar-row\"><div class=\"ds-bar-head\"><span>Variáveis</span><span class=\"ds-amt\">R$ 2.100 / R$ 3.000</span></div><div class=\"ds-bar\"><div style=\"width:70%\"></div></div><div class=\"ds-bar ds-over\"><div style=\"width:100%\"></div></div></div>",
+      "css": ".ds-bar-row { font: 400 14px/20px Geist, system-ui, sans-serif; color: #18181b; } .ds-bar-head { display: flex; justify-content: space-between; margin-bottom: 4px; } .ds-amt { font-variant-numeric: tabular-nums; } .ds-bar { position: relative; height: 8px; background: #f4f4f5; border-radius: 9999px; overflow: hidden; margin-top: 6px; } .ds-bar > div { position: absolute; inset: 0 auto 0 0; background: #3f3f46; } .ds-over > div { background: #dc2626; }"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-negative",
+      "description": "Inline tinted tags: overdue, warning, info.",
+      "html": "<span class=\"ds-badge ds-badge-neg\">atrasado</span> <span class=\"ds-badge ds-badge-warn\">revisar</span> <span class=\"ds-badge ds-badge-info\">Open Finance</span>",
+      "css": ".ds-badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font: 400 12px/16px Geist, system-ui, sans-serif; } .ds-badge-neg { background: #fef2f2; color: #b91c1c; } .ds-badge-warn { background: #fffbeb; color: #92400e; } .ds-badge-info { background: #f0f9ff; color: #075985; }"
+    },
+    {
+      "name": "Sidebar Nav",
+      "kind": "nav",
+      "description": "Grouped sidebar items with icon, label and optional count badge.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-active\" href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/></svg>Mês</a><a class=\"ds-nav-item\" href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M22 12h-6l-2 3h-4l-2-3H2\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/></svg>Inbox<span class=\"ds-nav-badge\">4</span></a><p class=\"ds-nav-group\">Planejamento</p><a class=\"ds-nav-item\" href=\"#\">Orçamento</a></nav>",
+      "css": ".ds-nav { width: 240px; padding: 8px; background: #fafafa; font: 400 14px/20px Geist, system-ui, sans-serif; } .ds-nav-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; color: #3f3f46; text-decoration: none; } .ds-nav-item:hover { background: #f4f4f5; color: #18181b; } .ds-nav-item:focus-visible { outline: 2px solid #a1a1aa; } .ds-active { background: #f4f4f5; color: #18181b; font-weight: 500; } .ds-nav-badge { margin-left: auto; font-size: 12px; color: #71717a; font-variant-numeric: tabular-nums; } .ds-nav-group { margin: 12px 8px 4px; font-size: 12px; color: #71717a; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "O Painel do Mês",
+    "overview": "dnheiro is a reading instrument. Open it and the month answers first: how much went out, how much is left, whether the budget holds. Everything else (forecast, bills, categories, transactions) sits one step behind, reachable by a link on the number that raised the question. The interface is a quiet neutral frame so the figures carry the page.\n\nDensity is moderate-high: small body text (14px), compact rows, many numbers per screen, organized by bordered blocks and thin dividers rather than whitespace or decoration. Color is withheld from ordinary values and spent only where a number needs attention: a negative balance, a blown cap, an overdue bill. The same frame must hold in light and dark themes.\n\nThe implementation is Tailwind v4 + shadcn/ui (new-york, neutral base) with Geist. Today most screens hard-code the light `zinc` scale; the shadcn primitives already carry semantic tokens with a `.dark` variant. Migrating screens to semantic tokens is the open debt this document names.",
+    "keyCharacteristics": [
+      "Numbers first: tabular figures, right-aligned in columns, one dominant figure per block.",
+      "Neutral zinc frame; color only for meaning (negative, positive result, warning, info).",
+      "Flat: borders and dividers structure the page; shadows only on floating layers.",
+      "Sidebar navigation in three groups; content capped at 1280px.",
+      "Light and dark themes are both first-class (dark still to be implemented on screens)."
+    ],
+    "rules": [
+      { "name": "The Color Means Something Rule", "body": "A value is colored only when the color changes what the reader should do: a negative result, a cap exceeded, an overdue item. Ordinary incomes and expenses in lists stay in text color. If removing the color loses no information, remove it.", "section": "colors" },
+      { "name": "The Semantic Token Rule", "body": "New UI uses semantic tokens (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-muted`) and semantic status classes that have a dark counterpart, never raw `zinc-*`, `bg-white` or `bg-black`. Hard-coded zinc on existing screens is debt: migrate a screen fully when touching it, not half.", "section": "colors" },
+      { "name": "The Tabular Figures Rule", "body": "Every monetary value and every column of numbers uses `tabular-nums` and right alignment, so digits line up across rows. Amounts come from `formatBRL`; never hand-format currency.", "section": "typography" },
+      { "name": "The No Shouting Rule", "body": "No uppercase labels, no letter-spacing tricks, no bold beyond 600. Emphasis is one weight step or one size step.", "section": "typography" },
+      { "name": "The Flat Page Rule", "body": "Nothing that lives in the page flow casts a shadow. If a block needs separation, give it a border or a divider.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do put the answer to \"como está o mês\" in the first viewport of the home, with the dominant figure at Stat size.",
+      "Do use `tabular-nums` and right alignment for every amount; format with `formatBRL`.",
+      "Do link a figure to the transactions that compose it when it can be drilled into.",
+      "Do use semantic tokens for every new surface, text and border so it works in dark mode.",
+      "Do show a category's color as a small dot beside its name."
+    ],
+    "donts": [
+      "Don't color ordinary income/expense values red or green in lists; color only results and problems.",
+      "Don't add new raw `zinc-*`, `bg-white` or `bg-black` classes.",
+      "Don't add shadows to in-page blocks.",
+      "Don't use sliders for monetary amounts.",
+      "Don't use a charting library; charts are hand-written SVG.",
+      "Don't color the category name itself."
+    ]
+  }
+}
