@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actualByGroup, rowsByGroup } from "./actual";
+import { actualByGroup, fixedRows, rowsByGroup } from "./actual";
 
 const groupOf = (id: string | null) => (id === "food" || id === "car" ? "essential" : "lifestyle");
 
@@ -45,5 +45,38 @@ describe("rowsByGroup", () => {
       ["car", 20000, false],
     ]);
     expect(rows.lifestyle.map((r) => r.categoryId)).toEqual(["fun", "gifts", "uber"]);
+  });
+});
+
+describe("fixedRows", () => {
+  const rootOf = (id: string | null) => (id === "internet" ? "home" : id);
+  const names: Record<string, { name: string; color: string }> = {
+    home: { name: "Moradia", color: "#111" },
+    subs: { name: "Assinaturas", color: "#222" },
+  };
+  const categoryOf = (id: string) => names[id];
+
+  it("folds subcategories into their parent, posted against posted + still open", () => {
+    const rows = fixedRows({
+      posted: new Map([
+        ["home", 200000],
+        ["internet", 10000],
+      ]),
+      open: new Map([
+        ["internet", 5000],
+        ["subs", 6000],
+      ]),
+      rootOf,
+      categoryOf,
+    });
+    expect(rows).toEqual([
+      { categoryId: "home", name: "Moradia", color: "#111", actual: 210000, planned: 215000 },
+      { categoryId: "subs", name: "Assinaturas", color: "#222", actual: 0, planned: 6000 },
+    ]);
+  });
+
+  it("puts fixed items without a category last, even when biggest", () => {
+    const rows = fixedRows({ posted: new Map([[null, 900000]]), open: new Map([["subs", 6000]]), rootOf, categoryOf });
+    expect(rows.map((r) => r.name)).toEqual(["Assinaturas", "Sem categoria"]);
   });
 });

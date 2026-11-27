@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { rowsByGroup, type BudgetRow, type GroupActual } from "@/features/budget/actual";
+import { rowsByGroup, type BudgetRow, type FixedRow, type GroupActual } from "@/features/budget/actual";
 import { BUDGET_GROUPS, type BudgetGroup, type BudgetPlan } from "@/features/budget/budget";
 import type { CapStatus } from "@/features/budget/progress";
 import type { BudgetCap, UncappedCategory } from "@/features/budget/queries";
@@ -57,6 +57,9 @@ type Props = {
   uncapped: UncappedCategory[];
   nets: ReadonlyMap<string, number>;
   actual: GroupActual;
+  fixed: FixedRow[];
+  /** Day-to-day spending without a category, outside the groups (positive cents). */
+  uncategorized: number;
   /** A past month: what's left under the plan is no longer "missing". */
   closed: boolean;
   hrefFor: (categoryId: string | null) => string;
@@ -72,11 +75,12 @@ const STATUS_CELL = "order-4 text-right text-xs whitespace-nowrap sm:order-none"
 
 /**
  * The month's budget, expected × real, group by group in the order the income funds them.
- * Fixos and the spending groups show what they really took; the spending groups open into
- * their categories, against the cap when there is one, else against their average. Reservas
+ * Fixos and the spending groups show what they really took. Fixos open into the fixed items'
+ * categories, against what the month expects of them; the spending groups into their categories,
+ * against the cap when there is one, else against their average. Reservas
  * and Investir are the plan only: what goes into them isn't measured here.
  */
-export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, closed, hrefFor }: Props) {
+export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, fixed, uncategorized, closed, hrefFor }: Props) {
   const adjust = (
     <Link href={`/budget?m=${month}`} className="text-sm underline">
       Ajustar orçamento
@@ -97,7 +101,7 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, clos
           const row = plan.groups[group];
           const real = group === "reserves" || group === "invest" ? null : actual[group];
           const groupRows = group === "essential" || group === "lifestyle" ? rows[group] : [];
-          if (row.planned <= 0 && (real ?? 0) <= 0 && groupRows.length === 0) return null;
+          if (row.planned <= 0 && (real ?? 0) <= 0 && groupRows.length === 0 && (group !== "fixed" || fixed.length === 0)) return null;
           return (
             <li key={group} className="space-y-1">
               <div className={`${ROW_GRID} px-2 py-1 font-medium`}>
@@ -111,6 +115,13 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, clos
                   {real === null ? "plano" : groupStatus(real, row.planned, closed)}
                 </span>
               </div>
+              {group === "fixed" && fixed.length > 0 && (
+                <ul className="space-y-0.5">
+                  {fixed.map((r) => (
+                    <FixedCategoryRow key={r.categoryId ?? "none"} row={r} closed={closed} href={hrefFor(r.categoryId)} />
+                  ))}
+                </ul>
+              )}
               {groupRows.length > 0 && (
                 <ul className="space-y-0.5">
                   {groupRows.map((r) => (
@@ -122,6 +133,17 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, clos
           );
         })}
       </ul>
+      {uncategorized > 0 && (
+        <Link href={hrefFor(null)} className={`${ROW_GRID} rounded-md px-2 py-1 text-sm hover:bg-sunken`}>
+          <span className="flex min-w-0 items-center gap-2 font-medium">
+            <Dot color={null} />
+            Sem categoria
+          </span>
+          <span className={BAR_CELL} />
+          <span className="text-right whitespace-nowrap tabular-nums">{formatBRL(uncategorized)}</span>
+          <span className={`${STATUS_CELL} text-muted-foreground`}>fora dos grupos · classificar</span>
+        </Link>
+      )}
       {plan.income > 0 && (
         <p className={`text-sm font-medium tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
           {toAssignLabel(plan.toAssign)}
@@ -131,13 +153,43 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, clos
   );
 }
 
+function Dot({ color }: { color: string | null }) {
+  return (
+    <span
+      className={`size-2.5 shrink-0 rounded-full ${color ? "" : "border border-faint"}`}
+      style={color ? { backgroundColor: color } : undefined}
+    />
+  );
+}
+
+function FixedCategoryRow({ row, closed, href }: { row: FixedRow; closed: boolean; href: string }) {
+  return (
+    <li>
+      <Link href={href} className={`${ROW_GRID} rounded-md py-1 pr-2 pl-6 hover:bg-sunken`}>
+        <span className="flex min-w-0 items-center gap-2">
+          <Dot color={row.color} />
+          <span className={`truncate ${row.categoryId ? "" : "text-muted-foreground italic"}`}>{row.name}</span>
+        </span>
+        <AmountBar actual={row.actual} expected={row.planned} />
+        <span className="text-right whitespace-nowrap tabular-nums">
+          {formatBRL(row.actual)}
+          <span className="text-muted-foreground"> de {formatBRL(row.planned)}</span>
+        </span>
+        <span className={`${STATUS_CELL} text-muted-foreground`}>
+          {row.actual === row.planned ? "pago" : groupStatus(row.actual, row.planned, closed)}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
 function CategoryRow({ row, href }: { row: BudgetRow<BudgetCap>; href: string }) {
   const cap = row.cap;
   return (
     <li>
       <Link href={href} className={`${ROW_GRID} rounded-md py-1 pr-2 pl-6 hover:bg-sunken`}>
         <span className="flex min-w-0 items-center gap-2">
-          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
+          <Dot color={row.color} />
           <span className="truncate">{row.name}</span>
         </span>
         {cap ? <CapBar cap={cap} /> : <AmountBar actual={row.actual} expected={row.average} muted />}

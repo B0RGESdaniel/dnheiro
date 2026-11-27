@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { budgetLines, budgetShares, categories, recurringExpenses, transactions } from "@/db/schema";
@@ -23,7 +23,7 @@ import {
   type ShareLine,
   type SpendingGroup,
 } from "./budget";
-import { actualByGroup, type GroupActual } from "./actual";
+import { actualByGroup, fixedRows, type FixedRow, type GroupActual } from "./actual";
 import { capProgress, committedByCategory, openRecurringByKind, type CapProgress } from "./progress";
 import { ownAmount } from "@/features/debts/split-sql";
 
@@ -57,11 +57,18 @@ function recentMonths(months: number): { start: string; end: string } {
   return { start: monthRange(shiftYearMonth(current, -months)).start, end: monthRange(current).start };
 }
 
-/** Each category's day-to-day net in the month (inflow + outflow): transfers and recurring items left out. */
-async function categoryNets(month: YearMonth): Promise<Map<string, number>> {
+/**
+ * Each category's day-to-day net in the month (inflow + outflow): transfers and recurring items
+ * left out. Uncategorized money apart, by its outflows only (positive cents), as in the averages.
+ */
+async function categoryNets(month: YearMonth): Promise<{ nets: Map<string, number>; uncategorized: number }> {
   const { start, end } = monthRange(month);
   const rows = await db
-    .select({ categoryId: transactions.categoryId, net: sql<string>`sum(${ownAmount})` })
+    .select({
+      categoryId: transactions.categoryId,
+      net: sql<string>`sum(${ownAmount})`,
+      outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
+    })
     .from(transactions)
     .where(
       and(
@@ -69,33 +76,60 @@ async function categoryNets(month: YearMonth): Promise<Map<string, number>> {
         lt(transactions.date, end),
         eq(transactions.isTransfer, false),
         isNull(transactions.recurringExpenseId),
-        isNotNull(transactions.categoryId),
       ),
     )
     .groupBy(transactions.categoryId);
   // sum() over integers arrives as a string.
-  return new Map(rows.flatMap((r) => (r.categoryId ? [[r.categoryId, Number(r.net)]] : [])));
+  return {
+    nets: new Map(rows.flatMap((r) => (r.categoryId ? [[r.categoryId, Number(r.net)]] : []))),
+    uncategorized: -Number(rows.find((r) => r.categoryId === null)?.outflow ?? 0),
+  };
 }
 
-/** Recurring items expected in the month, by kind, and installments still to fall, by category (none for past months). */
-async function stillCommitted(month: YearMonth): Promise<{ recurring: Map<string, number>; installments: Map<string | null, number> }> {
-  if (month < currentYearMonth()) return { recurring: new Map(), installments: new Map() };
+type StillCommitted = {
+  /** Recurring outflows still expected, by kind. */
+  recurring: Map<string, number>;
+  /** The same, by the recurring item's category. */
+  recurringByCategory: Map<string | null, number>;
+  installments: Map<string | null, number>;
+};
+
+/** Recurring items and installments still to fall in the month (none for past months). */
+async function stillCommitted(month: YearMonth): Promise<StillCommitted> {
+  if (month < currentYearMonth()) return { recurring: new Map(), recurringByCategory: new Map(), installments: new Map() };
   const [plans, recurring, skipped] = await Promise.all([listInstallmentPlans(), listRecurringExpenses(), listRecurringSkips()]);
   const entries = recurring.flatMap((r) => chargeEntries(r, skipped.get(r.id)));
   const installments = new Map<string | null, number>();
-  for (const [id, parts] of committedByCategory({ month, installments: plans, recurring: [] })) installments.set(id, parts.installments);
-  return { recurring: openRecurringByKind(month, entries), installments };
+  const recurringByCategory = new Map<string | null, number>();
+  for (const [id, parts] of committedByCategory({ month, installments: plans, recurring: entries })) {
+    if (parts.installments > 0) installments.set(id, parts.installments);
+    if (parts.fixed > 0) recurringByCategory.set(id, parts.fixed);
+  }
+  return { recurring: openRecurringByKind(month, entries), recurringByCategory, installments };
 }
 
-/** Recurring outflows posted in [start, end), by recurring kind (positive cents). */
-async function postedRecurring(start: string, end: string): Promise<Map<string, number>> {
+/** Recurring outflows posted in [start, end), by recurring kind and by the recurring item's category (positive cents). */
+async function postedRecurring(
+  start: string,
+  end: string,
+): Promise<{ byKind: Map<string, number>; byCategory: Map<string | null, number> }> {
   const rows = await db
-    .select({ kind: recurringExpenses.kind, total: sql<string>`coalesce(-sum(${ownAmount}), 0)` })
+    .select({
+      kind: recurringExpenses.kind,
+      categoryId: recurringExpenses.categoryId,
+      total: sql<string>`coalesce(-sum(${ownAmount}), 0)`,
+    })
     .from(transactions)
     .innerJoin(recurringExpenses, eq(recurringExpenses.id, transactions.recurringExpenseId))
     .where(and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.isTransfer, false), lt(transactions.amount, 0)))
-    .groupBy(recurringExpenses.kind);
-  return new Map(rows.map((r) => [r.kind, Number(r.total)]));
+    .groupBy(recurringExpenses.kind, recurringExpenses.categoryId);
+  const byKind = new Map<string, number>();
+  const byCategory = new Map<string | null, number>();
+  for (const r of rows) {
+    byKind.set(r.kind, (byKind.get(r.kind) ?? 0) + Number(r.total));
+    byCategory.set(r.categoryId, (byCategory.get(r.categoryId) ?? 0) + Number(r.total));
+  }
+  return { byKind, byCategory };
 }
 
 /** Installments posted in [start, end) that aren't recurring occurrences, by category (positive cents). */
@@ -178,7 +212,7 @@ async function reality(variable: Map<string | null, number>, groupOf: (id: strin
   for (const [id, total] of installments) spending[groupOf(id)] += total;
   return realityModel({
     income: incomes.reduce((a, b) => a + b, 0),
-    fixed: [...recurring.values()].reduce((a, b) => a + b, 0),
+    fixed: [...recurring.byKind.values()].reduce((a, b) => a + b, 0),
     ...spending,
   });
 }
@@ -224,13 +258,17 @@ export type BudgetMonth = {
   nets: Map<string, number>;
   /** What the month really took of Fixos and the spending groups. */
   actual: GroupActual;
+  /** Fixos by the fixed items' category: posted against expected. */
+  fixed: FixedRow[];
+  /** Day-to-day spending still without a category, outside the groups until classified (positive cents). */
+  uncategorized: number;
 };
 
 /** The budget in force in the month, with each cap's progress and the month's plan. Deduped per request. */
 export const getBudgetMonth = cache(async (month: YearMonth): Promise<BudgetMonth> => {
   const { start, end } = monthRange(month);
   const recent = recentMonths(INCOME_MONTHS);
-  const [lines, shares, categoryRows, nets, still, recurringPosted, installmentsPosted, averages, incomes, reserveList] = await Promise.all([
+  const [lines, shares, categoryRows, { nets, uncategorized }, still, recurringPosted, installmentsPosted, averages, incomes, reserveList] = await Promise.all([
     listBudgetLines(),
     listShareLines(),
     db
@@ -253,13 +291,14 @@ export const getBudgetMonth = cache(async (month: YearMonth): Promise<BudgetMont
   // Tree order, subcategories labeled "Transporte › Uber/99" and placed under their parent.
   const allCategories = labeledTree(categoryRows);
   const ownName = new Map(categoryRows.map((c) => [c.id, c.name]));
+  const categoryById = new Map(categoryRows.map((c) => [c.id, c]));
   const rootOf = rootResolver(categoryRows);
   const groupOf = spendingGroupResolver(categoryRows);
   const budget = resolveBudget(lines, shares, month);
   const installments = addMaps(installmentsPosted, still.installments);
   const plan = budgetPlan({
     budget,
-    fixedByKind: addMaps(recurringPosted, still.recurring),
+    fixedByKind: addMaps(recurringPosted.byKind, still.recurring),
     installments,
     variableAverage: averages,
     rootOf,
@@ -318,6 +357,13 @@ export const getBudgetMonth = cache(async (month: YearMonth): Promise<BudgetMont
         installments: sumOf(installments, id),
       })),
     nets,
-    actual: actualByGroup({ fixedPosted: [...recurringPosted.values()].reduce((a, b) => a + b, 0), nets, groupOf }),
+    actual: actualByGroup({ fixedPosted: [...recurringPosted.byKind.values()].reduce((a, b) => a + b, 0), nets, groupOf }),
+    fixed: fixedRows({
+      posted: recurringPosted.byCategory,
+      open: still.recurringByCategory,
+      rootOf,
+      categoryOf: (id) => categoryById.get(id),
+    }),
+    uncategorized,
   };
 });

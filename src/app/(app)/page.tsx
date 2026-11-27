@@ -322,27 +322,18 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
         uncapped={budget.uncapped}
         nets={budget.nets}
         actual={budget.actual}
+        fixed={budget.fixed}
+        uncategorized={budget.uncategorized}
         closed={!isCurrent}
         hrefFor={(id) => transactionsHref(month, id)}
       />
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Por categoria</h2>
-        <div className="grid gap-8 lg:grid-cols-2">
-          <CategoryBars
-            title="Entradas"
-            items={summary.earnings}
-            hrefFor={(id) => transactionsHref(month, id)}
-            empty="Nenhuma entrada neste mês."
-          />
-          <CategoryBars
-            title="Saídas"
-            items={summary.spending}
-            hrefFor={(id) => transactionsHref(month, id)}
-            empty="Nenhum gasto neste mês."
-          />
-        </div>
-      </section>
+      <CategoryBars
+        title="Entradas por categoria"
+        items={summary.earnings}
+        hrefFor={(id) => transactionsHref(month, id)}
+        empty="Nenhuma entrada neste mês."
+      />
 
       {isCurrent && (
         <section className="space-y-2">
@@ -355,7 +346,7 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
         items={[
           {
             title: "Orçamento",
-            text: "Esperado: fixos, tetos (com parcelas) ou a média das categorias sem teto. Real: o que já aconteceu no mês; sem categoria fica de fora até ser classificado.",
+            text: "Esperado: em Fixos, o que já caiu mais o que ainda falta cair de cada fixo, pela categoria dele; nos outros grupos, o teto (com parcelas) ou a média das categorias sem teto. Real: o que já aconteceu no mês. O gasto sem categoria fica fora dos grupos até ser classificado.",
           },
           ...(isCurrent
             ? [

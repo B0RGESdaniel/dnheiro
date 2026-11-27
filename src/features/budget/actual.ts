@@ -54,3 +54,46 @@ export function rowsByGroup<
   for (const group of ["essential", "lifestyle"] as const) rows[group].push(...loose[group].sort((a, b) => b.actual - a.actual));
   return rows;
 }
+
+export type FixedRow = {
+  /** Top-level category of the fixed items; null: fixed items without a category. */
+  categoryId: string | null;
+  name: string;
+  color: string | null;
+  /** Posted in the month (positive cents). */
+  actual: number;
+  /** Posted plus still expected in the month. */
+  planned: number;
+};
+
+/**
+ * Fixos by the category of each fixed item, subcategories folded into their parent: what was
+ * posted against what the month expects (posted + still open), biggest first, uncategorized last.
+ */
+export function fixedRows(input: {
+  /** Fixed outflows posted in the month, by the fixed item's category (positive cents). */
+  posted: ReadonlyMap<string | null, number>;
+  /** Fixed outflows expected in the month and not paid yet, by the fixed item's category. */
+  open: ReadonlyMap<string | null, number>;
+  rootOf: (id: string | null) => string | null;
+  categoryOf: (id: string) => { name: string; color: string } | undefined;
+}): FixedRow[] {
+  const rows = new Map<string | null, { actual: number; planned: number }>();
+  const add = (id: string | null, actual: number, planned: number) => {
+    const root = input.rootOf(id);
+    const row = rows.get(root) ?? { actual: 0, planned: 0 };
+    row.actual += actual;
+    row.planned += planned;
+    rows.set(root, row);
+  };
+  for (const [id, amount] of input.posted) add(id, amount, amount);
+  for (const [id, amount] of input.open) add(id, 0, amount);
+
+  return [...rows]
+    .filter(([, row]) => row.planned > 0)
+    .map(([id, row]): FixedRow => {
+      const category = id === null ? undefined : input.categoryOf(id);
+      return { categoryId: category ? id : null, name: category?.name ?? "Sem categoria", color: category?.color ?? null, ...row };
+    })
+    .sort((a, b) => Number(a.categoryId === null) - Number(b.categoryId === null) || b.planned - a.planned);
+}

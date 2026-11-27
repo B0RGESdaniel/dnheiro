@@ -44,7 +44,7 @@ function Cells({ item, max, small = false }: { item: CategoryShare; max: number;
 }
 
 /**
- * A compact ranked list of one side of the month (entradas or saídas) by top-level category.
+ * A compact ranked list of one side of the month (the home shows entradas) by top-level category.
  * Subcategories stay folded inside their parent. Bars share one neutral ink; the category's
  * own color is the dot by its name, so identity never relies on color.
  */
@@ -53,10 +53,10 @@ export function CategoryBars({ title, items, hrefFor, empty }: Props) {
   const max = items[0]?.amount ?? 1;
   return (
     <section className="min-w-0 space-y-2">
-      <h3 className="flex items-baseline gap-2 text-sm font-semibold">
+      <h2 className="flex items-baseline gap-2 text-lg font-semibold">
         {title}
-        {total > 0 && <span className="font-normal text-muted-foreground tabular-nums">{formatBRL(total)}</span>}
-      </h3>
+        {total > 0 && <span className="text-sm font-normal text-muted-foreground tabular-nums">{formatBRL(total)}</span>}
+      </h2>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
