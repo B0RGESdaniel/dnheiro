@@ -21,8 +21,3 @@ export const plannedIncomeFormSchema = z.object({
 });
 
 export type PlannedIncomeFormValues = z.input<typeof plannedIncomeFormSchema>;
-
-export const plannedIncomeListSchema = z
-  .array(z.object({ month: monthSchema, name: z.string().trim().min(1).max(60), amount: z.number().int().positive() }))
-  .min(1)
-  .max(12);

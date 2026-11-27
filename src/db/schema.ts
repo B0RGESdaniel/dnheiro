@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { ThirteenthConfig, VacationConfig } from "@/features/salary-extras/extras";
 import {
   type AnyPgColumn,
   boolean,
@@ -7,6 +8,7 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -685,7 +687,22 @@ export type RecurringCharge = typeof recurringCharges.$inferSelect;
 export type BudgetLineRow = typeof budgetLines.$inferSelect;
 export type Reserve = typeof reserves.$inferSelect;
 
-// Income the user expects in a month beyond the estimates (13th salary, vacation bonus, a bonus).
+// The 13th salary and vacations of a year (CLT). The forecast derives scheduled income from it; a year
+// without a row uses the default (13th on 30/11 and 20/12, no vacation). Shapes in features/salary-extras.
+export const salaryExtras = pgTable(
+  "salary_extras",
+  {
+    year: integer("year").primaryKey(),
+    // Cents, the monthly net salary they're estimated from; null = estimated from the history.
+    salaryBase: integer("salary_base"),
+    vacation: jsonb("vacation").$type<VacationConfig>(),
+    thirteenth: jsonb("thirteenth").$type<ThirteenthConfig>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("salary_extras_values_ck", sql`${t.year} BETWEEN 2000 AND 2100 AND (${t.salaryBase} IS NULL OR ${t.salaryBase} > 0)`)],
+);
+
+// Income the user expects in a month beyond the estimates (a bonus, a sale).
 export const plannedIncomes = pgTable(
   "planned_incomes",
   {

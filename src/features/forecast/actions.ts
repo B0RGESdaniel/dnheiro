@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { plannedIncomes } from "@/db/schema";
 import { zodFailure, type ActionResult } from "@/lib/action-result";
 import { requireSession } from "@/lib/session";
-import { plannedIncomeFormSchema, plannedIncomeListSchema, type PlannedIncomeFormValues } from "./schema";
+import { plannedIncomeFormSchema, type PlannedIncomeFormValues } from "./schema";
 
 /** Creates a planned income, or updates the one with `id`. */
 export async function savePlannedIncome(
@@ -30,16 +30,6 @@ export async function savePlannedIncome(
   } else {
     await db.insert(plannedIncomes).values(parsed.data);
   }
-  refresh();
-  return { ok: true };
-}
-
-/** Adds several planned incomes at once (the 13th and vacation calculation). */
-export async function addPlannedIncomes(entries: { month: string; name: string; amount: number }[]): Promise<ActionResult> {
-  await requireSession();
-  const parsed = plannedIncomeListSchema.safeParse(entries);
-  if (!parsed.success) return { ok: false, message: "Entradas inválidas" };
-  await db.insert(plannedIncomes).values(parsed.data);
   refresh();
   return { ok: true };
 }

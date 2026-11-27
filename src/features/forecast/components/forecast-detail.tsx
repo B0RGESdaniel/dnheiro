@@ -50,11 +50,22 @@ export function ForecastDetail({ forecast, planned }: { forecast: MonthForecast;
           <CategoryRows lines={income.categories} />
           <ItemRows items={income.recurring} note="recorrente" href="/recurring" />
           <ItemRows items={income.receivable} note="a receber" href="/debts" />
+          {income.planned.map((item, i) =>
+            item.note ? (
+              <Row
+                key={`${item.name}-${i}`}
+                label={item.name}
+                amount={item.amount}
+                note={item.note}
+                href={item.note === "projeto" ? "/projects" : "/budget#salary-extras"}
+              />
+            ) : null,
+          )}
         </ul>
         {income.categories.length + income.recurring.length + income.receivable.length === 0 && (
           <p className="text-sm text-zinc-500">Nenhuma entrada estimada. Escolha o método de projeção de cada categoria em Categorias.</p>
         )}
-        <h3 className="pt-2 text-sm font-semibold">Entradas planejadas</h3>
+        <h3 className="pt-2 text-sm font-semibold">Entradas planejadas à mão</h3>
         {planned}
       </section>
       <section className="space-y-2">

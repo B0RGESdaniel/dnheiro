@@ -260,6 +260,13 @@
       "when": 1795738382057,
       "tag": "0036_budget_priorities",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795739491708,
+      "tag": "0037_salary_extras",
+      "breakpoints": true
     }
   ]
 }

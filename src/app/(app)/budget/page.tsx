@@ -15,7 +15,10 @@ import {
 } from "@/features/budget/components/budget-editor";
 import type { CapStatus } from "@/features/budget/progress";
 import { getBudgetMonth, type BudgetCap, type BudgetMonth } from "@/features/budget/queries";
+import { salaryReference } from "@/features/forecast/queries";
 import { KIND_LABELS, RECURRING_KINDS } from "@/features/recurring/schema";
+import { SalaryExtrasEditor } from "@/features/salary-extras/components/salary-extras-editor";
+import { getSalaryExtrasYear } from "@/features/salary-extras/queries";
 import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
@@ -68,7 +71,8 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
   const scope = rawScope === "month" ? "month" : "default";
   const target = scope === "month" ? month : null;
-  const budget = await getBudgetMonth(month);
+  const year = Number(month.slice(0, 4));
+  const [budget, extras, salaryEstimate] = await Promise.all([getBudgetMonth(month), getSalaryExtrasYear(year), salaryReference()]);
   const { plan } = budget;
   const income = plan.income;
   const label = formatYearMonth(month);
@@ -127,6 +131,16 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
         </h2>
         <IncomeInput key={`${target}:${income}`} target={target} cents={income} reference={budget.incomeReference} />
         {income === 0 && <p className="text-sm text-zinc-500">Informe a renda para dividir em proporções.</p>}
+      </section>
+
+      <section id="salary-extras" className="space-y-3">
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold">13º e férias de {year}</h2>
+          <p className="text-sm text-zinc-500">
+            Entram na previsão dos próximos meses como receitas previstas. Vale para o ano todo, não só para este mês.
+          </p>
+        </div>
+        <SalaryExtrasEditor key={`${year}:${JSON.stringify(extras)}`} config={extras} salaryEstimate={salaryEstimate} />
       </section>
 
       <section className="space-y-4">

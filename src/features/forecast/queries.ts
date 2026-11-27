@@ -9,6 +9,7 @@ import { listBudgetLines, listShareLines } from "@/features/budget/queries";
 import { listCategoryNodes } from "@/features/categories/queries";
 import { rollUp, rootResolver } from "@/features/categories/tree";
 import { listOpenDebts } from "@/features/debts/queries";
+import { salaryExtraEntriesFor } from "@/features/salary-extras/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
@@ -136,8 +137,10 @@ function familyCaps(caps: ReadonlyMap<string, { amount: number }>, rootOf: (id: 
 /** `count` months of forecast from `from` on (future months; nothing realized is counted). Deduped per request. */
 export const getForecasts = cache(async (from: YearMonth, count: number): Promise<MonthForecast[]> => {
   const base = await loadForecastBase();
-  return Array.from({ length: count }, (_, i) => {
-    const month = shiftYearMonth(from, i);
+  const months = Array.from({ length: count }, (_, i) => shiftYearMonth(from, i));
+  // 13th and vacation: derived from each year's configuration and the salary.
+  const extras = await salaryExtraEntriesFor([...new Set(months.map((m) => Number(m.slice(0, 4))))], salaryEstimate(base.history));
+  return months.map((month) => {
     const budget = resolveBudget(base.lines, base.shares, month);
     const inMonth = (date: string | null) => date !== null && date.slice(0, 7) === month;
     const projectEntries = (direction: "in" | "out") =>
@@ -159,8 +162,11 @@ export const getForecasts = cache(async (from: YearMonth, count: number): Promis
         .filter((r) => r.direction === "in" && isOpenInMonth(r, month))
         .map((r) => ({ name: r.name, amount: r.expectedAmount, categoryId: base.rootOf(r.categoryId) })),
       planned: [
+        ...extras
+          .filter((e) => e.date.slice(0, 7) === month)
+          .map(({ name, amount, status }) => ({ name, amount, note: status === "estimated" ? "13º e férias · estimado" : "13º e férias" })),
         ...base.planned.filter((p) => p.month === month).map(({ name, amount }) => ({ name, amount })),
-        ...projectEntries("in"),
+        ...projectEntries("in").map((item) => ({ ...item, note: "projeto" })),
       ],
       receivable: due("in"),
       payable: due("out"),
@@ -170,7 +176,11 @@ export const getForecasts = cache(async (from: YearMonth, count: number): Promis
 });
 
 /** Monthly salary to base the 13th and vacation on: the estimates of the categories projected by their median. */
-export async function salaryReference(): Promise<number> {
-  const { history } = await loadForecastBase();
+function salaryEstimate(history: Awaited<ReturnType<typeof loadForecastBase>>["history"]): number {
   return history.filter((c) => c.method === "median6").reduce((total, c) => total + Math.max(estimate(c.method, c.history), 0), 0);
+}
+
+/** The monthly salary the 13th and vacation are estimated from, when none is typed. */
+export async function salaryReference(): Promise<number> {
+  return salaryEstimate((await loadForecastBase()).history);
 }

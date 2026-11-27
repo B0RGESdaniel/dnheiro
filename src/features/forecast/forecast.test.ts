@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accumulate, estimate, forecastMonth, salaryExtras, type MonthForecastInput } from "./forecast";
+import { accumulate, estimate, forecastMonth, type MonthForecastInput } from "./forecast";
 
 const base: MonthForecastInput = {
   month: "2027-01",
@@ -128,19 +128,5 @@ describe("accumulate", () => {
       forecastMonth({ ...base, payable: [{ name: "b", amount: 300 }] }),
     ];
     expect(accumulate(months).map((m) => m.cumulative)).toEqual([100, -200]);
-  });
-});
-
-describe("salaryExtras", () => {
-  it("splits the 13th in November and December and adds the vacation third", () => {
-    expect(salaryExtras({ salary: 400001, year: 2026, vacationMonth: 3 })).toEqual([
-      { month: "2026-03", name: "1/3 de férias", amount: 133334 },
-      { month: "2026-11", name: "13º salário (1ª parcela)", amount: 200001 },
-      { month: "2026-12", name: "13º salário (2ª parcela)", amount: 200000 },
-    ]);
-  });
-
-  it("has no vacation third without a vacation month", () => {
-    expect(salaryExtras({ salary: 100000, year: 2027, vacationMonth: null }).map((e) => e.month)).toEqual(["2027-11", "2027-12"]);
   });
 });

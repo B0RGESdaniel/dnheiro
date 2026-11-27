@@ -33,7 +33,8 @@ export type ForecastCategory = {
 };
 
 /** Positive cents. */
-export type ForecastItem = { name: string; amount: number };
+/** `note`: where a derived entry comes from ("13º e férias · estimado", "projeto"); stored ones have none. */
+export type ForecastItem = { name: string; amount: number; note?: string };
 
 export type ForecastLine = {
   categoryId: string | null;
@@ -160,25 +161,4 @@ export function forecastMonth(input: MonthForecastInput): MonthForecast {
 export function accumulate(forecasts: readonly MonthForecast[]): (MonthForecast & { cumulative: number })[] {
   let cumulative = 0;
   return forecasts.map((f) => ({ ...f, cumulative: (cumulative += f.balance) }));
-}
-
-/**
- * The 13th salary and the vacation third of a year, from a monthly net salary: the 13th in
- * halves in November and December, the third (1/3 of the salary) in the vacation month.
- * Net amounts are approximations: taxes come off the second half and the vacation pay.
- */
-export function salaryExtras(input: { salary: number; year: number; vacationMonth: number | null }): (ForecastItem & { month: YearMonth })[] {
-  const first = Math.round(input.salary / 2);
-  const extras = [
-    { month: `${input.year}-11`, name: "13º salário (1ª parcela)", amount: first },
-    { month: `${input.year}-12`, name: "13º salário (2ª parcela)", amount: input.salary - first },
-  ];
-  if (input.vacationMonth !== null) {
-    extras.push({
-      month: `${input.year}-${String(input.vacationMonth).padStart(2, "0")}`,
-      name: "1/3 de férias",
-      amount: Math.round(input.salary / 3),
-    });
-  }
-  return extras.filter((e) => e.amount > 0).sort((a, b) => a.month.localeCompare(b.month));
 }

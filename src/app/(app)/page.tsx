@@ -6,9 +6,9 @@ import { getBudgetMonth } from "@/features/budget/queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { ForecastDetail } from "@/features/forecast/components/forecast-detail";
 import { ForecastTable } from "@/features/forecast/components/forecast-table";
-import { PlannedIncomeList, SalaryExtrasDialog } from "@/features/forecast/components/planned-incomes";
+import { PlannedIncomeList } from "@/features/forecast/components/planned-incomes";
 import { accumulate } from "@/features/forecast/forecast";
-import { getForecasts, listPlannedIncomes, salaryReference } from "@/features/forecast/queries";
+import { getForecasts, listPlannedIncomes } from "@/features/forecast/queries";
 import { CategoryBars } from "@/features/month/components/category-bars";
 import { SpendingList } from "@/features/month/components/spending-list";
 import { UpcomingList } from "@/features/month/components/upcoming-list";
@@ -30,7 +30,6 @@ import {
   type YearMonth,
 } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { Button } from "@/components/ui/button";
 import { requireSession } from "@/lib/session";
 
 export default function MonthPage({ searchParams }: PageProps<"/">) {
@@ -86,22 +85,6 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   );
 }
 
-/** The 13th and vacation calculation, offered where planned income shows. */
-async function SalaryExtrasButton() {
-  const year = Number(currentYearMonth().slice(0, 4));
-  return (
-    <SalaryExtrasDialog
-      salary={await salaryReference()}
-      years={[year, year + 1]}
-      trigger={
-        <Button type="button" size="sm" variant="outline">
-          Calcular 13º e férias
-        </Button>
-      }
-    />
-  );
-}
-
 async function FutureMonth({ month }: { month: YearMonth }) {
   const [[forecast], budget, planned] = await Promise.all([getForecasts(month, 1), getBudgetMonth(month), listPlannedIncomes()]);
   if (!forecast) return null;
@@ -122,10 +105,7 @@ async function FutureMonth({ month }: { month: YearMonth }) {
       <ForecastDetail
         forecast={forecast}
         planned={
-          <div className="space-y-2">
-            <PlannedIncomeList month={month} items={planned.filter((p) => p.month === month)} />
-            <SalaryExtrasButton />
-          </div>
+          <PlannedIncomeList month={month} items={planned.filter((p) => p.month === month)} />
         }
       />
     </>
@@ -237,13 +217,10 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
 
       {isCurrent && (
         <section className="space-y-2">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h2 className="flex-1 text-lg font-semibold">Próximos meses</h2>
-            <SalaryExtrasButton />
-          </div>
+          <h2 className="text-lg font-semibold">Próximos meses</h2>
           <p className="text-sm text-zinc-500">
-            Previsão de entradas e saídas: histórico de cada categoria, tetos do orçamento, recorrentes, parcelas, entradas
-            planejadas e o que vence. Abra um mês para ver o detalhe.
+            Previsão de entradas e saídas: histórico de cada categoria, tetos do orçamento, recorrentes, parcelas, 13º e férias,
+            entradas planejadas e o que vence. Abra um mês para ver o detalhe.
           </p>
           <ForecastTable months={accumulate(forecasts)} />
         </section>
