@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accumulate, estimate, forecastMonth, type MonthForecastInput } from "./forecast";
+import { estimate, forecastMonth, type MonthForecastInput } from "./forecast";
 
 const base: MonthForecastInput = {
   month: "2027-01",
@@ -118,15 +118,6 @@ describe("forecastMonth", () => {
     expect(f.income.categories.map((l) => l.amount)).toEqual([20000]);
     expect(f.income.total).toBe(605000);
     expect(f.expense.total).toBe(228000);
-  });
-});
-
-describe("accumulate", () => {
-  it("runs the balances", () => {
-    const months = [
-      forecastMonth({ ...base, planned: [{ name: "a", amount: 100 }] }),
-      forecastMonth({ ...base, payable: [{ name: "b", amount: 300 }] }),
-    ];
-    expect(accumulate(months).map((m) => m.cumulative)).toEqual([100, -200]);
+    expect(f.expense.committed).toBe(228000);
   });
 });

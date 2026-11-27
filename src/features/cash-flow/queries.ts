@@ -8,6 +8,7 @@ import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { daysBetween } from "@/features/recurring/schedule";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
+import type { CashCard } from "@/features/forecast/cash";
 import {
   forecastCardBills,
   projectCashFlow,
@@ -58,4 +59,34 @@ export async function getCardForecast(cardId: string, until: IsoDate): Promise<B
   const input = await loadProjectionInput();
   const card = input.cards.find((c) => c.id === cardId);
   return card ? forecastCardBills(card, input, until) : null;
+}
+
+/**
+ * The cash side of the months ahead until `until`: today's checking balance, the dated
+ * outflows off the cards (recurring items, debts I owe) and each card's known bills.
+ */
+export async function getCashBase(until: IsoDate): Promise<{
+  hasBalance: boolean;
+  today: IsoDate;
+  startBalance: number;
+  committed: { date: IsoDate; amount: number }[];
+  cards: Omit<CashCard, "share">[];
+}> {
+  const { hasBalance, ...input } = await loadProjectionInput();
+  const horizonDays = Math.max(0, daysBetween(input.today, until));
+  const { events } = projectCashFlow({ ...input, horizonDays });
+  const accountById = new Map(input.accounts.map((a) => [a.id, a]));
+  return {
+    hasBalance,
+    today: input.today,
+    startBalance: input.startBalance,
+    committed: events.filter((e) => e.kind === "recurring" || e.kind === "debt").map((e) => ({ date: e.date, amount: -e.amount })),
+    cards: input.cards.map((card) => ({
+      id: card.id,
+      name: accountById.get(card.id)?.name ?? "Cartão",
+      color: accountById.get(card.id)?.color ?? "#a1a1aa",
+      bills: forecastCardBills(card, input, until),
+      unpaid: card.unpaid.filter((b) => b.dueDate <= until),
+    })),
+  };
 }

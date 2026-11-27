@@ -7,6 +7,7 @@ import {
   monthRange,
   parseDmy,
   parseIsoDate,
+  monthsBetween,
   shiftYearMonth,
   todayInSaoPaulo,
 } from "./dates";
@@ -61,6 +62,8 @@ describe("months", () => {
   it("shifts across years", () => {
     expect(shiftYearMonth("2026-01", -1)).toBe("2025-12");
     expect(shiftYearMonth("2026-12", 1)).toBe("2027-01");
+    expect(monthsBetween("2026-11", "2027-02")).toBe(3);
+    expect(monthsBetween("2026-11", "2026-10")).toBe(-1);
   });
 
   it("rejects invalid months", () => {

@@ -16,12 +16,21 @@ import { FieldError, FieldGroup } from "@/components/ui/field";
 import type { YearMonth } from "@/lib/dates";
 import { formatBRL, toReais } from "@/lib/money";
 import { useActionForm } from "@/lib/use-action-form";
-import { deletePlannedIncome, savePlannedIncome } from "../actions";
-import type { PlannedIncome } from "../queries";
-import { plannedIncomeFormSchema } from "../schema";
+import { deletePlannedEntry, savePlannedEntry } from "../actions";
+import type { PlannedEntry } from "../queries";
+import { plannedEntryFormSchema } from "../schema";
 
-/** The month's planned incomes, with edit and remove. */
-export function PlannedIncomeList({ month, items }: { month: YearMonth; items: PlannedIncome[] }) {
+type Direction = PlannedEntry["direction"];
+
+const WORD: Record<Direction, string> = { in: "entrada", out: "saída" };
+
+const DESCRIPTION: Record<Direction, string> = {
+  in: "Algo que você espera receber além do estimado pelo histórico: um bônus, uma venda. 13º e férias ficam no Orçamento.",
+  out: "Um gasto pontual além do estimado pelas categorias: um conserto, um presente. Sai da conta corrente no mês.",
+};
+
+/** The month's planned entries in one direction, with edit and remove. */
+export function PlannedEntryList({ month, direction, items }: { month: YearMonth; direction: Direction; items: PlannedEntry[] }) {
   const [pending, startTransition] = useTransition();
   return (
     <div className="space-y-2">
@@ -31,8 +40,9 @@ export function PlannedIncomeList({ month, items }: { month: YearMonth; items: P
             <li key={item.id} className="flex items-center gap-3 py-1.5">
               <span className="flex-1">{item.name}</span>
               <span className="tabular-nums">{formatBRL(item.amount)}</span>
-              <PlannedIncomeDialog
+              <PlannedEntryDialog
                 month={month}
+                direction={direction}
                 item={item}
                 trigger={
                   <Button type="button" size="sm" variant="ghost">
@@ -49,7 +59,7 @@ export function PlannedIncomeList({ month, items }: { month: YearMonth; items: P
                 onClick={() => {
                   if (!window.confirm(`Remover "${item.name}"?`)) return;
                   startTransition(async () => {
-                    await deletePlannedIncome(item.id);
+                    await deletePlannedEntry(item.id);
                   });
                 }}
               >
@@ -59,11 +69,12 @@ export function PlannedIncomeList({ month, items }: { month: YearMonth; items: P
           ))}
         </ul>
       )}
-      <PlannedIncomeDialog
+      <PlannedEntryDialog
         month={month}
+        direction={direction}
         trigger={
           <Button type="button" size="sm" variant="outline">
-            Adicionar entrada planejada
+            Adicionar {WORD[direction]} planejada
           </Button>
         }
       />
@@ -71,30 +82,47 @@ export function PlannedIncomeList({ month, items }: { month: YearMonth; items: P
   );
 }
 
-type DialogProps = { month: YearMonth; item?: PlannedIncome; trigger: ReactNode };
+type DialogProps = { month: YearMonth; direction: Direction; item?: PlannedEntry; trigger: ReactNode };
 
-/** Create (no `item`) or edit a planned income. */
-export function PlannedIncomeDialog({ month, item, trigger }: DialogProps) {
+/** Create (no `item`) or edit a planned entry. */
+export function PlannedEntryDialog({ month, direction, item, trigger }: DialogProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{item ? "Editar entrada planejada" : "Nova entrada planejada"}</DialogTitle>
-          <DialogDescription>Algo que você espera receber além do estimado pelo histórico: um bônus, uma venda. 13º e férias ficam no Orçamento.</DialogDescription>
+          <DialogTitle>
+            {item ? "Editar" : "Nova"} {WORD[direction]} planejada
+          </DialogTitle>
+          <DialogDescription>{DESCRIPTION[direction]}</DialogDescription>
         </DialogHeader>
-        {open && <PlannedIncomeForm month={month} item={item} onDone={() => setOpen(false)} />}
+        {open && <PlannedEntryForm month={month} direction={direction} item={item} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function PlannedIncomeForm({ month, item, onDone }: { month: YearMonth; item?: PlannedIncome; onDone: () => void }) {
+function PlannedEntryForm({
+  month,
+  direction,
+  item,
+  onDone,
+}: {
+  month: YearMonth;
+  direction: Direction;
+  item?: PlannedEntry;
+  onDone: () => void;
+}) {
   const { form, submit, pending } = useActionForm({
-    schema: plannedIncomeFormSchema,
-    defaultValues: { month: item?.month ?? month, name: item?.name ?? "", amount: item ? toReais(item.amount) : "" },
-    action: (values) => savePlannedIncome(values, item?.id),
+    schema: plannedEntryFormSchema,
+    defaultValues: {
+      month: item?.month ?? month,
+      direction: item?.direction ?? direction,
+      name: item?.name ?? "",
+      amount: item ? toReais(item.amount) : "",
+    },
+    action: (values) => savePlannedEntry(values, item?.id),
     onSuccess: onDone,
   });
   const rootError = form.formState.errors.root?.message;

@@ -15,6 +15,9 @@ export const METHOD_LABELS: Record<ProjectionMethod, string> = {
 /** Complete months of history behind the estimates. */
 export const HISTORY_MONTHS = 6;
 
+/** First month with categorized transactions: uncategorized money before it was left so on purpose and doesn't count. */
+export const HISTORY_START: YearMonth = "2026-09";
+
 /** A category's estimate for a month from its monthly nets (oldest first, one per month, zeros included). Signed cents. */
 export function estimate(method: ProjectionMethod, history: readonly number[]): number {
   if (method === "none" || history.length === 0) return 0;
@@ -60,7 +63,7 @@ export type MonthForecastInput = {
   /** Debts due in the month: what's left of them. */
   receivable: readonly ForecastItem[];
   payable: readonly ForecastItem[];
-  /** Project items expected in the month and not paid yet. */
+  /** Outflows planned by hand and project items expected in the month and not paid yet. */
   plannedExpense: readonly ForecastItem[];
 };
 
@@ -80,6 +83,8 @@ export type MonthForecast = {
     categories: ForecastLine[];
     payable: ForecastItem[];
     planned: ForecastItem[];
+    /** Known before any estimate: recurring, installments, debts due and planned outflows. */
+    committed: number;
   };
   /** income − expense. */
   balance: number;
@@ -147,18 +152,13 @@ export function forecastMonth(input: MonthForecastInput): MonthForecast {
     payable: [...input.payable],
     planned: [...input.plannedExpense],
   };
-  const expenseTotal = fixed + installments + sum(expense.categories) + sum(expense.payable) + sum(expense.planned);
+  const committed = fixed + installments + sum(expense.payable) + sum(expense.planned);
+  const expenseTotal = committed + sum(expense.categories);
 
   return {
     month: input.month,
     income: { total: incomeTotal, ...income },
-    expense: { total: expenseTotal, ...expense },
+    expense: { total: expenseTotal, ...expense, committed },
     balance: incomeTotal - expenseTotal,
   };
-}
-
-/** Each month's balance plus the running total from the first one. */
-export function accumulate(forecasts: readonly MonthForecast[]): (MonthForecast & { cumulative: number })[] {
-  let cumulative = 0;
-  return forecasts.map((f) => ({ ...f, cumulative: (cumulative += f.balance) }));
 }

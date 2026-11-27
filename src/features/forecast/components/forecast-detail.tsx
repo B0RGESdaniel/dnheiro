@@ -40,7 +40,16 @@ const ItemRows = ({ items, note, href }: { items: ForecastItem[]; note: string; 
   items.map((item, i) => <Row key={`${item.name}-${i}`} label={item.name} amount={item.amount} note={note} href={href} />);
 
 /** Where a future month's income and expenses come from. */
-export function ForecastDetail({ forecast, planned }: { forecast: MonthForecast; planned: ReactNode }) {
+export function ForecastDetail({
+  forecast,
+  plannedIn,
+  plannedOut,
+}: {
+  forecast: MonthForecast;
+  /** Editors of the entries planned by hand, in and out. */
+  plannedIn: ReactNode;
+  plannedOut: ReactNode;
+}) {
   const { income, expense } = forecast;
   return (
     <div className="grid gap-8 lg:grid-cols-2">
@@ -66,7 +75,7 @@ export function ForecastDetail({ forecast, planned }: { forecast: MonthForecast;
           <p className="text-sm text-zinc-500">Nenhuma entrada estimada. Escolha o método de projeção de cada categoria em Categorias.</p>
         )}
         <h3 className="pt-2 text-sm font-semibold">Entradas planejadas à mão</h3>
-        {planned}
+        {plannedIn}
       </section>
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Saídas previstas</h2>
@@ -74,12 +83,16 @@ export function ForecastDetail({ forecast, planned }: { forecast: MonthForecast;
           {expense.fixed > 0 && <Row label="Recorrentes" amount={expense.fixed} href="/recurring" />}
           {expense.installments > 0 && <Row label="Parcelas" amount={expense.installments} href="/bills" />}
           <ItemRows items={expense.payable} note="a pagar" href="/debts" />
-          <ItemRows items={expense.planned} note="projeto" href="/projects" />
+          {expense.planned.map((item, i) =>
+            item.note ? <Row key={`${item.name}-${i}`} label={item.name} amount={item.amount} note={item.note} href="/projects" /> : null,
+          )}
           <CategoryRows lines={expense.categories} />
         </ul>
         <p className="text-xs text-zinc-500">
           Cada categoria soma o teto do orçamento ou o histórico dela, descontado o que já está em recorrentes e parcelas.
         </p>
+        <h3 className="pt-2 text-sm font-semibold">Saídas planejadas à mão</h3>
+        {plannedOut}
       </section>
     </div>
   );

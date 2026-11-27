@@ -1,0 +1,1 @@
+ALTER TABLE "planned_incomes" ADD COLUMN "direction" "recurring_direction" DEFAULT 'in' NOT NULL;

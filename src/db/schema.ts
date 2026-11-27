@@ -702,13 +702,15 @@ export const salaryExtras = pgTable(
   (t) => [check("salary_extras_values_ck", sql`${t.year} BETWEEN 2000 AND 2100 AND (${t.salaryBase} IS NULL OR ${t.salaryBase} > 0)`)],
 );
 
-// Income the user expects in a month beyond the estimates (a bonus, a sale).
-export const plannedIncomes = pgTable(
+// Money the user expects in or out in a month beyond the estimates (a bonus, a sale, a one-off
+// expense). The table keeps its first name, from when it held income only.
+export const plannedEntries = pgTable(
   "planned_incomes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     // YYYY-MM.
     month: text("month").notNull(),
+    direction: recurringDirectionEnum("direction").notNull().default("in"),
     name: text("name").notNull(),
     // Cents, positive.
     amount: integer("amount").notNull(),

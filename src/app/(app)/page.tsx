@@ -4,11 +4,13 @@ import { AccountName } from "@/features/accounts/components/account-name";
 import { BUDGET_GROUPS, type BudgetGroup, type BudgetPlan } from "@/features/budget/budget";
 import { getBudgetMonth } from "@/features/budget/queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
+import type { CashMonth } from "@/features/forecast/cash";
+import { ApproxBillList } from "@/features/forecast/components/approx-bills";
 import { ForecastDetail } from "@/features/forecast/components/forecast-detail";
 import { ForecastTable } from "@/features/forecast/components/forecast-table";
-import { PlannedIncomeList } from "@/features/forecast/components/planned-incomes";
-import { accumulate } from "@/features/forecast/forecast";
-import { getForecasts, listPlannedIncomes } from "@/features/forecast/queries";
+import { PlannedEntryList } from "@/features/forecast/components/planned-entries";
+import type { MonthForecast } from "@/features/forecast/forecast";
+import { getCashForecast, getForecasts, listPlannedEntries } from "@/features/forecast/queries";
 import { CategoryBars } from "@/features/month/components/category-bars";
 import { SpendingList } from "@/features/month/components/spending-list";
 import { UpcomingList } from "@/features/month/components/upcoming-list";
@@ -25,6 +27,7 @@ import {
   formatYearMonth,
   isValidYearMonth,
   monthRange,
+  monthsBetween,
   shiftYearMonth,
   todayInSaoPaulo,
   type YearMonth,
@@ -86,41 +89,104 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
 }
 
 async function FutureMonth({ month }: { month: YearMonth }) {
-  const [[forecast], budget, planned] = await Promise.all([getForecasts(month, 1), getBudgetMonth(month), listPlannedIncomes()]);
+  const [[forecast], budget, planned, cash] = await Promise.all([
+    getForecasts(month, 1),
+    getBudgetMonth(month),
+    listPlannedEntries(),
+    getCashForecast(monthsBetween(currentYearMonth(), month)),
+  ]);
   if (!forecast) return null;
+  const inMonth = planned.filter((p) => p.month === month);
+  const cashMonth = cash?.months.at(-1);
   return (
     <>
       <section aria-label="Resumo" className="space-y-2">
         <dl className="grid gap-3 sm:grid-cols-3">
           <Tile label="Entradas previstas" value={forecast.income.total} />
-          <Tile label="Saídas previstas" value={forecast.expense.total} />
-          <Tile label="Sobra prevista" value={forecast.balance} />
+          <Tile label="Saídas previstas" value={forecast.expense.total} detail={<CommittedNote forecast={forecast} />} />
+          <Tile label="Resultado do mês" value={forecast.balance} detail="entradas − saídas" />
         </dl>
         <p className="text-xs text-zinc-500">
           Estimado pelo histórico de cada categoria, pelo orçamento e pelo que já está comprometido. Guardar e investir
-          saem da sobra.
+          saem do resultado.
         </p>
       </section>
+      {cashMonth && <CashSection month={cashMonth} />}
       <BudgetLine month={month} plan={budget.plan} />
       <ForecastDetail
         forecast={forecast}
-        planned={
-          <PlannedIncomeList month={month} items={planned.filter((p) => p.month === month)} />
-        }
+        plannedIn={<PlannedEntryList month={month} direction="in" items={inMonth.filter((p) => p.direction === "in")} />}
+        plannedOut={<PlannedEntryList month={month} direction="out" items={inMonth.filter((p) => p.direction === "out")} />}
       />
     </>
   );
 }
 
+/** "62% já comprometido": recurring, installments, debts and planned outflows over all expected expenses. */
+function CommittedNote({ forecast }: { forecast: MonthForecast }) {
+  const { committed, total } = forecast.expense;
+  if (total <= 0) return null;
+  return (
+    <>
+      {Math.round((committed / total) * 100)}% já comprometido ({formatBRL(committed)})
+      <br />
+      recorrentes, parcelas, a pagar e planejadas
+    </>
+  );
+}
+
+/** The checking balance through the month on a cash basis, and the bills due in it. */
+function CashSection({ month }: { month: CashMonth }) {
+  const tone = (cents: number) => (cents < 0 ? "text-red-700" : "");
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">Saldo projetado</h2>
+      <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm tabular-nums">
+        <div>
+          <dt className="text-zinc-500">Início do mês</dt>
+          <dd className={`text-xl ${tone(month.startBalance)}`}>{formatBRL(month.startBalance)}</dd>
+        </div>
+        <div>
+          <dt className="text-zinc-500">Entra nas contas</dt>
+          <dd className="text-xl">+ {formatBRL(month.income)}</dd>
+        </div>
+        <div>
+          <dt className="text-zinc-500">Sai das contas</dt>
+          <dd className="text-xl">− {formatBRL(month.outflow)}</dd>
+        </div>
+        <div>
+          <dt className="text-zinc-500">Fim do mês</dt>
+          <dd className={`text-xl font-medium ${tone(month.endBalance)}`}>{formatBRL(month.endBalance)}</dd>
+        </div>
+      </dl>
+      <p className="text-xs text-zinc-500">
+        Regime de caixa, a partir do saldo de hoje nas contas: compras no cartão saem no vencimento da fatura, por isso o
+        que sai das contas difere das saídas do mês.
+      </p>
+      <h3 className="pt-1 text-sm font-semibold">Faturas do mês (aproximadas)</h3>
+      {month.bills.length === 0 ? (
+        <p className="text-sm text-zinc-500">Nenhuma fatura vence neste mês.</p>
+      ) : (
+        <ApproxBillList bills={month.bills} />
+      )}
+      <p className="text-xs text-zinc-500">
+        Parcelas e recorrentes no cartão, mais a parte do gasto estimado das categorias que costuma ir para cada cartão
+        (últimos 3 meses).
+      </p>
+    </section>
+  );
+}
+
 async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent: boolean }) {
   const lastDay = addDays(monthRange(month).end, -1);
-  const [summary, recurring, budget, balances, flow, forecasts] = await Promise.all([
+  const [summary, recurring, budget, balances, flow, forecasts, cash] = await Promise.all([
     getMonthSummary(month),
     isCurrent ? listRecurringExpenses() : Promise.resolve([]),
     getBudgetMonth(month),
     isCurrent ? listBalances() : Promise.resolve([]),
     isCurrent ? getCashFlow(lastDay) : Promise.resolve(null),
     isCurrent ? getForecasts(shiftYearMonth(month, 1), FORECAST_MONTHS) : Promise.resolve([]),
+    isCurrent ? getCashForecast(FORECAST_MONTHS) : Promise.resolve(null),
   ]);
   const stillDue = isCurrent ? summarizeRecurring(recurring, todayInSaoPaulo()).stillDue : 0;
   const variable = summary.expense - summary.fixedExpense;
@@ -220,9 +286,10 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
           <h2 className="text-lg font-semibold">Próximos meses</h2>
           <p className="text-sm text-zinc-500">
             Previsão de entradas e saídas: histórico de cada categoria, tetos do orçamento, recorrentes, parcelas, 13º e férias,
-            entradas planejadas e o que vence. Abra um mês para ver o detalhe.
+            entradas e saídas planejadas e o que vence. O saldo projetado parte do saldo de hoje e segue em regime de caixa
+            (compras no cartão saem no vencimento da fatura). Abra um mês para ver o detalhe.
           </p>
-          <ForecastTable months={accumulate(forecasts)} />
+          <ForecastTable months={forecasts} cash={cash?.months ?? null} />
         </section>
       )}
 

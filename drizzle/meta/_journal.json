@@ -267,6 +267,13 @@
       "when": 1795739491708,
       "tag": "0037_salary_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795740234284,
+      "tag": "0038_planned_entry_direction",
+      "breakpoints": true
     }
   ]
 }

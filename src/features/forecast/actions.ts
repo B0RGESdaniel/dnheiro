@@ -4,41 +4,41 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { plannedIncomes } from "@/db/schema";
+import { plannedEntries } from "@/db/schema";
 import { zodFailure, type ActionResult } from "@/lib/action-result";
 import { requireSession } from "@/lib/session";
-import { plannedIncomeFormSchema, type PlannedIncomeFormValues } from "./schema";
+import { plannedEntryFormSchema, type PlannedEntryFormValues } from "./schema";
 
-/** Creates a planned income, or updates the one with `id`. */
-export async function savePlannedIncome(
-  values: PlannedIncomeFormValues,
+/** Creates a planned entry, or updates the one with `id`. */
+export async function savePlannedEntry(
+  values: PlannedEntryFormValues,
   id?: string,
-): Promise<ActionResult<keyof PlannedIncomeFormValues>> {
+): Promise<ActionResult<keyof PlannedEntryFormValues>> {
   await requireSession();
-  const parsed = plannedIncomeFormSchema.safeParse(values);
+  const parsed = plannedEntryFormSchema.safeParse(values);
   if (!parsed.success) return zodFailure(parsed.error);
   const target = id === undefined ? null : z.uuid().safeParse(id);
   if (target && !target.success) return { ok: false, message: "Entrada inválida" };
 
   if (target) {
     const updated = await db
-      .update(plannedIncomes)
+      .update(plannedEntries)
       .set(parsed.data)
-      .where(eq(plannedIncomes.id, target.data))
-      .returning({ id: plannedIncomes.id });
+      .where(eq(plannedEntries.id, target.data))
+      .returning({ id: plannedEntries.id });
     if (updated.length === 0) return { ok: false, message: "Entrada não encontrada" };
   } else {
-    await db.insert(plannedIncomes).values(parsed.data);
+    await db.insert(plannedEntries).values(parsed.data);
   }
   refresh();
   return { ok: true };
 }
 
-export async function deletePlannedIncome(id: string): Promise<ActionResult> {
+export async function deletePlannedEntry(id: string): Promise<ActionResult> {
   await requireSession();
   const target = z.uuid().safeParse(id);
   if (!target.success) return { ok: false, message: "Entrada inválida" };
-  await db.delete(plannedIncomes).where(eq(plannedIncomes.id, target.data));
+  await db.delete(plannedEntries).where(eq(plannedEntries.id, target.data));
   refresh();
   return { ok: true };
 }

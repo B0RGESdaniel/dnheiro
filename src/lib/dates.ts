@@ -80,6 +80,11 @@ export function shiftYearMonth(ym: YearMonth, months: number): YearMonth {
   return addMonths(`${ym}-01`, months).slice(0, 7);
 }
 
+/** How many months `to` is after `from` (negative when before). */
+export function monthsBetween(from: YearMonth, to: YearMonth): number {
+  return (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+}
+
 /** Half-open range [start, end) covering the month. */
 export function monthRange(ym: YearMonth): { start: IsoDate; end: IsoDate } {
   if (!isValidYearMonth(ym)) throw new Error(`Invalid month: "${ym}"`);

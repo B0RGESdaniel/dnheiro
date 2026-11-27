@@ -4,9 +4,10 @@ import { parseMoney } from "@/lib/money";
 
 const monthSchema = z.string().refine(isValidYearMonth, "Mês inválido");
 
-/** The planned income form: the amount typed as text in R$. */
-export const plannedIncomeFormSchema = z.object({
+/** The planned entry form: the amount typed as text in R$. */
+export const plannedEntryFormSchema = z.object({
   month: monthSchema,
+  direction: z.enum(["in", "out"]),
   name: z.string().trim().min(1, "Informe o nome").max(60, "Nome muito longo"),
   amount: z.string().transform((text, ctx) => {
     try {
@@ -20,4 +21,4 @@ export const plannedIncomeFormSchema = z.object({
   }),
 });
 
-export type PlannedIncomeFormValues = z.input<typeof plannedIncomeFormSchema>;
+export type PlannedEntryFormValues = z.input<typeof plannedEntryFormSchema>;
