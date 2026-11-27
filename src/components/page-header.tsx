@@ -1,0 +1,32 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+/** Page title, optional actions on the same line (wrapping on phones) and a short description under it. */
+export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="flex-1 text-2xl font-semibold">{title}</h1>
+        {actions}
+      </div>
+      {description && <p className="max-w-prose text-sm text-muted-foreground">{description}</p>}
+    </header>
+  );
+}
+
+/** A month title between previous/next arrows; the title keeps a minimum width so the arrows don't jump. */
+export function MonthNav({ prev, next, className, children }: { prev: string; next: string; className?: string; children: ReactNode }) {
+  const arrow = "btn-secondary inline-flex size-9 shrink-0 items-center justify-center p-0";
+  return (
+    <div className="flex items-center gap-3">
+      <Link href={prev} className={arrow} aria-label="Mês anterior">
+        <ChevronLeft className="size-4" aria-hidden />
+      </Link>
+      <h1 className={`text-center text-2xl font-semibold ${className ?? ""}`}>{children}</h1>
+      <Link href={next} className={arrow} aria-label="Próximo mês">
+        <ChevronRight className="size-4" aria-hidden />
+      </Link>
+    </div>
+  );
+}

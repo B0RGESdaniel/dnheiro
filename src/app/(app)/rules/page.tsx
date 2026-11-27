@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { listCategories } from "@/features/categories/queries";
 import { labeledTree } from "@/features/categories/tree";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
@@ -10,14 +11,16 @@ import { requireSession } from "@/lib/session";
 
 export default function RulesPage({ searchParams }: PageProps<"/rules">) {
   return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Regras</h1>
-        <p className="text-sm text-muted-foreground">
-          Avaliadas de cima para baixo: a de maior prioridade vence; no empate, a mais antiga. Comparam com a descrição
-          normalizada (maiúsculas, sem acentos, sem &quot;PARC 3/10&quot;).
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Regras"
+        description={
+          <>
+            Avaliadas de cima para baixo: a de maior prioridade vence; no empate, a mais antiga. Comparam com a descrição
+            normalizada (maiúsculas, sem acentos, sem &quot;PARC 3/10&quot;).
+          </>
+        }
+      />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <RuleSection searchParams={searchParams} />
       </Suspense>
@@ -48,7 +51,7 @@ async function RuleSection({ searchParams }: Pick<PageProps<"/rules">, "searchPa
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{filter ? "Nenhuma regra para esta categoria." : "Nenhuma regra ainda."}</p>
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="divide-y divide-divider border-y border-border">
           {shown.map((rule) => (
             <RuleRow key={rule.id} rule={rule} categories={options} />
           ))}

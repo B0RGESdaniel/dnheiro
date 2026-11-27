@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { BillCard } from "@/features/bills/components/bill-card";
 import { listBills } from "@/features/bills/queries";
@@ -20,7 +21,7 @@ const CYCLES = 6;
 export default function BillsPage({ searchParams }: PageProps<"/bills">) {
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Faturas</h1>
+      <PageHeader title="Faturas" />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <CardsView searchParams={searchParams} />
       </Suspense>

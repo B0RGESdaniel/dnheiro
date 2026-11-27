@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { FilterBar } from "@/features/transactions/components/filter-bar";
@@ -12,7 +13,7 @@ import { requireSession } from "@/lib/session";
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Transações</h1>
+      <PageHeader title="Transações" />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <TransactionsView searchParams={searchParams} />
       </Suspense>

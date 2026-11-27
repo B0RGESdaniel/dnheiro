@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { DistributionBar } from "@/features/investments/components/distribution-bar";
 import { GrowthChart } from "@/features/investments/components/growth-chart";
 import { LiquidityCell } from "@/features/investments/components/liquidity-cell";
@@ -84,50 +85,52 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
 
   return (
     <div className="space-y-10">
-      <section aria-label="Resumo" className="space-y-2">
-        <h1 className="text-sm font-medium text-muted-foreground">Investimentos</h1>
-        <p className="text-4xl font-semibold tabular-nums">{formatBRL(total)}</p>
-        <p className="text-sm">
-          <span className="font-medium">Investido livre {formatBRL(total - reserved)}</span>
-          <span className="text-soft">
-            {" "}
-            · {formatBRL(reserved)} em{" "}
-            <Link href="/reserves" className="underline">
-              reservas
-            </Link>
-          </span>
-        </p>
-        <p className="text-sm text-soft">
-          Rendimento em {formatYearMonth(current)}:{" "}
-          {measured !== null ? (
-            <span className={tone(measured)}>{signed(measured)}</span>
-          ) : (
-            <>
-              <span title="Taxa contratada × CDI, só renda fixa pós e prefixada">~{formatBRL(estimate)} estimado</span>
-              {now?.growth != null && now.growthSince && (
-                <>
-                  {" "}
-                  · medido <span className={tone(now.growth)}>{signed(now.growth)}</span> desde {formatIsoDate(now.growthSince)}
-                </>
-              )}
-            </>
-          )}
-          {now && (
-            <>
+      <div className="space-y-3">
+        <PageHeader title="Investimentos" />
+        <section aria-label="Resumo" className="space-y-2">
+          <p className="text-2xl tabular-nums">{formatBRL(total)}</p>
+          <p className="text-sm">
+            <span className="font-medium">Investido livre {formatBRL(total - reserved)}</span>
+            <span className="text-soft">
               {" "}
-              · proventos {formatBRL(now.income)}
-              {now.buys > 0 && <> · aportes {formatBRL(now.buys)}</>}
-              {now.sells > 0 && <> · resgates {formatBRL(now.sells)}</>}
-            </>
-          )}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Saldos líquidos de impostos da última sincronização{updatedAt && <> ({formatDateTime(updatedAt)})</>}.{" "}
-          <Link href="/data" className="underline">
-            Sincronizar
-          </Link>
-        </p>
-      </section>
+              · {formatBRL(reserved)} em{" "}
+              <Link href="/reserves" className="underline">
+                reservas
+              </Link>
+            </span>
+          </p>
+          <p className="text-sm text-soft">
+            Rendimento em {formatYearMonth(current)}:{" "}
+            {measured !== null ? (
+              <span className={tone(measured)}>{signed(measured)}</span>
+            ) : (
+              <>
+                <span title="Taxa contratada × CDI, só renda fixa pós e prefixada">~{formatBRL(estimate)} estimado</span>
+                {now?.growth != null && now.growthSince && (
+                  <>
+                    {" "}
+                    · medido <span className={tone(now.growth)}>{signed(now.growth)}</span> desde {formatIsoDate(now.growthSince)}
+                  </>
+                )}
+              </>
+            )}
+            {now && (
+              <>
+                {" "}
+                · proventos {formatBRL(now.income)}
+                {now.buys > 0 && <> · aportes {formatBRL(now.buys)}</>}
+                {now.sells > 0 && <> · resgates {formatBRL(now.sells)}</>}
+              </>
+            )}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Saldos líquidos de impostos da última sincronização{updatedAt && <> ({formatDateTime(updatedAt)})</>}.{" "}
+            <Link href="/data" className="underline">
+              Sincronizar
+            </Link>
+          </p>
+        </section>
+      </div>
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Crescimento</h2>

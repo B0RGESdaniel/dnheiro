@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { DebtDialog } from "@/features/debts/components/debt-form";
 import { DebtRow } from "@/features/debts/components/debt-row";
 import { listDebts, type DebtListItem } from "@/features/debts/queries";
@@ -11,13 +12,10 @@ import { requireSession } from "@/lib/session";
 export default function DebtsPage() {
   return (
     <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">A receber e a pagar</h1>
-        <p className="text-sm text-muted-foreground">
-          Quem te deve e o que você deve. Pagamentos que chegam vão para o Inbox para você confirmar; o que você deve com
-          data entra no fluxo de caixa.
-        </p>
-      </div>
+      <PageHeader
+        title="A receber e a pagar"
+        description="Quem te deve e o que você deve. Pagamentos que chegam vão para o Inbox para você confirmar; o que você deve com data entra no fluxo de caixa."
+      />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <DebtsView />
       </Suspense>
@@ -49,7 +47,7 @@ async function DebtsView() {
       {done.length > 0 && (
         <details className="space-y-2">
           <summary className="cursor-pointer text-sm font-medium text-soft">Quitadas e encerradas ({done.length})</summary>
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="divide-y divide-divider border-y border-border">
             {done.map((d) => (
               <DebtRow key={d.id} debt={d} today={today} />
             ))}
@@ -71,7 +69,7 @@ function Section({ title, debts, today }: { title: string; debts: DebtListItem[]
       {debts.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nada em aberto.</p>
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="divide-y divide-divider border-y border-border">
           {debts.map((d) => (
             <DebtRow key={d.id} debt={d} today={today} />
           ))}

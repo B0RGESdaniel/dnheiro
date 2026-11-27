@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { MonthNav } from "@/components/page-header";
 import { BUDGET_GROUPS, MODELS, type BudgetGroup, type BudgetValue, type GroupPlan, type SpendingGroup } from "@/features/budget/budget";
 import {
   AddCap,
@@ -91,38 +92,34 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/budget">, "searchPa
 
   return (
     <div className="space-y-10">
-      <header className="flex flex-wrap items-center gap-3">
-        <Link href={href(shiftYearMonth(month, -1), scope)} className="btn-secondary" aria-label="Mês anterior">
-          ←
-        </Link>
-        <h1 className="min-w-60 text-center text-2xl font-semibold">
-          Orçamento · <span className="capitalize">{label}</span>
-        </h1>
-        <Link href={href(shiftYearMonth(month, 1), scope)} className="btn-secondary" aria-label="Próximo mês">
-          →
-        </Link>
-        <nav aria-label="Onde salvar" className="ml-auto flex gap-1">
-          <Link
-            href={href(month, "default")}
-            aria-current={scope === "default" ? "page" : undefined}
-            className={scope === "default" ? "btn-primary" : "btn-secondary"}
-          >
-            Todo mês
-          </Link>
-          <Link
-            href={href(month, "month")}
-            aria-current={scope === "month" ? "page" : undefined}
-            className={scope === "month" ? "btn-primary" : "btn-secondary"}
-          >
-            Só em <span className="capitalize">{label}</span>
-          </Link>
-        </nav>
+      <header className="space-y-1">
+        <div className="flex flex-wrap items-center gap-3">
+          <MonthNav prev={href(shiftYearMonth(month, -1), scope)} next={href(shiftYearMonth(month, 1), scope)} className="sm:min-w-60">
+            Orçamento · <span className="capitalize">{label}</span>
+          </MonthNav>
+          <nav aria-label="Onde salvar" className="ml-auto flex gap-1">
+            <Link
+              href={href(month, "default")}
+              aria-current={scope === "default" ? "page" : undefined}
+              className={scope === "default" ? "btn-primary" : "btn-secondary"}
+            >
+              Todo mês
+            </Link>
+            <Link
+              href={href(month, "month")}
+              aria-current={scope === "month" ? "page" : undefined}
+              className={scope === "month" ? "btn-primary" : "btn-secondary"}
+            >
+              Só em <span className="capitalize">{label}</span>
+            </Link>
+          </nav>
+        </div>
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {scope === "default"
+            ? "Os valores salvos aqui valem para todos os meses, menos os ajustados à parte."
+            : `Os valores salvos aqui valem só para ${label}; o resto continua no padrão.`}
+        </p>
       </header>
-      <p className="-mt-6 text-sm text-muted-foreground">
-        {scope === "default"
-          ? "Os valores salvos aqui valem para todos os meses, menos os ajustados à parte."
-          : `Os valores salvos aqui valem só para ${label}; o resto continua no padrão.`}
-      </p>
 
       <section className="space-y-2">
         <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">

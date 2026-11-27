@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
 import { ImportForm } from "@/features/import/components/import-form";
 import { SyncPanel } from "@/features/sync/components/sync-panel";
@@ -9,18 +10,18 @@ import { requireSession } from "@/lib/session";
 
 export default function DataPage() {
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       <section className="space-y-4">
-        <h1 className="text-2xl font-semibold">Sincronizar e importar</h1>
+        <PageHeader title="Sincronizar e importar" />
         <SyncPanel />
         <Suspense fallback={null}>
           <ConnectedAccounts />
         </Suspense>
       </section>
-      <section className="space-y-6">
+      <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">Importar arquivo</h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="max-w-prose text-sm text-muted-foreground">
             Extratos e faturas do C6 e do Nubank (CSV) ou qualquer OFX. Reimportar o mesmo arquivo não duplica nada.
           </p>
         </div>

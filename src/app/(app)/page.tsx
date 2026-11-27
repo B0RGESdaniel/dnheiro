@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { MonthNav } from "@/components/page-header";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { BUDGET_GROUPS, type BudgetPlan } from "@/features/budget/budget";
 import { getBudgetMonth } from "@/features/budget/queries";
@@ -64,17 +64,11 @@ async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   return (
     <div className="space-y-10">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-3">
-          <Link href={`/?m=${shiftYearMonth(month, -1)}`} className="btn-secondary inline-flex size-9 items-center justify-center p-0" aria-label="Mês anterior">
-            <ChevronLeft className="size-4" aria-hidden />
-          </Link>
-          <h1 className="min-w-52 text-center text-2xl font-semibold first-letter:uppercase">{formatYearMonth(month)}</h1>
-          <Link href={`/?m=${shiftYearMonth(month, 1)}`} className="btn-secondary inline-flex size-9 items-center justify-center p-0" aria-label="Próximo mês">
-            <ChevronRight className="size-4" aria-hidden />
-          </Link>
-        </div>
-        {month > current && <span className="rounded bg-info-soft px-2 py-0.5 text-xs text-info">previsão</span>}
-        {month < current && <span className="rounded bg-muted px-2 py-0.5 text-xs text-soft">fechado</span>}
+        <MonthNav prev={`/?m=${shiftYearMonth(month, -1)}`} next={`/?m=${shiftYearMonth(month, 1)}`} className="min-w-52 first-letter:uppercase">
+          {formatYearMonth(month)}
+        </MonthNav>
+        {month > current && <span className="rounded bg-info-soft px-1.5 py-0.5 text-xs text-info">previsão</span>}
+        {month < current && <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-soft">fechado</span>}
         {month !== current && (
           <Link href="/" className="text-sm underline">
             Voltar para {formatYearMonth(current)} (hoje)

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
 import { RecurringCard } from "@/features/recurring/components/recurring-card";
 import { listRecurringExpenses } from "@/features/recurring/queries";
@@ -12,7 +13,7 @@ import { requireSession } from "@/lib/session";
 export default function RecurringPage() {
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Recorrentes</h1>
+      <PageHeader title="Recorrentes" />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <RecurringView />
       </Suspense>

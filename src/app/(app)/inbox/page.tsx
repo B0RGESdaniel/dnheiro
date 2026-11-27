@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { InboxItemCard } from "@/features/inbox/components/inbox-item-card";
 import { NewTransactions } from "@/features/inbox/components/new-transactions";
 import { listInboxItems, listNewTransactions, type InboxItem } from "@/features/inbox/queries";
@@ -20,13 +21,10 @@ const SECTIONS: { kind: InboxItem["kind"]; title: string }[] = [
 export default function InboxPage() {
   return (
     <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Inbox</h1>
-        <p className="text-sm text-muted-foreground">
-          As transações novas, para classificar ou confirmar, e o que o app não conseguiu decidir sozinho. Cada resposta
-          fica guardada e não é perguntada de novo.
-        </p>
-      </div>
+      <PageHeader
+        title="Inbox"
+        description="As transações novas, para classificar ou confirmar, e o que o app não conseguiu decidir sozinho. Cada resposta fica guardada e não é perguntada de novo."
+      />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <InboxView />
       </Suspense>

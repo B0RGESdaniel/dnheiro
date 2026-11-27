@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { getBudgetMonth } from "@/features/budget/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { ReserveDialog } from "@/features/reserves/components/reserve-form";
@@ -16,18 +17,15 @@ import { requireSession } from "@/lib/session";
 
 export default function ReservesPage() {
   return (
-    <section className="space-y-4">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Reservas</h1>
-        <p className="text-sm text-muted-foreground">
-          Dinheiro com objetivo: a reserva de emergência e as reservas com meta. Cada uma aponta para os ativos onde está
-          guardada (inteiros ou em parte); uma reserva pode pagar um projeto.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Reservas"
+        description="Dinheiro com objetivo: a reserva de emergência e as reservas com meta. Cada uma aponta para os ativos onde está guardada (inteiros ou em parte); uma reserva pode pagar um projeto."
+      />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <ReserveList />
       </Suspense>
-    </section>
+    </div>
   );
 }
 
@@ -114,7 +112,7 @@ async function ReserveList() {
         {goals.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhuma.</p>
         ) : (
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="divide-y divide-divider border-y border-border">
             {goals.map((r) => (
               <ReserveRow key={r.id} reserve={r} projects={projectChoices} />
             ))}
