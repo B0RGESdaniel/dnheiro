@@ -162,7 +162,7 @@ function addMaps<K>(...maps: ReadonlyMap<K, number>[]): Map<K, number> {
  * and installments left out. Categorized money goes by its net (a refund lowers it); uncategorized
  * money by its outflows only, since its inflows mean nothing in particular.
  */
-async function variableAverages(): Promise<Map<string | null, number>> {
+export async function variableAverages(): Promise<Map<string | null, number>> {
   const { start, end } = recentMonths(AVERAGE_MONTHS);
   const rows = await db
     .select({

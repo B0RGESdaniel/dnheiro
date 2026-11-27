@@ -1,3 +1,6 @@
+import { expectedDate, periodOf, type Direction, type Period, type Schedule } from "@/features/recurring/schedule";
+import type { IsoDate, YearMonth } from "@/lib/dates";
+
 /** One fixed item of the month (recurring, installment, planned expense), positive cents. */
 export type FixedItem = { expected: number; actual: number };
 
@@ -40,4 +43,113 @@ export function monthPlan(input: {
  */
 export function monthSaved(transactions: readonly { amount: number; isTransfer: boolean; paidByFundId: string | null }[]): number {
   return transactions.reduce((sum, t) => (t.isTransfer || t.paidByFundId ? sum : sum + t.amount), 0);
+}
+
+export type RecurringInMonth = {
+  id: string;
+  name: string;
+  /** When it is expected in the month; null when it isn't expected but was charged anyway. */
+  date: IsoDate | null;
+  /** The sum of its charges when the month expects it (0 otherwise), positive cents. */
+  expected: number;
+  /** Charged in the month (positive cents). */
+  actual: number;
+};
+
+type RecurringSource = Pick<Schedule, "cadence" | "day" | "month" | "startDate" | "endedAt"> & {
+  id: string;
+  name: string;
+  direction: Direction;
+  expectedAmount: number;
+  occurrences: readonly { date: IsoDate; amount: number }[];
+};
+
+/**
+ * The month's recurring outflows: the ones it expects (active, period not skipped) and the
+ * ones charged in it, each with what was expected and what was charged. Sorted by date.
+ */
+export function recurringInMonth(
+  items: readonly RecurringSource[],
+  skipped: ReadonlyMap<string, readonly Period[]>,
+  month: YearMonth,
+): RecurringInMonth[] {
+  const rows: RecurringInMonth[] = [];
+  for (const item of items) {
+    if (item.direction !== "out") continue;
+    const period = periodOf(item.cadence, `${month}-01`);
+    const due = expectedDate(item, period);
+    const expectedHere =
+      due.slice(0, 7) === month &&
+      due >= item.startDate &&
+      !(item.endedAt && due > item.endedAt) &&
+      !(skipped.get(item.id) ?? []).includes(period);
+    const actual = -item.occurrences.filter((o) => o.date.slice(0, 7) === month).reduce((sum, o) => sum + o.amount, 0);
+    if (!expectedHere && actual <= 0) continue;
+    rows.push({ id: item.id, name: item.name, date: expectedHere ? due : null, expected: expectedHere ? item.expectedAmount : 0, actual: Math.max(0, actual) });
+  }
+  return rows.sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9") || a.name.localeCompare(b.name));
+}
+
+/**
+ * Splits the month's day-to-day nets: a category whose net is an inflow is on the income side
+ * (salary, a refund larger than the spending), one whose net is an outflow is spending.
+ * Uncategorized money goes by its own inflows and outflows, which mean nothing together.
+ */
+export function splitNets(input: {
+  nets: ReadonlyMap<string, number>;
+  uncategorized: { inflow: number; outflow: number };
+}): { received: number; spent: number } {
+  let received = input.uncategorized.inflow;
+  let spent = -input.uncategorized.outflow;
+  for (const net of input.nets.values()) {
+    if (net > 0) received += net;
+    else spent -= net;
+  }
+  return { received, spent };
+}
+
+export type CapRow = {
+  categoryId: string;
+  parentId: string | null;
+  name: string;
+  color: string;
+  /** Day-to-day spending of the category (with its subcategories when top-level), positive cents. */
+  spent: number;
+  cap: number | null;
+};
+
+/**
+ * The Livre list: top-level categories that spent or have a cap, biggest spending first, each
+ * followed by its subcategories that have a cap of their own.
+ */
+export function capRows(input: {
+  categories: readonly { id: string; name: string; color: string; parentId: string | null }[];
+  nets: ReadonlyMap<string, number>;
+  caps: ReadonlyMap<string, number>;
+}): CapRow[] {
+  const spentOf = (id: string, withChildren: boolean) => {
+    let net = input.nets.get(id) ?? 0;
+    if (withChildren) for (const c of input.categories) if (c.parentId === id) net += input.nets.get(c.id) ?? 0;
+    return Math.max(0, -net);
+  };
+  const row = (c: (typeof input.categories)[number]): CapRow => ({
+    categoryId: c.id,
+    parentId: c.parentId,
+    name: c.name,
+    color: c.color,
+    spent: spentOf(c.id, c.parentId === null),
+    cap: input.caps.get(c.id) ?? null,
+  });
+  const tops = input.categories
+    .filter((c) => c.parentId === null)
+    .map(row)
+    .filter((r) => r.spent > 0 || r.cap !== null)
+    .sort((a, b) => b.spent - a.spent || a.name.localeCompare(b.name));
+  return tops.flatMap((top) => [
+    top,
+    ...input.categories
+      .filter((c) => c.parentId === top.categoryId && input.caps.has(c.id))
+      .map(row)
+      .sort((a, b) => b.spent - a.spent),
+  ]);
 }

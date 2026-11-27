@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthPlan, monthSaved } from "./plan";
+import { capRows, monthPlan, monthSaved, recurringInMonth, splitNets } from "./plan";
 
 describe("monthPlan", () => {
   it("income → fixed → save → free, and spending takes from free", () => {
@@ -49,5 +49,87 @@ describe("monthSaved", () => {
         { amount: -120000, isTransfer: false, paidByFundId: "trip" },
       ]),
     ).toBe(220000);
+  });
+});
+
+describe("recurringInMonth", () => {
+  const base = { cadence: "monthly" as const, month: null, startDate: "2026-01-01", endedAt: null, direction: "out" as const };
+  it("lists what the month expects and what it charged, by date", () => {
+    const rows = recurringInMonth(
+      [
+        { ...base, id: "disney", name: "Disney+", day: 5, expectedAmount: 6990, occurrences: [{ date: "2026-11-05", amount: -6990 }] },
+        { ...base, id: "ifood", name: "Clube Ifood", day: 21, expectedAmount: 1290, occurrences: [] },
+        { ...base, id: "ipva", name: "IPVA", cadence: "yearly", month: 1, day: 10, expectedAmount: 90000, occurrences: [] },
+      ],
+      new Map(),
+      "2026-11",
+    );
+    expect(rows).toEqual([
+      { id: "disney", name: "Disney+", date: "2026-11-05", expected: 6990, actual: 6990 },
+      { id: "ifood", name: "Clube Ifood", date: "2026-11-21", expected: 1290, actual: 0 },
+    ]);
+  });
+
+  it("leaves out skipped periods, ended items and inflows, but keeps an unexpected charge", () => {
+    const rows = recurringInMonth(
+      [
+        { ...base, id: "a", name: "Pulado", day: 5, expectedAmount: 100, occurrences: [] },
+        { ...base, id: "b", name: "Cancelado", day: 5, expectedAmount: 100, endedAt: "2026-10-31", occurrences: [] },
+        { ...base, id: "c", name: "Salário", day: 5, expectedAmount: 100, direction: "in", occurrences: [] },
+        { ...base, id: "d", name: "Anual adiantado", cadence: "yearly", month: 12, day: 1, expectedAmount: 500, occurrences: [{ date: "2026-11-28", amount: -500 }] },
+      ],
+      new Map([["a", ["2026-11"]]]),
+      "2026-11",
+    );
+    expect(rows).toEqual([{ id: "d", name: "Anual adiantado", date: null, expected: 0, actual: 500 }]);
+  });
+});
+
+describe("splitNets", () => {
+  it("puts inflow categories on the income side and the rest in spending", () => {
+    const nets = new Map([
+      ["salario", 202361],
+      ["reembolsos", 21300],
+      ["alimentacao", -62827],
+      ["transporte", -59376],
+    ]);
+    expect(splitNets({ nets, uncategorized: { inflow: 1000, outflow: -500 } })).toEqual({
+      received: 202361 + 21300 + 1000,
+      spent: 62827 + 59376 + 500,
+    });
+  });
+});
+
+describe("capRows", () => {
+  const categories = [
+    { id: "transp", name: "Transporte", color: "#0ea5e9", parentId: null },
+    { id: "uber", name: "Uber/99", color: "#0ea5e9", parentId: "transp" },
+    { id: "comb", name: "Combustível", color: "#0ea5e9", parentId: "transp" },
+    { id: "lazer", name: "Lazer", color: "#f43f5e", parentId: null },
+    { id: "saude", name: "Saúde", color: "#22c55e", parentId: null },
+    { id: "salario", name: "Salário", color: "#16a34a", parentId: null },
+  ];
+  it("rolls subcategories into the parent, lists capped children under it and skips inflows", () => {
+    const rows = capRows({
+      categories,
+      nets: new Map([
+        ["transp", -10000],
+        ["uber", -30000],
+        ["comb", -19376],
+        ["lazer", -25117],
+        ["salario", 202361],
+      ]),
+      caps: new Map([
+        ["transp", 50000],
+        ["uber", 25000],
+        ["saude", 20000],
+      ]),
+    });
+    expect(rows.map((r) => [r.name, r.spent, r.cap])).toEqual([
+      ["Transporte", 59376, 50000],
+      ["Uber/99", 30000, 25000],
+      ["Lazer", 25117, null],
+      ["Saúde", 0, 20000],
+    ]);
   });
 });
