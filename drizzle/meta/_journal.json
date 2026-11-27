@@ -274,6 +274,13 @@
       "when": 1795740234284,
       "tag": "0038_planned_entry_direction",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795810388091,
+      "tag": "0039_funds",
+      "breakpoints": true
     }
   ]
 }

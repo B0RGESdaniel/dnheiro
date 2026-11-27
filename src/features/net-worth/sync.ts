@@ -1,7 +1,7 @@
 import "server-only";
-import { notInArray, sql } from "drizzle-orm";
+import { eq, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { investmentMovements, investmentSnapshots, investments, netWorthSnapshots } from "@/db/schema";
+import { investmentMovements, investmentSnapshots, investments, netWorthSnapshots, reserves } from "@/db/schema";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { pluggySource } from "@/sources/pluggy/source";
 import { currentNetWorthParts } from "./queries";
@@ -36,11 +36,13 @@ export async function syncInvestments({ dryRun }: { dryRun: boolean }): Promise<
     return { ...base, movements: 0 };
   }
   const now = new Date();
+  // New holdings fall into the default fund, unconfirmed (asked about); known ones keep theirs.
+  const [defaultFund] = await db.select({ id: reserves.id }).from(reserves).where(eq(reserves.isDefault, true));
   // One batch = one transaction (neon-http has no interactive transactions).
   await db.batch([
     db
       .insert(investments)
-      .values(fetched.map((i) => ({ ...i, updatedAt: now })))
+      .values(fetched.map((i) => ({ ...i, fundId: defaultFund?.id ?? null, updatedAt: now })))
       .onConflictDoUpdate({
         target: investments.externalId,
         set: {

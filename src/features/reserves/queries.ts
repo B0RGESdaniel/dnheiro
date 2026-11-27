@@ -134,7 +134,8 @@ export const listReserveOptions = cache(async (): Promise<ReserveOption[]> =>
   db
     .select({ id: reserves.id, name: reserves.name, color: reserves.color, kind: reserves.kind })
     .from(reserves)
-    .where(not(reserves.archived))
+    // The default fund (no target) belongs to the new fund model; this page predates it.
+    .where(and(not(reserves.archived), isNotNull(reserves.targetAmount)))
     .orderBy(asc(reserves.kind), asc(reserves.name)),
 );
 
@@ -169,6 +170,7 @@ export const listReserves = cache(async (): Promise<ReserveListItem[]> => {
       })
       .from(reserves)
       .leftJoin(projects, eq(projects.id, reserves.projectId))
+      .where(isNotNull(reserves.targetAmount))
       .orderBy(asc(reserves.archived), asc(reserves.kind), asc(reserves.targetMonth), asc(reserves.name)),
     db
       .select({ id: reserveMilestones.id, reserveId: reserveMilestones.reserveId, amount: reserveMilestones.amount, reachedOn: reserveMilestones.reachedOn })
@@ -186,7 +188,8 @@ export const listReserves = cache(async (): Promise<ReserveListItem[]> => {
   const current = currentYearMonth();
   const netByProject = new Map(projectNets.map((r) => [r.projectId, Number(r.net)]));
 
-  return rows.map(({ projectId, projectName, projectColor, ...r }) => {
+  return rows.map(({ projectId, projectName, projectColor, targetAmount, ...rest }) => {
+    const r = { ...rest, targetAmount: targetAmount ?? 0 };
     const allocated = active.flatMap((inv) =>
       inv.allocations
         .filter((a) => a.reserveId === r.id)

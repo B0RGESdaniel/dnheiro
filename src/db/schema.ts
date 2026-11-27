@@ -238,6 +238,9 @@ export const transactions = pgTable(
     recurringPeriod: text("recurring_period"),
     // Own-account transfers detected automatically: the other leg (set on both sides).
     transferPeerId: uuid("transfer_peer_id").references((): AnyPgColumn => transactions.id, { onDelete: "set null" }),
+    // Set by hand: an expense paid with a fund's money (the trip's flight, a repair from the emergency
+    // fund). Still in its category and tag, out of the month's spending and of what was saved.
+    paidByFundId: uuid("paid_by_fund_id").references((): AnyPgColumn => reserves.id, { onDelete: "set null" }),
     source: transactionSourceEnum("source").notNull(),
     // Seen in the Inbox: null = new, waiting to be classified or confirmed. Set by the Inbox and
     // by any manual edit of the category or the transfer flag.
@@ -253,6 +256,7 @@ export const transactions = pgTable(
     index("transactions_project_idx").on(t.projectId),
     index("transactions_bill_idx").on(t.billId),
     index("transactions_payment_for_bill_idx").on(t.paymentForBillId),
+    index("transactions_paid_by_fund_idx").on(t.paidByFundId).where(sql`${t.paidByFundId} IS NOT NULL`),
     // One occurrence per charge and period of a recurring item.
     uniqueIndex("transactions_recurring_period_uq")
       .on(t.recurringChargeId, t.recurringPeriod)
@@ -354,6 +358,10 @@ export const investments = pgTable("investments", {
   // e.g. 115 with rateType CDI = 115% do CDI.
   rate: doublePrecision("rate"),
   rateType: text("rate_type"),
+  // The fund the whole holding belongs to. New holdings fall into the default fund (Investimentos)
+  // with fundConfirmedAt null, and are asked about until the user confirms or moves them.
+  fundId: uuid("fund_id").references((): AnyPgColumn => reserves.id, { onDelete: "set null" }),
+  fundConfirmedAt: timestamp("fund_confirmed_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   createdAt,
 });
@@ -457,8 +465,9 @@ export const budgetShares = pgTable(
   ],
 );
 
-// Money with a purpose: the emergency reserve (at most one) or a goal. What is in it is its share of
-// the allocated investments plus savedManual, kept by hand.
+// A fund: money with one purpose (Emergência, a trip, Investimentos). What is in it is the balance of
+// the holdings that belong to it. Its monthly amount follows the target: target + deadline = what's
+// missing over the months left; target only = a typed amount until reached; no target = a typed amount.
 export const reserves = pgTable(
   "reserves",
   {
@@ -466,8 +475,8 @@ export const reserves = pgTable(
     name: text("name").notNull().unique(),
     color: text("color").notNull(),
     kind: reserveKindEnum("kind").notNull(),
-    // Cents: the final target.
-    targetAmount: integer("target_amount").notNull(),
+    // Cents: the final target; null = no target (Investimentos).
+    targetAmount: integer("target_amount"),
     // YYYY-MM to reach it by; null = no deadline.
     targetMonth: text("target_month"),
     savedManual: integer("saved_manual").notNull().default(0),
@@ -478,14 +487,17 @@ export const reserves = pgTable(
       .references(() => projects.id, { onDelete: "set null" }),
     // Reached or given up: kept for history, out of the totals and the Inbox.
     archived: boolean("archived").notNull().default(false),
+    // Where new holdings fall until the user decides (one fund only).
+    isDefault: boolean("is_default").notNull().default(false),
     createdAt,
   },
   (t) => [
     check(
       "reserves_values_ck",
-      sql`${t.targetAmount} > 0 AND ${t.savedManual} >= 0
-        AND (${t.targetMonth} IS NULL OR ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`,
+      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0) AND ${t.savedManual} >= 0
+        AND (${t.targetMonth} IS NULL OR (${t.targetAmount} IS NOT NULL AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'))`,
     ),
+    uniqueIndex("reserves_one_default_uq").on(t.isDefault).where(sql`${t.isDefault}`),
     uniqueIndex("reserves_one_emergency_uq").on(t.kind).where(sql`${t.kind} = 'emergency'`),
   ],
 );
@@ -714,9 +726,18 @@ export const plannedEntries = pgTable(
     name: text("name").notNull(),
     // Cents, positive.
     amount: integer("amount").notNull(),
+    // Planned expenses (a flight, the lodging): optional day inside the month, category and tag. Linking
+    // the real transaction takes the entry out of the plan.
+    date: date("date", { mode: "string" }),
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    transactionId: uuid("transaction_id")
+      .unique()
+      .references(() => transactions.id, { onDelete: "set null" }),
     createdAt,
   },
   (t) => [
+    check("planned_incomes_date_ck", sql`${t.date} IS NULL OR to_char(${t.date}, 'YYYY-MM') = ${t.month}`),
     check("planned_incomes_values_ck", sql`${t.amount} > 0 AND ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
   ],
 );
