@@ -27,9 +27,26 @@ export function toAssignTitle(cents: number): string {
   return cents > 0 ? "Falta distribuir" : "Distribuído a mais";
 }
 
-/** "Falta distribuir R$ 300,00". */
-export function toAssignLabel(cents: number): string {
-  return cents === 0 ? toAssignTitle(cents) : `${toAssignTitle(cents)} ${formatBRL(Math.abs(cents))}`;
+/**
+ * The section title with the expected income and how the plan stands against it: passing the
+ * income is a problem (red), income left to distribute is just a note, fully distributed says nothing.
+ */
+function BudgetHeader({ month, plan }: { month: YearMonth; plan: BudgetPlan }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <h2 className="text-lg font-semibold">Orçamento</h2>
+      {plan.income > 0 && (
+        <span className="text-sm text-muted-foreground tabular-nums">
+          renda esperada {formatBRL(plan.income)}
+          {plan.toAssign < 0 && <span className="text-negative"> · plano passa {formatBRL(-plan.toAssign)}</span>}
+          {plan.toAssign > 0 && <> · falta distribuir {formatBRL(plan.toAssign)}</>}
+        </span>
+      )}
+      <Link href={`/budget?m=${month}`} className="ml-auto text-sm underline">
+        Ajustar orçamento
+      </Link>
+    </div>
+  );
 }
 
 function groupStatus(real: number, planned: number, closed: boolean, reached = "no limite"): string {
@@ -82,20 +99,11 @@ const STATUS_CELL = "order-4 text-right text-xs whitespace-nowrap sm:order-none"
  * and Investir are the plan only: what goes into them isn't measured here.
  */
 export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, fixed, uncategorized, closed, hrefFor }: Props) {
-  const adjust = (
-    <Link href={`/budget?m=${month}`} className="text-sm underline">
-      Ajustar orçamento
-    </Link>
-  );
   const rows = rowsByGroup({ caps, uncapped, nets });
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="text-lg font-semibold">Orçamento</h2>
-        {plan.income > 0 && <span className="text-sm text-muted-foreground tabular-nums">renda esperada {formatBRL(plan.income)}</span>}
-        <span className="ml-auto">{adjust}</span>
-      </div>
+      <BudgetHeader month={month} plan={plan} />
       {plan.income <= 0 && <p className="text-sm text-muted-foreground">Defina a renda esperada e a divisão em proporções para ver o plano do mês.</p>}
       <ul className="space-y-2 text-sm">
         {BUDGET_GROUPS.map((group) => {
@@ -145,11 +153,6 @@ export function BudgetOverview({ month, plan, caps, uncapped, nets, actual, fixe
           <span className={`${STATUS_CELL} text-muted-foreground`}>fora dos grupos · classificar</span>
         </Link>
       )}
-      {plan.income > 0 && (
-        <p className={`text-sm font-medium tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
-          {toAssignLabel(plan.toAssign)}
-        </p>
-      )}
     </section>
   );
 }
@@ -166,44 +169,33 @@ export function BudgetPlanBars({ month, plan }: { month: YearMonth; plan: Budget
   const pct = (cents: number) => `${Math.round((cents / plan.income) * 100)}%`;
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="text-lg font-semibold">Orçamento</h2>
-        {plan.income > 0 && <span className="text-sm text-muted-foreground tabular-nums">renda esperada {formatBRL(plan.income)}</span>}
-        <Link href={`/budget?m=${month}`} className="ml-auto text-sm underline">
-          Ajustar orçamento
-        </Link>
-      </div>
+      <BudgetHeader month={month} plan={plan} />
       {plan.income <= 0 ? (
         <p className="text-sm text-muted-foreground">Defina a renda esperada e a divisão em proporções para ver o plano do mês.</p>
       ) : (
-        <>
-          <ul className="space-y-1 text-sm">
-            {BUDGET_GROUPS.map((group) => {
-              const row = plan.groups[group];
-              if (row.planned <= 0 && row.target === null) return null;
-              const over = row.target !== null && row.planned > row.target;
-              const bad = over && !SAVING_GROUPS.includes(group);
-              return (
-                <li key={group} className={`${ROW_GRID} px-2 py-1 font-medium`}>
-                  <span>{GROUP_LABELS[group]}</span>
-                  <PlanBar planned={row.planned} target={row.target} bad={bad} />
-                  <span className="text-right whitespace-nowrap tabular-nums">
-                    {formatBRL(row.planned)}
-                    {row.target !== null && <span className="font-normal text-muted-foreground"> de {formatBRL(row.target)}</span>}
-                  </span>
-                  <span className={`${STATUS_CELL} font-normal ${bad ? "text-negative" : "text-muted-foreground"}`}>
-                    {bad && row.target !== null
-                      ? `passou ${formatBRL(row.planned - row.target)}`
-                      : `${pct(row.planned)} · ${row.shareBp === null ? "sem meta" : `meta ${Math.round(row.shareBp / 100)}%`}`}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <p className={`text-sm font-medium tabular-nums ${plan.toAssign < 0 ? "text-negative" : "text-positive"}`}>
-            {toAssignLabel(plan.toAssign)}
-          </p>
-        </>
+        <ul className="space-y-1 text-sm">
+          {BUDGET_GROUPS.map((group) => {
+            const row = plan.groups[group];
+            if (row.planned <= 0 && row.target === null) return null;
+            const over = row.target !== null && row.planned > row.target;
+            const bad = over && !SAVING_GROUPS.includes(group);
+            return (
+              <li key={group} className={`${ROW_GRID} px-2 py-1 font-medium`}>
+                <span>{GROUP_LABELS[group]}</span>
+                <PlanBar planned={row.planned} target={row.target} bad={bad} />
+                <span className="text-right whitespace-nowrap tabular-nums">
+                  {formatBRL(row.planned)}
+                  {row.target !== null && <span className="font-normal text-muted-foreground"> de {formatBRL(row.target)}</span>}
+                </span>
+                <span className={`${STATUS_CELL} font-normal ${bad ? "text-negative" : "text-muted-foreground"}`}>
+                  {bad && row.target !== null
+                    ? `passou ${formatBRL(row.planned - row.target)}`
+                    : `${pct(row.planned)} · ${row.shareBp === null ? "sem meta" : `meta ${Math.round(row.shareBp / 100)}%`}`}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );

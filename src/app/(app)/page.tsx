@@ -3,8 +3,9 @@ import { Suspense, type ReactNode } from "react";
 import { MonthNav } from "@/components/page-header";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { getBudgetMonth } from "@/features/budget/queries";
+import type { Projection } from "@/features/cash-flow/projection";
 import { getCashFlow } from "@/features/cash-flow/queries";
-import { listOpenDebts } from "@/features/debts/queries";
+import { listOpenDebts, type DebtListItem } from "@/features/debts/queries";
 import type { CashMonth } from "@/features/forecast/cash";
 import { ApproxBillList } from "@/features/forecast/components/approx-bills";
 import { ForecastDetail } from "@/features/forecast/components/forecast-detail";
@@ -32,6 +33,7 @@ import {
   monthsBetween,
   shiftYearMonth,
   todayInSaoPaulo,
+  type IsoDate,
   type YearMonth,
 } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -260,58 +262,15 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
       </section>
 
       {isCurrent && flow && (
-        <section className="grid gap-8 lg:grid-cols-2">
-          <div className="space-y-2">
-            <h2 className="text-lg font-semibold">A pagar até {formatShortDate(flow.end)}</h2>
-            {flow.events.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nada comprometido até o fim do mês.</p>
-            ) : (
-              <UpcomingList events={flow.events} />
-            )}
-            {hasBalance && flow.shortfall && (
-              <p className="rounded-md bg-negative-soft px-3 py-2 text-sm text-negative">
-                Se nada entrar, o saldo fica negativo em {formatShortDate(flow.shortfall)}.
-              </p>
-            )}
-            {flow.undatedPayable > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {formatBRL(flow.undatedPayable)} a pagar sem data, fora da lista.{" "}
-                <Link href="/debts" className="underline">
-                  Ver pendências
-                </Link>
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-lg font-semibold">A receber até {formatShortDate(flow.end)}</h2>
-            {receivable.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nada a receber com data neste mês.</p>
-            ) : (
-              <ul className="divide-y divide-divider border-y border-border text-sm">
-                {receivable.map((d) => (
-                  <li key={d.id} className="flex items-baseline gap-3 py-2">
-                    <span className="w-12 text-muted-foreground tabular-nums">{formatShortDate(d.dueDate!)}</span>
-                    <span className="flex-1">
-                      {d.name}
-                      {d.dueDate! < today && <span className="ml-2 rounded bg-negative-soft px-1.5 py-0.5 text-xs text-negative">atrasado</span>}
-                    </span>
-                    <span className="tabular-nums">{formatBRL(d.remaining)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="text-xs text-muted-foreground">
-              {undatedReceivable.length > 0 && (
-                <>
-                  {formatBRL(undatedReceivable.reduce((sum, d) => sum + d.remaining, 0))} a receber sem data.{" "}
-                </>
-              )}
-              <Link href="/debts" className="underline">
-                Ver pendências
-              </Link>
-            </p>
-          </div>
-        </section>
+        <DueSection
+          end={flow.end}
+          events={flow.events}
+          shortfall={hasBalance ? flow.shortfall : null}
+          undatedPayable={flow.undatedPayable}
+          receivable={receivable}
+          undatedReceivable={undatedReceivable.reduce((sum, d) => sum + d.remaining, 0)}
+          today={today}
+        />
       )}
 
       <BudgetOverview
@@ -358,6 +317,76 @@ async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent
         ]}
       />
     </>
+  );
+}
+
+/**
+ * What's due to leave and to arrive by the end of the month. A side with items gets its title and
+ * list; an empty side shrinks to a line, so an empty month takes one line instead of two columns.
+ */
+function DueSection({
+  end,
+  events,
+  shortfall,
+  undatedPayable,
+  receivable,
+  undatedReceivable,
+  today,
+}: {
+  end: IsoDate;
+  events: Projection["events"];
+  shortfall: IsoDate | null;
+  undatedPayable: number;
+  receivable: DebtListItem[];
+  undatedReceivable: number;
+  today: IsoDate;
+}) {
+  const until = formatShortDate(end);
+  const pay = events.length > 0 && (
+    <div className="min-w-0 space-y-2">
+      <h2 className="text-lg font-semibold">A pagar até {until}</h2>
+      <UpcomingList events={events} />
+    </div>
+  );
+  const receive = receivable.length > 0 && (
+    <div className="min-w-0 space-y-2">
+      <h2 className="text-lg font-semibold">A receber até {until}</h2>
+      <ul className="divide-y divide-divider border-y border-border text-sm">
+        {receivable.map((d) => (
+          <li key={d.id} className="flex items-baseline gap-3 py-2">
+            <span className="w-12 text-muted-foreground tabular-nums">{formatShortDate(d.dueDate!)}</span>
+            <span className="flex-1">
+              {d.name}
+              {d.dueDate! < today && <span className="ml-2 rounded bg-negative-soft px-1.5 py-0.5 text-xs text-negative">atrasado</span>}
+            </span>
+            <span className="tabular-nums">{formatBRL(d.remaining)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  const nothing = !pay && !receive ? `Nada a pagar nem a receber até ${until}.` : !pay ? `Nada a pagar até ${until}.` : !receive ? `Nada a receber até ${until}.` : null;
+  const undated = [
+    undatedPayable > 0 && `${formatBRL(undatedPayable)} a pagar sem data`,
+    undatedReceivable > 0 && `${formatBRL(undatedReceivable)} a receber sem data`,
+  ].filter(Boolean);
+
+  return (
+    <section className="space-y-3">
+      {(pay || receive) && <div className="grid gap-8 lg:grid-cols-2">{pay}{receive}</div>}
+      {shortfall && (
+        <p className="rounded-md bg-negative-soft px-3 py-2 text-sm text-negative">
+          Se nada entrar, o saldo fica negativo em {formatShortDate(shortfall)}.
+        </p>
+      )}
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {nothing && <>{nothing} </>}
+        {undated.length > 0 && <>{undated.join(" · ")}, fora da lista. </>}
+        <Link href="/debts" className="underline">
+          Ver pendências
+        </Link>
+      </p>
+    </section>
   );
 }
 
