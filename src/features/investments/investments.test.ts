@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { diversification, incomeSince, investmentLabel, monthlyHistory, movementKind, type HoldingLike, type Movement } from "./investments";
+import {
+  diversification,
+  estimatedMonthlyYield,
+  growthSeries,
+  incomeSince,
+  institutionLabel,
+  investmentLabel,
+  liquidityOf,
+  monthlyHistory,
+  movementKind,
+  reservedInHoldings,
+  upcomingMaturities,
+  type HoldingLike,
+  type LiquidityInput,
+  type Movement,
+} from "./investments";
 
 const move = (date: string, type: string, movementType: string, amount: number, id = "a"): Movement => ({
   investmentExternalId: id,
@@ -126,5 +141,118 @@ describe("investmentLabel", () => {
     ).toBe("CDB 115% do CDI");
     expect(investmentLabel({ name: "LCA - BANCO ORIGINAL S/A", rate: 95.5, rateType: "CDI" })).toBe("LCA 95,5% do CDI");
     expect(investmentLabel({ name: "XPML11", rate: null, rateType: null })).toBe("XPML11");
+  });
+});
+
+describe("liquidityOf", () => {
+  const h = (overrides: Partial<LiquidityInput>): LiquidityInput => ({
+    type: "FIXED_INCOME",
+    dueDate: "2028-11-03",
+    withdrawable: null,
+    gracePeriodDate: null,
+    liquidityOverride: null,
+    ...overrides,
+  });
+  const today = "2026-11-26";
+
+  it("derives it from the type and what can be withdrawn", () => {
+    expect(liquidityOf(h({ type: "EQUITY", dueDate: null }), today)).toBe("D+2");
+    expect(liquidityOf(h({ withdrawable: 59769 }), today)).toBe("Diária");
+    expect(liquidityOf(h({ withdrawable: 0 }), today)).toBe("No vencimento");
+    expect(liquidityOf(h({ withdrawable: 59769, gracePeriodDate: "2026-12-03" }), today)).toBe("Carência até 03/12/2026");
+    expect(liquidityOf(h({ withdrawable: 59769, gracePeriodDate: "2026-11-01" }), today)).toBe("Diária");
+  });
+
+  it("is unknown without data, and the user's value wins", () => {
+    expect(liquidityOf(h({}), today)).toBeNull();
+    expect(liquidityOf(h({ type: "MUTUAL_FUND" }), today)).toBeNull();
+    expect(liquidityOf(h({ type: "EQUITY", liquidityOverride: "D+30" }), today)).toBe("D+30");
+  });
+});
+
+describe("growthSeries", () => {
+  const days = [
+    { date: "2026-11-25", balance: 10000 },
+    { date: "2026-12-20", balance: 10600 },
+  ];
+
+  it("measures growth from the first balance and rebuilds the months before it", () => {
+    const series = growthSeries({
+      months: ["2026-12", "2026-11", "2026-10", "2026-09"],
+      movements: [
+        move("2026-10-05", "BUY", "CREDIT", 3000),
+        move("2026-11-10", "BUY", "CREDIT", 2000),
+        move("2026-11-15", "SELL", "DEBIT", 500),
+        move("2026-12-01", "BUY", "CREDIT", 400),
+        move("2026-11-20", "INTEREST", "DEBIT", 99),
+      ],
+      days,
+    });
+    expect(series).toEqual([
+      // Before the first movement: nothing to rebuild from.
+      { month: "2026-10", total: 8500, contributed: 8500, growth: 0, rebuilt: true },
+      { month: "2026-11", total: 10000, contributed: 10000, growth: 0, rebuilt: false },
+      { month: "2026-12", total: 10600, contributed: 10400, growth: 200, rebuilt: false },
+    ]);
+  });
+
+  it("is empty without a recorded balance", () => {
+    expect(growthSeries({ months: ["2026-11"], movements: [move("2026-11-10", "BUY", "CREDIT", 1)], days: [] })).toEqual([]);
+  });
+});
+
+describe("estimatedMonthlyYield", () => {
+  it("adds up what each rate-bearing holding should earn in a month", () => {
+    const yieldOf = estimatedMonthlyYield(
+      [
+        { balance: 100000, status: "ACTIVE", rate: 100, rateType: "CDI" },
+        { balance: 50000, status: "ACTIVE", rate: 12, rateType: "PRE" },
+        { balance: 90000, status: "ACTIVE", rate: null, rateType: null },
+        { balance: 0, status: "TOTAL_WITHDRAWAL", rate: 100, rateType: "CDI" },
+      ],
+      0.12,
+    );
+    // 1000 × ((1.12)^(1/12) − 1) ≈ 9.49 per R$ 1.000, times 1.5.
+    expect(yieldOf).toBe(Math.round(150000 * (1.12 ** (1 / 12) - 1)));
+  });
+
+  it("leaves CDI holdings out without a CDI", () => {
+    expect(estimatedMonthlyYield([{ balance: 100000, status: "ACTIVE", rate: 100, rateType: "CDI" }], null)).toBe(0);
+  });
+});
+
+describe("reservedInHoldings", () => {
+  it("adds the active reserves' share of each holding", () => {
+    const holdings = [
+      { balance: 10000, allocations: [{ reserveId: "r1", shareBp: 10000 }] },
+      { balance: 5000, allocations: [{ reserveId: "r1", shareBp: 4000 }, { reserveId: "old", shareBp: 6000 }] },
+      { balance: 7000, allocations: [] },
+    ];
+    expect(reservedInHoldings(holdings, new Set(["r1"]))).toBe(12000);
+  });
+});
+
+describe("upcomingMaturities", () => {
+  it("lists active holdings due from today on, soonest first", () => {
+    const list = upcomingMaturities(
+      [
+        { id: "a", balance: 1, status: "ACTIVE", dueDate: "2028-11-03" },
+        { id: "b", balance: 1, status: "ACTIVE", dueDate: "2028-08-03" },
+        { id: "c", balance: 1, status: "ACTIVE", dueDate: null },
+        { id: "d", balance: 1, status: "ACTIVE", dueDate: "2026-11-01" },
+        { id: "e", balance: 0, status: "TOTAL_WITHDRAWAL", dueDate: "2027-01-01" },
+      ],
+      "2026-11-26",
+      5,
+    );
+    expect(list.map((h) => h.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("institutionLabel", () => {
+  it("prefers the institution, falls back to the issuer, both shortened", () => {
+    expect(institutionLabel({ institution: "XP INVESTIMENTOS CCTVM S.A.", issuer: null })).toBe("XP INVESTIMENTOS CCTVM S.A.");
+    expect(institutionLabel({ institution: null, issuer: "NU FINANCEIRA S.A. - SOCIEDADE DE CREDITO" })).toBe("NU FINANCEIRA S.A.");
+    expect(institutionLabel({ institution: null, issuer: null })).toBeNull();
   });
 });

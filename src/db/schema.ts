@@ -324,13 +324,21 @@ export const investments = pgTable("investments", {
   subtype: text("subtype"),
   status: text("status"),
   issuer: text("issuer"),
+  // Where it's held (the broker or bank), as Pluggy names it.
+  institution: text("institution"),
   // Cents. Net of taxes: what a withdrawal would yield today.
   balance: integer("balance").notNull(),
+  // Cents. What can be withdrawn right now (zero when locked until maturity).
+  withdrawable: integer("withdrawable"),
   // Cents, before taxes.
   grossAmount: integer("gross_amount"),
   // Cents. Amount originally invested (usually fixed income only).
   investedAmount: integer("invested_amount"),
   dueDate: date("due_date", { mode: "string" }),
+  // Fixed income: no withdrawal before this day.
+  gracePeriodDate: date("grace_period_date", { mode: "string" }),
+  // Typed by the user ("D+30"); replaces the liquidity derived from the fields above. Never synced.
+  liquidityOverride: text("liquidity_override"),
   // e.g. 115 with rateType CDI = 115% do CDI.
   rate: doublePrecision("rate"),
   rateType: text("rate_type"),

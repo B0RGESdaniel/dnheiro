@@ -1,5 +1,6 @@
 import type { InvestmentLike } from "@/features/net-worth/net-worth";
-import type { IsoDate, YearMonth } from "@/lib/dates";
+import { allocatedValue, assetMonthlyRate } from "@/features/reserves/reserve";
+import { formatIsoDate, type IsoDate, type YearMonth } from "@/lib/dates";
 
 export type Movement = {
   investmentExternalId: string;
@@ -102,8 +103,13 @@ const TYPE_LABELS: Record<string, string> = {
 /** "NU FINANCEIRA S.A. - SOCIEDADE DE CREDITO, …" → "NU FINANCEIRA S.A.". */
 const shortIssuer = (issuer: string) => issuer.split(" - ")[0]!.trim();
 
+/** "CDB", "FII", "Ações"…: the holding's product, else its broad type. */
+export function assetClassLabel(h: Pick<HoldingLike, "type" | "subtype">): string {
+  return (h.subtype && CLASS_LABELS[h.subtype]) || TYPE_LABELS[h.type] || "Outros";
+}
+
 function labelOf(h: HoldingLike, by: Dimension): string {
-  if (by === "class") return (h.subtype && CLASS_LABELS[h.subtype]) || TYPE_LABELS[h.type] || "Outros";
+  if (by === "class") return assetClassLabel(h);
   if (by === "issuer") return h.issuer ? shortIssuer(h.issuer) : h.type === "EQUITY" ? "Bolsa (B3)" : "Sem emissor";
   if (!h.rateType) return h.type === "FIXED_INCOME" ? "Prefixado" : "Renda variável";
   return h.rateType;
@@ -144,4 +150,111 @@ export function investmentLabel(i: { name: string; rate: number | null; rateType
   if (i.rate === null || !i.rateType) return name;
   const rate = i.rate.toLocaleString("pt-BR");
   return i.rateType === "CDI" ? `${name} ${rate}% do CDI` : `${name} ${rate}% ${i.rateType}`;
+}
+
+/** Where the holding is: the institution Pluggy reports, else the issuer (fixed income), short names. */
+export function institutionLabel(h: { institution: string | null; issuer: string | null }): string | null {
+  const name = h.institution ?? h.issuer;
+  return name ? shortIssuer(name) : null;
+}
+
+export type LiquidityInput = Pick<HoldingLike, "type" | "dueDate"> & {
+  withdrawable: number | null;
+  gracePeriodDate: IsoDate | null;
+  liquidityOverride: string | null;
+};
+
+/**
+ * When the money can be taken out. Pluggy has no such field, so it's derived: stocks, FIIs and
+ * ETFs settle in D+2; fixed income is daily when something can be withdrawn now, else locked by
+ * a grace period or until maturity. What the user typed wins; null when nothing tells.
+ */
+export function liquidityOf(h: LiquidityInput, today: IsoDate): string | null {
+  if (h.liquidityOverride) return h.liquidityOverride;
+  if (h.type === "EQUITY" || h.type === "ETF") return "D+2";
+  if (h.type !== "FIXED_INCOME") return null;
+  if (h.gracePeriodDate && h.gracePeriodDate > today) return `Carência até ${formatIsoDate(h.gracePeriodDate)}`;
+  if (h.withdrawable !== null && h.withdrawable > 0) return "Diária";
+  if (h.withdrawable === 0 && h.dueDate) return "No vencimento";
+  return null;
+}
+
+export type GrowthBar = {
+  month: YearMonth;
+  /** Balance at the end of the month (the last recorded one, or rebuilt from the movements). */
+  total: number;
+  /** What growth leaves: the money put in, net of withdrawals, plus whatever earned before the first balance. */
+  contributed: number;
+  /** Earned since the first recorded balance, cumulative; 0 before it. */
+  growth: number;
+  /** No balance recorded by then: the total is the first balance less the movements after the month. */
+  rebuilt: boolean;
+};
+
+/**
+ * Month by month, oldest first: how the balance splits into money put in and what it earned. The
+ * earnings are only measured from the first recorded balance; earlier months are rebuilt from it by
+ * undoing the buys and sells, so what they earned stays inside "contributed". Empty without a balance.
+ */
+export function growthSeries(input: { months: readonly YearMonth[]; movements: readonly Movement[]; days: readonly DayTotal[] }): GrowthBar[] {
+  const days = [...input.days].sort((a, b) => a.date.localeCompare(b.date));
+  const first = days[0];
+  if (!first) return [];
+  const net = (from: (m: Movement) => boolean) =>
+    input.movements.filter(from).reduce((s, m) => {
+      const kind = movementKind(m);
+      return kind === "buy" ? s + m.amount : kind === "sell" ? s - m.amount : s;
+    }, 0);
+
+  return [...input.months]
+    .sort()
+    .filter((month) => month >= monthOf(first.date) || input.movements.some((m) => monthOf(m.date) <= month))
+    .map((month): GrowthBar => {
+      const last = days.filter((d) => monthOf(d.date) <= month).at(-1);
+      if (!last) {
+        const total = Math.max(0, first.balance - net((m) => monthOf(m.date) > month && m.date <= first.date));
+        return { month, total, contributed: total, growth: 0, rebuilt: true };
+      }
+      const growth = last.balance - first.balance - net((m) => m.date > first.date && m.date <= last.date);
+      return { month, total: last.balance, contributed: last.balance - growth, growth, rebuilt: false };
+    });
+}
+
+/**
+ * What the holdings should earn in a month from their contracted rates (CDI-based and fixed ones);
+ * stocks, FIIs and IPCA+ can't be told and are left out. Rounded cents.
+ */
+export function estimatedMonthlyYield(
+  holdings: readonly Pick<HoldingLike, "balance" | "status" | "rate" | "rateType">[],
+  cdiAnnual: number | null,
+): number {
+  return Math.round(
+    holdings
+      .filter((h) => h.balance > 0 && h.status !== "TOTAL_WITHDRAWAL")
+      .reduce((sum, h) => sum + h.balance * (assetMonthlyRate(h, cdiAnnual) ?? 0), 0),
+  );
+}
+
+/** The part of the holdings set aside in active reserves (archived ones no longer count). */
+export function reservedInHoldings(
+  holdings: readonly { balance: number; allocations: readonly { reserveId: string; shareBp: number }[] }[],
+  activeReserveIds: ReadonlySet<string>,
+): number {
+  return holdings.reduce(
+    (sum, h) =>
+      sum + h.allocations.filter((a) => activeReserveIds.has(a.reserveId)).reduce((s, a) => s + allocatedValue(h.balance, a.shareBp), 0),
+    0,
+  );
+}
+
+/** Active holdings that mature from today on, soonest first. */
+export function upcomingMaturities<T extends Pick<HoldingLike, "balance" | "status" | "dueDate">>(
+  holdings: readonly T[],
+  today: IsoDate,
+  limit: number,
+): (T & { dueDate: IsoDate })[] {
+  return holdings
+    .filter((h): h is T & { dueDate: IsoDate } => h.balance > 0 && h.status !== "TOTAL_WITHDRAWAL" && h.dueDate !== null && h.dueDate >= today)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, limit);
 }

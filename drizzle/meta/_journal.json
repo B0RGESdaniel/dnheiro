@@ -246,6 +246,13 @@
       "when": 1795729132900,
       "tag": "0034_drop_project_archived",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795737500385,
+      "tag": "0035_investment_details",
+      "breakpoints": true
     }
   ]
 }

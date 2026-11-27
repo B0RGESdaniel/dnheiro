@@ -106,10 +106,13 @@ export type PluggyInvestmentLike = {
   subtype: string | null;
   status: string | null;
   issuer: string | null;
+  institution?: { name: string | null } | null;
   balance: number;
   amount: number | null;
   amountOriginal: number | null;
+  amountWithdrawal?: number | null;
   dueDate: Date | string | null;
+  gracePeriodDate?: Date | string | null;
   rate: number | null;
   rateType: string | null;
 };
@@ -121,10 +124,13 @@ export type MappedInvestment = {
   subtype: string | null;
   status: string | null;
   issuer: string | null;
+  institution: string | null;
   balance: number;
+  withdrawable: number | null;
   grossAmount: number | null;
   investedAmount: number | null;
   dueDate: IsoDate | null;
+  gracePeriodDate: IsoDate | null;
   rate: number | null;
   rateType: string | null;
 };
@@ -139,10 +145,13 @@ export function mapInvestment(inv: PluggyInvestmentLike): MappedInvestment {
     subtype: inv.subtype,
     status: inv.status,
     issuer: inv.issuer?.trim() || null,
+    institution: inv.institution?.name?.trim() || null,
     balance: toCents(inv.balance),
+    withdrawable: cents(inv.amountWithdrawal ?? null),
     grossAmount: cents(inv.amount),
     investedAmount: cents(inv.amountOriginal),
     dueDate: inv.dueDate ? pluggyDate(inv.dueDate) : null,
+    gracePeriodDate: inv.gracePeriodDate ? pluggyDate(inv.gracePeriodDate) : null,
     rate: inv.rate,
     rateType: inv.rateType,
   };

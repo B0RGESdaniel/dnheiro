@@ -1,18 +1,27 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { DistributionBar } from "@/features/investments/components/distribution-bar";
+import { GrowthChart } from "@/features/investments/components/growth-chart";
+import { LiquidityCell } from "@/features/investments/components/liquidity-cell";
 import {
+  assetClassLabel,
   DIMENSION_LABELS,
   diversification,
+  estimatedMonthlyYield,
+  growthSeries,
   incomeSince,
+  institutionLabel,
+  liquidityOf,
   monthlyHistory,
+  reservedInHoldings,
+  upcomingMaturities,
   type Dimension,
-  type MonthRow,
 } from "@/features/investments/investments";
 import { listDayTotals, listMovements } from "@/features/investments/queries";
-import { groupInvestments, investmentTerms, shortInvestmentName } from "@/features/net-worth/net-worth";
+import { groupInvestments, rateLabel, shortInvestmentName } from "@/features/net-worth/net-worth";
 import { listInvestments } from "@/features/net-worth/queries";
 import { AllocationEditor } from "@/features/reserves/components/allocation-editor";
-import { listInvestmentChoices, listReserveOptions } from "@/features/reserves/queries";
+import { getCdi, listInvestmentChoices, listReserveOptions } from "@/features/reserves/queries";
 import {
   addMonths,
   currentYearMonth,
@@ -25,8 +34,10 @@ import {
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
-/** Months in the month-by-month table. */
-const HISTORY_MONTHS = 12;
+/** Months in the growth chart. */
+const CHART_MONTHS = 12;
+/** Maturities listed. */
+const MATURITIES = 5;
 const DIMENSIONS = Object.keys(DIMENSION_LABELS) as Dimension[];
 
 export default function InvestmentsPage({ searchParams }: PageProps<"/investments">) {
@@ -39,28 +50,36 @@ export default function InvestmentsPage({ searchParams }: PageProps<"/investment
 
 const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
 const tone = (cents: number) => (cents < 0 ? "text-red-700" : cents > 0 ? "text-green-700" : "");
+const money = (cents: number | null) => (cents === null ? <span className="text-zinc-400">—</span> : formatBRL(cents));
 
 async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">, "searchParams">) {
   await requireSession();
   const { by } = await searchParams;
   const dimension: Dimension = DIMENSIONS.includes(by as Dimension) ? (by as Dimension) : "class";
-  const [holdings, movements, days, choices, reserves] = await Promise.all([
+  const [holdings, movements, days, choices, reserves, cdi] = await Promise.all([
     listInvestments(),
     listMovements(),
     listDayTotals(),
     listInvestmentChoices(),
     listReserveOptions(),
+    getCdi(),
   ]);
   const choiceById = new Map(choices.map((c) => [c.id, c]));
+  const today = todayInSaoPaulo();
 
   const current = currentYearMonth();
-  const first = movements[0]?.date.slice(0, 7) ?? current;
-  const months = Array.from({ length: HISTORY_MONTHS }, (_, i) => shiftYearMonth(current, -i)).filter((m) => m >= first);
-  const history = monthlyHistory({ months, movements, days });
-  const now = history[0];
+  const months = Array.from({ length: CHART_MONTHS }, (_, i) => shiftYearMonth(current, -i));
+  const bars = growthSeries({ months, movements, days });
+  const [now] = monthlyHistory({ months: [current], movements, days });
   const groups = groupInvestments(holdings);
   const total = groups.reduce((s, g) => s + g.total, 0);
-  const income12 = incomeSince(movements, addMonths(todayInSaoPaulo(), -12));
+  const reserved = reservedInHoldings(choices, new Set(reserves.map((r) => r.id)));
+  const estimate = estimatedMonthlyYield(holdings, cdi?.annual ?? null);
+  // Measured over the whole month only when there's a balance from before it.
+  const measured = now && now.growth !== null && !now.growthSince ? now.growth : null;
+  const income12 = incomeSince(movements, addMonths(today, -12));
+  const maturities = upcomingMaturities(holdings, today, MATURITIES);
+  const firstDay = days[0]?.date ?? null;
   const updatedAt = holdings.reduce<Date | null>((d, i) => (!d || i.updatedAt > d ? i.updatedAt : d), null);
 
   return (
@@ -68,19 +87,40 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
       <section aria-label="Resumo" className="space-y-2">
         <h1 className="text-sm font-medium text-zinc-500">Investimentos</h1>
         <p className="text-4xl font-semibold tabular-nums">{formatBRL(total)}</p>
-        {now && (
-          <p className="text-sm text-zinc-600">
-            Em {formatYearMonth(current)}:{" "}
-            {now.growth !== null ? (
-              <span className={tone(now.growth)}>rendimento {signed(now.growth)}</span>
-            ) : (
-              "rendimento ainda sem medida"
-            )}
-            {now.growthSince && <> desde {formatIsoDate(now.growthSince)}</>} · proventos {formatBRL(now.income)}
-            {now.buys > 0 && <> · aportes {formatBRL(now.buys)}</>}
-            {now.sells > 0 && <> · resgates {formatBRL(now.sells)}</>}
-          </p>
-        )}
+        <p className="text-sm">
+          <span className="font-medium">Investido livre {formatBRL(total - reserved)}</span>
+          <span className="text-zinc-600">
+            {" "}
+            · {formatBRL(reserved)} em{" "}
+            <Link href="/reserves" className="underline">
+              reservas
+            </Link>
+          </span>
+        </p>
+        <p className="text-sm text-zinc-600">
+          Rendimento em {formatYearMonth(current)}:{" "}
+          {measured !== null ? (
+            <span className={tone(measured)}>{signed(measured)}</span>
+          ) : (
+            <>
+              <span title="Taxa contratada × CDI, só renda fixa pós e prefixada">~{formatBRL(estimate)} estimado</span>
+              {now?.growth != null && now.growthSince && (
+                <>
+                  {" "}
+                  · medido <span className={tone(now.growth)}>{signed(now.growth)}</span> desde {formatIsoDate(now.growthSince)}
+                </>
+              )}
+            </>
+          )}
+          {now && (
+            <>
+              {" "}
+              · proventos {formatBRL(now.income)}
+              {now.buys > 0 && <> · aportes {formatBRL(now.buys)}</>}
+              {now.sells > 0 && <> · resgates {formatBRL(now.sells)}</>}
+            </>
+          )}
+        </p>
         <p className="text-xs text-zinc-500">
           Saldos líquidos de impostos da última sincronização{updatedAt && <> ({formatDateTime(updatedAt)})</>}.{" "}
           <Link href="/data" className="underline">
@@ -90,21 +130,42 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Mês a mês</h2>
-        {history.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhuma movimentação ainda. Elas vêm do Open Finance ao sincronizar.</p>
+        <h2 className="text-lg font-semibold">Crescimento</h2>
+        {bars.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nenhum saldo gravado ainda. Ele é gravado a cada sincronização.</p>
         ) : (
-          <HistoryTable rows={history} />
+          <>
+            <GrowthChart bars={bars} />
+            <ul className="flex flex-wrap gap-x-4 text-xs text-zinc-600">
+              <li className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-sm bg-zinc-700" />
+                Aportes líquidos
+              </li>
+              <li className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-sm bg-green-600" />
+                Rendimento
+              </li>
+              {bars.some((b) => b.rebuilt) && (
+                <li className="flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-sm bg-zinc-300" />
+                  Reconstruído pelas movimentações
+                </li>
+              )}
+            </ul>
+            {firstDay && (
+              <p className="text-xs text-zinc-500">
+                O rendimento é medido a partir do primeiro saldo gravado ({formatIsoDate(firstDay)}); o que rendeu antes disso
+                fica dentro dos aportes. Meses anteriores são o saldo de {formatIsoDate(firstDay)} menos os aportes e resgates
+                feitos depois.
+              </p>
+            )}
+          </>
         )}
-        <p className="text-xs text-zinc-500">
-          Rendimento é a variação do saldo sem os aportes e resgates: o quanto os investimentos renderam sozinhos. Ele só
-          aparece a partir do primeiro saldo gravado; proventos (FII, juros) caem na conta e ficam à parte.
-        </p>
       </section>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline gap-3">
-          <h2 className="flex-1 text-lg font-semibold">Diversificação</h2>
+          <h2 className="flex-1 text-lg font-semibold">Distribuição</h2>
           <nav className="flex gap-1 text-sm" aria-label="Dividir por">
             {DIMENSIONS.map((d) => (
               <Link
@@ -117,21 +178,26 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             ))}
           </nav>
         </div>
-        <ul className="space-y-1.5 text-sm">
-          {diversification(holdings, dimension).map((slice) => (
-            <li key={slice.label} className="grid grid-cols-[10rem_1fr_3rem_7rem] items-center gap-3">
-              <span className="truncate" title={slice.label}>
-                {slice.label} <span className="text-xs text-zinc-500">({slice.count})</span>
-              </span>
-              <span className="h-2 rounded-full bg-zinc-100">
-                <span className="block h-2 rounded-full bg-zinc-700" style={{ width: `${slice.share * 100}%` }} />
-              </span>
-              <span className="text-right tabular-nums">{Math.round(slice.share * 100)}%</span>
-              <span className="text-right tabular-nums">{formatBRL(slice.total)}</span>
-            </li>
-          ))}
-        </ul>
+        <DistributionBar slices={diversification(holdings, dimension)} />
       </section>
+
+      {maturities.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">Próximos vencimentos</h2>
+          <ul className="divide-y divide-zinc-100 text-sm">
+            {maturities.map((inv) => (
+              <li key={inv.id} className="flex items-baseline gap-3 py-1.5">
+                <span className="w-24 tabular-nums">{formatIsoDate(inv.dueDate)}</span>
+                <span className="min-w-0 flex-1 truncate" title={inv.name}>
+                  {shortInvestmentName(inv.name)}
+                  {rateLabel(inv) && <span className="text-zinc-500"> · {rateLabel(inv)}</span>}
+                </span>
+                <span className="text-right tabular-nums">{formatBRL(inv.balance)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Ativos</h2>
@@ -144,79 +210,76 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             </Link>
           </p>
         )}
-        {groups.length === 0 && <p className="text-sm text-zinc-500">Nenhum investimento com saldo.</p>}
-        {groups.map((group) => (
-          <div key={group.label} className="space-y-1">
-            <h3 className="flex justify-between border-b border-zinc-200 pb-1 text-sm font-medium">
-              <span>{group.label}</span>
-              <span className="tabular-nums">{formatBRL(group.total)}</span>
-            </h3>
-            <ul className="divide-y divide-zinc-100 text-sm">
-              {group.items.map((inv) => {
-                const terms = investmentTerms(inv);
-                const profit = inv.investedAmount ? inv.balance - inv.investedAmount : null;
-                const income = income12.get(inv.externalId) ?? 0;
-                const choice = choiceById.get(inv.id);
-                return (
-                  <li key={inv.id} className="space-y-1 py-1.5">
-                    <div className="flex items-baseline gap-3">
-                      <span className="min-w-0 flex-1">
+        {groups.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nenhum investimento com saldo.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-zinc-500">
+              <tr>
+                <th className="py-1 font-normal">Ativo</th>
+                <th className="py-1 font-normal">Tipo</th>
+                <th className="py-1 font-normal">Instituição</th>
+                <th className="py-1 font-normal">Taxa</th>
+                <th className="py-1 text-right font-normal">Aplicado</th>
+                <th className="py-1 text-right font-normal">Bruto</th>
+                <th className="py-1 text-right font-normal">Líquido</th>
+                <th className="py-1 pl-4 font-normal">Liquidez</th>
+              </tr>
+            </thead>
+            {groups.map((group) => (
+              <tbody key={group.label}>
+                <tr className="border-b border-zinc-200">
+                  <th colSpan={6} className="pt-4 pb-1 text-left font-medium">
+                    {group.label}
+                  </th>
+                  <td className="pt-4 pb-1 text-right font-medium tabular-nums">{formatBRL(group.total)}</td>
+                  <td />
+                </tr>
+                {group.items.map((inv) => {
+                  const profit = inv.investedAmount ? inv.balance - inv.investedAmount : null;
+                  const income = income12.get(inv.externalId) ?? 0;
+                  const choice = choiceById.get(inv.id);
+                  return [
+                    <tr key={inv.id} className={choice && reserves.length > 0 ? "" : "border-b border-zinc-100"}>
+                      <td className="max-w-64 py-1.5">
                         <span className="block truncate" title={inv.name}>
                           {shortInvestmentName(inv.name)}
                         </span>
-                        {terms && <span className="block text-xs text-zinc-500">{terms}</span>}
-                      </span>
-                      {profit !== null && (
-                        <span className={`text-xs tabular-nums ${tone(profit)}`} title="Saldo líquido menos o valor aplicado">
-                          {signed(profit)} desde a compra
-                        </span>
-                      )}
-                      {income > 0 && (
-                        <span className="text-xs text-zinc-500 tabular-nums">proventos 12m {formatBRL(income)}</span>
-                      )}
-                      <span className="w-28 text-right tabular-nums">{formatBRL(inv.balance)}</span>
-                    </div>
-                    {choice && reserves.length > 0 && <AllocationEditor investment={choice} reserves={reserves} />}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+                        {income > 0 && <span className="block text-xs text-zinc-500">proventos 12m {formatBRL(income)}</span>}
+                      </td>
+                      <td className="py-1.5">{assetClassLabel(inv)}</td>
+                      <td className="max-w-48 truncate py-1.5" title={inv.institution ?? inv.issuer ?? undefined}>
+                        {institutionLabel(inv) ?? <span className="text-zinc-400">—</span>}
+                      </td>
+                      <td className="py-1.5">{rateLabel(inv) ?? <span className="text-zinc-400">—</span>}</td>
+                      <td className="py-1.5 text-right tabular-nums">{money(inv.investedAmount)}</td>
+                      <td className="py-1.5 text-right tabular-nums">{money(inv.grossAmount)}</td>
+                      <td className="py-1.5 text-right tabular-nums">
+                        {formatBRL(inv.balance)}
+                        {profit !== null && (
+                          <span className={`block text-xs ${tone(profit)}`} title="Saldo líquido menos o valor aplicado">
+                            {signed(profit)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-1.5 pl-4">
+                        <LiquidityCell id={inv.id} label={liquidityOf(inv, today)} override={inv.liquidityOverride} />
+                      </td>
+                    </tr>,
+                    choice && reserves.length > 0 && (
+                      <tr key={`${inv.id}-allocation`} className="border-b border-zinc-100">
+                        <td colSpan={8} className="pb-1.5">
+                          <AllocationEditor investment={choice} reserves={reserves} />
+                        </td>
+                      </tr>
+                    ),
+                  ];
+                })}
+              </tbody>
+            ))}
+          </table>
+        )}
       </section>
     </div>
-  );
-}
-
-function HistoryTable({ rows }: { rows: MonthRow[] }) {
-  const cell = (cents: number) => (cents === 0 ? <span className="text-zinc-400">—</span> : formatBRL(cents));
-  return (
-    <table className="w-full text-sm tabular-nums">
-      <thead className="text-left text-zinc-500">
-        <tr>
-          <th className="py-1 font-normal">Mês</th>
-          <th className="py-1 text-right font-normal">Aportes</th>
-          <th className="py-1 text-right font-normal">Resgates</th>
-          <th className="py-1 text-right font-normal">Proventos</th>
-          <th className="py-1 text-right font-normal">Rendimento</th>
-          <th className="py-1 text-right font-normal">Saldo no fim</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-zinc-100">
-        {rows.map((r) => (
-          <tr key={r.month}>
-            <td className="py-1.5 capitalize">{formatYearMonth(r.month)}</td>
-            <td className="py-1.5 text-right">{cell(r.buys)}</td>
-            <td className="py-1.5 text-right">{cell(r.sells)}</td>
-            <td className="py-1.5 text-right">{cell(r.income)}</td>
-            <td className={`py-1.5 text-right ${r.growth === null ? "" : tone(r.growth)}`}>
-              {r.growth === null ? <span className="text-zinc-400">—</span> : signed(r.growth)}
-              {r.growthSince && <span className="block text-xs text-zinc-500">desde {formatIsoDate(r.growthSince)}</span>}
-            </td>
-            <td className="py-1.5 text-right">{r.endBalance === null ? <span className="text-zinc-400">—</span> : formatBRL(r.endBalance)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }

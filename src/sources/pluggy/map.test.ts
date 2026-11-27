@@ -152,10 +152,13 @@ describe("mapInvestment", () => {
       subtype: "CDB",
       status: "ACTIVE",
       issuer: null,
+      institution: null,
       balance: 59769,
+      withdrawable: null,
       grossAmount: 59987,
       investedAmount: 59533,
       dueDate: "2027-11-03",
+      gracePeriodDate: null,
       rate: 115,
       rateType: "CDI",
     });
@@ -166,6 +169,13 @@ describe("mapInvestment", () => {
       inv({ name: "VALE3", type: "EQUITY", subtype: "STOCK", amountOriginal: null, dueDate: null, rate: null, rateType: null }),
     );
     expect(mapped).toMatchObject({ investedAmount: null, dueDate: null, rate: null, rateType: null });
+  });
+
+  it("maps the institution, the withdrawable amount and the grace period", () => {
+    const mapped = mapInvestment(
+      inv({ institution: { name: " NU PAGAMENTOS S.A. " }, amountWithdrawal: 597.69, gracePeriodDate: "2026-12-03T00:00:00.000Z" }),
+    );
+    expect(mapped).toMatchObject({ institution: "NU PAGAMENTOS S.A.", withdrawable: 59769, gracePeriodDate: "2026-12-03" });
   });
 });
 

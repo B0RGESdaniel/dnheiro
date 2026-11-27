@@ -53,16 +53,21 @@ export function shortInvestmentName(name: string): string {
   return name.split(" - ").slice(0, 2).join(" - ");
 }
 
+/** "115% do CDI", "IPCA + 6,5% a.a."; null without a rate. */
+export function rateLabel(inv: Pick<InvestmentLike, "rate" | "rateType">): string | null {
+  if (inv.rate === null) return null;
+  const rate = `${inv.rate.toLocaleString("pt-BR")}%`;
+  // Post-fixed on an interest rate is a percentage of it; on inflation, a spread over it.
+  if (inv.rateType === "CDI" || inv.rateType === "SELIC") return `${rate} do ${inv.rateType}`;
+  if (inv.rateType) return `${inv.rateType} + ${rate} a.a.`;
+  return `${rate} a.a.`;
+}
+
 /** "115% do CDI · vence 03/11/2027"; empty when Pluggy gives neither. */
 export function investmentTerms(inv: Pick<InvestmentLike, "rate" | "rateType" | "dueDate">): string {
   const parts: string[] = [];
-  if (inv.rate !== null) {
-    const rate = `${inv.rate.toLocaleString("pt-BR")}%`;
-    // Post-fixed on an interest rate is a percentage of it; on inflation, a spread over it.
-    if (inv.rateType === "CDI" || inv.rateType === "SELIC") parts.push(`${rate} do ${inv.rateType}`);
-    else if (inv.rateType) parts.push(`${inv.rateType} + ${rate} a.a.`);
-    else parts.push(`${rate} a.a.`);
-  }
+  const rate = rateLabel(inv);
+  if (rate) parts.push(rate);
   if (inv.dueDate) parts.push(`vence ${formatIsoDate(inv.dueDate)}`);
   return parts.join(" · ");
 }
