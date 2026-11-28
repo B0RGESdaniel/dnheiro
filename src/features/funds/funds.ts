@@ -110,3 +110,26 @@ export function projectedFundMonthly(
   }
   return fundMonthly(state, month, typedFor(month));
 }
+
+export type FundEarnings = {
+  /** Balance − amount invested, when every holding reports what was invested (fixed income); else null. */
+  earned: number | null;
+  /** Dividends and interest paid out by its holdings in the period given. */
+  income: number;
+};
+
+/** What each fund's holdings earned: stocks and FIIs have no invested amount, so only their payouts tell. */
+export function fundEarnings(
+  holdings: readonly { fundId: string | null; externalId: string; balance: number; investedAmount: number | null }[],
+  incomeByHolding: ReadonlyMap<string, number>,
+): Map<string, FundEarnings> {
+  const out = new Map<string, FundEarnings>();
+  for (const h of holdings) {
+    if (!h.fundId || h.balance <= 0) continue;
+    const fund = out.get(h.fundId) ?? { earned: 0, income: 0 };
+    fund.earned = fund.earned === null || h.investedAmount === null ? null : fund.earned + h.balance - h.investedAmount;
+    fund.income += incomeByHolding.get(h.externalId) ?? 0;
+    out.set(h.fundId, fund);
+  }
+  return out;
+}

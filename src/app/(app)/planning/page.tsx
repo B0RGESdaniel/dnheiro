@@ -311,7 +311,7 @@ function FundsCard({ data, target, label }: { data: PlanMonth; target: string | 
           ))}
         </ul>
       )}
-      <Link href="/planning/reserves" className="mt-3 inline-block text-sm text-primary hover:underline">
+      <Link href="/net-worth#fundos" className="mt-3 inline-block text-sm text-primary hover:underline">
         Fundos →
       </Link>
     </section>

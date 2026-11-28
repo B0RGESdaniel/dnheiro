@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fundBalances, fundContributions, fundMonthly, projectedFundMonthly, unconfirmedHoldings } from "./funds";
+import { fundBalances, fundContributions, fundEarnings, fundMonthly, projectedFundMonthly, unconfirmedHoldings } from "./funds";
 
 describe("fundMonthly", () => {
   const trip = { targetAmount: 500000, targetMonth: "2027-06", balance: 50220, contributed: 0 };
@@ -120,5 +120,27 @@ describe("projectedFundMonthly", () => {
     const typed = () => ({ amount: 30000, forMonth: false });
     expect(projectedFundMonthly(emergency, "2026-11", "2026-12", typed).amount).toBe(30000);
     expect(projectedFundMonthly(emergency, "2026-11", "2027-01", typed)).toMatchObject({ amount: 0, status: "reached" });
+  });
+});
+
+describe("fundEarnings", () => {
+  it("sums balance minus invested per fund, and the payouts", () => {
+    const holdings = [
+      { fundId: "trip", externalId: "a", balance: 50220, investedAmount: 50000 },
+      { fundId: "trip", externalId: "b", balance: 20819, investedAmount: 20714 },
+      { fundId: "invest", externalId: "c", balance: 191334, investedAmount: null },
+      { fundId: "invest", externalId: "d", balance: 0, investedAmount: null },
+      { fundId: null, externalId: "e", balance: 100, investedAmount: 90 },
+    ];
+    const income = new Map([
+      ["c", 17400],
+      ["d", 500],
+    ]);
+    expect(fundEarnings(holdings, income)).toEqual(
+      new Map([
+        ["trip", { earned: 325, income: 0 }],
+        ["invest", { earned: null, income: 17400 }],
+      ]),
+    );
   });
 });

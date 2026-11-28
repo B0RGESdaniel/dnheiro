@@ -54,6 +54,8 @@ export type FundInMonth = {
   id: string;
   name: string;
   color: string;
+  /** Where new holdings fall (Investimentos). */
+  isDefault: boolean;
   targetAmount: number | null;
   targetMonth: YearMonth | null;
   balance: number;
@@ -178,7 +180,14 @@ async function postedInstallments(month: YearMonth) {
 async function fundsWithMovements(since: IsoDate) {
   const [funds, holdings, movements] = await Promise.all([
     db
-      .select({ id: reserves.id, name: reserves.name, color: reserves.color, targetAmount: reserves.targetAmount, targetMonth: reserves.targetMonth })
+      .select({
+        id: reserves.id,
+        name: reserves.name,
+        color: reserves.color,
+        isDefault: reserves.isDefault,
+        targetAmount: reserves.targetAmount,
+        targetMonth: reserves.targetMonth,
+      })
       .from(reserves)
       .where(not(reserves.archived))
       .orderBy(sql`${reserves.targetMonth} asc nulls last`, sql`${reserves.targetAmount} asc nulls last`, asc(reserves.name)),

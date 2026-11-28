@@ -7,7 +7,6 @@ const TABS: SectionTab[] = [
   { href: "/planning/recurring", label: "Recorrentes" },
   { href: "/planning/projects", label: "Projetos" },
   { href: "/planning/debts", label: "A receber e a pagar" },
-  { href: "/planning/reserves", label: "Reservas" },
 ];
 
 export default function PlanningLayout({ children }: LayoutProps<"/planning">) {
