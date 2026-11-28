@@ -3,8 +3,10 @@ import { Suspense, type ReactNode } from "react";
 import { MonthNav } from "@/components/page-header";
 import { AddCap, MonthBadge, RemoveCap } from "@/features/budget/components/budget-editor";
 import { AddCapButton, AmountInput, Chevron, Op, PlanStrip, ResetLine } from "@/features/budget/components/plan-editor";
-import { getPlanMonth, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
-import { PlannedEntryList } from "@/features/forecast/components/planned-entries";
+import { getPlanMonth, linkCandidates, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
+import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
+import { listProjectOptions } from "@/features/projects/queries";
+import { listCategoryOptions } from "@/features/transactions/queries";
 import {
   addDays,
   currentYearMonth,
@@ -48,6 +50,8 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
   const scope: Scope = rawScope === "month" ? "month" : "default";
   const target = scope === "month" ? month : null;
   const data = await getPlanMonth(month);
+  const [categories, projects, candidates] = await Promise.all([listCategoryOptions(), listProjectOptions(), linkCandidates(data.planned)]);
+  const options: PlannedOptions = { categories: categories.map(({ id, name }) => ({ id, name })), projects };
   const { plan } = data;
   const past = month < currentYearMonth();
   const label = formatYearMonth(month);
@@ -111,7 +115,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
           </>
         }
         bar={<SplitBar plan={plan} />}
-        panel={<FixedPanel data={data} />}
+        panel={<FixedPanel data={data} options={options} candidates={Object.fromEntries(candidates)} />}
       />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -185,7 +189,15 @@ function SplitBar({ plan }: { plan: PlanMonth["plan"] }) {
   );
 }
 
-function FixedPanel({ data }: { data: PlanMonth }) {
+function FixedPanel({
+  data,
+  options,
+  candidates,
+}: {
+  data: PlanMonth;
+  options: PlannedOptions;
+  candidates: Parameters<typeof PlannedExpenseList>[0]["candidates"];
+}) {
   const recurringTotal = data.recurring.reduce((s, r) => s + Math.max(r.expected, r.actual), 0);
   const installmentsTotal = data.installments.reduce((s, i) => s + i.amount, 0);
   return (
@@ -237,7 +249,16 @@ function FixedPanel({ data }: { data: PlanMonth }) {
       </div>
       <div>
         <SubHead label="Gastos previstos" total={data.planned.reduce((s, p) => s + p.amount, 0)} />
-        <PlannedEntryList month={data.month} direction="out" items={data.planned} />
+        <PlannedExpenseList items={data.planned} candidates={candidates} options={options} />
+        <PlannedExpenseDialog
+          month={data.month}
+          options={options}
+          trigger={
+            <button type="button" className="mt-1 text-primary hover:underline">
+              + Gasto previsto
+            </button>
+          }
+        />
       </div>
       <Link href="/planning/recurring" className="inline-block text-primary hover:underline">
         Recorrentes →

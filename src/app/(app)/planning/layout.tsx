@@ -3,10 +3,11 @@ import { ActiveSectionTabs, SectionTabs, type SectionTab } from "@/components/se
 
 const TABS: SectionTab[] = [
   { href: "/planning", label: "Orçamento" },
+  { href: "/planning/upcoming", label: "Próximos meses" },
   { href: "/planning/recurring", label: "Recorrentes" },
   { href: "/planning/projects", label: "Projetos" },
-  { href: "/planning/reserves", label: "Reservas" },
   { href: "/planning/debts", label: "A receber e a pagar" },
+  { href: "/planning/reserves", label: "Reservas" },
 ];
 
 export default function PlanningLayout({ children }: LayoutProps<"/planning">) {

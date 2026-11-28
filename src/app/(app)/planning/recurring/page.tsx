@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
 import { RecurringCard } from "@/features/recurring/components/recurring-card";
 import { listRecurringExpenses } from "@/features/recurring/queries";
@@ -12,8 +11,7 @@ import { requireSession } from "@/lib/session";
 
 export default function RecurringPage() {
   return (
-    <div className="space-y-8">
-      <PageHeader title="Recorrentes" />
+    <div className="space-y-4">
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <RecurringView />
       </Suspense>
@@ -76,9 +74,9 @@ async function RecurringView() {
       ]
         .filter((section) => section.list.length > 0)
         .map((section) => (
-          <section key={section.title} className="space-y-1">
-            <h2 className="text-lg font-semibold">{section.title}</h2>
-            <ul className="divide-y divide-divider border-y border-border">
+          <section key={section.title} className="card">
+            <h2 className="text-[15px] font-semibold">{section.title}</h2>
+            <ul className="mt-1 divide-y divide-divider">
               {section.list
                 .sort((a, b) => Number(!!a.item.endedAt) - Number(!!b.item.endedAt))
                 .map(({ item, status }) => (
@@ -93,9 +91,9 @@ async function RecurringView() {
 
 function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="rounded-lg border border-border px-4 py-3">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-2xl tabular-nums">{value}</dd>
+    <div className="card">
+      <dt className="text-[13px] text-soft">{label}</dt>
+      <dd className="mt-1 text-[22px] font-medium tabular-nums">{value}</dd>
       {detail && <dd className="text-xs text-muted-foreground">{detail}</dd>}
     </div>
   );

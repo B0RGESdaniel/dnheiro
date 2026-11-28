@@ -30,10 +30,9 @@ export function ProjectDialog({ project, trigger }: Props) {
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{project ? "Editar projeto" : "Novo projeto"}</DialogTitle>
+          <DialogTitle>{project ? "Editar tag" : "Nova tag"}</DialogTitle>
           <DialogDescription>
-            Agrupa transações de qualquer categoria, como um trabalho extra ou uma viagem. Para juntar dinheiro para ele,
-            crie uma reserva ligada ao projeto em Reservas.
+            Junta transações de qualquer categoria, como um trabalho extra ou uma viagem. Não mexe no Orçamento.
           </DialogDescription>
         </DialogHeader>
         {open && <ProjectForm project={project} onDone={() => setOpen(false)} />}

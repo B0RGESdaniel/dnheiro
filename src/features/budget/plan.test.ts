@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capRows, monthPlan, monthSaved, recurringInMonth, splitNets } from "./plan";
+import { capRows, installmentsInMonth, monthPlan, monthSaved, recurringInMonth, splitNets } from "./plan";
 
 describe("monthPlan", () => {
   it("income → fixed → save → free, and spending takes from free", () => {
@@ -131,5 +131,26 @@ describe("capRows", () => {
       ["Lazer", 25117, null],
       ["Saúde", 0, 20000],
     ]);
+  });
+});
+
+describe("installmentsInMonth", () => {
+  const plans = [
+    { description: "TICKETMASTER", amount: 19256, upcoming: [{ date: "2026-12-14" }, { date: "2027-01-14" }] },
+    { description: "PAYPAL", amount: 3349, upcoming: [{ date: "2026-12-03" }] },
+    { description: "KIWIFY", amount: 516, upcoming: [{ date: "2027-01-20" }] },
+  ];
+
+  it("sums the month's installments and names the purchases that end in it", () => {
+    expect(installmentsInMonth(plans, "2026-12")).toEqual({ amount: 22605, count: 2, ending: [{ description: "PAYPAL", amount: 3349 }] });
+    expect(installmentsInMonth(plans, "2027-01")).toEqual({
+      amount: 19772,
+      count: 2,
+      ending: [
+        { description: "TICKETMASTER", amount: 19256 },
+        { description: "KIWIFY", amount: 516 },
+      ],
+    });
+    expect(installmentsInMonth(plans, "2027-02")).toEqual({ amount: 0, count: 0, ending: [] });
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fundBalances, fundContributions, fundMonthly, unconfirmedHoldings } from "./funds";
+import { fundBalances, fundContributions, fundMonthly, projectedFundMonthly, unconfirmedHoldings } from "./funds";
 
 describe("fundMonthly", () => {
   const trip = { targetAmount: 500000, targetMonth: "2027-06", balance: 50220, contributed: 0 };
@@ -91,5 +91,34 @@ describe("unconfirmedHoldings", () => {
       { id: "empty", balance: 0, fundId: "invest", fundConfirmedAt: null },
     ]);
     expect(list.map((h) => h.id)).toEqual(["new", "orphan"]);
+  });
+});
+
+describe("projectedFundMonthly", () => {
+  const trip = { targetAmount: 500000, targetMonth: "2027-06", balance: 50220, contributed: 0 };
+  const none = () => null;
+
+  it("keeps a deadline fund's pace: the months before are taken as deposited", () => {
+    expect(projectedFundMonthly(trip, "2026-11", "2026-11", none).amount).toBe(56223);
+    expect(projectedFundMonthly(trip, "2026-11", "2026-12", none).amount).toBe(56223);
+    expect(projectedFundMonthly(trip, "2026-11", "2027-06", none)).toMatchObject({ amount: 56222, monthsLeft: 1 });
+  });
+
+  it("counts what was already deposited this month when it is more than planned", () => {
+    const ahead = { ...trip, balance: 150220, contributed: 100000 };
+    expect(projectedFundMonthly(ahead, "2026-11", "2026-12", none).amount).toBe(49969);
+  });
+
+  it("a typed amount for one month moves the months after it", () => {
+    const typed = (m: string) => (m === "2026-11" ? { amount: 0, forMonth: true } : null);
+    // Nothing in November: the gap is split over the 7 months left.
+    expect(projectedFundMonthly(trip, "2026-11", "2026-12", typed).amount).toBe(64255);
+  });
+
+  it("a target-only fund stops asking once the deposits get there", () => {
+    const emergency = { targetAmount: 1000000, targetMonth: null, balance: 950000, contributed: 0 };
+    const typed = () => ({ amount: 30000, forMonth: false });
+    expect(projectedFundMonthly(emergency, "2026-11", "2026-12", typed).amount).toBe(30000);
+    expect(projectedFundMonthly(emergency, "2026-11", "2027-01", typed)).toMatchObject({ amount: 0, status: "reached" });
   });
 });

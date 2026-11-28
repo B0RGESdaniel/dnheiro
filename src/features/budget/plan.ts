@@ -153,3 +153,27 @@ export function capRows(input: {
       .sort((a, b) => b.spent - a.spent),
   ]);
 }
+
+export type InstallmentsInMonth = {
+  /** Positive cents. */
+  amount: number;
+  count: number;
+  /** Purchases whose last installment is in the month: from the next one on, that money is free. */
+  ending: { description: string; amount: number }[];
+};
+
+/** The installments still to come that count in `month` (purchase date + n − 1 months). */
+export function installmentsInMonth(
+  plans: readonly { description: string; amount: number; upcoming: readonly { date: IsoDate }[] }[],
+  month: YearMonth,
+): InstallmentsInMonth {
+  const out: InstallmentsInMonth = { amount: 0, count: 0, ending: [] };
+  for (const plan of plans) {
+    if (!plan.upcoming.some((u) => u.date.slice(0, 7) === month)) continue;
+    out.amount += plan.amount;
+    out.count += 1;
+    if (plan.upcoming.at(-1)!.date.slice(0, 7) === month) out.ending.push({ description: plan.description, amount: plan.amount });
+  }
+  out.ending.sort((a, b) => b.amount - a.amount);
+  return out;
+}

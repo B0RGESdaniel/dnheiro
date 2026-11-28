@@ -1,4 +1,4 @@
-import { monthsBetween, type YearMonth } from "@/lib/dates";
+import { monthsBetween, shiftYearMonth, type YearMonth } from "@/lib/dates";
 
 /** How a fund's monthly amount comes about, from what its target says. */
 export type FundRule =
@@ -88,4 +88,25 @@ export function unconfirmedHoldings<T extends { balance: number; fundId: string 
   holdings: readonly T[],
 ): T[] {
   return holdings.filter((h) => h.balance > 0 && (h.fundId === null || h.fundConfirmedAt === null));
+}
+
+/**
+ * A fund's monthly amount in a month from `current` on. The months in between are taken as
+ * deposited as planned (or what was already deposited this month, if more), so a deadline fund
+ * keeps its pace instead of asking for the whole gap again; a target-only fund that gets there
+ * stops asking.
+ */
+export function projectedFundMonthly(
+  fund: FundInput,
+  current: YearMonth,
+  month: YearMonth,
+  typedFor: (month: YearMonth) => { amount: number; forMonth: boolean } | null,
+): FundMonthly {
+  let state = fund;
+  for (let m = current; m < month; m = shiftYearMonth(m, 1)) {
+    const { amount } = fundMonthly(state, m, typedFor(m));
+    const start = state.balance - state.contributed;
+    state = { ...state, balance: start + Math.max(state.contributed, amount), contributed: 0 };
+  }
+  return fundMonthly(state, month, typedFor(month));
 }

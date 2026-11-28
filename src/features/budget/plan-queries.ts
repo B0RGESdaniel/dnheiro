@@ -1,15 +1,26 @@
 import "server-only";
-import { and, asc, eq, gt, gte, isNotNull, isNull, lt, not, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, lte, not, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { categories, investmentMovements, investments, plannedEntries, reserves, transactions } from "@/db/schema";
+import { accounts, categories, investmentMovements, investments, plannedEntries, projects, reserves, transactions } from "@/db/schema";
 import { ownAmount } from "@/features/debts/split-sql";
-import { fundBalances, fundContributions, fundMonthly, type FundMonthly } from "@/features/funds/funds";
+import { fundBalances, fundContributions, fundMonthly, projectedFundMonthly, type FundMonthly } from "@/features/funds/funds";
+import type { InstallmentPlan } from "@/features/installments/installments";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
-import { currentYearMonth, monthRange, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
-import { resolveBudget, type BudgetValue } from "./budget";
-import { capRows, monthPlan, recurringInMonth, splitNets, type CapRow, type MonthPlan, type RecurringInMonth } from "./plan";
+import { currentYearMonth, monthRange, shiftYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
+import { resolveBudget, type BudgetLine, type BudgetValue } from "./budget";
+import {
+  capRows,
+  installmentsInMonth,
+  monthPlan,
+  recurringInMonth,
+  splitNets,
+  type CapRow,
+  type InstallmentsInMonth,
+  type MonthPlan,
+  type RecurringInMonth,
+} from "./plan";
 import { listBudgetLines, variableAverages } from "./queries";
 
 export type InstallmentInMonth = {
@@ -24,7 +35,19 @@ export type InstallmentInMonth = {
   posted: boolean;
 };
 
-export type PlannedInMonth = { id: string; month: YearMonth; direction: "in" | "out"; name: string; amount: number };
+type Tag = { id: string; name: string; color: string };
+
+/** A planned expense not linked to its transaction yet. */
+export type PlannedInMonth = {
+  id: string;
+  month: YearMonth;
+  date: IsoDate | null;
+  name: string;
+  /** Positive cents. */
+  amount: number;
+  category: Tag | null;
+  project: Tag | null;
+};
 
 export type FundInMonth = {
   id: string;
@@ -140,11 +163,81 @@ async function fundsWithMovements(since: IsoDate) {
   return { funds, holdings, movements };
 }
 
+/** Planned expenses not linked to a transaction yet, in [from, to] (months). */
+async function openPlanned(from: YearMonth, to: YearMonth): Promise<PlannedInMonth[]> {
+  const rows = await db
+    .select({
+      id: plannedEntries.id,
+      month: plannedEntries.month,
+      date: plannedEntries.date,
+      name: plannedEntries.name,
+      amount: plannedEntries.amount,
+      categoryId: categories.id,
+      categoryName: categories.name,
+      categoryColor: categories.color,
+      projectId: projects.id,
+      projectName: projects.name,
+      projectColor: projects.color,
+    })
+    .from(plannedEntries)
+    .leftJoin(categories, eq(categories.id, plannedEntries.categoryId))
+    .leftJoin(projects, eq(projects.id, plannedEntries.projectId))
+    .where(
+      and(
+        gte(plannedEntries.month, from),
+        lte(plannedEntries.month, to),
+        eq(plannedEntries.direction, "out"),
+        isNull(plannedEntries.transactionId),
+      ),
+    )
+    .orderBy(asc(plannedEntries.month), sql`${plannedEntries.date} nulls last`, asc(plannedEntries.createdAt));
+  return rows.map(({ categoryId, categoryName, categoryColor, projectId, projectName, projectColor, ...r }) => ({
+    ...r,
+    category: categoryId && categoryName && categoryColor ? { id: categoryId, name: categoryName, color: categoryColor } : null,
+    project: projectId && projectName && projectColor ? { id: projectId, name: projectName, color: projectColor } : null,
+  }));
+}
+
+type FundData = Awaited<ReturnType<typeof fundsWithMovements>>;
+
+/**
+ * Each fund in `month`, and the month's net deposits into all of them. `fundData` holds the
+ * movements from the start of `month` or of the current month, whichever is earlier. A month
+ * ahead takes the months before it as deposited.
+ */
+function fundsInMonth(fundData: FundData, lines: BudgetLine[], month: YearMonth, today: IsoDate): { funds: FundInMonth[]; saved: number } {
+  const current = today.slice(0, 7);
+  const ahead = month > current;
+  const since = monthRange(ahead ? current : month).start;
+  const { start, end } = monthRange(month);
+  const fundOf = new Map(fundData.holdings.map((h) => [h.externalId, h.fundId]));
+  const balances = fundBalances(fundData.holdings);
+  const sinceStart = fundContributions(fundData.movements.filter((m) => m.date >= since && m.date <= today), fundOf);
+  const inMonth = fundContributions(ahead ? [] : fundData.movements.filter((m) => m.date >= start && m.date < end), fundOf);
+  const typed = (fundId: string, m: YearMonth) => {
+    const value = resolveBudget(lines, [], m).reserves.get(fundId);
+    return value ? { amount: value.amount, forMonth: value.source === "month" } : null;
+  };
+  const budget = resolveBudget(lines, [], month);
+  const funds = fundData.funds.map((f): FundInMonth => {
+    const balance = balances.get(f.id) ?? 0;
+    const input = { targetAmount: f.targetAmount, targetMonth: f.targetMonth, balance, contributed: sinceStart.get(f.id) ?? 0 };
+    return {
+      ...f,
+      balance,
+      deposited: Math.max(0, inMonth.get(f.id) ?? 0),
+      value: budget.reserves.get(f.id) ?? null,
+      monthly: ahead ? projectedFundMonthly(input, current, month, (m) => typed(f.id, m)) : fundMonthly(input, month, typed(f.id, month)),
+    };
+  });
+  return { funds, saved: [...inMonth.values()].reduce((sum, v) => sum + v, 0) };
+}
+
 /** The month's plan: income, Fixos item by item, each fund's amount, and the day-to-day spending against the caps. */
 export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> => {
   const current = currentYearMonth();
   const today = todayInSaoPaulo();
-  const { start, end } = monthRange(month);
+  const { start } = monthRange(month);
   const [lines, categoryRows, { nets, uncategorized }, recurringItems, skipped, plans, posted, planned, averages, fundData] = await Promise.all([
     listBudgetLines(),
     db.select({ id: categories.id, name: categories.name, color: categories.color, parentId: categories.parentId }).from(categories).orderBy(asc(categories.name)),
@@ -153,14 +246,10 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     listRecurringSkips(),
     month >= current ? listInstallmentPlans() : Promise.resolve([]),
     postedInstallments(month),
-    db
-      .select({ id: plannedEntries.id, month: plannedEntries.month, direction: plannedEntries.direction, name: plannedEntries.name, amount: plannedEntries.amount })
-      .from(plannedEntries)
-      .where(and(eq(plannedEntries.month, month), eq(plannedEntries.direction, "out"), isNull(plannedEntries.transactionId)))
-      .orderBy(asc(plannedEntries.createdAt)),
+    openPlanned(month, month),
     variableAverages(),
-    // From the month's start, or today for a future month: the deposits since then are already in the balances.
-    fundsWithMovements(start < today ? start : today),
+    // From the month's start, or the current month's for a month ahead: the deposits since then are already in the balances.
+    fundsWithMovements(month < current ? start : monthRange(current).start),
   ]);
   const budget = resolveBudget(lines, [], month);
   const categoryName = new Map(categoryRows.map((c) => [c.id, c.name]));
@@ -192,25 +281,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     ),
   ].sort((a, b) => b.amount - a.amount);
 
-  const fundOf = new Map(fundData.holdings.map((h) => [h.externalId, h.fundId]));
-  const balances = fundBalances(fundData.holdings);
-  const sinceStart = fundContributions(fundData.movements.filter((m) => m.date <= today), fundOf);
-  const inMonth = fundContributions(fundData.movements.filter((m) => m.date >= start && m.date < end), fundOf);
-  const funds = fundData.funds.map((f): FundInMonth => {
-    const balance = balances.get(f.id) ?? 0;
-    const value = budget.reserves.get(f.id) ?? null;
-    return {
-      ...f,
-      balance,
-      deposited: Math.max(0, inMonth.get(f.id) ?? 0),
-      value,
-      monthly: fundMonthly(
-        { targetAmount: f.targetAmount, targetMonth: f.targetMonth, balance, contributed: sinceStart.get(f.id) ?? 0 },
-        month,
-        value ? { amount: value.amount, forMonth: value.source === "month" } : null,
-      ),
-    };
-  });
+  const { funds, saved } = fundsInMonth(fundData, lines, month, today);
 
   const { received, spent } = splitNets({ nets, uncategorized });
   const capAmounts = new Map([...budget.caps].map(([id, v]) => [id, v.amount]));
@@ -236,7 +307,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     installments,
     planned,
     funds,
-    saved: [...inMonth.values()].reduce((sum, v) => sum + v, 0),
+    saved,
     caps: capRows({ categories: categoryRows, nets, caps: capAmounts }).map((row) => ({ ...row, value: budget.caps.get(row.categoryId) ?? null })),
     uncapped: categoryRows
       .filter((c) => !budget.caps.has(c.id))
@@ -247,3 +318,103 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
       }),
   };
 });
+
+export type UpcomingMonth = {
+  month: YearMonth;
+  income: number;
+  recurring: number;
+  installments: InstallmentsInMonth;
+  planned: PlannedInMonth[];
+  save: number;
+  free: number;
+};
+
+export type UpcomingPlan = InstallmentPlan & { account: { name: string; color: string } };
+
+export type Upcoming = {
+  months: UpcomingMonth[];
+  /** Purchases still being paid in installments, with their card. */
+  plans: UpcomingPlan[];
+  /** Planned expenses from the current month on. */
+  planned: PlannedInMonth[];
+  /** The recurring outflows of next month, as a sample of what comes every month. */
+  recurring: RecurringInMonth[];
+};
+
+/** The `count` months after the current one, each with what is already committed in it. */
+export const getUpcoming = cache(async (count: number): Promise<Upcoming> => {
+  const today = todayInSaoPaulo();
+  const current = currentYearMonth();
+  const months = Array.from({ length: count }, (_, i) => shiftYearMonth(current, i + 1));
+  const [lines, recurringItems, skipped, plans, planned, fundData, accountRows] = await Promise.all([
+    listBudgetLines(),
+    listRecurringExpenses(),
+    listRecurringSkips(),
+    listInstallmentPlans(),
+    openPlanned(current, months.at(-1)!),
+    fundsWithMovements(monthRange(current).start),
+    db.select({ id: accounts.id, name: accounts.name, color: accounts.color }).from(accounts),
+  ]);
+  const accountById = new Map(accountRows.map((a) => [a.id, a]));
+
+  return {
+    months: months.map((month): UpcomingMonth => {
+      const recurring = recurringInMonth(recurringItems, skipped, month).reduce((sum, r) => sum + r.expected, 0);
+      const installments = installmentsInMonth(plans, month);
+      const plannedHere = planned.filter((p) => p.month === month);
+      const save = fundsInMonth(fundData, lines, month, today).funds.reduce((sum, f) => sum + f.monthly.amount, 0);
+      const plan = monthPlan({
+        expectedIncome: resolveBudget(lines, [], month).income?.amount ?? 0,
+        receivedIncome: 0,
+        fixed: [recurring, installments.amount, ...plannedHere.map((p) => p.amount)].map((expected) => ({ expected, actual: 0 })),
+        save,
+        spent: 0,
+      });
+      return { month, income: plan.income, recurring, installments, planned: plannedHere, save, free: plan.free };
+    }),
+    plans: plans.map((p) => ({ ...p, account: accountById.get(p.accountId) ?? { name: "Cartão", color: "#71717a" } })),
+    planned,
+    recurring: recurringInMonth(recurringItems, skipped, months[0]!),
+  };
+});
+
+/** A transaction that may be the purchase of a planned expense. */
+export type LinkCandidate = { id: string; date: IsoDate; description: string; amount: number; account: string };
+
+/**
+ * For each planned expense of the current month or earlier: outflows of its month not linked to
+ * another one, from half to one and a half times its amount, closest first.
+ */
+export async function linkCandidates(entries: readonly PlannedInMonth[]): Promise<Map<string, LinkCandidate[]>> {
+  const current = currentYearMonth();
+  const due = entries.filter((e) => e.month <= current);
+  const lists = await Promise.all(
+    due.map(async (e) => {
+      const { start, end } = monthRange(e.month);
+      const rows = await db
+        .select({
+          id: transactions.id,
+          date: transactions.date,
+          description: transactions.description,
+          amount: transactions.amount,
+          account: accounts.name,
+        })
+        .from(transactions)
+        .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+        .where(
+          and(
+            gte(transactions.date, start),
+            lt(transactions.date, end),
+            eq(transactions.isTransfer, false),
+            lte(transactions.amount, -Math.round(e.amount / 2)),
+            gte(transactions.amount, -Math.round(e.amount * 1.5)),
+            sql`not exists (select 1 from ${plannedEntries} where ${plannedEntries.transactionId} = ${transactions.id})`,
+          ),
+        )
+        .orderBy(sql`abs(${transactions.amount} + ${e.amount})`, desc(transactions.date))
+        .limit(5);
+      return [e.id, rows.map((r) => ({ ...r, amount: -r.amount }))] as const;
+    }),
+  );
+  return new Map(lists);
+}
