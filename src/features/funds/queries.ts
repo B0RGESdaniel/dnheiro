@@ -16,6 +16,15 @@ export type PendingHolding = {
   firstSeen: IsoDate;
 };
 
+/** Funds to pick from, the default (Investimentos) first. */
+export async function listFundOptions(): Promise<FundOption[]> {
+  return db
+    .select({ id: reserves.id, name: reserves.name, color: reserves.color })
+    .from(reserves)
+    .where(not(reserves.archived))
+    .orderBy(desc(reserves.isDefault), asc(reserves.name));
+}
+
 /** Holdings whose fund was never confirmed, and the funds to put them in (the default first). */
 export async function listPendingHoldings(): Promise<{ holdings: PendingHolding[]; funds: FundOption[] }> {
   const [rows, funds] = await Promise.all([
@@ -31,11 +40,7 @@ export async function listPendingHoldings(): Promise<{ holdings: PendingHolding[
       })
       .from(investments)
       .orderBy(desc(investments.createdAt)),
-    db
-      .select({ id: reserves.id, name: reserves.name, color: reserves.color })
-      .from(reserves)
-      .where(not(reserves.archived))
-      .orderBy(desc(reserves.isDefault), asc(reserves.name)),
+    listFundOptions(),
   ]);
   const holdings = unconfirmedHoldings(rows).map(({ id, name, institution, balance, fundId, createdAt }) => ({
     id,

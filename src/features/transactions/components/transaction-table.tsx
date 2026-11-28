@@ -1,42 +1,19 @@
 "use client";
 
-import { useTable, type ReactTable, type RowSelectionState } from "@tanstack/react-table";
-import { useCallback, useEffect, useOptimistic, useState, useTransition } from "react";
+import { useTable, type RowSelectionState } from "@tanstack/react-table";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { createRecurring, draftRecurring } from "@/features/recurring/actions";
 import { SplitDialog } from "@/features/debts/components/split-dialog";
-import { RecurringForm } from "@/features/recurring/components/recurring-form";
-import type { RecurringInput } from "@/features/recurring/schema";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
-import { RuleForm } from "@/features/rules/components/rule-form";
-import {
-  bulkUpdateTransactions,
-  setTransactionCategory,
-  type BulkChange,
-  type BulkTarget,
-  type RuleSuggestion,
-} from "../actions";
+import { formatBRL } from "@/lib/money";
+import { bulkUpdateTransactions, markReviewed, type BulkChange, type BulkTarget } from "../actions";
 import type { TransactionListItem } from "../queries";
-import {
-  CategoryDot,
-  COLUMN_CLASS,
-  columns,
-  features,
-  RowStateContext,
-  type CategoryOption,
-  type Features,
-  type TransactionTableRow,
-} from "./transaction-columns";
+import { MakeRecurring } from "./make-recurring";
+import { CategoryDot, columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "./transaction-columns";
+import { TransactionPanel, type PanelOptions } from "./transaction-panel";
 
-type Props = {
+type Props = PanelOptions & {
   rows: TransactionListItem[];
-  categories: CategoryOption[];
-  /** Active projects. */
-  projects: CategoryOption[];
-  accounts: { id: string; name: string }[];
   /** Matching transactions on every page. */
   total: number;
   /** Current filters as a query string, for "select all matching". */
@@ -45,22 +22,18 @@ type Props = {
 
 const getRowId = (tx: TransactionListItem) => tx.id;
 
-/** Key it by filters and page: the selection never outlives the rows it was made on. */
-export function TransactionTable({ rows, categories, projects, accounts, total, search }: Props) {
+/**
+ * The transactions grouped by day. A click opens the side panel with every decision about one
+ * transaction; the checkboxes select several for the bar on top. Key it by filters and page: the
+ * selection never outlives the rows it was made on.
+ */
+export function TransactionTable({ rows, total, search, ...options }: Props) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [allMatching, setAllMatching] = useState(false);
-  // One rule suggestion at a time: categorizing another row replaces it.
-  const [panel, setPanel] = useState<Panel>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  // The row as it was when opened: in "A revisar" it leaves the list once decided, the panel stays.
+  const [opened, setOpened] = useState<TransactionListItem | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
-  const panelOpen = panel !== null;
-  useEffect(() => {
-    if (!panelOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPanel(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [panelOpen]);
   const table = useTable({
     features,
     columns,
@@ -73,13 +46,37 @@ export function TransactionTable({ rows, categories, projects, accounts, total, 
     },
   });
 
+  const open = openId ? (rows.find((r) => r.id === openId) ?? opened) : null;
+  useEffect(() => {
+    if (!openId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenId(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openId]);
+
+  function show(tx: TransactionListItem | null) {
+    setOpenId(tx?.id ?? null);
+    setOpened(tx);
+  }
+
+  /** The next row still to review after the open one (wrapping around), else closes. */
+  function next() {
+    const from = rows.findIndex((r) => r.id === openId);
+    const ordered = [...rows.slice(from + 1), ...rows.slice(0, Math.max(0, from))];
+    show(ordered.find((r) => !r.reviewed && r.id !== openId) ?? null);
+  }
+
   const selectedIds = table.getSelectedRowIds();
   const pageSelected = table.getIsAllRowsSelected();
-
   function clear() {
     setAllMatching(false);
     setRowSelection({});
   }
+
+  const days = new Map<string, TransactionTableRow[]>();
+  for (const row of table.getRowModel().rows) days.set(row.original.date, [...(days.get(row.original.date) ?? []), row]);
 
   return (
     <div className="space-y-2">
@@ -87,9 +84,7 @@ export function TransactionTable({ rows, categories, projects, accounts, total, 
         count={allMatching ? total : selectedIds.length}
         target={allMatching ? { kind: "filters", search } : { kind: "ids", ids: selectedIds }}
         total={total}
-        categories={categories}
-        projects={projects}
-        accounts={accounts}
+        options={options}
         selectedRows={rows.filter((r) => rowSelection[r.id])}
         onDone={clear}
         onSplit={setSplitting}
@@ -115,143 +110,183 @@ export function TransactionTable({ rows, categories, projects, accounts, total, 
         </p>
       )}
 
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((group) => (
-            <TableRow key={group.id}>
-              {group.headers.map((header) => (
-                <TableHead key={header.id} className={COLUMN_CLASS[header.column.id]}>
-                  {header.isPlaceholder ? null : <table.FlexRender header={header} />}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.map((row) => (
-            <TransactionRow
-              key={row.id}
-              table={table}
-              row={row}
-              categories={categories}
-              panel={panel?.rowId === row.id ? panel : null}
-              onPanel={setPanel}
+      <div className={`grid items-start gap-4 ${open ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+        <div className="card overflow-hidden p-0">
+          <div className="flex items-center gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+            <Checkbox
+              aria-label="Selecionar a página"
+              checked={table.getIsAllRowsSelected() || (table.getIsSomeRowsSelected() && "indeterminate")}
+              onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
             />
+            Selecionar a página · Shift+clique seleciona um intervalo
+          </div>
+          {[...days].map(([date, dayRows]) => (
+            <section key={date} aria-label={dayLabel(date)}>
+              <h3 className="flex justify-between bg-sunken px-4 py-1.5 text-xs text-muted-foreground tabular-nums">
+                <span className="first-letter:uppercase">{dayLabel(date)}</span>
+                <span>{formatBRL(dayRows.reduce((sum, r) => (r.original.isTransfer ? sum : sum + r.original.amount), 0))}</span>
+              </h3>
+              <ul className="divide-y divide-divider">
+                {dayRows.map((row) => (
+                  <TransactionRow
+                    key={row.id}
+                    row={row}
+                    categories={options.categories}
+                    open={row.id === openId}
+                    compact={open !== null}
+                    onOpen={() => show(row.id === openId ? null : row.original)}
+                  />
+                ))}
+              </ul>
+            </section>
           ))}
-        </TableBody>
-      </Table>
+        </div>
+        {open && (
+          <aside
+            aria-label="Detalhe da transação"
+            className="card fixed inset-x-0 bottom-0 z-30 max-h-[85vh] overflow-y-auto rounded-b-none shadow-lg lg:sticky lg:top-4 lg:z-auto lg:max-h-[calc(100vh-2rem)] lg:rounded-b-xl lg:shadow-none"
+          >
+            <TransactionPanel key={open.id} tx={open} options={options} onClose={() => show(null)} onNext={next} onSplit={setSplitting} />
+          </aside>
+        )}
+      </div>
 
       <SplitDialog transactionId={splitting} onClose={() => setSplitting(null)} />
     </div>
   );
 }
 
-type Panel = (({ stage: "suggest"; suggestion: RuleSuggestion } | { stage: "apply" }) & { rowId: string }) | null;
-
 function TransactionRow({
-  table,
   row,
   categories,
-  panel,
-  onPanel,
+  open,
+  compact,
+  onOpen,
 }: {
-  table: ReactTable<Features, TransactionListItem>;
   row: TransactionTableRow;
   categories: CategoryOption[];
-  /** This row's panel, if it holds the open one. */
-  panel: Panel;
-  onPanel: (panel: Panel) => void;
+  open: boolean;
+  /** The panel is open: the account column gives way. */
+  compact: boolean;
+  onOpen: () => void;
 }) {
   const tx = row.original;
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  // Show the new value right away; the server refresh replaces it with the real one.
-  const [categoryId, setOptimisticCategory] = useOptimistic(tx.categoryId);
-  const showApply = useCallback(() => onPanel({ rowId: tx.id, stage: "apply" }), [onPanel, tx.id]);
-
-  function changeCategory(nextCategoryId: string) {
-    setError(null);
-    startTransition(async () => {
-      setOptimisticCategory(nextCategoryId || null);
-      const result = await setTransactionCategory(tx.id, nextCategoryId || null);
-      if (!result.ok) return setError(result.message);
-      onPanel(result.suggestion ? { rowId: tx.id, stage: "suggest", suggestion: result.suggestion } : null);
-    });
-  }
-
-  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? "";
+  const category = categories.find((c) => c.id === tx.categoryId);
+  const muted = tx.isTransfer || tx.paidByFund !== null || (tx.settles !== null && tx.settles.amount >= tx.amount);
 
   return (
-    <RowStateContext
-      value={{ categories, pending, categoryId, isTransfer: tx.isTransfer, error, changeCategory }}
-    >
-      <TableRow data-state={row.getIsSelected() ? "selected" : undefined} className={pending ? "opacity-60" : undefined}>
-        {row.getAllCells().map((cell) => (
-          <TableCell key={cell.id} className={`py-1.5 ${COLUMN_CLASS[cell.column.id] ?? ""}`}>
-            <table.FlexRender cell={cell} />
-          </TableCell>
-        ))}
-      </TableRow>
-
-      {panel && (
-        <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={row.getAllCells().length} className="bg-sunken px-3 py-3 whitespace-normal">
-            {panel.stage === "suggest" ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <p>
-                    Criar regra para <strong>{categoryName(panel.suggestion.categoryId)}</strong>? Ajuste o padrão se
-                    quiser.
-                  </p>
-                  <button type="button" onClick={() => onPanel(null)} className="btn-secondary">
-                    Agora não
-                  </button>
-                </div>
-                <RuleForm categories={categories} defaults={panel.suggestion} onDone={showApply} inline />
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span>Regra criada.</span>
-                <ApplyRulesButton />
-                <button type="button" onClick={() => onPanel(null)} className="btn-secondary">
-                  Fechar
-                </button>
-              </div>
-            )}
-          </TableCell>
-        </TableRow>
-      )}
-    </RowStateContext>
+    <li className={`flex items-center gap-3 px-4 hover:bg-brand-soft/50 ${open ? "bg-brand-soft" : row.getIsSelected() ? "bg-sunken" : ""}`}>
+      <Checkbox
+        aria-label={`Selecionar ${tx.description}`}
+        checked={row.getIsSelected()}
+        onClick={(e) => row.getToggleSelectedHandler()({ target: { checked: !row.getIsSelected() }, shiftKey: e.shiftKey })}
+      />
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-expanded={open}
+        className={`grid min-w-0 flex-1 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2.5 text-left text-sm ${
+          compact ? "md:grid-cols-[0.5rem_minmax(0,1fr)_9rem_auto]" : "md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem]"
+        }`}
+      >
+        <span aria-label={tx.reviewed ? undefined : "A revisar"} className={`size-2 rounded-full ${tx.reviewed ? "" : "bg-primary"}`} />
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{tx.description}</span>
+          <Badges tx={tx} />
+        </span>
+        <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-[13px] md:text-foreground">
+          <CategoryDot color={category?.color ?? null} className="size-2" />
+          <span className="truncate">{tx.isTransfer ? transferLabel(tx) : (category?.shortName ?? category?.name ?? "Sem categoria")}</span>
+        </span>
+        {!compact && (
+          <span className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:flex">
+            <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: tx.accountColor }} />
+            <span className="truncate">{tx.accountName}</span>
+          </span>
+        )}
+        <span
+          className={`col-start-3 row-span-2 row-start-1 text-right tabular-nums md:col-start-auto md:row-span-1 md:row-start-auto ${
+            muted ? "text-faint" : tx.amount > 0 ? "text-positive" : ""
+          }`}
+        >
+          {formatBRL(tx.amount)}
+        </span>
+      </button>
+    </li>
   );
 }
 
-type BulkBarProps = {
-  count: number;
-  target: BulkTarget;
-  total: number;
-  categories: CategoryOption[];
-  projects: CategoryOption[];
-  accounts: { id: string; name: string }[];
-  /** Selected rows on this page (empty in "all matching" mode). */
-  selectedRows: TransactionListItem[];
-  onDone: () => void;
-  /** Opens the "Dividir" helper for one expense. */
-  onSplit: (transactionId: string) => void;
-};
+function transferLabel(tx: TransactionListItem): string {
+  if (tx.paysBill) return "pagamento de fatura";
+  return tx.peerAccountName ? `transferência ${tx.amount < 0 ? "→" : "←"} ${tx.peerAccountName}` : "transferência";
+}
+
+const badge = "shrink-0 rounded-md bg-muted px-1.5 text-[11px] whitespace-nowrap text-soft";
+
+function Badges({ tx }: { tx: TransactionListItem }) {
+  return (
+    <>
+      {tx.installment && <span className={badge}>{tx.installment}</span>}
+      {tx.isPending && (
+        <span className={badge} title="Ainda não confirmada pelo banco: pode mudar até a fatura fechar">
+          pendente
+        </span>
+      )}
+      {tx.recurringName && (
+        <span className={badge} title={`Ocorrência de ${tx.recurringName}`}>
+          recorrente
+        </span>
+      )}
+      {tx.project && (
+        <span className={`${badge} inline-flex items-center gap-1 rounded-full`}>
+          <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: tx.project.color }} />
+          {tx.project.name}
+        </span>
+      )}
+      {tx.paidByFund && <span className={`${badge} bg-positive-soft text-positive`}>pago pelo {tx.paidByFund.name}</span>}
+      {tx.split && (
+        <span className={`${badge} bg-positive-soft text-positive`} title="Dividida: conta só a sua parte; o resto está em A receber">
+          {tx.split.received >= tx.split.expected || tx.split.closed ? "dividida" : `a receber ${formatBRL(tx.split.expected - tx.split.received)}`}
+        </span>
+      )}
+      {tx.settles && (
+        <span className={badge} title="Abate uma despesa dividida: essa parte não conta como receita">
+          acerto
+        </span>
+      )}
+    </>
+  );
+}
 
 /** Select value for "leave this field as it is". */
 const KEEP = "keep";
 
-function BulkBar({ count, target, total, categories, projects, accounts, selectedRows, onDone, onSplit }: BulkBarProps) {
+function BulkBar({
+  count,
+  target,
+  total,
+  options,
+  selectedRows,
+  onDone,
+  onSplit,
+}: {
+  count: number;
+  target: BulkTarget;
+  total: number;
+  options: PanelOptions;
+  /** Selected rows on this page (empty in "all matching" mode). */
+  selectedRows: TransactionListItem[];
+  onDone: () => void;
+  onSplit: (transactionId: string) => void;
+}) {
+  const { categories, projects, accounts } = options;
   const [categoryId, setCategoryId] = useState(KEEP);
   const [projectId, setProjectId] = useState(KEEP);
   // null until clicked: untouched, each transaction keeps its flag.
   const [isTransfer, setIsTransfer] = useState<boolean | null>(null);
-  // Starts checked when every selected row already is one.
   const allTransfers = selectedRows.length > 0 && selectedRows.every((r) => r.isTransfer);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
-  const [draft, setDraft] = useState<RecurringInput | null>(null);
 
   const change: BulkChange = {
     ...(categoryId !== KEEP ? { categoryId: categoryId || null } : {}),
@@ -259,64 +294,49 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
     ...(isTransfer !== null ? { isTransfer } : {}),
   };
   const hasChange = Object.keys(change).length > 0;
-  // Dividir works on a single expense.
   const [single] = selectedRows;
   const splittable = selectedRows.length === 1 && single && single.amount < 0 && !single.isTransfer ? single : null;
+  const unreviewed = selectedRows.filter((r) => !r.reviewed).map((r) => r.id);
+  const shared = new Set(selectedRows.map((r) => r.categoryId));
+  const [onlyCategory] = shared;
 
-  function makeRecurring() {
-    if (target.kind !== "ids") return;
-    setMessage(null);
-    startTransition(async () => {
-      const result = await draftRecurring(target.ids);
-      if (!result.ok) return setMessage({ text: result.message, error: true });
-      // The category being set, else the selection's when they all share one.
-      const shared = new Set(selectedRows.map((r) => r.categoryId));
-      const [only] = shared;
-      setDraft({
-        ...result.draft,
-        kind: "other",
-        charges: result.draft.charges.map((c) => ({ ...c, id: null })),
-        windowDays: 2,
-        categoryId: categoryId !== KEEP ? categoryId || null : shared.size === 1 ? (only ?? null) : null,
-      });
-    });
+  function done(text: string) {
+    setCategoryId(KEEP);
+    setProjectId(KEEP);
+    setIsTransfer(null);
+    onDone();
+    setMessage({ text, error: false });
   }
 
   function save() {
-    if (target.kind === "filters" && !window.confirm(`Aplicar a todas as ${total} transações do filtro, em todas as páginas?`)) {
-      return;
-    }
+    if (target.kind === "filters" && !window.confirm(`Aplicar a todas as ${total} transações do filtro, em todas as páginas?`)) return;
     setMessage(null);
     startTransition(async () => {
       const result = await bulkUpdateTransactions(target, change);
       if (!result.ok) return setMessage({ text: result.message, error: true });
-      setCategoryId(KEEP);
-      setProjectId(KEEP);
-      setIsTransfer(null);
-      onDone();
-      setMessage({
-        text: `${result.updated} ${result.updated === 1 ? "transação atualizada" : "transações atualizadas"}.`,
-        error: false,
-      });
+      done(`${result.updated} ${result.updated === 1 ? "transação atualizada" : "transações atualizadas"}.`);
+    });
+  }
+
+  function review() {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await markReviewed(unreviewed);
+      if (!result.ok) return setMessage({ text: result.message, error: true });
+      done(`${result.confirmed} ${result.confirmed === 1 ? "revisada" : "revisadas"}.`);
     });
   }
 
   return (
     <>
-      {count > 0 ? (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-md border border-input bg-popover px-3 py-2 text-sm shadow-sm">
+      {count > 0 && (
+        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-popover px-3 py-2 text-sm shadow-sm">
           <span className="font-medium">
             {count} {count === 1 ? "selecionada" : "selecionadas"}
           </span>
           <span className="flex items-center gap-1.5">
             <CategoryDot color={categories.find((c) => c.id === categoryId)?.color ?? null} />
-            <select
-              aria-label="Categoria para as selecionadas"
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              disabled={pending}
-              className="input w-48 py-1"
-            >
+            <select aria-label="Categoria para as selecionadas" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={pending} className="input w-48 py-1">
               <option value={KEEP}>Categoria: manter</option>
               <option value="">Sem categoria</option>
               {categories.map((c) => (
@@ -328,15 +348,9 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
           </span>
           <span className="flex items-center gap-1.5">
             <CategoryDot color={projects.find((p) => p.id === projectId)?.color ?? null} />
-            <select
-              aria-label="Projeto para as selecionadas"
-              value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-              disabled={pending}
-              className="input w-40 py-1"
-            >
-              <option value={KEEP}>Projeto: manter</option>
-              <option value="">Sem projeto</option>
+            <select aria-label="Tag para as selecionadas" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={pending} className="input w-40 py-1">
+              <option value={KEEP}>Tag: manter</option>
+              <option value="">Sem tag</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -344,39 +358,35 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
               ))}
             </select>
           </span>
-          <label
-            className="flex items-center gap-1.5"
-            title="Não contam nos totais. Só é aplicado se você mexer aqui; pagamentos de fatura não são alterados."
-          >
-            <Checkbox
-              checked={isTransfer ?? allTransfers}
-              onCheckedChange={(value) => setIsTransfer(value === true)}
-              disabled={pending}
-            />
+          <label className="flex items-center gap-1.5" title="Não contam nos totais. Só é aplicado se você mexer aqui; pagamentos de fatura não são alterados.">
+            <Checkbox checked={isTransfer ?? allTransfers} onCheckedChange={(value) => setIsTransfer(value === true)} disabled={pending} />
             Transferência
           </label>
           <Button size="sm" onClick={save} disabled={pending || !hasChange}>
             Salvar
           </Button>
-          {target.kind === "ids" && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={makeRecurring}
-              disabled={pending}
-              title="Criar um recorrente (despesa ou entrada) a partir destas ocorrências"
-            >
-              Tornar recorrente
+          {unreviewed.length > 0 && (
+            <Button size="sm" variant="outline" onClick={review} disabled={pending}>
+              Marcar como revisadas
             </Button>
           )}
-          {target.kind === "ids" && splittable && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onSplit(splittable.id)}
-              disabled={pending}
-              title="Rateio ou reembolso: conta só a sua parte e o resto vai para A receber"
+          {target.kind === "ids" && (
+            <MakeRecurring
+              ids={target.ids}
+              categoryId={categoryId !== KEEP ? categoryId || null : shared.size === 1 ? (onlyCategory ?? null) : null}
+              accounts={accounts}
+              categories={categories}
+              onDone={() => done("Recorrente criado. Veja em Recorrentes.")}
             >
+              {(props) => (
+                <Button size="sm" variant="outline" title="Criar um recorrente (despesa ou entrada) a partir destas ocorrências" {...props}>
+                  Tornar recorrente
+                </Button>
+              )}
+            </MakeRecurring>
+          )}
+          {target.kind === "ids" && splittable && (
+            <Button size="sm" variant="outline" onClick={() => onSplit(splittable.id)} disabled={pending} title="Rateio ou reembolso: conta só a sua parte e o resto vai para A receber">
               {splittable.split ? "Editar divisão" : "Dividir"}
             </Button>
           )}
@@ -384,37 +394,8 @@ function BulkBar({ count, target, total, categories, projects, accounts, selecte
             Limpar seleção
           </Button>
         </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">Marque linhas para alterar várias de uma vez. Shift+clique seleciona um intervalo.</p>
       )}
       {message && <p className={`text-sm ${message.error ? "text-destructive" : "text-positive"}`}>{message.text}</p>}
-
-      <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Novo recorrente</DialogTitle>
-            <DialogDescription>
-              Preenchido a partir das {target.kind === "ids" ? target.ids.length : 0} transações selecionadas. As
-              outras ocorrências do histórico são reconhecidas ao salvar.
-            </DialogDescription>
-          </DialogHeader>
-          {draft && target.kind === "ids" && (
-            <RecurringForm
-              defaults={draft}
-              accounts={accounts}
-              categories={categories}
-              submitLabel="Criar recorrente"
-              onSubmit={(input) => createRecurring(input, target.ids)}
-              onDone={() => {
-                setDraft(null);
-                onDone();
-                setMessage({ text: "Recorrente criado. Veja em Recorrentes.", error: false });
-              }}
-              onCancel={() => setDraft(null)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

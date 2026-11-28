@@ -1,8 +1,9 @@
 import "server-only";
 import { and, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { cache } from "react";
 import { db } from "@/db";
-import { accounts, bills, categories, debtPayments, debts, projects, recurringExpenses, transactions } from "@/db/schema";
+import { accounts, bills, categories, debtPayments, debts, projects, recurringExpenses, reserves, transactions } from "@/db/schema";
 import { labeledTree } from "@/features/categories/tree";
 import { normalizeDescription } from "@/features/import/normalize";
 import { escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
@@ -22,7 +23,11 @@ export type TransactionListItem = {
   accountName: string;
   accountColor: string;
   categoryId: string | null;
-  project: { name: string; color: string } | null;
+  project: { id: string; name: string; color: string } | null;
+  /** Paid with a fund's money: out of the month's spending. */
+  paidByFund: { id: string; name: string; color: string } | null;
+  /** Seen by the user (null `reviewed_at` = new from a sync or import). */
+  reviewed: boolean;
   /** Name of the fixed expense this transaction is an occurrence of. */
   recurringName: string | null;
   /** Detected own-account transfer: the account of the other leg. */
@@ -47,8 +52,9 @@ export type TransactionTotals = { income: number; expense: number; count: number
 
 /** Everything matching the filters, on every page. Only touches `transactions` columns. */
 export function transactionsWhere(f: TransactionFilters): SQL | undefined {
-  const conditions: SQL[] =
-    f.billId === OPEN_BILL
+  const conditions: SQL[] = f.review
+    ? [isNull(transactions.reviewedAt)]
+    : f.billId === OPEN_BILL
       ? [
           isNull(transactions.billId),
           // After the card's last closed bill, as the open amount on the bills page.
@@ -90,8 +96,13 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
       accountName: accounts.name,
       accountColor: accounts.color,
       categoryId: transactions.categoryId,
+      projectId: projects.id,
       projectName: projects.name,
       projectColor: projects.color,
+      fundId: reserves.id,
+      fundName: reserves.name,
+      fundColor: reserves.color,
+      reviewed: sql<boolean>`${transactions.reviewedAt} is not null`,
       recurringName: recurringExpenses.name,
       peerAccountName: peerAccount.name,
       splitExpected: splitDebt.amount,
@@ -104,6 +115,7 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(recurringExpenses, eq(recurringExpenses.id, transactions.recurringExpenseId))
     .leftJoin(projects, eq(projects.id, transactions.projectId))
+    .leftJoin(reserves, eq(reserves.id, transactions.paidByFundId))
     .leftJoin(peer, eq(peer.id, transactions.transferPeerId))
     .leftJoin(peerAccount, eq(peerAccount.id, peer.accountId))
     .leftJoin(splitDebt, eq(splitDebt.sourceTransactionId, transactions.id))
@@ -112,11 +124,12 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
     .limit(PAGE_SIZE)
     .offset((f.page - 1) * PAGE_SIZE);
 
-  return rows.map(({ installmentNumber, installmentTotal, projectName, projectColor, splitExpected, splitClosed, splitReceived, settlesName, settlesAmount, ...row }) => ({
+  return rows.map(({ installmentNumber, installmentTotal, projectId, projectName, projectColor, fundId, fundName, fundColor, splitExpected, splitClosed, splitReceived, settlesName, settlesAmount, ...row }) => ({
     ...row,
     settles: settlesName !== null && settlesAmount !== null ? { name: settlesName, amount: settlesAmount } : null,
     split: splitExpected !== null ? { expected: splitExpected, received: splitReceived, closed: splitClosed } : null,
-    project: projectName && projectColor ? { name: projectName, color: projectColor } : null,
+    project: projectId && projectName && projectColor ? { id: projectId, name: projectName, color: projectColor } : null,
+    paidByFund: fundId && fundName && fundColor ? { id: fundId, name: fundName, color: fundColor } : null,
     installment: installmentNumber && installmentTotal ? `${installmentNumber}/${installmentTotal}` : null,
   }));
 }
@@ -133,6 +146,12 @@ export async function sumTransactions(f: TransactionFilters): Promise<Transactio
     .where(transactionsWhere(f));
   return { income: Number(row?.income ?? 0), expense: Number(row?.expense ?? 0), count: row?.count ?? 0 };
 }
+
+/** Transactions not reviewed yet, from every month (the Transações badge and tab). */
+export const countUnreviewed = cache(async (): Promise<number> => {
+  const [row] = await db.select({ count: count() }).from(transactions).where(isNull(transactions.reviewedAt));
+  return row?.count ?? 0;
+});
 
 /** For the pickers: tree order, subcategories labeled "Alimentação › Mercado"; `shortName` is the own name. */
 export async function listCategoryOptions() {

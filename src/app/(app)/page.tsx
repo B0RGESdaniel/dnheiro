@@ -6,7 +6,8 @@ import { datedPlanned, getDailySpent, getPlanMonth, type PlanMonth } from "@/fea
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { HoldingFundChips } from "@/features/funds/components/holding-fund-chips";
 import { listPendingHoldings } from "@/features/funds/queries";
-import { listInboxItems, listNewTransactions } from "@/features/inbox/queries";
+import { listInboxItems } from "@/features/inbox/queries";
+import { countUnreviewed } from "@/features/transactions/queries";
 import { SpendChart } from "@/features/month/components/spend-chart";
 import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
 import {
@@ -66,14 +67,14 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
 async function CurrentMonth({ month }: { month: YearMonth }) {
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const [data, daily, balances, cards, pending, inbox, fresh, flow, planned] = await Promise.all([
+  const [data, daily, balances, cards, pending, inbox, toReview, flow, planned] = await Promise.all([
     getPlanMonth(month),
     getDailySpent(month),
     listBalances(),
     listCardOverviews(),
     listPendingHoldings(),
     listInboxItems(),
-    listNewTransactions(),
+    countUnreviewed(),
     getCashFlow(until),
     datedPlanned(today, until),
   ]);
@@ -81,7 +82,6 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
   const day = Number(today.slice(8, 10));
   // Fund questions are asked here, one holding at a time; the Inbox keeps the rest.
   const decisions = inbox.filter((i) => i.kind !== "investment").length;
-  const toReview = fresh.uncategorized.length + fresh.automatic.length;
   const upcoming: UpcomingItem[] = [
     ...flow.events.map((e) => ({
       date: e.date,
@@ -286,7 +286,7 @@ function PendingCard({
         )}
         <li>
           {toReview > 0 ? (
-            <Link href="/inbox" className="text-primary hover:underline">
+            <Link href="/transactions?review=1" className="text-primary hover:underline">
               {toReview === 1 ? "1 transação" : `${toReview} transações`} para revisar ›
             </Link>
           ) : (

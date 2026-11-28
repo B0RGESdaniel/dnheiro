@@ -2,9 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { InboxItemCard } from "@/features/inbox/components/inbox-item-card";
-import { NewTransactions } from "@/features/inbox/components/new-transactions";
-import { listInboxItems, listNewTransactions, type InboxItem } from "@/features/inbox/queries";
-import { listCategoryOptions } from "@/features/transactions/queries";
+import { listInboxItems, type InboxItem } from "@/features/inbox/queries";
 import { requireSession } from "@/lib/session";
 
 const SECTIONS: { kind: InboxItem["kind"]; title: string }[] = [
@@ -23,7 +21,7 @@ export default function InboxPage() {
     <div className="space-y-8">
       <PageHeader
         title="Inbox"
-        description="As transações novas, para classificar ou confirmar, e o que o app não conseguiu decidir sozinho. Cada resposta fica guardada e não é perguntada de novo."
+        description="O que o app não conseguiu decidir sozinho. Cada resposta fica guardada e não é perguntada de novo. As transações novas são revisadas em Transações."
       />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <InboxView />
@@ -34,23 +32,18 @@ export default function InboxPage() {
 
 async function InboxView() {
   await requireSession();
-  const [items, fresh, categories] = await Promise.all([listInboxItems(), listNewTransactions(), listCategoryOptions()]);
+  const items = await listInboxItems();
 
-  if (items.length === 0 && fresh.uncategorized.length === 0 && fresh.automatic.length === 0) {
+  if (items.length === 0) {
     return (
       <p className="text-sm text-soft">
-        Nada pendente. Não há transações novas, as <Link href="/planning/recurring" className="underline">recorrentes</Link> estão em
+        Nada pendente. As <Link href="/planning/recurring" className="underline">recorrentes</Link> estão em
         dia e não há transferências para confirmar.
       </p>
     );
   }
 
-  return (
-    <>
-      <NewTransactions uncategorized={fresh.uncategorized} automatic={fresh.automatic} categories={categories} />
-      <DecisionSections items={items} />
-    </>
-  );
+  return <DecisionSections items={items} />;
 }
 
 function DecisionSections({ items }: { items: InboxItem[] }) {

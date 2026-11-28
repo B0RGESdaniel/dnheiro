@@ -33,6 +33,8 @@ export type TransactionFilters = {
   kind: TransactionKind | null;
   /** Card bill, or OPEN_BILL for the account's open one: shows its purchases regardless of the period (installments span months). */
   billId: string | null;
+  /** Only the transactions not reviewed yet, from every month (the period is ignored). */
+  review: boolean;
   q: string;
   page: number;
 };
@@ -69,6 +71,7 @@ export function parseFilters(params: RawParams, now: Date = new Date()): Transac
     projectId: UUID.test(project) ? project : null,
     kind: isTransactionKind(kind) ? kind : null,
     billId: UUID.test(bill) || (bill === OPEN_BILL && UUID.test(account)) ? bill : null,
+    review: first(params.review) === "1",
     q: first(params.q).slice(0, 100),
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
@@ -100,13 +103,14 @@ export function filtersToSearch(filters: TransactionFilters, overrides: Partial<
   if (f.projectId) params.set("project", f.projectId);
   if (f.kind) params.set("kind", f.kind);
   if (f.billId) params.set("bill", f.billId);
+  if (f.review) params.set("review", "1");
   if (f.q) params.set("q", f.q);
   if (f.page > 1) params.set("page", String(f.page));
   const search = params.toString();
   return search ? `?${search}` : "";
 }
 
-/** Anything narrowing the list beyond browsing a month (a custom range counts). */
+/** Anything narrowing the list beyond browsing a month (a custom range counts; the review tab doesn't). */
 export function hasActiveFilters(f: TransactionFilters): boolean {
   return !f.month || !!(f.accountId || f.categoryId || f.projectId || f.kind || f.billId || f.q);
 }
