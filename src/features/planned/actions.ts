@@ -21,7 +21,7 @@ export async function savePlannedExpense(
   const target = id === undefined ? null : z.uuid().safeParse(id);
   if (target && !target.success) return { ok: false, message: "Gasto inválido" };
 
-  const row = { ...parsed.data, direction: "out" as const };
+  const row = parsed.data;
   if (target) {
     const updated = await db.update(plannedEntries).set(row).where(eq(plannedEntries.id, target.data)).returning({ id: plannedEntries.id });
     if (updated.length === 0) return { ok: false, message: "Gasto não encontrado" };

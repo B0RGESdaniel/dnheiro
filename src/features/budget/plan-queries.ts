@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, lte, not, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, categories, investmentMovements, investments, plannedEntries, projects, reserves, transactions } from "@/db/schema";
@@ -189,7 +189,6 @@ async function fundsWithMovements(since: IsoDate) {
         targetMonth: reserves.targetMonth,
       })
       .from(reserves)
-      .where(not(reserves.archived))
       .orderBy(sql`${reserves.targetMonth} asc nulls last`, sql`${reserves.targetAmount} asc nulls last`, asc(reserves.name)),
     db.select({ externalId: investments.externalId, fundId: investments.fundId, balance: investments.balance }).from(investments).where(isNotNull(investments.fundId)),
     db
@@ -223,7 +222,6 @@ async function openPlanned(from: YearMonth, to: YearMonth): Promise<PlannedInMon
       and(
         gte(plannedEntries.month, from),
         lte(plannedEntries.month, to),
-        eq(plannedEntries.direction, "out"),
         isNull(plannedEntries.transactionId),
       ),
     )

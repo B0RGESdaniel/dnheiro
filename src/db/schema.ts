@@ -7,11 +7,9 @@ import {
   doublePrecision,
   index,
   integer,
-  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
-  smallint,
   text,
   timestamp,
   unique,
@@ -33,13 +31,7 @@ export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yea
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
 // What kind of commitment a recurring item is (a bill, a subscription, a membership), to group the Fixos.
 export const recurringKindEnum = pgEnum("recurring_kind", ["bill", "subscription", "membership", "other"]);
-export const reserveKindEnum = pgEnum("reserve_kind", ["emergency", "goal"]);
 export const budgetKindEnum = pgEnum("budget_kind", ["income", "cap", "reserve"]);
-// The budget's groups, funded by the income in this order: fixos (1), reserves and invest (2),
-// essential spending (3), lifestyle (4).
-export const budgetGroupEnum = pgEnum("budget_group", ["fixed", "reserves", "invest", "essential", "lifestyle"]);
-// How a category's next months are estimated from its history: median of 6 months, average of 3, or not at all.
-export const projectionMethodEnum = pgEnum("projection_method", ["median6", "avg3", "none"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -82,19 +74,14 @@ export const categories = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull().unique(),
     color: text("color").notNull(),
-    projection: projectionMethodEnum("projection").notNull().default("avg3"),
-    // Subcategory of a top-level category (one level only, checked on save). Totals, caps and the
-    // forecast roll subcategories up into the parent; a parent with subcategories can't be deleted.
+    // Subcategory of a top-level category (one level only, checked on save). Totals and caps roll
+    // subcategories up into the parent; a parent with subcategories can't be deleted.
     parentId: uuid("parent_id").references((): AnyPgColumn => categories.id, { onDelete: "restrict" }),
-    // Budget priority of its spending: 3 = Essenciais, 4 = Estilo de vida. A subcategory without one
-    // follows its parent; none at all counts as 4.
-    budgetPriority: smallint("budget_priority"),
     createdAt,
   },
   (t) => [
     index("categories_parent_idx").on(t.parentId),
     check("categories_parent_ck", sql`${t.parentId} <> ${t.id}`),
-    check("categories_budget_priority_ck", sql`${t.budgetPriority} IN (3, 4)`),
   ],
 );
 
@@ -441,29 +428,6 @@ export const budgetLines = pgTable(
   ],
 );
 
-// Target share of the expected income for each group of the budget: fixed (recurring items),
-// reserves (emergency and goals), invest (long term), essential and lifestyle (day-to-day spending).
-// Same default/month override as budget_lines.
-export const budgetShares = pgTable(
-  "budget_shares",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    // YYYY-MM, or null for the default.
-    month: text("month"),
-    group: budgetGroupEnum("group").notNull(),
-    // Basis points of the income: 3000 = 30%.
-    shareBp: integer("share_bp").notNull(),
-    createdAt,
-  },
-  (t) => [
-    unique("budget_shares_key_uq").on(t.month, t.group).nullsNotDistinct(),
-    check(
-      "budget_shares_values_ck",
-      sql`${t.shareBp} BETWEEN 0 AND 10000 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`,
-    ),
-  ],
-);
-
 // A fund: money with one purpose (Emergência, a trip, Investimentos). What is in it is the balance of
 // the holdings that belong to it. Its monthly amount follows the target: target + deadline = what's
 // missing over the months left; target only = a typed amount until reached; no target = a typed amount.
@@ -473,19 +437,10 @@ export const reserves = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull().unique(),
     color: text("color").notNull(),
-    kind: reserveKindEnum("kind").notNull(),
     // Cents: the final target; null = no target (Investimentos).
     targetAmount: integer("target_amount"),
     // YYYY-MM to reach it by; null = no deadline.
     targetMonth: text("target_month"),
-    savedManual: integer("saved_manual").notNull().default(0),
-    savedUpdatedAt: timestamp("saved_updated_at", { withTimezone: true }),
-    // The project it pays for (a trip): what the project already spent counts as gathered.
-    projectId: uuid("project_id")
-      .unique()
-      .references(() => projects.id, { onDelete: "set null" }),
-    // Reached or given up: kept for history, out of the totals and the Inbox.
-    archived: boolean("archived").notNull().default(false),
     // Where new holdings fall until the user decides (one fund only).
     isDefault: boolean("is_default").notNull().default(false),
     createdAt,
@@ -493,99 +448,10 @@ export const reserves = pgTable(
   (t) => [
     check(
       "reserves_values_ck",
-      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0) AND ${t.savedManual} >= 0
+      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0)
         AND (${t.targetMonth} IS NULL OR (${t.targetAmount} IS NOT NULL AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'))`,
     ),
     uniqueIndex("reserves_one_default_uq").on(t.isDefault).where(sql`${t.isDefault}`),
-    uniqueIndex("reserves_one_emergency_uq").on(t.kind).where(sql`${t.kind} = 'emergency'`),
-  ],
-);
-
-// Steps on the way to a reserve's target (R$ 5 mil, R$ 10 mil). reachedOn is recorded the first time
-// the reserve holds the amount and never cleared, so a withdrawal doesn't erase the history.
-export const reserveMilestones = pgTable(
-  "reserve_milestones",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    reserveId: uuid("reserve_id")
-      .notNull()
-      .references(() => reserves.id, { onDelete: "cascade" }),
-    // Cents.
-    amount: integer("amount").notNull(),
-    reachedOn: date("reached_on", { mode: "string" }),
-    createdAt,
-  },
-  (t) => [
-    unique("reserve_milestones_amount_uq").on(t.reserveId, t.amount),
-    check("reserve_milestones_amount_ck", sql`${t.amount} > 0`),
-  ],
-);
-
-// Which share of an investment (e.g. one CDB of a Nubank "caixinha") belongs to a reserve. An
-// investment's shares add up to at most 100% (checked by the action).
-export const reserveAllocations = pgTable(
-  "reserve_allocations",
-  {
-    investmentId: uuid("investment_id")
-      .notNull()
-      .references(() => investments.id, { onDelete: "cascade" }),
-    reserveId: uuid("reserve_id")
-      .notNull()
-      .references(() => reserves.id, { onDelete: "cascade" }),
-    // Basis points: 10000 = the whole investment.
-    shareBp: integer("share_bp").notNull(),
-    createdAt,
-  },
-  (t) => [
-    primaryKey({ columns: [t.investmentId, t.reserveId] }),
-    index("reserve_allocations_reserve_idx").on(t.reserveId),
-    check("reserve_allocations_share_ck", sql`${t.shareBp} BETWEEN 1 AND 10000`),
-  ],
-);
-
-// "This investment is not for any reserve": the Inbox doesn't ask again.
-export const reserveDismissals = pgTable("reserve_dismissals", {
-  investmentId: uuid("investment_id")
-    .primaryKey()
-    .references(() => investments.id, { onDelete: "cascade" }),
-  createdAt,
-});
-
-// App-wide settings: a single row.
-export const appSettings = pgTable(
-  "app_settings",
-  {
-    id: boolean("id").primaryKey().default(true),
-    // Latest CDI from the Banco Central (annualized, basis points: 1365 = 13,65% a.a.) and its date,
-    // refreshed by the sync. Estimates the reserves' future yield from their assets' rates.
-    cdiAnnualBp: integer("cdi_annual_bp"),
-    cdiDate: date("cdi_date", { mode: "string" }),
-  },
-  (t) => [check("app_settings_single_ck", sql`${t.id}`)],
-);
-
-// What a project is expected to cost (a flight, the lodging) or bring in (a client's payment). Unpaid
-// items with a month are planned expenses or income in the forecast; linking a transaction marks the item paid.
-export const projectItems = pgTable(
-  "project_items",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    projectId: uuid("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    // An expected cost ("out", a flight) or income ("in", a client's payment).
-    direction: recurringDirectionEnum("direction").notNull().default("out"),
-    // Cents, positive: the estimate.
-    amount: integer("amount").notNull(),
-    // YYYY-MM it is expected in; null = not scheduled.
-    month: text("month"),
-    transactionId: uuid("transaction_id").references(() => transactions.id, { onDelete: "set null" }),
-    createdAt,
-  },
-  (t) => [
-    check("project_items_values_ck", sql`${t.amount} > 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`),
-    index("project_items_project_idx").on(t.projectId),
   ],
 );
 
@@ -698,29 +564,14 @@ export type RecurringCharge = typeof recurringCharges.$inferSelect;
 export type BudgetLineRow = typeof budgetLines.$inferSelect;
 export type Reserve = typeof reserves.$inferSelect;
 
-// The 13th salary and vacations of a year (CLT). No longer read: dropped with the old forecast.
-export const salaryExtras = pgTable(
-  "salary_extras",
-  {
-    year: integer("year").primaryKey(),
-    // Cents, the monthly net salary they're estimated from; null = estimated from the history.
-    salaryBase: integer("salary_base"),
-    vacation: jsonb("vacation"),
-    thirteenth: jsonb("thirteenth").notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [check("salary_extras_values_ck", sql`${t.year} BETWEEN 2000 AND 2100 AND (${t.salaryBase} IS NULL OR ${t.salaryBase} > 0)`)],
-);
-
-// Money the user expects in or out in a month beyond the estimates (a bonus, a sale, a one-off
-// expense). The table keeps its first name, from when it held income only.
+// A planned expense: money expected to go out in a month (a flight, the lodging). The table keeps
+// its first name, from when it held planned income.
 export const plannedEntries = pgTable(
   "planned_incomes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     // YYYY-MM.
     month: text("month").notNull(),
-    direction: recurringDirectionEnum("direction").notNull().default("in"),
     name: text("name").notNull(),
     // Cents, positive.
     amount: integer("amount").notNull(),

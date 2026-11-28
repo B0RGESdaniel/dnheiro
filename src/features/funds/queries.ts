@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, not } from "drizzle-orm";
+import { asc, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { investments, reserves } from "@/db/schema";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
@@ -21,7 +21,6 @@ export async function listFundOptions(): Promise<FundOption[]> {
   return db
     .select({ id: reserves.id, name: reserves.name, color: reserves.color })
     .from(reserves)
-    .where(not(reserves.archived))
     .orderBy(desc(reserves.isDefault), asc(reserves.name));
 }
 

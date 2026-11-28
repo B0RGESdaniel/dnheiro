@@ -22,8 +22,7 @@ export async function saveFund(values: FundFormValues, id?: string): Promise<Act
       const updated = await db.update(reserves).set(parsed.data).where(eq(reserves.id, target.data)).returning({ id: reserves.id });
       if (updated.length === 0) return { ok: false, message: "Fundo não encontrado" };
     } else {
-      // `kind` is a leftover of the old reserves, dropped in the cleanup.
-      await db.insert(reserves).values({ ...parsed.data, kind: "goal" });
+      await db.insert(reserves).values(parsed.data);
     }
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;

@@ -281,6 +281,13 @@
       "when": 1795810388091,
       "tag": "0039_funds",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795836023769,
+      "tag": "0040_cleanup_old_model",
+      "breakpoints": true
     }
   ]
 }
