@@ -1,27 +1,14 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { MonthNav } from "@/components/page-header";
-import { AccountName } from "@/features/accounts/components/account-name";
-import { getBudgetMonth } from "@/features/budget/queries";
-import type { Projection } from "@/features/cash-flow/projection";
+import { upcomingCycles } from "@/features/bills/cycles";
+import { datedPlanned, getDailySpent, getPlanMonth, type PlanMonth } from "@/features/budget/plan-queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
-import { listOpenDebts, type DebtListItem } from "@/features/debts/queries";
-import type { CashMonth } from "@/features/forecast/cash";
-import { ApproxBillList } from "@/features/forecast/components/approx-bills";
-import { ForecastDetail } from "@/features/forecast/components/forecast-detail";
-import { ForecastTable } from "@/features/forecast/components/forecast-table";
-import { PlannedEntryList } from "@/features/forecast/components/planned-entries";
-import type { MonthForecast } from "@/features/forecast/forecast";
-import { getCashForecast, getForecasts, listPlannedEntries } from "@/features/forecast/queries";
-import { CategoryBars } from "@/features/month/components/category-bars";
-import { BudgetOverview, BudgetPlanBars } from "@/features/month/components/budget-overview";
-import { CurrentBills } from "@/features/month/components/current-bills";
-import { UpcomingList } from "@/features/month/components/upcoming-list";
-import { listBalances, listCardOverviews, type AccountBalance } from "@/features/month/overview-queries";
-import { getMonthSummary } from "@/features/month/queries";
-import { listRecurringExpenses } from "@/features/recurring/queries";
-import { summarizeRecurring } from "@/features/recurring/summary";
-import { UNCATEGORIZED } from "@/features/transactions/filters";
+import { HoldingFundChips } from "@/features/funds/components/holding-fund-chips";
+import { listPendingHoldings } from "@/features/funds/queries";
+import { listInboxItems, listNewTransactions } from "@/features/inbox/queries";
+import { SpendChart } from "@/features/month/components/spend-chart";
+import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
 import {
   addDays,
   currentYearMonth,
@@ -30,7 +17,6 @@ import {
   formatYearMonth,
   isValidYearMonth,
   monthRange,
-  monthsBetween,
   shiftYearMonth,
   todayInSaoPaulo,
   type IsoDate,
@@ -39,406 +25,383 @@ import {
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
-export default function MonthPage({ searchParams }: PageProps<"/">) {
+export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-      <MonthView searchParams={searchParams} />
+      <HomeView searchParams={searchParams} />
     </Suspense>
   );
 }
 
-function transactionsHref(month: YearMonth, categoryId?: string | null): string {
-  const params = new URLSearchParams({ m: month });
-  if (categoryId !== undefined) params.set("category", categoryId ?? UNCATEGORIZED);
-  return `/transactions?${params}`;
-}
+const UPCOMING_DAYS = 14;
+const TOP_CATEGORIES = 5;
 
-/** Months ahead in the current month's forecast table. */
-const FORECAST_MONTHS = 6;
+const budgetHref = (month: YearMonth) => `/planning?m=${month}`;
 
-async function MonthView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await requireSession();
   const { m } = await searchParams;
   const current = currentYearMonth();
   const month = typeof m === "string" && isValidYearMonth(m) ? m : current;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <MonthNav prev={`/?m=${shiftYearMonth(month, -1)}`} next={`/?m=${shiftYearMonth(month, 1)}`} className="min-w-52 first-letter:uppercase">
+        <MonthNav prev={`/?m=${shiftYearMonth(month, -1)}`} next={`/?m=${shiftYearMonth(month, 1)}`} className="capitalize sm:min-w-52">
           {formatYearMonth(month)}
         </MonthNav>
-        {month > current && <span className="rounded bg-info-soft px-1.5 py-0.5 text-xs text-info">previsão</span>}
+        {month > current && <span className="rounded bg-info-soft px-1.5 py-0.5 text-xs text-info">previsto</span>}
         {month < current && <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-soft">fechado</span>}
         {month !== current && (
-          <Link href="/" className="text-sm underline">
-            Voltar para {formatYearMonth(current)} (hoje)
+          <Link href="/" className="text-sm text-primary hover:underline">
+            Voltar para hoje
           </Link>
         )}
       </header>
-      {month > current ? <FutureMonth month={month} /> : <RealizedMonth month={month} isCurrent={month === current} />}
+      {month === current ? <CurrentMonth month={month} /> : <OtherMonth month={month} past={month < current} />}
     </div>
   );
 }
 
-async function FutureMonth({ month }: { month: YearMonth }) {
-  const [[forecast], budget, planned, cash] = await Promise.all([
-    getForecasts(month, 1),
-    getBudgetMonth(month),
-    listPlannedEntries(),
-    getCashForecast(monthsBetween(currentYearMonth(), month)),
-  ]);
-  if (!forecast) return null;
-  const inMonth = planned.filter((p) => p.month === month);
-  const cashMonth = cash?.months.at(-1);
-  return (
-    <>
-      <section aria-label="Resumo">
-        <dl className="grid gap-3 sm:grid-cols-3">
-          <Tile label="Entradas previstas" value={forecast.income.total} />
-          <Tile label="Saídas previstas" value={forecast.expense.total} detail={<CommittedNote forecast={forecast} />} />
-          <Tile label="Resultado do mês" value={forecast.balance} detail="entradas − saídas" />
-        </dl>
-      </section>
-      {cashMonth && <CashSection month={cashMonth} />}
-      <BudgetPlanBars month={month} plan={budget.plan} />
-      <ForecastDetail
-        forecast={forecast}
-        plannedIn={<PlannedEntryList month={month} direction="in" items={inMonth.filter((p) => p.direction === "in")} />}
-        plannedOut={<PlannedEntryList month={month} direction="out" items={inMonth.filter((p) => p.direction === "out")} />}
-      />
-      <HowWeCalculate
-        items={[
-          {
-            title: "Previsão do mês",
-            text: "Estimada pelo histórico de cada categoria, pelo orçamento e pelo que já está comprometido: fixos, parcelas, contas a pagar e saídas planejadas. Guardar e investir saem do resultado.",
-          },
-          {
-            title: "Saídas previstas",
-            text: "Cada categoria soma o teto do orçamento ou o histórico dela, descontado o que já está em fixos e parcelas.",
-          },
-          ...(cashMonth
-            ? [
-                {
-                  title: "Saldo projetado",
-                  text: "Parte do saldo de hoje nas contas e segue pelo que entra e sai delas: compras no cartão só saem no vencimento da fatura, por isso o que sai das contas difere das saídas do mês.",
-                },
-                {
-                  title: "Faturas do mês",
-                  text: "Aproximadas: parcelas e fixos no cartão, mais a parte do gasto estimado das categorias que costuma ir para cada cartão (últimos 3 meses).",
-                },
-              ]
-            : []),
-          ...(budget.plan.income > 0
-            ? [
-                {
-                  title: "Orçamento",
-                  text: "Quanto o plano do mês leva em cada grupo, contra a meta do grupo (a proporção dele na renda esperada). Reservas e Investir podem passar da meta; os outros, não deveriam.",
-                },
-              ]
-            : []),
-        ]}
-      />
-    </>
-  );
-}
-
-/** "62% já comprometido": fixed, installments, debts and planned outflows over all expected expenses. */
-function CommittedNote({ forecast }: { forecast: MonthForecast }) {
-  const { committed, total } = forecast.expense;
-  if (total <= 0) return null;
-  return (
-    <>
-      {Math.round((committed / total) * 100)}% já comprometido ({formatBRL(committed)})
-    </>
-  );
-}
-
-/** The checking balance through the month on a cash basis, and the bills due in it. */
-function CashSection({ month }: { month: CashMonth }) {
-  const tone = (cents: number) => (cents < 0 ? "text-negative" : "");
-  return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Saldo projetado</h2>
-      <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-sm tabular-nums">
-        <div>
-          <dt className="text-muted-foreground">Início do mês</dt>
-          <dd className={`text-xl ${tone(month.startBalance)}`}>{formatBRL(month.startBalance)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Entra nas contas</dt>
-          <dd className="text-xl">+ {formatBRL(month.income)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Sai das contas</dt>
-          <dd className="text-xl">− {formatBRL(month.outflow)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Fim do mês</dt>
-          <dd className={`text-xl font-medium ${tone(month.endBalance)}`}>{formatBRL(month.endBalance)}</dd>
-        </div>
-      </dl>
-      <h3 className="pt-1 text-sm font-semibold">Faturas do mês (aproximadas)</h3>
-      {month.bills.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhuma fatura vence neste mês.</p>
-      ) : (
-        <ApproxBillList bills={month.bills} />
-      )}
-    </section>
-  );
-}
-
-async function RealizedMonth({ month, isCurrent }: { month: YearMonth; isCurrent: boolean }) {
-  const lastDay = addDays(monthRange(month).end, -1);
+async function CurrentMonth({ month }: { month: YearMonth }) {
   const today = todayInSaoPaulo();
-  const [summary, recurring, budget, balances, cards, debts, flow, forecasts, cash] = await Promise.all([
-    getMonthSummary(month),
-    isCurrent ? listRecurringExpenses() : Promise.resolve([]),
-    getBudgetMonth(month),
-    isCurrent ? listBalances() : Promise.resolve([]),
-    isCurrent ? listCardOverviews() : Promise.resolve([]),
-    isCurrent ? listOpenDebts() : Promise.resolve([]),
-    isCurrent ? getCashFlow(lastDay) : Promise.resolve(null),
-    isCurrent ? getForecasts(shiftYearMonth(month, 1), FORECAST_MONTHS) : Promise.resolve([]),
-    isCurrent ? getCashForecast(FORECAST_MONTHS) : Promise.resolve(null),
+  const until = addDays(today, UPCOMING_DAYS);
+  const [data, daily, balances, cards, pending, inbox, fresh, flow, planned] = await Promise.all([
+    getPlanMonth(month),
+    getDailySpent(month),
+    listBalances(),
+    listCardOverviews(),
+    listPendingHoldings(),
+    listInboxItems(),
+    listNewTransactions(),
+    getCashFlow(until),
+    datedPlanned(today, until),
   ]);
-  const stillDue = isCurrent ? summarizeRecurring(recurring, today).stillDue : 0;
-  const variable = summary.expense - summary.fixedExpense;
-  const hasBalance = flow?.hasBalance ?? false;
-  const receivable = debts.filter((d) => d.direction === "in" && d.remaining > 0 && d.dueDate !== null && d.dueDate <= lastDay);
-  const undatedReceivable = debts.filter((d) => d.direction === "in" && d.remaining > 0 && d.dueDate === null);
+  const days = daysIn(month);
+  const day = Number(today.slice(8, 10));
+  // Fund questions are asked here, one holding at a time; the Inbox keeps the rest.
+  const decisions = inbox.filter((i) => i.kind !== "investment").length;
+  const toReview = fresh.uncategorized.length + fresh.automatic.length;
+  const upcoming: UpcomingItem[] = [
+    ...flow.events.map((e) => ({
+      date: e.date,
+      label: e.label,
+      amount: -e.amount,
+      bill: e.kind !== "recurring" && e.kind !== "debt",
+      href: e.account && e.kind !== "recurring" && e.kind !== "debt" ? `/bills?card=${e.account.id}` : null,
+      color: e.account?.color ?? null,
+      late: e.late,
+    })),
+    ...planned.map((p) => ({ date: p.date!, label: p.name, amount: p.amount, bill: false, href: null, color: null, late: false })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 
   return (
     <>
-      <section aria-label="Resumo" className="grid gap-3 md:grid-cols-3">
-        {isCurrent && (
-          <Panel title="Saldo nas contas">
-            {hasBalance && flow ? (
-              <>
-                <p className="text-2xl tabular-nums">{formatBRL(flow.startBalance)}</p>
-                <div className="mt-1 text-xs text-muted-foreground tabular-nums">
-                  <BalanceList balances={balances} />
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">Sem saldo do banco.</p>
-            )}
-          </Panel>
-        )}
-        {isCurrent && (
-          <Panel title="Faturas atuais">
-            <CurrentBills cards={cards} today={today} />
-          </Panel>
-        )}
-        <Panel title="Resultado do mês">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm tabular-nums">
-            <dt className="text-muted-foreground">Entradas</dt>
-            <dd className="text-right">{formatBRL(summary.income)}</dd>
-            <dt className="text-muted-foreground">Saídas</dt>
-            <dd className="text-right">{formatBRL(Math.abs(summary.expense))}</dd>
-            <dt className="font-medium">Resultado</dt>
-            <dd className={`text-right font-medium ${summary.balance < 0 ? "text-negative" : "text-positive"}`}>
-              {formatBRL(summary.balance)}
-            </dd>
-          </dl>
-          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-            fixos {formatBRL(Math.abs(summary.fixedExpense))} · variáveis {formatBRL(Math.abs(variable))}
-            {stillDue > 0 && (
-              <>
-                {" · "}
-                <Link href="/planning/recurring" className="underline">
-                  {formatBRL(stillDue)} de fixos ainda previstos
-                </Link>
-              </>
-            )}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Sem transferências e pagamentos de fatura.{" "}
-            <Link href={transactionsHref(month)} className="underline">
-              Ver transações
-            </Link>
-          </p>
-        </Panel>
-      </section>
-
-      {isCurrent && flow && (
-        <DueSection
-          end={flow.end}
-          events={flow.events}
-          shortfall={hasBalance ? flow.shortfall : null}
-          undatedPayable={flow.undatedPayable}
-          receivable={receivable}
-          undatedReceivable={undatedReceivable.reduce((sum, d) => sum + d.remaining, 0)}
-          today={today}
+      <div className="grid gap-4 md:grid-cols-2">
+        <BalanceHero balances={balances} />
+        <PlanHero
+          data={data}
+          title="Restam no mês"
+          sub={`de ${formatBRL(data.plan.free)} livres · ${days === day ? "último dia do mês" : `${days - day} ${days - day === 1 ? "dia" : "dias"} até o fim do mês`}`}
         />
-      )}
-
-      <BudgetOverview
-        month={month}
-        plan={budget.plan}
-        caps={budget.caps}
-        uncapped={budget.uncapped}
-        nets={budget.nets}
-        actual={budget.actual}
-        fixed={budget.fixed}
-        uncategorized={budget.uncategorized}
-        closed={!isCurrent}
-        hrefFor={(id) => transactionsHref(month, id)}
-      />
-
-      <CategoryBars
-        title="Entradas por categoria"
-        items={summary.earnings}
-        hrefFor={(id) => transactionsHref(month, id)}
-        empty="Nenhuma entrada neste mês."
-      />
-
-      {isCurrent && (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Próximos meses</h2>
-          <ForecastTable months={forecasts} cash={cash?.months ?? null} />
-        </section>
-      )}
-
-      <HowWeCalculate
-        items={[
-          {
-            title: "Orçamento",
-            text: "Esperado: em Fixos, o que já caiu mais o que ainda falta cair de cada fixo, pela categoria dele; nos outros grupos, o teto (com parcelas) ou a média das categorias sem teto. Real: o que já aconteceu no mês. O gasto sem categoria fica fora dos grupos até ser classificado.",
-          },
-          ...(isCurrent
-            ? [
-                {
-                  title: "Próximos meses",
-                  text: "Previsão pelo histórico de cada categoria, tetos do orçamento, fixos, parcelas, 13º e férias, entradas e saídas planejadas e o que vence. O saldo projetado parte do saldo de hoje e segue pelo que entra e sai das contas: compras no cartão só saem no vencimento da fatura. Clique num mês para ver o detalhe.",
-                },
-              ]
-            : []),
-        ]}
-      />
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
+        <div className="grid gap-4">
+          <Card title="Gasto do mês" link={{ href: `/transactions?m=${month}`, label: "Transações" }}>
+            <SpendChart daily={daily.slice(0, day)} days={days} free={data.plan.free} />
+          </Card>
+          {(pending.holdings.length > 0 || decisions > 0 || toReview > 0) && (
+            <PendingCard holdings={pending} decisions={decisions} toReview={toReview} />
+          )}
+          <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/planning/recurring", label: "Recorrentes" }}>
+            <UpcomingList items={upcoming} until={until} />
+          </Card>
+        </div>
+        <div className="grid gap-4">
+          <Card title="Faturas" link={{ href: "/bills", label: "Detalhes" }}>
+            <Bills cards={cards} today={today} />
+          </Card>
+          <CategoriesCard data={data} />
+        </div>
+      </div>
     </>
   );
 }
 
-/**
- * What's due to leave and to arrive by the end of the month. A side with items gets its title and
- * list; an empty side shrinks to a line, so an empty month takes one line instead of two columns.
- */
-function DueSection({
-  end,
-  events,
-  shortfall,
-  undatedPayable,
-  receivable,
-  undatedReceivable,
-  today,
-}: {
-  end: IsoDate;
-  events: Projection["events"];
-  shortfall: IsoDate | null;
-  undatedPayable: number;
-  receivable: DebtListItem[];
-  undatedReceivable: number;
-  today: IsoDate;
-}) {
-  const until = formatShortDate(end);
-  const pay = events.length > 0 && (
-    <div className="min-w-0 space-y-2">
-      <h2 className="text-lg font-semibold">A pagar até {until}</h2>
-      <UpcomingList events={events} />
-    </div>
-  );
-  const receive = receivable.length > 0 && (
-    <div className="min-w-0 space-y-2">
-      <h2 className="text-lg font-semibold">A receber até {until}</h2>
-      <ul className="divide-y divide-divider border-y border-border text-sm">
-        {receivable.map((d) => (
-          <li key={d.id} className="flex items-baseline gap-3 py-2">
-            <span className="w-12 text-muted-foreground tabular-nums">{formatShortDate(d.dueDate!)}</span>
-            <span className="flex-1">
-              {d.name}
-              {d.dueDate! < today && <span className="ml-2 rounded bg-negative-soft px-1.5 py-0.5 text-xs text-negative">atrasado</span>}
-            </span>
-            <span className="tabular-nums">{formatBRL(d.remaining)}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-  const nothing = !pay && !receive ? `Nada a pagar nem a receber até ${until}.` : !pay ? `Nada a pagar até ${until}.` : !receive ? `Nada a receber até ${until}.` : null;
-  const undated = [
-    undatedPayable > 0 && `${formatBRL(undatedPayable)} a pagar sem data`,
-    undatedReceivable > 0 && `${formatBRL(undatedReceivable)} a receber sem data`,
-  ].filter(Boolean);
-
+/** A month other than the current one: what the plan said and, when past, how it went. */
+async function OtherMonth({ month, past }: { month: YearMonth; past: boolean }) {
+  const [data, daily] = await Promise.all([getPlanMonth(month), past ? getDailySpent(month) : Promise.resolve([])]);
   return (
-    <section className="space-y-3">
-      {(pay || receive) && <div className="grid gap-8 lg:grid-cols-2">{pay}{receive}</div>}
-      {shortfall && (
-        <p className="rounded-md bg-negative-soft px-3 py-2 text-sm text-negative">
-          Se nada entrar, o saldo fica negativo em {formatShortDate(shortfall)}.
+    <>
+      <div className="grid gap-4 md:grid-cols-2">
+        <PlanHero data={data} title={past ? "Sobrou no mês" : "Livre previsto"} sub={past ? `de ${formatBRL(data.plan.free)} livres` : "com o que já está contratado"} />
+        <FundsHero data={data} past={past} />
+      </div>
+      {past && (
+        <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
+          <Card title="Gasto do mês" link={{ href: `/transactions?m=${month}`, label: "Transações" }}>
+            <SpendChart daily={daily} days={daysIn(month)} free={data.plan.free} />
+          </Card>
+          <CategoriesCard data={data} />
+        </div>
+      )}
+      {!past && (
+        <p className="text-sm text-muted-foreground">
+          Parcelas, recorrentes e gastos previstos dos próximos meses estão em{" "}
+          <Link href="/planning/upcoming" className="text-primary hover:underline">
+            Próximos meses
+          </Link>
+          .
         </p>
       )}
-      <p className="text-sm text-muted-foreground tabular-nums">
-        {nothing && <>{nothing} </>}
-        {undated.length > 0 && <>{undated.join(" · ")}, fora da lista. </>}
-        <Link href="/planning/debts" className="underline">
-          Ver pendências
-        </Link>
-      </p>
+    </>
+  );
+}
+
+const daysIn = (month: YearMonth) => Number(addDays(monthRange(month).end, -1).slice(8, 10));
+
+function Card({ title, link, children }: { title: string; link?: { href: string; label: string }; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="card">
+      <h2 className="flex items-baseline justify-between gap-2 text-[13px] font-medium text-soft">
+        {title}
+        {link && (
+          <Link href={link.href} className="text-xs font-normal text-muted-foreground hover:text-primary">
+            {link.label} ›
+          </Link>
+        )}
+      </h2>
+      {children}
     </section>
   );
 }
 
-/** The page's explanations, folded at the bottom so the sections carry only titles and figures. */
-function HowWeCalculate({ items }: { items: { title: string; text: string }[] }) {
+/** "R$ 851,71" with the cents smaller. */
+function Big({ cents }: { cents: number }) {
+  const text = formatBRL(cents);
+  const comma = text.lastIndexOf(",");
   return (
-    <details className="border-t border-border pt-4 text-sm">
-      <summary className="cursor-pointer text-muted-foreground">Como calculamos</summary>
-      <dl className="mt-3 max-w-prose space-y-3">
-        {items.map((item) => (
-          <div key={item.title}>
-            <dt className="font-medium">{item.title}</dt>
-            <dd className="text-muted-foreground">{item.text}</dd>
-          </div>
-        ))}
+    <p className={`mt-2.5 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums ${cents < 0 ? "text-negative" : ""}`}>
+      {text.slice(0, comma)}
+      <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
+    </p>
+  );
+}
+
+function BalanceHero({ balances }: { balances: AccountBalance[] }) {
+  const total = balances.reduce((sum, b) => sum + b.balance, 0);
+  const updated = balances.reduce<Date | null>((min, b) => (min === null || b.updatedAt < min ? b.updatedAt : min), null);
+  return (
+    <Card title="Saldo nas contas">
+      {balances.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">Sem saldo do banco.</p>
+      ) : (
+        <>
+          <Big cents={total} />
+          <p className="text-[13px] text-muted-foreground">só contas correntes{updated && ` · atualizado ${formatDateTime(updated)}`}</p>
+          <ul className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-divider pt-3 text-[13px] tabular-nums">
+            {balances.map((b) => (
+              <li key={b.id} className="flex items-center gap-1.5">
+                <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: b.color }} />
+                {b.name} {formatBRL(b.balance)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function PlanHero({ data, title, sub }: { data: PlanMonth; title: string; sub: string }) {
+  const { plan } = data;
+  const future = data.month > currentYearMonth();
+  return (
+    <Card title={title} link={{ href: budgetHref(data.month), label: "Orçamento" }}>
+      <Big cents={future ? plan.free : plan.left} />
+      <p className="text-[13px] text-muted-foreground">{sub}</p>
+      <dl className="mt-3.5 grid grid-cols-4 gap-2 border-t border-divider pt-3 text-xs text-muted-foreground tabular-nums">
+        <Flow label="Renda" value={plan.income} />
+        <Flow label="Fixos" value={plan.fixed} />
+        <Flow label="Guardar" value={plan.save} />
+        <Flow label={future ? "Livre" : "Gasto livre"} value={future ? plan.free : plan.spent} />
       </dl>
-    </details>
+    </Card>
   );
 }
 
-function BalanceList({ balances }: { balances: AccountBalance[] }) {
-  if (balances.length < 2) return null;
+function Flow({ label, value }: { label: string; value: number }) {
   return (
-    <details>
-      <summary className="cursor-pointer">por conta</summary>
-      <ul className="mt-1 space-y-0.5">
-        {balances.map((b) => (
-          <li key={b.id} className="flex items-baseline gap-2" title={`atualizado em ${formatDateTime(b.updatedAt)}`}>
-            <AccountName name={b.name} color={b.color} className="flex-1" />
-            <span className="tabular-nums">{formatBRL(b.balance)}</span>
-          </li>
+    <div>
+      <dt>{label}</dt>
+      <dd className="mt-0.5 text-sm font-medium text-foreground">{formatBRL(value).replace("R$", "").trim()}</dd>
+    </div>
+  );
+}
+
+function FundsHero({ data, past }: { data: PlanMonth; past: boolean }) {
+  const funds = data.funds.filter((f) => f.monthly.amount > 0 || f.deposited > 0);
+  return (
+    <Card title={past ? "Guardado no mês" : "Guardar"} link={{ href: budgetHref(data.month), label: "Fundos" }}>
+      <Big cents={past ? data.saved : data.plan.save} />
+      <p className="text-[13px] text-muted-foreground">{past ? `de ${formatBRL(data.plan.save)} planejados` : "o que os fundos pedem no mês"}</p>
+      {funds.length > 0 && (
+        <ul className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-divider pt-3 text-[13px] tabular-nums">
+          {funds.map((f) => (
+            <li key={f.id} className="flex items-center gap-1.5">
+              <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: f.color }} />
+              {f.name} {formatBRL(past ? f.deposited : f.monthly.amount)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function PendingCard({
+  holdings,
+  decisions,
+  toReview,
+}: {
+  holdings: Awaited<ReturnType<typeof listPendingHoldings>>;
+  decisions: number;
+  toReview: number;
+}) {
+  return (
+    <section aria-label="Pendências" className="card border-[color-mix(in_oklch,var(--primary)_35%,var(--border))]">
+      <h2 className="text-[13px] font-medium text-soft">Pendências</h2>
+      <div className="mt-3 space-y-4">
+        {holdings.holdings.map((h) => (
+          <HoldingFundChips key={h.id} holding={h} funds={holdings.funds} />
         ))}
+      </div>
+      <ul className="mt-3 space-y-1.5 text-sm">
+        {decisions > 0 && (
+          <li>
+            <Link href="/inbox" className="text-primary hover:underline">
+              {decisions === 1 ? "1 decisão" : `${decisions} decisões`} sobre recorrentes, transferências e dívidas ›
+            </Link>
+          </li>
+        )}
+        <li>
+          {toReview > 0 ? (
+            <Link href="/inbox" className="text-primary hover:underline">
+              {toReview === 1 ? "1 transação" : `${toReview} transações`} para revisar ›
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">Todas as transações revisadas</span>
+          )}
+        </li>
       </ul>
-    </details>
+    </section>
   );
 }
 
-function Tile({ label, value, detail }: { label: string; value: number; detail?: ReactNode }) {
+type UpcomingItem = { date: IsoDate; label: string; amount: number; bill: boolean; href: string | null; color: string | null; late: boolean };
+
+function UpcomingList({ items, until }: { items: UpcomingItem[]; until: IsoDate }) {
+  if (items.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nada vence até {formatShortDate(until)}.</p>;
   return (
-    <div className="rounded-lg border border-border px-4 py-3">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-2xl tabular-nums">{formatBRL(value)}</dd>
-      {detail && <dd className="mt-1 text-xs text-muted-foreground tabular-nums">{detail}</dd>}
-    </div>
+    <ul className="mt-2 divide-y divide-divider text-sm tabular-nums">
+      {items.map((item, i) => {
+        const label = (
+          <span className={`flex min-w-0 items-center gap-1.5 ${item.bill ? "font-medium" : ""}`}>
+            {item.color && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />}
+            <span className="truncate">{item.label}</span>
+            {item.late && <span className="rounded bg-negative-soft px-1.5 py-0.5 text-xs font-normal text-negative">atrasado</span>}
+          </span>
+        );
+        return (
+          <li key={i} className="grid grid-cols-[3.25rem_1fr_auto] items-center gap-x-2.5 py-2">
+            <span className="text-xs text-muted-foreground">{formatShortDate(item.date)}</span>
+            {item.href ? (
+              <Link href={item.href} className="min-w-0 hover:underline">
+                {label}
+              </Link>
+            ) : (
+              label
+            )}
+            <span className={item.bill ? "font-medium" : ""}>{formatBRL(item.amount)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
+  if (cards.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nenhum cartão.</p>;
   return (
-    <div className="rounded-lg border border-border px-4 py-3">
-      <h2 className="mb-1 text-sm text-muted-foreground">{title}</h2>
-      {children}
-    </div>
+    <ul className="mt-1 divide-y divide-divider">
+      {cards.map((card) => {
+        const cycle =
+          card.closingDay && card.dueDay
+            ? upcomingCycles({ closingDay: card.closingDay, dueDay: card.dueDay, expectedClose: card.expectedClose }, today, addDays(today, 70))[0]
+            : undefined;
+        const meta = [
+          cycle && `fecha ${formatShortDate(cycle.close)} · vence ${formatShortDate(cycle.due)}`,
+          `${card.purchaseCount} ${card.purchaseCount === 1 ? "compra" : "compras"}`,
+          card.pendingCount > 0 && `${card.pendingCount} pendente${card.pendingCount > 1 ? "s" : ""}`,
+        ].filter(Boolean);
+        return (
+          <li key={card.id} className="py-3">
+            <Link href={`/bills?card=${card.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 hover:[&_b]:underline">
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: card.color }} />
+                  <b className="font-medium">{card.name}</b>
+                  <span className="rounded-full bg-brand-soft px-2 text-[11px] text-primary">aberta</span>
+                </span>
+                <span className="block text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</span>
+              </span>
+              <span className="text-lg font-medium tabular-nums">{formatBRL(card.openAmount)}</span>
+            </Link>
+            {card.unpaid.map((bill) => (
+              <p key={bill.id} className={`mt-1.5 flex justify-between text-xs tabular-nums ${bill.overdue ? "text-negative" : "text-muted-foreground"}`}>
+                <span>
+                  fechada · {bill.overdue ? "venceu" : "vence"} {formatShortDate(bill.dueDate)}
+                </span>
+                <span>{formatBRL(bill.owed)}</span>
+              </p>
+            ))}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function CategoriesCard({ data }: { data: PlanMonth }) {
+  const top = data.caps.filter((c) => c.parentId === null && c.spent > 0).slice(0, TOP_CATEGORIES);
+  const max = Math.max(1, ...top.map((c) => c.spent));
+  return (
+    <Card title="Categorias" link={{ href: budgetHref(data.month), label: "Ver todas" }}>
+      {top.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">Nenhum gasto no dia a dia ainda.</p>
+      ) : (
+        <ul className="mt-1 divide-y divide-divider text-sm tabular-nums">
+          {top.map((c) => {
+            const over = c.cap !== null && c.spent > c.cap;
+            const pct = c.cap !== null ? (c.cap > 0 ? Math.min(100, (c.spent / c.cap) * 100) : 100) : (c.spent / max) * 100;
+            return (
+              <li key={c.categoryId} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 py-2.5">
+                <Link href={`/transactions?${new URLSearchParams({ m: data.month, category: c.categoryId })}`} className="flex min-w-0 items-center gap-1.5 hover:underline">
+                  <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
+                  <span className="truncate">{c.name}</span>
+                </Link>
+                <span className={over ? "text-negative" : ""}>
+                  {formatBRL(c.spent)}
+                  {c.cap !== null && <span className="text-xs text-muted-foreground"> / {formatBRL(c.cap).replace("R$", "").trim()}</span>}
+                </span>
+                <div aria-hidden className="col-span-2 h-1.5 overflow-hidden rounded-full bg-bar-soft">
+                  <span className={`block h-full rounded-full ${over ? "bg-negative" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
   );
 }

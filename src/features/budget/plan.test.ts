@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capRows, installmentsInMonth, monthPlan, monthSaved, recurringInMonth, splitNets } from "./plan";
+import { capRows, dailySpent, installmentsInMonth, monthPlan, monthSaved, recurringInMonth, splitNets } from "./plan";
 
 describe("monthPlan", () => {
   it("income → fixed → save → free, and spending takes from free", () => {
@@ -152,5 +152,21 @@ describe("installmentsInMonth", () => {
       ],
     });
     expect(installmentsInMonth(plans, "2027-02")).toEqual({ amount: 0, count: 0, ending: [] });
+  });
+});
+
+describe("dailySpent", () => {
+  it("accumulates the spending categories with their refunds and the uncategorized outflows", () => {
+    const nets = new Map([
+      ["food", -9000],
+      ["salary", 300000],
+    ]);
+    const rows = [
+      { date: "2026-11-01", categoryId: "food", net: -5000, outflow: -5000 },
+      { date: "2026-11-01", categoryId: "salary", net: 300000, outflow: 0 },
+      { date: "2026-11-02", categoryId: null, net: 1000, outflow: -2000 },
+      { date: "2026-11-03", categoryId: "food", net: -4000, outflow: -6000 },
+    ];
+    expect(dailySpent(rows, nets, 4)).toEqual([5000, 7000, 11000, 11000]);
   });
 });

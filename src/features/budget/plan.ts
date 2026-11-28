@@ -177,3 +177,24 @@ export function installmentsInMonth(
   out.ending.sort((a, b) => b.amount - a.amount);
   return out;
 }
+
+/**
+ * Day-to-day spending accumulated day by day (positive cents, index 0 = day 1), on the same basis
+ * as the month's `spent`: categories whose month net is spending count with their refunds, the
+ * others not at all; uncategorized money counts by its outflows. The last day equals `spent`.
+ */
+export function dailySpent(
+  rows: readonly { date: IsoDate; categoryId: string | null; net: number; outflow: number }[],
+  nets: ReadonlyMap<string, number>,
+  days: number,
+): number[] {
+  const byDay = new Array<number>(days).fill(0);
+  for (const r of rows) {
+    const day = Number(r.date.slice(8, 10)) - 1;
+    if (day < 0 || day >= days) continue;
+    if (r.categoryId === null) byDay[day]! -= r.outflow;
+    else if ((nets.get(r.categoryId) ?? 0) < 0) byDay[day]! -= r.net;
+  }
+  let total = 0;
+  return byDay.map((v) => (total += v));
+}

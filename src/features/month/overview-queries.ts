@@ -33,6 +33,8 @@ export type CardOverview = {
   dueDay: number | null;
   /** Purchases after the last closed bill, not billed yet (positive cents). */
   openAmount: number;
+  /** Purchases on the open bill. */
+  purchaseCount: number;
   pendingCount: number;
   expectedClose: string | null;
   unpaid: UnpaidBill[];
@@ -63,6 +65,7 @@ export const listCardOverviews = cache(async (): Promise<CardOverview[]> => {
         .select({
           total: sql<string>`coalesce(sum(${transactions.amount}), 0)`,
           pending: sql<number>`count(*) filter (where ${transactions.isPending})::int`,
+          purchases: sql<number>`count(*) filter (where ${transactions.amount} < 0)::int`,
         })
         .from(transactions)
         .where(
@@ -91,6 +94,7 @@ export const listCardOverviews = cache(async (): Promise<CardOverview[]> => {
         closingDay: card.closingDay,
         dueDay: card.dueDay,
         openAmount: -Number(open?.total ?? 0),
+        purchaseCount: open?.purchases ?? 0,
         pendingCount: open?.pending ?? 0,
         expectedClose: card.closingDay ? nextOnDayOfMonth(today, card.closingDay) : null,
         unpaid,

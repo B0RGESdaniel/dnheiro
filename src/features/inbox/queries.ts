@@ -1,5 +1,6 @@
 import "server-only";
 import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { cache } from "react";
 import { db } from "@/db";
 import { accounts, projects, recurringCharges, recurringExpenses, transactions } from "@/db/schema";
 import { isOverdue } from "@/features/debts/debts";
@@ -185,8 +186,8 @@ async function investmentReview(): Promise<InboxItem[]> {
   }));
 }
 
-/** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. */
-export async function listInboxItems(): Promise<InboxItem[]> {
+/** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. Deduped per request. */
+export const listInboxItems = cache(async (): Promise<InboxItem[]> => {
   const [{ review }, transfers, projectItems, debtItems, investmentItems] = await Promise.all([
     previewRecurringMatch(),
     transferReview(),
@@ -240,10 +241,10 @@ export async function listInboxItems(): Promise<InboxItem[]> {
     }),
   );
   return [...items.filter((i): i is InboxItem => i !== null), ...others].sort((a, b) => a.period.localeCompare(b.period));
-}
+});
 
-/** Transactions not reviewed yet, in the Inbox's two blocks. */
-export async function listNewTransactions() {
+/** Transactions not reviewed yet, in the Inbox's two blocks. Deduped per request. */
+export const listNewTransactions = cache(async () => {
   const rows: NewTransaction[] = await db
     .select({
       id: transactions.id,
@@ -263,7 +264,7 @@ export async function listNewTransactions() {
     .where(isNull(transactions.reviewedAt))
     .orderBy(desc(transactions.date));
   return splitNewTransactions(rows);
-}
+});
 
 export async function inboxCount(): Promise<number> {
   const [items, fresh] = await Promise.all([listInboxItems(), listNewTransactions()]);

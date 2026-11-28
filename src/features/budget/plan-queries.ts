@@ -8,10 +8,11 @@ import { fundBalances, fundContributions, fundMonthly, projectedFundMonthly, typ
 import type { InstallmentPlan } from "@/features/installments/installments";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
-import { currentYearMonth, monthRange, shiftYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
+import { addDays, currentYearMonth, monthRange, shiftYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
 import { resolveBudget, type BudgetLine, type BudgetValue } from "./budget";
 import {
   capRows,
+  dailySpent,
   installmentsInMonth,
   monthPlan,
   recurringInMonth,
@@ -84,12 +85,24 @@ export type PlanMonth = {
 };
 
 /**
- * Day-to-day money of the month by category (signed cents, my part): what Fixos and the funds
- * already cover is left out — transfers, recurring and installment outflows, expenses paid with
- * a fund's money and the transactions of a planned expense.
+ * The month's day-to-day transactions: what Fixos and the funds already cover is left out —
+ * transfers, recurring and installment outflows, expenses paid with a fund's money and the
+ * transactions of a planned expense.
  */
-async function dayToDayNets(month: YearMonth) {
+function dayToDay(month: YearMonth) {
   const { start, end } = monthRange(month);
+  return and(
+    gte(transactions.date, start),
+    lt(transactions.date, end),
+    eq(transactions.isTransfer, false),
+    isNull(transactions.paidByFundId),
+    or(gt(transactions.amount, 0), and(isNull(transactions.recurringExpenseId), or(isNull(transactions.installmentTotal), lt(transactions.installmentTotal, 2)))),
+    sql`not exists (select 1 from ${plannedEntries} where ${plannedEntries.transactionId} = ${transactions.id})`,
+  );
+}
+
+/** Day-to-day money of the month by category (signed cents, my part). */
+const dayToDayNets = cache(async (month: YearMonth) => {
   const rows = await db
     .select({
       categoryId: transactions.categoryId,
@@ -98,16 +111,7 @@ async function dayToDayNets(month: YearMonth) {
       outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
     })
     .from(transactions)
-    .where(
-      and(
-        gte(transactions.date, start),
-        lt(transactions.date, end),
-        eq(transactions.isTransfer, false),
-        isNull(transactions.paidByFundId),
-        or(gt(transactions.amount, 0), and(isNull(transactions.recurringExpenseId), or(isNull(transactions.installmentTotal), lt(transactions.installmentTotal, 2)))),
-        sql`not exists (select 1 from ${plannedEntries} where ${plannedEntries.transactionId} = ${transactions.id})`,
-      ),
-    )
+    .where(dayToDay(month))
     .groupBy(transactions.categoryId);
   const nets = new Map<string, number>();
   let uncategorized = { inflow: 0, outflow: 0 };
@@ -116,7 +120,31 @@ async function dayToDayNets(month: YearMonth) {
     else uncategorized = { inflow: Number(r.inflow), outflow: Number(r.outflow) };
   }
   return { nets, uncategorized };
-}
+});
+
+/** Day-to-day spending of the month accumulated day by day (index 0 = day 1), as in the plan's `spent`. */
+export const getDailySpent = cache(async (month: YearMonth): Promise<number[]> => {
+  const { end } = monthRange(month);
+  const [{ nets }, rows] = await Promise.all([
+    dayToDayNets(month),
+    db
+      .select({
+        date: transactions.date,
+        categoryId: transactions.categoryId,
+        net: sql<string>`coalesce(sum(${ownAmount}), 0)`,
+        outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
+      })
+      .from(transactions)
+      .where(dayToDay(month))
+      .groupBy(transactions.date, transactions.categoryId),
+  ]);
+  const days = Number(addDays(end, -1).slice(8, 10));
+  return dailySpent(
+    rows.map((r) => ({ date: r.date, categoryId: r.categoryId, net: Number(r.net), outflow: Number(r.outflow) })),
+    nets,
+    days,
+  );
+});
 
 /** Installments posted in the month (card purchases split in n), with their category. */
 async function postedInstallments(month: YearMonth) {
@@ -196,6 +224,12 @@ async function openPlanned(from: YearMonth, to: YearMonth): Promise<PlannedInMon
     category: categoryId && categoryName && categoryColor ? { id: categoryId, name: categoryName, color: categoryColor } : null,
     project: projectId && projectName && projectColor ? { id: projectId, name: projectName, color: projectColor } : null,
   }));
+}
+
+/** Planned expenses with a date in [from, to], not linked yet. */
+export async function datedPlanned(from: IsoDate, to: IsoDate): Promise<PlannedInMonth[]> {
+  const rows = await openPlanned(from.slice(0, 7), to.slice(0, 7));
+  return rows.filter((p) => p.date !== null && p.date >= from && p.date <= to);
 }
 
 type FundData = Awaited<ReturnType<typeof fundsWithMovements>>;
