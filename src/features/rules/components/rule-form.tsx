@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Controller, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +16,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useActionForm } from "@/lib/use-action-form";
-import { saveRule, testPattern } from "../actions";
+import { deleteRule, saveRule, testPattern } from "../actions";
 import type { RuleListItem } from "../queries";
 import { MATCH_TYPE_LABELS, ruleInputSchema, TRANSFER_OPTION, type PatternTestResult } from "../schema";
 
@@ -67,7 +67,18 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
   });
   const [matchType, pattern] = useWatch({ control: form.control, name: ["matchType", "pattern"] });
   const [test, setTest] = useState<PatternTestResult | null>(null);
-  const rootError = form.formState.errors.root?.message;
+  const [deleting, startDelete] = useTransition();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const rootError = form.formState.errors.root?.message ?? deleteError;
+
+  function remove() {
+    if (!rule || !window.confirm(`Excluir a regra "${rule.pattern}"?`)) return;
+    startDelete(async () => {
+      const result = await deleteRule(rule.id);
+      if (result.ok) onDone();
+      else setDeleteError(result.message ?? "Não deu certo");
+    });
+  }
 
   useEffect(() => {
     if (pattern.trim() === "") return;
@@ -83,7 +94,7 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
   }, [matchType, pattern]);
 
   const submitButton = (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" disabled={pending || deleting}>
       {rule ? "Salvar" : "Criar regra"}
     </Button>
   );
@@ -165,7 +176,18 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
       </FieldGroup>
       {pattern.trim() !== "" && test && <PatternTest result={test} />}
       {rootError && <FieldError>{rootError}</FieldError>}
-      {!inline && <DialogFooter>{submitButton}</DialogFooter>}
+      {!inline && (
+        <DialogFooter className="sm:justify-between">
+          {rule ? (
+            <Button type="button" variant="ghost" onClick={remove} disabled={deleting || pending} className="text-destructive">
+              Excluir
+            </Button>
+          ) : (
+            <span />
+          )}
+          {submitButton}
+        </DialogFooter>
+      )}
     </form>
   );
 }

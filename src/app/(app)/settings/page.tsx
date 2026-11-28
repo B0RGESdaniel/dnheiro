@@ -1,52 +1,93 @@
-import { Suspense } from "react";
-import { PageHeader } from "@/components/page-header";
+import { Suspense, type ReactNode } from "react";
 import { AccountDialog } from "@/features/accounts/components/account-form";
-import { AccountRow } from "@/features/accounts/components/account-row";
+import { CheckingRow } from "@/features/accounts/components/checking-row";
+import { CreditCardTile } from "@/features/accounts/components/credit-card-tile";
 import { listAccounts } from "@/features/accounts/queries";
 import type { AccountType } from "@/features/accounts/schema";
+import { upcomingCycles } from "@/features/bills/cycles";
+import { listCardOverviews } from "@/features/month/overview-queries";
+import { addDays, todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
-
-const SECTIONS: { type: AccountType; title: string; addLabel: string; empty: string }[] = [
-  { type: "checking", title: "Contas", addLabel: "Nova conta", empty: "Nenhuma conta cadastrada." },
-  { type: "credit", title: "Cartões", addLabel: "Novo cartão", empty: "Nenhum cartão cadastrado." },
-];
 
 export default function AccountsPage() {
   return (
-    <div className="space-y-10">
-      <PageHeader title="Contas e cartões" />
-      {SECTIONS.map((section) => (
-        <section key={section.type} className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="flex-1 text-lg font-semibold">{section.title}</h2>
-            <AccountDialog
-              type={section.type}
-              trigger={
-                <button type="button" className="btn-primary">
-                  {section.addLabel}
-                </button>
-              }
-            />
-          </div>
-          <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-            <AccountList type={section.type} empty={section.empty} />
-          </Suspense>
-        </section>
-      ))}
+    <div className="space-y-4">
+      <Section title="Contas" type="checking" addLabel="+ Nova conta">
+        <Suspense fallback={<Loading />}>
+          <CheckingList />
+        </Suspense>
+      </Section>
+      <Section title="Cartões" type="credit" addLabel="+ Novo cartão">
+        <Suspense fallback={<Loading />}>
+          <CardWallet />
+        </Suspense>
+      </Section>
     </div>
   );
 }
 
-async function AccountList({ type, empty }: { type: AccountType; empty: string }) {
-  await requireSession();
-  const accounts = (await listAccounts()).filter((a) => a.type === type);
-
-  if (accounts.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
+function Section({ title, type, addLabel, children }: { title: string; type: AccountType; addLabel: string; children: ReactNode }) {
   return (
-    <ul className="divide-y divide-divider border-y border-border">
+    <section aria-label={title} className="card">
+      <h2 className="flex items-center justify-between gap-3 text-[13px] font-medium text-soft">
+        {title}
+        <AccountDialog
+          type={type}
+          trigger={
+            <button type="button" className="btn-secondary px-2.5 py-1 text-xs">
+              {addLabel}
+            </button>
+          }
+        />
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Loading() {
+  return <p className="mt-3 text-sm text-muted-foreground">Carregando…</p>;
+}
+
+async function CheckingList() {
+  await requireSession();
+  const accounts = (await listAccounts()).filter((a) => a.type === "checking");
+  if (accounts.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nenhuma conta cadastrada.</p>;
+  return (
+    <ul className="mt-2 divide-y divide-divider">
       {accounts.map((account) => (
-        <AccountRow key={account.id} account={account} />
+        <CheckingRow key={account.id} account={account} />
       ))}
     </ul>
+  );
+}
+
+/** Each card drawn as a card, with its open bill; the row scrolls sideways when they don't fit. */
+async function CardWallet() {
+  await requireSession();
+  const [accounts, overviews] = await Promise.all([listAccounts(), listCardOverviews()]);
+  const cards = accounts.filter((a) => a.type === "credit");
+  if (cards.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nenhum cartão cadastrado.</p>;
+  const today = todayInSaoPaulo();
+
+  return (
+    <div className="-mx-1 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-3">
+      {cards.map((card) => {
+        const overview = overviews.find((o) => o.id === card.id);
+        const cycle =
+          card.closingDay && card.dueDay
+            ? upcomingCycles({ closingDay: card.closingDay, dueDay: card.dueDay, expectedClose: overview?.expectedClose ?? null }, today, addDays(today, 70))[0]
+            : undefined;
+        return (
+          <CreditCardTile
+            key={card.id}
+            card={card}
+            openAmount={overview?.openAmount ?? 0}
+            purchaseCount={overview?.purchaseCount ?? 0}
+            cycle={cycle ?? null}
+          />
+        );
+      })}
+    </div>
   );
 }

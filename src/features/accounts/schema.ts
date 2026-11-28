@@ -41,10 +41,3 @@ export type AccountInput = z.infer<typeof accountInputSchema>;
 export type AccountFormValues = z.input<typeof accountInputSchema>;
 
 export type AccountField = "name" | "institution" | "color" | "closingDay" | "dueDay";
-
-/** Answer of deleteAccount (creating and editing answer an ActionResult). */
-export type AccountFormState = {
-  ok: boolean;
-  message?: string;
-  fieldErrors?: Partial<Record<AccountField, string>>;
-};

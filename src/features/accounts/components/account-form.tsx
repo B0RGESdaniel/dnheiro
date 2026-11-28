@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, useTransition, type ReactNode } from "react";
 import { Controller } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,8 +14,10 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { ConnectAccount } from "@/features/sync/components/connect-account";
+import { formatDateTime } from "@/lib/dates";
 import { useActionForm } from "@/lib/use-action-form";
-import { saveAccount } from "../actions";
+import { deleteAccount, saveAccount } from "../actions";
 import type { AccountListItem } from "../queries";
 import { accountInputSchema, type AccountType } from "../schema";
 
@@ -24,7 +26,10 @@ const DEFAULT_COLOR = "#71717a";
 
 type Props = { type: AccountType; account?: AccountListItem; trigger: ReactNode };
 
-/** Create (no `account`) or edit an account or card. The form mounts fresh each time it opens. */
+/**
+ * Create (no `account`) or edit an account or card. Editing also holds the rare actions:
+ * the Open Finance connection and deleting. The form mounts fresh each time it opens.
+ */
 export function AccountDialog({ type, account, trigger }: Props) {
   const [open, setOpen] = useState(false);
   const isCard = type === "credit";
@@ -64,7 +69,19 @@ function AccountForm({ type, account, onDone }: { type: AccountType; account?: A
     action: (values) => saveAccount(values, account?.id),
     onSuccess: onDone,
   });
-  const rootError = form.formState.errors.root?.message;
+  const [deleting, startDelete] = useTransition();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const rootError = form.formState.errors.root?.message ?? deleteError;
+  const hasTransactions = (account?.transactionCount ?? 0) > 0;
+
+  function remove() {
+    if (!account || !window.confirm(`Excluir "${account.name}"?`)) return;
+    startDelete(async () => {
+      const result = await deleteAccount(account.id);
+      if (result.ok) onDone();
+      else setDeleteError(result.message ?? "Não deu certo");
+    });
+  }
 
   return (
     <form onSubmit={submit} className="space-y-6">
@@ -149,9 +166,34 @@ function AccountForm({ type, account, onDone }: { type: AccountType; account?: A
           )}
         />
       </FieldGroup>
+      {account && (
+        <div className="space-y-2 border-t border-divider pt-4 text-sm">
+          <p className="font-medium">Open Finance</p>
+          <p className="text-muted-foreground">
+            {account.source === "pluggy"
+              ? `Conectada. Banco lido pelo Meu Pluggy ${account.providerUpdatedAt ? `em ${formatDateTime(account.providerUpdatedAt)}` : "na próxima sincronização"}.`
+              : "Manual: os dados chegam por importação de arquivo."}
+          </p>
+          <ConnectAccount accountId={account.id} accountType={account.type} connected={account.source === "pluggy"} />
+        </div>
+      )}
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter>
-        <Button type="submit" disabled={pending}>
+      <DialogFooter className="sm:justify-between">
+        {account ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={remove}
+            disabled={deleting || pending || hasTransactions}
+            title={hasTransactions ? "Não é possível excluir porque há transações" : undefined}
+            className="text-destructive"
+          >
+            Excluir
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button type="submit" disabled={pending || deleting}>
           {account ? "Salvar" : isCard ? "Criar cartão" : "Criar conta"}
         </Button>
       </DialogFooter>

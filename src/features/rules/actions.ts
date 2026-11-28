@@ -36,12 +36,13 @@ export async function saveRule(values: RuleFormValues, id?: string): Promise<Act
   return { ok: true };
 }
 
-export async function deleteRule(formData: FormData): Promise<void> {
+export async function deleteRule(ruleId: string): Promise<ActionResult> {
   await requireSession();
-  const id = z.uuid().safeParse(formData.get("id"));
-  if (!id.success) return;
+  const id = z.uuid().safeParse(ruleId);
+  if (!id.success) return { ok: false, message: "Regra inválida" };
   await db.delete(categoryRules).where(eq(categoryRules.id, id.data));
   refresh();
+  return { ok: true };
 }
 
 /** Live preview while typing a pattern: how many existing transactions it would match. */

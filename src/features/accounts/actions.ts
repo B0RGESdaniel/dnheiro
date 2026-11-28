@@ -10,7 +10,6 @@ import { zodFailure, type ActionResult } from "@/lib/action-result";
 import {
   accountInputSchema,
   type AccountField,
-  type AccountFormState,
   type AccountFormValues,
   type AccountInput,
 } from "./schema";
@@ -48,9 +47,9 @@ export async function saveAccount(values: AccountFormValues, id?: string): Promi
   return { ok: true };
 }
 
-export async function deleteAccount(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
+export async function deleteAccount(accountId: string): Promise<ActionResult> {
   await requireSession();
-  const id = z.uuid().safeParse(formData.get("id"));
+  const id = z.uuid().safeParse(accountId);
   if (!id.success) return { ok: false, message: "Conta inválida" };
 
   // Deleting would cascade to transactions and bills; only allow it for empty accounts,
@@ -68,5 +67,5 @@ export async function deleteAccount(_prev: AccountFormState, formData: FormData)
     return { ok: false, message: "Esta conta tem transações e não pode ser excluída" };
   }
   refresh();
-  return { ok: true, message: "Excluída" };
+  return { ok: true };
 }

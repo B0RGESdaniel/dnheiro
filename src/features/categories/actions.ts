@@ -55,13 +55,14 @@ export async function saveCategory(
  * Transactions become uncategorized and the category's rules are removed (FK actions). A category
  * with subcategories stays (the page doesn't offer it; the FK refuses it too).
  */
-export async function deleteCategory(formData: FormData): Promise<void> {
+export async function deleteCategory(categoryId: string): Promise<ActionResult> {
   await requireSession();
-  const id = z.uuid().safeParse(formData.get("id"));
-  if (!id.success) return;
+  const id = z.uuid().safeParse(categoryId);
+  if (!id.success) return { ok: false, message: "Categoria inválida" };
   const [children] = await db.select({ n: count() }).from(categories).where(eq(categories.parentId, id.data));
-  if ((children?.n ?? 0) > 0) return;
+  if ((children?.n ?? 0) > 0) return { ok: false, message: "Mova ou exclua as subcategorias antes" };
 
   await db.delete(categories).where(eq(categories.id, id.data));
   refresh();
+  return { ok: true };
 }

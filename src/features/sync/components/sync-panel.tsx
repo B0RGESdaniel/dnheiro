@@ -1,14 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import type { SyncIntent, SyncState } from "../state";
 
 type PanelState = SyncState | { status: "cancelled"; intent: SyncIntent };
 
-export function SyncPanel() {
+/** `children`: what sits under the header (when each bank was last read). */
+export function SyncPanel({ children }: { children?: ReactNode }) {
   const router = useRouter();
   const [state, setState] = useState<PanelState>({ status: "idle" });
   const [pending, setPending] = useState(false);
@@ -46,12 +47,12 @@ export function SyncPanel() {
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-border p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex-1">
-          <h2 className="font-semibold">Open Finance</h2>
-          <p className="text-sm text-muted-foreground">
-            O Meu Pluggy atualiza os bancos a cada 24h. Sincronizar traz o que for novo; repetir não duplica.
+    <section aria-label="Open Finance" className="card space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-48 flex-1">
+          <h2 className="text-[13px] font-medium text-soft">Open Finance</h2>
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
+            O Meu Pluggy relê os bancos a cada 24h. Sincronizar traz o que for novo; repetir não duplica.
           </p>
         </div>
         {pending ? (
@@ -59,21 +60,21 @@ export function SyncPanel() {
             <span className="text-sm text-muted-foreground">
               {intent === "preview" ? "Consultando…" : "Sincronizando…"}
             </span>
-            <button type="button" onClick={() => controller.current?.abort()} className="btn-secondary">
+            <button type="button" onClick={() => controller.current?.abort()} className="btn-secondary px-2.5 py-1 text-xs">
               Cancelar
             </button>
           </>
         ) : (
           <>
-            <button type="button" onClick={() => start("preview")} className="btn-secondary">
+            <button type="button" onClick={() => start("preview")} className="btn-secondary px-2.5 py-1 text-xs">
               Pré-visualizar
             </button>
             {state.status === "preview" && (
               <>
-                <button type="button" onClick={() => setState({ status: "idle" })} className="btn-secondary">
+                <button type="button" onClick={() => setState({ status: "idle" })} className="btn-secondary px-2.5 py-1 text-xs">
                   Descartar prévia
                 </button>
-                <button type="button" onClick={() => start("sync")} className="btn-primary">
+                <button type="button" onClick={() => start("sync")} className="btn-primary px-2.5 py-1 text-xs">
                   Sincronizar ({totalNew} novas)
                 </button>
               </>
@@ -81,6 +82,8 @@ export function SyncPanel() {
           </>
         )}
       </div>
+
+      {children}
 
       {state.status === "cancelled" && !pending && (
         <p className="text-sm text-soft">
@@ -157,6 +160,6 @@ export function SyncPanel() {
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }

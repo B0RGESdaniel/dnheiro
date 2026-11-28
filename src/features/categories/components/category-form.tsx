@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Controller, useWatch } from "react-hook-form";
+import { useState, useTransition, type ReactNode } from "react";
+import { Controller } from "react-hook-form";
 import { SelectField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,9 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { METHOD_LABELS, PROJECTION_METHODS } from "@/features/forecast/forecast";
 import { useActionForm } from "@/lib/use-action-form";
-import { saveCategory } from "../actions";
+import { deleteCategory, saveCategory } from "../actions";
 import type { CategoryListItem } from "../queries";
 import { categoryInputSchema } from "../schema";
 
@@ -29,11 +28,13 @@ type Props = {
   category?: CategoryListItem;
   /** Top-level categories it can go inside; none when it has subcategories of its own. */
   parents: Option[];
+  /** Has subcategories: it can't be deleted until they move. */
+  hasChildren?: boolean;
   trigger: ReactNode;
 };
 
 /** Create (no `category`) or edit a category. The form mounts fresh each time it opens. */
-export function CategoryDialog({ category, parents, trigger }: Props) {
+export function CategoryDialog({ category, parents, hasChildren = false, trigger }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -43,27 +44,54 @@ export function CategoryDialog({ category, parents, trigger }: Props) {
           <DialogTitle>{category ? "Editar categoria" : "Nova categoria"}</DialogTitle>
           <DialogDescription>A cor aparece como uma bolinha ao lado do nome.</DialogDescription>
         </DialogHeader>
-        {open && <CategoryForm category={category} parents={parents} onDone={() => setOpen(false)} />}
+        {open && <CategoryForm category={category} parents={parents} hasChildren={hasChildren} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function CategoryForm({ category, parents, onDone }: { category?: CategoryListItem; parents: Option[]; onDone: () => void }) {
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function CategoryForm({
+  category,
+  parents,
+  hasChildren,
+  onDone,
+}: {
+  category?: CategoryListItem;
+  parents: Option[];
+  hasChildren: boolean;
+  onDone: () => void;
+}) {
   const { form, submit, pending } = useActionForm({
     schema: categoryInputSchema,
     defaultValues: {
       name: category?.name ?? "",
       color: category?.color ?? DEFAULT_COLOR,
-      projection: category?.projection ?? "avg3",
       parentId: category?.parentId ?? "",
     },
     action: (values) => saveCategory(values, category?.id),
     onSuccess: onDone,
   });
-  const rootError = form.formState.errors.root?.message;
-  // The forecast projects the top-level category as a whole, so a subcategory has no method of its own.
-  const isSubcategory = Boolean(useWatch({ control: form.control, name: "parentId" }));
+  const [deleting, startDelete] = useTransition();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const rootError = form.formState.errors.root?.message ?? deleteError;
+
+  function remove() {
+    if (!category) return;
+    const effects =
+      category.transactionCount + category.ruleCount > 0
+        ? `\n\n${plural(category.transactionCount, "transação ficará", "transações ficarão")} sem categoria e ${plural(category.ruleCount, "regra será excluída", "regras serão excluídas")}.`
+        : "";
+    if (!window.confirm(`Excluir a categoria "${category.name}"?${effects}`)) return;
+    startDelete(async () => {
+      const result = await deleteCategory(category.id);
+      if (result.ok) onDone();
+      else setDeleteError(result.message ?? "Não deu certo");
+    });
+  }
 
   return (
     <form onSubmit={submit} className="space-y-6">
@@ -95,7 +123,7 @@ function CategoryForm({ category, parents, onDone }: { category?: CategoryListIt
             control={form.control}
             name="parentId"
             label="Dentro de"
-            description="Uma subcategoria soma no total da principal (no mês, no orçamento e na previsão)."
+            description="Uma subcategoria soma no total da principal (no mês e no orçamento)."
           >
             <option value="">Nenhuma (categoria principal)</option>
             {parents.map((p) => (
@@ -105,24 +133,24 @@ function CategoryForm({ category, parents, onDone }: { category?: CategoryListIt
             ))}
           </SelectField>
         )}
-        {!isSubcategory && (
-          <SelectField
-            control={form.control}
-            name="projection"
-            label="Projeção dos próximos meses"
-            description="Como o histórico da categoria (com as subcategorias) estima os meses futuros. Com teto no orçamento, vale o teto."
-          >
-            {PROJECTION_METHODS.map((method) => (
-              <option key={method} value={method}>
-                {METHOD_LABELS[method]}
-              </option>
-            ))}
-          </SelectField>
-        )}
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter>
-        <Button type="submit" disabled={pending}>
+      <DialogFooter className="sm:justify-between">
+        {category ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={remove}
+            disabled={deleting || pending || hasChildren}
+            title={hasChildren ? "Mova ou exclua as subcategorias antes" : undefined}
+            className="text-destructive"
+          >
+            Excluir
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button type="submit" disabled={pending || deleting}>
           {category ? "Salvar" : "Criar categoria"}
         </Button>
       </DialogFooter>

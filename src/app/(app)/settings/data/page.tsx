@@ -1,30 +1,24 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
 import { ImportForm } from "@/features/import/components/import-form";
 import { SyncPanel } from "@/features/sync/components/sync-panel";
-import { AccountName } from "@/features/accounts/components/account-name";
 import { formatDateTime } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 
 export default function DataPage() {
   return (
-    <div className="space-y-10">
-      <section className="space-y-4">
-        <PageHeader title="Sincronizar e importar" />
-        <SyncPanel />
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <SyncPanel>
         <Suspense fallback={null}>
-          <ConnectedAccounts />
+          <BankReads />
         </Suspense>
-      </section>
-      <section className="space-y-4">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Importar arquivo</h2>
-          <p className="max-w-prose text-sm text-muted-foreground">
-            Extratos e faturas do C6 e do Nubank (CSV) ou qualquer OFX. Reimportar o mesmo arquivo não duplica nada.
-          </p>
-        </div>
+      </SyncPanel>
+      <section aria-label="Importar arquivo" className="card">
+        <h2 className="text-[13px] font-medium text-soft">Importar arquivo</h2>
+        <p className="mt-1.5 mb-4 text-[13px] text-muted-foreground">
+          Extratos e faturas do C6 e do Nubank (CSV) ou qualquer OFX. Reimportar o mesmo arquivo não duplica nada.
+        </p>
         <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
           <ImportFormLoader />
         </Suspense>
@@ -34,24 +28,35 @@ export default function DataPage() {
 }
 
 /** When Meu Pluggy last read each bank: syncing never brings anything newer than that. */
-async function ConnectedAccounts() {
+async function BankReads() {
   await requireSession();
   const connected = (await listAccounts()).filter((a) => a.source === "pluggy");
-  if (connected.length === 0) return null;
+  const banks = new Map<string, { color: string; names: string[]; read: Date | null }>();
+  for (const a of connected) {
+    const bank = banks.get(a.institution) ?? { color: a.color, names: [], read: null };
+    bank.names.push(a.name);
+    if (a.providerUpdatedAt && (!bank.read || a.providerUpdatedAt > bank.read)) bank.read = a.providerUpdatedAt;
+    banks.set(a.institution, bank);
+  }
+  if (banks.size === 0) return null;
   return (
-    <div className="space-y-1">
-      <h2 className="text-sm font-medium text-muted-foreground">Última leitura do banco pelo Meu Pluggy</h2>
-      <ul className="space-y-1 text-sm sm:max-w-md">
-        {connected.map((a) => (
-          <li key={a.id} className="flex items-baseline gap-3">
-            <AccountName name={a.name} color={a.color} className="flex-1" />
-            <span className="text-muted-foreground">
-              {a.providerUpdatedAt ? formatDateTime(a.providerUpdatedAt) : "após a próxima sincronização"}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="divide-y divide-divider">
+      {[...banks].map(([institution, bank]) => (
+        <li key={institution} className="flex items-center gap-3 py-2.5">
+          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: bank.color }} />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">{institution}</span>
+            <span className="block truncate text-xs text-muted-foreground">{bank.names.join(" · ")}</span>
+          </span>
+          <span className="text-right text-xs text-muted-foreground">
+            <b className="block text-[13px] font-medium text-foreground tabular-nums">
+              {bank.read ? formatDateTime(bank.read) : "—"}
+            </b>
+            última leitura do banco
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -62,8 +67,8 @@ async function ImportFormLoader() {
   if (all.length > 0 && accounts.length === 0) {
     return (
       <p className="text-sm text-soft">
-        Todas as contas estão conectadas ao Open Finance e são sincronizadas acima. Para importar arquivos,
-        desconecte a conta em{" "}
+        Todas as contas estão conectadas ao Open Finance e são sincronizadas ao lado. Só conta manual recebe arquivo:
+        para importar numa conta conectada, desconecte-a em{" "}
         <Link href="/settings" className="underline">
           Contas e cartões
         </Link>
