@@ -3,7 +3,7 @@ import { asc, count, eq, isNull, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { categories, categoryRules, recurringExpenses, transactions } from "@/db/schema";
-import { sortAsTree, type CategoryNode } from "./tree";
+import { sortAsTree } from "./tree";
 
 export type CategoryListItem = {
   id: string;
@@ -15,12 +15,6 @@ export type CategoryListItem = {
   /** Active recurring items whose occurrences get this category. */
   fixedNames: string[];
 };
-
-/** Every category with its parent, to roll subcategories up or label them. Deduped per request. */
-export const listCategoryNodes = cache(
-  async (): Promise<CategoryNode[]> =>
-    db.select({ id: categories.id, name: categories.name, parentId: categories.parentId }).from(categories),
-);
 
 /** In tree order: each top-level category followed by its subcategories. */
 export const listCategories = cache(async (): Promise<CategoryListItem[]> => {

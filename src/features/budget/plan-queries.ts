@@ -258,10 +258,10 @@ function fundsInMonth(fundData: FundData, lines: BudgetLine[], month: YearMonth,
   const sinceStart = fundContributions(fundData.movements.filter((m) => m.date >= since && m.date <= today), fundOf);
   const inMonth = fundContributions(ahead ? [] : fundData.movements.filter((m) => m.date >= start && m.date < end), fundOf);
   const typed = (fundId: string, m: YearMonth) => {
-    const value = resolveBudget(lines, [], m).reserves.get(fundId);
+    const value = resolveBudget(lines, m).reserves.get(fundId);
     return value ? { amount: value.amount, forMonth: value.source === "month" } : null;
   };
-  const budget = resolveBudget(lines, [], month);
+  const budget = resolveBudget(lines, month);
   const funds = fundData.funds.map((f): FundInMonth => {
     const balance = balances.get(f.id) ?? 0;
     const input = { targetAmount: f.targetAmount, targetMonth: f.targetMonth, balance, contributed: sinceStart.get(f.id) ?? 0 };
@@ -294,7 +294,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     // From the month's start, or the current month's for a month ahead: the deposits since then are already in the balances.
     fundsWithMovements(month < current ? start : monthRange(current).start),
   ]);
-  const budget = resolveBudget(lines, [], month);
+  const budget = resolveBudget(lines, month);
   const categoryName = new Map(categoryRows.map((c) => [c.id, c.name]));
 
   const recurring = recurringInMonth(recurringItems, skipped, month);
@@ -407,7 +407,7 @@ export const getUpcoming = cache(async (count: number): Promise<Upcoming> => {
       const plannedHere = planned.filter((p) => p.month === month);
       const save = fundsInMonth(fundData, lines, month, today).funds.reduce((sum, f) => sum + f.monthly.amount, 0);
       const plan = monthPlan({
-        expectedIncome: resolveBudget(lines, [], month).income?.amount ?? 0,
+        expectedIncome: resolveBudget(lines, month).income?.amount ?? 0,
         receivedIncome: 0,
         fixed: [recurring, installments.amount, ...plannedHere.map((p) => p.amount)].map((expected) => ({ expected, actual: 0 })),
         save,

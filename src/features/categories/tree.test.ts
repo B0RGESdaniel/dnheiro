@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labeledTree, parentProblem, rollUp, rootResolver, sortAsTree } from "./tree";
+import { labeledTree, parentProblem, sortAsTree } from "./tree";
 
 const food = { id: "food", name: "Alimentação", parentId: null };
 const grocery = { id: "grocery", name: "Mercado", parentId: "food" };
@@ -29,26 +29,6 @@ describe("labeledTree", () => {
       "Transporte",
       "Transporte › Combustível",
     ]);
-  });
-});
-
-describe("rollUp", () => {
-  it("adds subcategories into their parent, keeping uncategorized apart", () => {
-    const rootOf = rootResolver(all);
-    const totals = new Map<string | null, number>([
-      ["grocery", 100],
-      ["food", 50],
-      ["meals", 25],
-      ["fuel", 10],
-      [null, 7],
-    ]);
-    expect(rollUp(totals, rootOf, (a, b) => a + b)).toEqual(
-      new Map<string | null, number>([
-        ["food", 175],
-        ["transport", 10],
-        [null, 7],
-      ]),
-    );
   });
 });
 

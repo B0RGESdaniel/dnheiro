@@ -81,7 +81,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));
   // Fund questions are asked here, one holding at a time; the Inbox keeps the rest.
-  const decisions = inbox.filter((i) => i.kind !== "investment").length;
+  const decisions = inbox.length;
   const upcoming: UpcomingItem[] = [
     ...flow.events.map((e) => ({
       date: e.date,

@@ -15,19 +15,3 @@ export const budgetKeySchema = z
 export type BudgetKey = z.infer<typeof budgetKeySchema>;
 
 export const budgetAmountSchema = z.number().int().min(0).max(MAX_BUDGET_AMOUNT);
-
-/** Which group target: the default or a month's adjustment. */
-export const shareKeySchema = z.object({ month, group: z.enum(["fixed", "reserves", "invest", "essential", "lifestyle"]) });
-
-export type ShareKey = z.infer<typeof shareKeySchema>;
-
-/** Basis points of the income: 0–10000. */
-export const shareBpSchema = z.number().int().min(0).max(10000);
-
-export const modelSharesSchema = z.object({
-  fixed: shareBpSchema,
-  reserves: shareBpSchema,
-  invest: shareBpSchema,
-  essential: shareBpSchema,
-  lifestyle: shareBpSchema,
-});

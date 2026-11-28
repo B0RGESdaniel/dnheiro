@@ -15,8 +15,6 @@ import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { linkDebtPayment, rejectDebtSuggestion, setDebtClosed, setDebtDueDate } from "@/features/debts/actions";
 import { acceptProjectSuggestion, rejectProjectSuggestion } from "@/features/projects/actions";
-import { investmentLabel } from "@/features/investments/investments";
-import { allocateWholeInvestment, dismissInvestment } from "@/features/reserves/actions";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import type { InboxItem, InboxTransaction } from "../queries";
 
@@ -41,7 +39,6 @@ export function InboxItemCard({ item }: { item: InboxItem }) {
   if (item.kind === "project") return <ProjectCard item={item} />;
   if (item.kind === "debt") return <DebtPaymentCard item={item} />;
   if (item.kind === "debt-overdue") return <DebtOverdueCard item={item} />;
-  if (item.kind === "investment") return <InvestmentCard item={item} />;
   return <RecurringItemCard item={item} />;
 }
 
@@ -130,37 +127,6 @@ function ProjectCard({ item }: { item: Extract<InboxItem, { kind: "project" }> }
           onClick={() => run(() => rejectProjectSuggestion(tx.id, projects.map((p) => p.id)))}
         >
           {single ? "Não é" : "Nenhum"}
-        </Button>
-      </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-    </li>
-  );
-}
-
-function InvestmentCard({ item }: { item: Extract<InboxItem, { kind: "investment" }> }) {
-  const { pending, error, run } = useAction();
-  const { investment: inv, reserves } = item;
-  return (
-    <li className={`space-y-2 rounded-lg border border-border p-4 ${pending ? "opacity-60" : ""}`}>
-      <p className="text-sm">
-        <span className="font-medium">{investmentLabel(inv)}</span>
-        <span className="text-muted-foreground">
-          {" "}
-          · saldo {formatBRL(inv.balance)}
-          {inv.investedAmount !== null && ` · aplicado ${formatBRL(inv.investedAmount)}`} · apareceu em {formatIsoDate(inv.firstSeen)}
-        </span>
-      </p>
-      <p className="text-sm text-soft">
-        Investimento novo. É de qual reserva? (Para dividir entre reservas, use a tela Reservas.)
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {reserves.map((r) => (
-          <Button key={r.id} size="sm" variant="outline" disabled={pending} onClick={() => run(() => allocateWholeInvestment(inv.id, r.id))}>
-            {r.name}
-          </Button>
-        ))}
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => dismissInvestment(inv.id))}>
-          Nenhum
         </Button>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -261,7 +227,7 @@ function DebtOverdueCard({ item }: { item: Extract<InboxItem, { kind: "debt-over
   );
 }
 
-function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfer" | "project" | "debt" | "debt-overdue" | "investment" }> }) {
+function RecurringItemCard({ item }: { item: Exclude<InboxItem, { kind: "transfer" | "project" | "debt" | "debt-overdue" }> }) {
   const { pending, error, run } = useAction();
   const [picking, setPicking] = useState(false);
   const { expense, period } = item;

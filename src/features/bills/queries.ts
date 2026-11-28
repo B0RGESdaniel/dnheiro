@@ -17,14 +17,6 @@ export type BillListItem = {
   payments: { id: string; date: string; description: string; amount: number; accountName: string }[];
 };
 
-export async function getCard(id: string) {
-  const [card] = await db
-    .select({ id: accounts.id, name: accounts.name, institution: accounts.institution })
-    .from(accounts)
-    .where(and(eq(accounts.id, id), eq(accounts.type, "credit")));
-  return card ?? null;
-}
-
 export async function listBills(cardId: string): Promise<BillListItem[]> {
   const items = db
     .select({ billId: transactions.billId, n: count().as("item_n") })

@@ -1,20 +1,17 @@
 "use server";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
-import { projectItems, projectRejections, projects, reserves, transactions } from "@/db/schema";
+import { projectRejections, projects, transactions } from "@/db/schema";
 import { todayInSaoPaulo } from "@/lib/dates";
-import { settlesItem } from "./items";
 import { requireSession } from "@/lib/session";
 import { zodFailure, type ActionResult as FormResult } from "@/lib/action-result";
 import {
   projectInputSchema,
-  projectItemSchema,
   projectRuleSchema,
-  type ProjectItemFormValues,
   type ProjectFormState,
   type ProjectFormValues,
   type ProjectRuleFormValues,
@@ -49,26 +46,17 @@ export async function saveProject(values: ProjectFormValues, id?: string): Promi
   return { ok: true };
 }
 
-/**
- * Completed projects keep their transactions but leave the pickers, the forecast and the Inbox.
- * `archiveReserve` archives its reserve along (what is left in it is no longer set aside).
- */
-export async function completeProject(id: string, archiveReserve: boolean): Promise<ActionResult> {
+/** Completed projects keep their transactions but leave the pickers and the Inbox. */
+export async function completeProject(id: string): Promise<ActionResult> {
   await requireSession();
-  const input = z.object({ id: z.uuid(), archiveReserve: z.boolean() }).safeParse({ id, archiveReserve });
-  if (!input.success) return { ok: false, message: "Projeto inválido" };
-
-  const complete = db.update(projects).set({ completedOn: todayInSaoPaulo() }).where(eq(projects.id, input.data.id));
-  if (input.data.archiveReserve) {
-    await db.batch([complete, db.update(reserves).set({ archived: true }).where(eq(reserves.projectId, input.data.id))]);
-  } else {
-    await complete;
-  }
+  const target = z.uuid().safeParse(id);
+  if (!target.success) return { ok: false, message: "Projeto inválido" };
+  await db.update(projects).set({ completedOn: todayInSaoPaulo() }).where(eq(projects.id, target.data));
   refresh();
   return { ok: true };
 }
 
-/** Back to active; its reserve stays as it is (reactivate it in Reservas). */
+/** Back to active. */
 export async function reopenProject(id: string): Promise<ActionResult> {
   await requireSession();
   const target = z.uuid().safeParse(id);
@@ -147,70 +135,6 @@ export async function rejectProjectSuggestion(transactionId: string, projectIds:
     .insert(projectRejections)
     .values(input.data.projectIds.map((projectId) => ({ transactionId: input.data.transactionId, projectId })))
     .onConflictDoNothing();
-  refresh();
-  return { ok: true };
-}
-
-/** Creates an item in the project, or updates the item with `id`. */
-export async function saveProjectItem(
-  projectId: string,
-  values: ProjectItemFormValues,
-  id?: string,
-): Promise<FormResult<keyof ProjectItemFormValues>> {
-  await requireSession();
-  const project = z.uuid().safeParse(projectId);
-  const target = id === undefined ? null : z.uuid().safeParse(id);
-  if (!project.success || (target && !target.success)) return { ok: false, message: "Item inválido" };
-  const parsed = projectItemSchema.safeParse(values);
-  if (!parsed.success) return zodFailure(parsed.error);
-
-  if (target) {
-    // A cost turned into income (or back) no longer matches the transaction that paid it.
-    const updated = await db
-      .update(projectItems)
-      .set({
-        ...parsed.data,
-        transactionId: sql`case when ${projectItems.direction} = ${parsed.data.direction} then ${projectItems.transactionId} end`,
-      })
-      .where(and(eq(projectItems.id, target.data), eq(projectItems.projectId, project.data)))
-      .returning({ id: projectItems.id });
-    if (updated.length === 0) return { ok: false, message: "Item não encontrado" };
-  } else {
-    await db.insert(projectItems).values({ ...parsed.data, projectId: project.data });
-  }
-  refresh();
-  return { ok: true };
-}
-
-export async function deleteProjectItem(id: string): Promise<ActionResult> {
-  await requireSession();
-  const target = z.uuid().safeParse(id);
-  if (!target.success) return { ok: false, message: "Item inválido" };
-  await db.delete(projectItems).where(eq(projectItems.id, target.data));
-  refresh();
-  return { ok: true };
-}
-
-/** Marks an item paid (or received) by one of its project's transactions, or not yet (null). */
-export async function setProjectItemPaid(itemId: string, transactionId: string | null): Promise<ActionResult> {
-  await requireSession();
-  const input = z.object({ itemId: z.uuid(), transactionId: z.uuid().nullable() }).safeParse({ itemId, transactionId });
-  if (!input.success) return { ok: false, message: "Dados inválidos" };
-  if (input.data.transactionId) {
-    const [item] = await db
-      .select({ projectId: projectItems.projectId, direction: projectItems.direction })
-      .from(projectItems)
-      .where(eq(projectItems.id, input.data.itemId));
-    const [tx] = await db
-      .select({ projectId: transactions.projectId, amount: transactions.amount })
-      .from(transactions)
-      .where(eq(transactions.id, input.data.transactionId));
-    if (!item || !tx || tx.projectId !== item.projectId) return { ok: false, message: "A transação não é deste projeto" };
-    if (!settlesItem(item.direction, tx.amount)) {
-      return { ok: false, message: item.direction === "in" ? "Escolha uma entrada" : "Escolha uma saída" };
-    }
-  }
-  await db.update(projectItems).set({ transactionId: input.data.transactionId }).where(eq(projectItems.id, input.data.itemId));
   refresh();
   return { ok: true };
 }

@@ -1,5 +1,4 @@
 import type { InvestmentLike } from "@/features/net-worth/net-worth";
-import { allocatedValue, assetMonthlyRate } from "@/features/reserves/reserve";
 import { formatIsoDate, type IsoDate, type YearMonth } from "@/lib/dates";
 
 export type Movement = {
@@ -144,14 +143,6 @@ export function incomeSince(movements: readonly Movement[], since: IsoDate): Map
   return out;
 }
 
-/** Short name for an investment: "CDB 115% do CDI" instead of the issuer's full legal name. */
-export function investmentLabel(i: { name: string; rate: number | null; rateType: string | null }): string {
-  const name = (i.name.split(" - ")[0] ?? i.name).trim();
-  if (i.rate === null || !i.rateType) return name;
-  const rate = i.rate.toLocaleString("pt-BR");
-  return i.rateType === "CDI" ? `${name} ${rate}% do CDI` : `${name} ${rate}% ${i.rateType}`;
-}
-
 /** Where the holding is: the institution Pluggy reports, else the issuer (fixed income), short names. */
 export function institutionLabel(h: { institution: string | null; issuer: string | null }): string | null {
   const name = h.institution ?? h.issuer;
@@ -218,43 +209,4 @@ export function growthSeries(input: { months: readonly YearMonth[]; movements: r
       const growth = last.balance - first.balance - net((m) => m.date > first.date && m.date <= last.date);
       return { month, total: last.balance, contributed: last.balance - growth, growth, rebuilt: false };
     });
-}
-
-/**
- * What the holdings should earn in a month from their contracted rates (CDI-based and fixed ones);
- * stocks, FIIs and IPCA+ can't be told and are left out. Rounded cents.
- */
-export function estimatedMonthlyYield(
-  holdings: readonly Pick<HoldingLike, "balance" | "status" | "rate" | "rateType">[],
-  cdiAnnual: number | null,
-): number {
-  return Math.round(
-    holdings
-      .filter((h) => h.balance > 0 && h.status !== "TOTAL_WITHDRAWAL")
-      .reduce((sum, h) => sum + h.balance * (assetMonthlyRate(h, cdiAnnual) ?? 0), 0),
-  );
-}
-
-/** The part of the holdings set aside in active reserves (archived ones no longer count). */
-export function reservedInHoldings(
-  holdings: readonly { balance: number; allocations: readonly { reserveId: string; shareBp: number }[] }[],
-  activeReserveIds: ReadonlySet<string>,
-): number {
-  return holdings.reduce(
-    (sum, h) =>
-      sum + h.allocations.filter((a) => activeReserveIds.has(a.reserveId)).reduce((s, a) => s + allocatedValue(h.balance, a.shareBp), 0),
-    0,
-  );
-}
-
-/** Active holdings that mature from today on, soonest first. */
-export function upcomingMaturities<T extends Pick<HoldingLike, "balance" | "status" | "dueDate">>(
-  holdings: readonly T[],
-  today: IsoDate,
-  limit: number,
-): (T & { dueDate: IsoDate })[] {
-  return holdings
-    .filter((h): h is T & { dueDate: IsoDate } => h.balance > 0 && h.status !== "TOTAL_WITHDRAWAL" && h.dueDate !== null && h.dueDate >= today)
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-    .slice(0, limit);
 }

@@ -1,4 +1,4 @@
-import { formatIsoDate, type IsoDate } from "@/lib/dates";
+import type { IsoDate } from "@/lib/dates";
 
 export type NetWorthParts = { cash: number; investments: number; cardDebt: number };
 
@@ -63,11 +63,3 @@ export function rateLabel(inv: Pick<InvestmentLike, "rate" | "rateType">): strin
   return `${rate} a.a.`;
 }
 
-/** "115% do CDI · vence 03/11/2027"; empty when Pluggy gives neither. */
-export function investmentTerms(inv: Pick<InvestmentLike, "rate" | "rateType" | "dueDate">): string {
-  const parts: string[] = [];
-  const rate = rateLabel(inv);
-  if (rate) parts.push(rate);
-  if (inv.dueDate) parts.push(`vence ${formatIsoDate(inv.dueDate)}`);
-  return parts.join(" · ");
-}

@@ -13,7 +13,6 @@ const SECTIONS: { kind: InboxItem["kind"]; title: string }[] = [
   { kind: "debt", title: "Pagamento de pendência?" },
   { kind: "debt-overdue", title: "Pendências vencidas" },
   { kind: "project", title: "É de um projeto?" },
-  { kind: "investment", title: "Para qual reserva?" },
 ];
 
 export default function InboxPage() {

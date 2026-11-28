@@ -37,14 +37,6 @@ export function monthPlan(input: {
   return { income, fixed, save: input.save, free, spent: input.spent, left: free - input.spent };
 }
 
-/**
- * What the month really kept: inflows minus outflows by accrual, transfers out. What was paid
- * with a fund's money is left out on both sides of the comparison: it was saved before.
- */
-export function monthSaved(transactions: readonly { amount: number; isTransfer: boolean; paidByFundId: string | null }[]): number {
-  return transactions.reduce((sum, t) => (t.isTransfer || t.paidByFundId ? sum : sum + t.amount), 0);
-}
-
 export type RecurringInMonth = {
   id: string;
   name: string;

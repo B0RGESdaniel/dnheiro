@@ -8,7 +8,6 @@ import { syncInvestments, takeNetWorthSnapshot, type InvestmentSyncResult } from
 import { previewRecurringMatch, runRecurringMatch } from "@/features/recurring/service";
 import { previewTransferMatch, runTransferMatch } from "@/features/transfers/service";
 import { loadCompiledRules } from "@/features/rules/queries";
-import { recordReachedMilestones, refreshCdi } from "@/features/reserves/service";
 import { addMonths, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { pluggySource } from "@/sources/pluggy/source";
 import { splitByCutover } from "./cutover";
@@ -317,11 +316,6 @@ export async function syncConnectedAccounts({
   const linkedRecurring = dryRun ? (await previewRecurringMatch()).links : await runRecurringMatch();
   if (cancelled) return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments: null, cancelled };
   const investments = await syncInvestments({ dryRun });
-  if (!dryRun) {
-    await takeNetWorthSnapshot();
-    // Balances changed: reserves may have reached a milestone. The CDI feeds their yield estimate.
-    await refreshCdi();
-    await recordReachedMilestones();
-  }
+  if (!dryRun) await takeNetWorthSnapshot();
   return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments, cancelled };
 }

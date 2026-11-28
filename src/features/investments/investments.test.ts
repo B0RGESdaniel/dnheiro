@@ -1,16 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   diversification,
-  estimatedMonthlyYield,
   growthSeries,
   incomeSince,
   institutionLabel,
-  investmentLabel,
   liquidityOf,
   monthlyHistory,
   movementKind,
-  reservedInHoldings,
-  upcomingMaturities,
   type HoldingLike,
   type LiquidityInput,
   type Movement,
@@ -130,20 +126,6 @@ describe("incomeSince", () => {
   });
 });
 
-describe("investmentLabel", () => {
-  it("drops the issuer's legal name and adds the rate", () => {
-    expect(
-      investmentLabel({
-        name: "CDB - NU FINANCEIRA S.A. - SOCIEDADE DE CREDITO, FINANCIAMENTO E INVESTIMENTO",
-        rate: 115,
-        rateType: "CDI",
-      }),
-    ).toBe("CDB 115% do CDI");
-    expect(investmentLabel({ name: "LCA - BANCO ORIGINAL S/A", rate: 95.5, rateType: "CDI" })).toBe("LCA 95,5% do CDI");
-    expect(investmentLabel({ name: "XPML11", rate: null, rateType: null })).toBe("XPML11");
-  });
-});
-
 describe("liquidityOf", () => {
   const h = (overrides: Partial<LiquidityInput>): LiquidityInput => ({
     type: "FIXED_INCOME",
@@ -198,54 +180,6 @@ describe("growthSeries", () => {
 
   it("is empty without a recorded balance", () => {
     expect(growthSeries({ months: ["2026-11"], movements: [move("2026-11-10", "BUY", "CREDIT", 1)], days: [] })).toEqual([]);
-  });
-});
-
-describe("estimatedMonthlyYield", () => {
-  it("adds up what each rate-bearing holding should earn in a month", () => {
-    const yieldOf = estimatedMonthlyYield(
-      [
-        { balance: 100000, status: "ACTIVE", rate: 100, rateType: "CDI" },
-        { balance: 50000, status: "ACTIVE", rate: 12, rateType: "PRE" },
-        { balance: 90000, status: "ACTIVE", rate: null, rateType: null },
-        { balance: 0, status: "TOTAL_WITHDRAWAL", rate: 100, rateType: "CDI" },
-      ],
-      0.12,
-    );
-    // 1000 × ((1.12)^(1/12) − 1) ≈ 9.49 per R$ 1.000, times 1.5.
-    expect(yieldOf).toBe(Math.round(150000 * (1.12 ** (1 / 12) - 1)));
-  });
-
-  it("leaves CDI holdings out without a CDI", () => {
-    expect(estimatedMonthlyYield([{ balance: 100000, status: "ACTIVE", rate: 100, rateType: "CDI" }], null)).toBe(0);
-  });
-});
-
-describe("reservedInHoldings", () => {
-  it("adds the active reserves' share of each holding", () => {
-    const holdings = [
-      { balance: 10000, allocations: [{ reserveId: "r1", shareBp: 10000 }] },
-      { balance: 5000, allocations: [{ reserveId: "r1", shareBp: 4000 }, { reserveId: "old", shareBp: 6000 }] },
-      { balance: 7000, allocations: [] },
-    ];
-    expect(reservedInHoldings(holdings, new Set(["r1"]))).toBe(12000);
-  });
-});
-
-describe("upcomingMaturities", () => {
-  it("lists active holdings due from today on, soonest first", () => {
-    const list = upcomingMaturities(
-      [
-        { id: "a", balance: 1, status: "ACTIVE", dueDate: "2028-11-03" },
-        { id: "b", balance: 1, status: "ACTIVE", dueDate: "2028-08-03" },
-        { id: "c", balance: 1, status: "ACTIVE", dueDate: null },
-        { id: "d", balance: 1, status: "ACTIVE", dueDate: "2026-11-01" },
-        { id: "e", balance: 0, status: "TOTAL_WITHDRAWAL", dueDate: "2027-01-01" },
-      ],
-      "2026-11-26",
-      5,
-    );
-    expect(list.map((h) => h.id)).toEqual(["b", "a"]);
   });
 });
 

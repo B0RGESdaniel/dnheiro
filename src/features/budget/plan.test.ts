@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capRows, dailySpent, installmentsInMonth, monthPlan, monthSaved, recurringInMonth, splitNets } from "./plan";
+import { capRows, dailySpent, installmentsInMonth, monthPlan, recurringInMonth, splitNets } from "./plan";
 
 describe("monthPlan", () => {
   it("income → fixed → save → free, and spending takes from free", () => {
@@ -36,19 +36,6 @@ describe("monthPlan", () => {
 
   it("goes negative when spending passes what was free", () => {
     expect(monthPlan({ expectedIncome: 100000, receivedIncome: 0, fixed: [], save: 60000, spent: 50000 }).left).toBe(-10000);
-  });
-});
-
-describe("monthSaved", () => {
-  it("is inflows minus outflows, without transfers or what a fund paid", () => {
-    expect(
-      monthSaved([
-        { amount: 300000, isTransfer: false, paidByFundId: null },
-        { amount: -80000, isTransfer: false, paidByFundId: null },
-        { amount: -50000, isTransfer: true, paidByFundId: null },
-        { amount: -120000, isTransfer: false, paidByFundId: "trip" },
-      ]),
-    ).toBe(220000);
   });
 });
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, sum } from "drizzle-orm";
 import { db } from "@/db";
-import { investments, netWorthSnapshots, type Investment, type NetWorthSnapshot } from "@/db/schema";
+import { investments, type Investment } from "@/db/schema";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
 import { cardDebtOf, type NetWorthParts } from "./net-worth";
 
@@ -24,6 +24,3 @@ export async function currentNetWorthParts(): Promise<NetWorthParts> {
   };
 }
 
-export async function listSnapshots(): Promise<NetWorthSnapshot[]> {
-  return db.select().from(netWorthSnapshots).orderBy(asc(netWorthSnapshots.date));
-}

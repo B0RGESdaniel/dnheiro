@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   cardDebtOf,
   groupInvestments,
-  investmentTerms,
   netWorthOf,
   shortInvestmentName,
   type InvestmentLike,
@@ -59,16 +58,5 @@ describe("shortInvestmentName", () => {
   it("keeps product and issuer", () => {
     expect(shortInvestmentName("CDB - NU FINANCEIRA S.A. - SOCIEDADE DE CREDITO")).toBe("CDB - NU FINANCEIRA S.A.");
     expect(shortInvestmentName("VALE3")).toBe("VALE3");
-  });
-});
-
-describe("investmentTerms", () => {
-  it.each([
-    [{ rate: 115, rateType: "CDI", dueDate: "2027-11-03" }, "115% do CDI · vence 03/11/2027"],
-    [{ rate: 6.5, rateType: "IPCA", dueDate: null }, "IPCA + 6,5% a.a."],
-    [{ rate: 12, rateType: null, dueDate: null }, "12% a.a."],
-    [{ rate: null, rateType: null, dueDate: null }, ""],
-  ])("%o → %s", (input, expected) => {
-    expect(investmentTerms(input)).toBe(expected);
   });
 });

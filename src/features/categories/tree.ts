@@ -27,43 +27,6 @@ export function labeledTree<T extends CategoryNode>(categories: T[]): T[] {
   return sortAsTree(categories).map((c) => ({ ...c, name: categoryLabel(c, byId) }));
 }
 
-/** Maps a category to its top-level one (itself when top-level or unknown). */
-export function rootResolver(categories: CategoryNode[]): (id: string | null) => string | null {
-  const parentOf = new Map(categories.map((c) => [c.id, c.parentId]));
-  return (id) => (id === null ? null : (parentOf.get(id) ?? id));
-}
-
-/**
- * Whether money in `id` counts toward `categoryId`: its own, plus its subcategories' when it is
- * top-level (a subcategory's root is its parent, never itself).
- */
-export function inScope(categoryId: string, id: string | null, rootOf: (id: string | null) => string | null): boolean {
-  return id === categoryId || rootOf(id) === categoryId;
-}
-
-/** Sum of `valueOf` over the entries in the category's scope (see inScope). */
-export function sumInScope<T>(
-  map: ReadonlyMap<string | null, T>,
-  categoryId: string,
-  rootOf: (id: string | null) => string | null,
-  valueOf: (value: T) => number,
-): number {
-  let total = 0;
-  for (const [id, value] of map) if (inScope(categoryId, id, rootOf)) total += valueOf(value);
-  return total;
-}
-
-/** Merges the entries of subcategories into their top-level category's. */
-export function rollUp<T>(map: Map<string | null, T>, rootOf: (id: string | null) => string | null, add: (a: T, b: T) => T): Map<string | null, T> {
-  const total = new Map<string | null, T>();
-  for (const [id, value] of map) {
-    const root = rootOf(id);
-    const current = total.get(root);
-    total.set(root, current === undefined ? value : add(current, value));
-  }
-  return total;
-}
-
 /**
  * Why `parentId` can't be the category's parent, or null when it can: one level only, so the
  * parent must be top-level and the category must not have subcategories of its own.

@@ -32,7 +32,7 @@ export function CompleteButton({ project, className }: { project: ProjectListIte
             const planned = project.planned.length;
             const note = planned > 0 ? `\n\nOs ${planned} gastos previstos com a tag continuam no plano.` : "";
             if (confirm(`Concluir "${project.name}"? Sai dos seletores e das sugestões; as transações continuam com a tag.${note}`)) {
-              run(() => completeProject(project.id, false));
+              run(() => completeProject(project.id));
             }
           }}
         >

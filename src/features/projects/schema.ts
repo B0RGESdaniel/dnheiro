@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { validatePattern } from "@/features/rules/engine";
-import { isValidIsoDate, isValidYearMonth } from "@/lib/dates";
-import { moneyText } from "@/lib/money-schema";
+import { isValidIsoDate } from "@/lib/dates";
 
 export const projectInputSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(40, "Nome muito longo"),
@@ -11,20 +10,6 @@ export const projectInputSchema = z.object({
     .toLowerCase()
     .regex(/^#[0-9a-f]{6}$/, "Cor inválida"),
 });
-
-export const projectItemSchema = z.object({
-  name: z.string().trim().min(1, "Informe o nome").max(60, "Nome muito longo"),
-  direction: z.enum(["out", "in"]),
-  amount: moneyText(),
-  // Empty = not scheduled.
-  month: z
-    .string()
-    .trim()
-    .transform((v) => v || null)
-    .refine((v) => v === null || isValidYearMonth(v), "Mês inválido"),
-});
-
-export type ProjectItemFormValues = z.input<typeof projectItemSchema>;
 
 export type ProjectInput = z.infer<typeof projectInputSchema>;
 export type ProjectFormValues = z.input<typeof projectInputSchema>;
