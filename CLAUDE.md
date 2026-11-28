@@ -32,6 +32,9 @@ Rode `typecheck`, `lint` e `test` depois de mudanças; `build` quando mexer em p
 - **Datas são dias de calendário em America/Sao_Paulo**, como string `YYYY-MM-DD` (`IsoDate`), colunas `date` com `mode: "string"`. Use `todayInSaoPaulo()` e os helpers de `src/lib/dates.ts`, nunca `new Date().toISOString().slice(0, 10)`.
 - **Visão por competência:** compra no cartão conta no mês da compra; parcela em data da compra + (n−1) meses. Pagamento de fatura e transferência entre contas são `isTransfer` e ficam fora de Entradas/Saídas.
 - **Categorias são neutras** (sem tipo receita/despesa): o líquido do mês decide onde aparecem; um reembolso na mesma categoria abate o gasto.
+- **Modelo do dinheiro: Renda → Fixos → Guardar → Livre.** Renda esperada (digitada; se entrar mais, vale o recebido) − Fixos (recorrentes + parcelas + gastos previstos do mês, cada um contado uma vez: max(previsto, realizado)) − Guardar (soma do R$/mês dos fundos) = Livre; Restam = Livre − gasto do dia a dia do mês (sem transferências e sem o que foi pago por um fundo). Tetos opcionais em R$ por categoria, dentro do Livre. Lógica pura em `budget/plan.ts` e `funds/funds.ts`.
+- **Fundos** (tabela `reserves`): dinheiro com um motivo (Emergência, uma viagem, Investimentos = o padrão, `is_default`). Cada ativo pertence inteiro a um fundo (`investments.fund_id`); guardado = saldo real dos ativos. Ativo novo cai no padrão e aparece em Pendências até ser confirmado (`fund_confirmed_at`). Uma transação pode ser marcada como paga por um fundo (`paid_by_fund_id`): sai do gasto do mês, continua na categoria e na tag.
+- **Projetos são tags**: agrupam transações (nome, cor, padrão opcional que sugere a tag no Inbox), sem ligação com fundos nem orçamento.
 - **Descrição normalizada** (`normalizeDescription`: maiúsculas, sem acento, sem parcelas/dados bancários) é o que regras e fixos testam.
 - Código, comentários e identificadores em inglês; textos de UI em pt-BR.
 - Named exports, sem `any`, TypeScript strict.
@@ -45,7 +48,9 @@ Rode `typecheck`, `lint` e `test` depois de mudanças; `build` quando mexer em p
 - `service.ts` quando há orquestração com banco usada por várias actions.
 - `components/` para UI da feature.
 
-Features: `accounts`, `bills` (faturas + vínculo automático de pagamento), `categories`, `rules` (motor contém/regex com prioridade, também usado pelos fixos via `compilePattern`), `import` (OFX/CSV → `prepareTransactions`), `sync` (Pluggy), `transactions` (tabela), `month` (dashboard), `net-worth` (investimentos + snapshots diários), `recurring` (despesas fixas), `transfers` (pares entre contas próprias), `inbox` (decisões pendentes), `budget` (renda esperada, divisão por grupos, tetos), `forecast` (previsão dos próximos meses por categoria + entradas planejadas).
+Áreas da UI: Início (`/`, navega meses com `?m=`), Transações, Planejamento (`/planning`: Orçamento, Próximos meses, Recorrentes, Projetos, A receber e a pagar), Patrimônio (`/net-worth`: fundos e ativos) e Ajustes (`/settings`: contas e cartões, categorias, regras, sincronizar e importar). `/inbox` guarda as decisões pendentes; `/bills` o detalhe das faturas. Rotas antigas redirecionam (`moved` em `next.config.ts`).
+
+Features: `accounts`, `bills` (faturas + vínculo automático de pagamento), `categories`, `rules` (motor contém/regex com prioridade, também usado pelos fixos via `compilePattern`), `import` (OFX/CSV → `prepareTransactions`), `sync` (Pluggy), `transactions` (lista, revisão, painel lateral), `month` (blocos do Início), `budget` (Orçamento: renda, fixos, fundos, livre e tetos), `funds` (fundos e destino dos ativos), `planned` (gastos previstos), `installments` (parcelas futuras), `cash-flow` (projeção de caixa dos próximos dias), `investments` + `net-worth` (ativos, movimentações, snapshots diários), `recurring` (despesas fixas), `transfers` (pares entre contas próprias), `debts` (a receber e a pagar), `projects` (tags), `inbox` (decisões pendentes).
 
 `src/sources/` isola os provedores (`SyncableSource`; Pluggy em `sources/pluggy`, mapeamento testado em `map.ts`).
 
@@ -55,7 +60,7 @@ Sempre nesta ordem: `autoLinkBillPayments` → `runTransferMatch` → `runRecurr
 
 ### Vínculos automáticos e o Inbox
 
-Padrão comum a faturas, transferências e fixos: só vincula sozinho quando o caso é **inequívoco**; o resto vira item de revisão. Transação que chega (sync ou importação) entra com `reviewed_at` nulo e aparece no Inbox (sem categoria / classificada automaticamente) até ser confirmada ou editada à mão. Fora isso, o **Inbox é derivado** (recalculado a cada render a partir de `previewRecurringMatch` / `previewTransferMatch`), nada de tabela de pendências. Toda decisão do usuário é **gravada para não ser perguntada de novo** (`recurring_rejections`, `recurring_skips`, `transfer_rejections`). Edições manuais (categoria, transferência) nunca são sobrescritas por regras ou vínculos.
+Padrão comum a faturas, transferências e fixos: só vincula sozinho quando o caso é **inequívoco**; o resto vira item de revisão. Transação que chega (sync ou importação) entra com `reviewed_at` nulo e aparece em Transações → "A revisar" até ser confirmada ou editada à mão. Fora isso, o **Inbox é derivado** (recalculado a cada render a partir de `previewRecurringMatch` / `previewTransferMatch` e das sugestões de tag e de dívida), nada de tabela de pendências; o card Pendências do Início resume Inbox, ativos sem fundo confirmado e transações a revisar. Toda decisão do usuário é **gravada para não ser perguntada de novo** (`recurring_rejections`, `recurring_skips`, `transfer_rejections`). Edições manuais (categoria, transferência) nunca são sobrescritas por regras ou vínculos.
 
 Fixos: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), garantido pelo índice único `transactions_recurring_period_uq`.
 
@@ -71,10 +76,10 @@ Fixos: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), garantido 
 ## UI
 
 - shadcn/ui (Radix) em `src/components/ui/`, adicionados com `pnpm dlx shadcn@latest add <comp>`. O código gerado às vezes viola o lint do projeto (ex.: `setState` em effect, `Math.random` no render): corrija na fonte, não desligue a regra.
-- Classes utilitárias próprias em `globals.css`: `.input`, `.btn-primary`, `.btn-secondary`. Paleta neutra `zinc`.
-- Tabela de transações: **TanStack Table v9** (`useTable`, `tableFeatures`, `table.FlexRender`; API diferente da v8 — consulte `node_modules/@tanstack/react-table/skills/`). Colunas em nível de módulo; células com estado leem `RowStateContext`. Paginação, filtros e ordenação são no servidor via URL.
+- Visual em `DESIGN.md`: cards brancos (`.card`) sobre fundo cinza claro (`bg-canvas`), um acento azul (`primary`, `brand-soft`), paleta neutra `zinc`, tema escuro derivado dos tokens. Classes próprias em `globals.css`: `.card`, `.input`, `.btn-primary`, `.btn-secondary`. Mudança de tela nova ou grande: mock HTML aprovado antes de implementar.
+- Lista de transações: agrupada por dia, com painel lateral; **TanStack Table v9** só para a seleção de linhas (com shift) — API diferente da v8, consulte `node_modules/@tanstack/react-table/skills/`. Paginação e filtros são no servidor via URL.
 - Cor de categoria = bolinha ao lado do nome; o texto fica na cor normal.
-- Gráficos em SVG à mão, sem biblioteca (ver `features/net-worth/components/net-worth-chart.tsx`).
+- Gráficos em SVG à mão, sem biblioteca (ver `features/month/components/spend-chart.tsx`).
 
 ## Ambiente
 

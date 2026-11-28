@@ -1,20 +1,21 @@
 ---
 name: dnheiro
-description: Finanças pessoais de um usuário só; o mês em destaque, o detalhe a um clique.
+description: Finanças pessoais de um usuário só; cards claros, um acento azul, os números na frente.
 colors:
-  ink: "#18181b"
-  ink-hover: "#3f3f46"
+  canvas: "#f5f6f8"
+  surface: "#ffffff"
+  ink: "#09090b"
   text-secondary: "#52525b"
   text-muted: "#71717a"
   text-faint: "#a1a1aa"
-  border-strong: "#d4d4d8"
   border: "#e4e4e7"
+  border-input: "#d4d4d8"
   divider: "#f4f4f5"
   surface-sunken: "#fafafa"
-  surface-chip: "#f4f4f5"
-  surface: "#ffffff"
+  primary: "#2563eb"
+  primary-hover: "#1d4ed8"
+  brand-soft: "#eef3ff"
   negative: "#b91c1c"
-  negative-bar: "#dc2626"
   negative-bg: "#fef2f2"
   positive: "#15803d"
   positive-bg: "#f0fdf4"
@@ -28,17 +29,17 @@ typography:
     fontSize: "1.5rem"
     fontWeight: 600
     lineHeight: 1.33
-  stat:
+  hero:
     fontFamily: "Geist, system-ui, sans-serif"
-    fontSize: "1.5rem"
-    fontWeight: 400
-    lineHeight: 1.33
+    fontSize: "34px"
+    fontWeight: 500
+    lineHeight: 1.25
     fontFeature: "\"tnum\""
-  title:
+  card-title:
     fontFamily: "Geist, system-ui, sans-serif"
-    fontSize: "1.125rem"
-    fontWeight: 600
-    lineHeight: 1.56
+    fontSize: "13px"
+    fontWeight: 500
+    lineHeight: 1.43
   body:
     fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "0.875rem"
@@ -49,198 +50,134 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.33
-  mono:
-    fontFamily: "Geist Mono, ui-monospace, monospace"
-    fontSize: "0.75rem"
-    fontWeight: 400
 rounded:
   sm: "4px"
   md: "8px"
-  lg: "10px"
+  card: "12px"
   full: "9999px"
 spacing:
   page-x: "24px"
   page-y: "32px"
-  card: "16px"
-  row: "12px"
+  card: "20px"
+  gap: "16px"
 components:
+  card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.card}"
   button-primary:
-    backgroundColor: "{colors.ink}"
+    backgroundColor: "{colors.primary}"
     textColor: "{colors.surface}"
     rounded: "{rounded.md}"
     padding: "8px 16px"
-    typography: "{typography.body}"
   button-primary-hover:
-    backgroundColor: "{colors.ink-hover}"
+    backgroundColor: "{colors.primary-hover}"
   button-secondary:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     padding: "8px 12px"
-  button-secondary-hover:
-    backgroundColor: "{colors.surface-sunken}"
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     padding: "8px 12px"
-    typography: "{typography.body}"
-  card:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.lg}"
-    padding: "{spacing.card}"
-  badge-negative:
-    backgroundColor: "{colors.negative-bg}"
-    textColor: "{colors.negative}"
-    rounded: "{rounded.sm}"
-    padding: "2px 6px"
-    typography: "{typography.label}"
-  badge-warning:
-    backgroundColor: "{colors.warning-bg}"
-    textColor: "{colors.warning}"
-    rounded: "{rounded.sm}"
-    padding: "2px 6px"
-    typography: "{typography.label}"
-  badge-info:
-    backgroundColor: "{colors.info-bg}"
-    textColor: "{colors.info}"
-    rounded: "{rounded.sm}"
-    padding: "2px 6px"
-    typography: "{typography.label}"
+  nav-active:
+    backgroundColor: "{colors.brand-soft}"
+    textColor: "{colors.primary}"
 ---
 
 # Design System: dnheiro
 
 ## Overview
 
-**Creative North Star: "O Painel do Mês"**
+**North star: "Os números na frente".** Opening the app answers three questions without a click: how much is in the accounts, how much is left to spend this month, how much is being saved. Everything else sits one step behind, reachable by a link on the figure that raised the question.
 
-dnheiro is a reading instrument. Open it and the month answers first: how much went out, how much is left, whether the budget holds. Everything else (forecast, bills, categories, transactions) sits one step behind, reachable by a link on the number that raised the question. The interface is a quiet neutral frame so the figures carry the page.
+The look follows Copilot: a light-gray canvas, white cards with a thin border, big tabular figures, one accent color (blue). Color is withheld from ordinary values and spent only where a number needs attention. Light and dark themes are both first-class.
 
-Density is moderate-high: small body text (14px), compact rows, many numbers per screen, organized by bordered blocks and thin dividers rather than whitespace or decoration. Color is withheld from ordinary values and spent only where a number needs attention: a negative balance, a blown cap, an overdue bill. The same frame must hold in light and dark themes.
+Tailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in the frontmatter are the light theme.
 
-The implementation is Tailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token defined in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in this file's frontmatter are the light theme.
-
-**Key Characteristics:**
-- Numbers first: tabular figures, right-aligned in columns, one dominant figure per block.
-- Neutral zinc frame; color only for meaning (negative, positive result, warning, info).
-- Flat: borders and dividers structure the page; shadows only on floating layers.
-- Sidebar navigation in three groups; content capped at 1280px.
-- Light and dark themes are both first-class: dark sits on zinc-950, cards and sidebar one step up, status hues lifted in lightness.
+**Key characteristics**
+- Pages are stacks and grids of cards (`.card`) on the canvas (`bg-canvas`).
+- Hero figures at 34px with the cents smaller and muted; one or two heroes side by side at the top of an area.
+- One accent (blue): primary buttons, the active nav item, links, the current bar of a chart. Green and red only as signs of value.
+- New screens and big changes start as an HTML mock in the same language, approved before implementation.
 
 ## Colors
 
-A neutral zinc scale for everything structural, plus four semantic hues reserved for meaning.
-
-### Primary
-- **Ink** (#18181b): primary buttons, the strongest text, filled bar segments in dark tone. The product's only "brand" color is this near-black.
-- **Ink Hover** (#3f3f46): hover state of Ink buttons; also the neutral fill of progress bars within cap.
-
 ### Neutral
-- **Surface** (#ffffff): page and card background.
-- **Surface Sunken** (#fafafa): inset panels (forms inside cards, hover on secondary buttons).
-- **Surface Chip** (#f4f4f5): neutral pills and tags, track of progress bars.
-- **Border** (#e4e4e7): card outlines, header rule.
-- **Border Strong** (#d4d4d8): input and secondary-button strokes.
-- **Divider** (#f4f4f5): row separators inside lists and cards.
-- **Text Secondary** (#52525b): supporting values and descriptions.
-- **Text Muted** (#71717a): the workhorse secondary color: labels, captions, metadata, loading states. The most used color in the app.
-- **Text Faint** (#a1a1aa): disabled glyphs, empty-value dashes, icon buttons at rest. Below 4.5:1 in light: never for information the reader needs. Placeholders use Text Muted.
+- **Canvas** (#f5f6f8): the page behind the cards.
+- **Surface** (#ffffff): cards, sidebar, dialogs.
+- **Ink** (#09090b): strongest text and figures.
+- **Text Secondary** (#52525b, `text-soft`): card titles, supporting values.
+- **Text Muted** (#71717a): labels, captions, metadata. The most used secondary color.
+- **Text Faint** (#a1a1aa): empty-value dashes, icons at rest. Never for information the reader needs.
+- **Border** (#e4e4e7) on cards; **Border Input** (#d4d4d8) on inputs and secondary buttons; **Divider** (#f4f4f5) between rows inside a card; **Sunken** (#fafafa) for hover and inset panels.
+
+### Accent
+- **Primary** (#2563eb, hover #1d4ed8): primary buttons, links ("Detalhes ›"), the active nav item's text, chart highlights.
+- **Brand Soft** (#eef3ff): background of the active nav item, selected tab or chip, inline suggestion panels.
 
 ### Semantic
-- **Negative** (#b91c1c): negative balances, overspent caps, overdue bills, deficits ("a renda não cobre…"). Text and `atrasado` badge on Negative Bg (#fef2f2). Bars use the brighter Negative Bar (#dc2626).
-- **Positive** (#15803d): only for result figures that can go either way (month balance, "a atribuir", "dentro da meta", investment yield). Positive Bg (#f0fdf4) for its badges.
-- **Warning** (#92400e on #fffbeb): items needing a decision soon, without being wrong yet.
-- **Info** (#075985 on #f0f9ff): neutral annotations such as origin or linkage tags.
-- Category colors are user-chosen and appear only as a small dot beside the category name; the name stays in normal text color.
+- **Negative** (#b91c1c on #fef2f2): negative balances, exceeded caps, overdue items, errors.
+- **Positive** (#15803d on #f0fdf4): results that can go either way (what's left, yield, money received).
+- **Warning** (#92400e on #fffbeb): needs a decision soon without being wrong yet (pending on the bank).
+- **Info** (#075985 on #f0f9ff): neutral annotations.
+- **User colors** (categories, tags, funds, accounts) appear only as a dot beside the name, as a bar segment, or as the fill of a drawn card; the name stays in text color.
 
-### Named Rules
-**The Color Means Something Rule.** A value is colored only when the color changes what the reader should do: a negative result, a cap exceeded, an overdue item. Ordinary incomes and expenses in lists stay in text color. If removing the color loses no information, remove it.
+### Rules
+**Color means something.** A value is colored only when the color changes what the reader should do. Ordinary incomes and expenses in lists stay in text color, except inflows in green in the transaction list.
 
-**The Semantic Token Rule.** UI uses only semantic tokens, never raw `zinc-*`, `red-*`, `bg-white` or `bg-black`. Neutral: `bg-background`, `bg-card`/`bg-popover` (floating), `bg-sunken`, `bg-muted`, `text-foreground`, `text-soft`, `text-muted-foreground`, `text-faint`, `border-border`, `border-input`, `divide-divider`. Status: `text-negative`/`-positive`/`-warning`/`-info` with `bg-*-soft` for badges and `bg-*-strong` for bars; `text-destructive` for errors and delete actions. Bars and charts: `bg-bar`, `bg-bar-muted`, `bg-bar-soft`, `bg-chart-1..8`. A new role gets a new token in both themes, not a `dark:` override.
+**Semantic tokens only.** No raw `zinc-*`, `red-*`, `bg-white`, `bg-black` or per-element `dark:` overrides. Neutral: `bg-canvas`, `bg-card`, `bg-sunken`, `bg-muted`, `text-foreground`, `text-soft`, `text-muted-foreground`, `text-faint`, `border-border`, `border-input`, `divide-divider`. Accent: `bg-primary`, `text-primary`, `bg-brand-soft`. Status: `text-negative`/`-positive`/`-warning`/`-info` with `bg-*-soft` for badges and `bg-*-strong` for bars. Charts: `bg-bar`, `bg-bar-muted`, `bg-bar-soft`, `bg-chart-1..8`. A new role gets a new token in both themes.
 
 ## Typography
 
-**Body Font:** Geist (with system-ui, sans-serif)
-**Mono Font:** Geist Mono, rarely used (identifiers, raw descriptions)
+One family, Geist; Geist Mono only for raw patterns (rules).
 
-**Character:** one neutral grotesk at small sizes; hierarchy comes from weight and size steps, not from a second family.
+- **Headline** (600, 24px): page title or the month between arrows.
+- **Hero** (500, 34px, tabular, tight tracking): the dominant figure of an area; cents at 20px in Text Muted.
+- **Card title** (500, 13px, Text Secondary): the small heading at the top-left of a card, with actions or a link on the right.
+- **Body** (14px): rows, forms, buttons. `font-medium` marks the key value in a row.
+- **Label** (12px, Text Muted): captions, metadata, chips.
 
-### Hierarchy
-- **Headline** (600, 24px, 1.33): page titles (`h1`), including the centered month name between prev/next arrows.
-- **Stat** (400, 24px, tabular): the dominant figure of a block (balance, totals). Same size as the headline, lighter weight, so the number reads as data, not as a title.
-- **Title** (600, 18px): section headings (`h2`) such as Orçamento, Saldo projetado, Próximos vencimentos.
-- **Body** (400 or 500, 14px): rows, tables, forms, buttons. `font-medium` marks the key value in a row.
-- **Label** (400, 12px): captions, metadata, badges, column notes; usually in Text Muted.
+**Tabular figures.** Every amount uses `tabular-nums` and `formatBRL`; columns of numbers are right-aligned.
 
-### Named Rules
-**The Tabular Figures Rule.** Every monetary value and every column of numbers uses `tabular-nums` and right alignment, so digits line up across rows. Amounts come from `formatBRL`; never hand-format currency.
-
-**The No Shouting Rule.** No uppercase labels, no letter-spacing tricks, no bold beyond 600. Emphasis is one weight step or one size step.
+**No shouting.** No uppercase labels, no letter-spacing tricks, nothing bolder than 600.
 
 ## Layout
 
-App shell: collapsible shadcn sidebar on the left (sheet on mobile), a 48px header with the sidebar trigger and a bottom border, and a content column capped at 1280px (`max-w-7xl`) with 24px side and 32px vertical padding. Pages stack sections vertically with consistent vertical gaps; sections are bordered blocks or `dl`/table lists.
+App shell: shadcn sidebar on the left (white, sheet on mobile) with the four areas on top (Início, Transações, Planejamento, Patrimônio, plus Inbox) and Ajustes pinned to the bottom; the content column is capped at 1280px with 24px × 32px padding.
 
-Lists use `divide-y` rows (≈12px vertical rhythm) inside a bordered container. Tables are TanStack Table with server-side pagination, filters and sort via URL. Responsive changes are modest (`sm:`/`md:` breakpoints switch multi-column grids to one column); the phone is for checking balance, bills and the Inbox, so those must stay legible at narrow widths.
+Areas with sub-pages (Planejamento, Ajustes) show tabs at the top. Pages are built from cards: two equal heroes side by side, then grids of cards (`md:grid-cols-2` or a wide + narrow column). Inside a card, lists are rows separated by Divider; a whole row may be a button that opens its editor. On phones grids collapse to one column, tabs scroll sideways and wide rows stack into two lines.
 
-## Elevation & Depth
+## Elevation & Shape
 
-Flat by default. Depth comes from 1px borders, row dividers and the sunken surface tone. Shadows appear only on layers that float above the page: dialogs, sheets, tooltips, popovers (shadcn defaults `shadow-xs` to `shadow-lg`), plus a `bg-black/50` overlay behind modals.
-
-### Named Rules
-**The Flat Page Rule.** Nothing that lives in the page flow casts a shadow. If a block needs separation, give it a border or a divider.
-
-## Shapes
-
-Gently rounded, never pill-shaped containers: 8px on buttons and inputs, 10px on cards and bordered lists, 4px on inline badges. Fully round only for dots (category colors), avatars and progress-bar ends. Borders are always 1px.
+- Cards: 1px Border, 12px radius (`rounded-xl`), no shadow.
+- Buttons and inputs: 8px radius. Chips and badges: fully round pills at 11–12px text.
+- Shadows only on floating layers (dialogs, popovers, the transaction side panel when sticky) and on the drawn credit cards in Ajustes, which are the one skeuomorphic element.
+- Progress bars: 6px tall, round ends, track in `bg-bar-soft`.
 
 ## Components
 
-Restrained and precise: components look like parts of an instrument, not like marketing.
-
-### Buttons
-- **Shape:** gently rounded (8px).
-- **Primary:** Ink fill, white text, 14px medium, 8px × 16px. One per form or dialog.
-- **Hover / Focus:** Primary darkens to Ink Hover; Secondary gets the sunken tone. Focus ring follows shadcn (`ring` token, 50% opacity outline). Disabled at 50% opacity.
-- **Secondary:** 1px Border Strong stroke, no fill, 8px × 12px. Used for most actions.
-- shadcn `Button` is used inside primitives; `.btn-primary` / `.btn-secondary` in `globals.css` elsewhere. Keep them visually identical.
-
-### Chips / Badges
-- **Style:** 12px text, 2px × 6px, 4px radius, tinted background with the darker hue as text (`atrasado`, info tags, warnings).
-- Neutral pills use Surface Chip.
-
-### Cards / Containers
-- **Corner Style:** 10px.
-- **Background:** Surface; inner forms on Surface Sunken.
-- **Shadow Strategy:** none (see Flat Page Rule).
-- **Border:** 1px Border.
-- **Internal Padding:** 16px, or 12px horizontal for row lists with dividers.
-
-### Inputs / Fields
-- **Style:** full width, 1px Border Strong, Surface background, 8px radius, 8px × 12px, 14px.
-- **Focus:** border shifts to Text Muted plus a 2px soft zinc ring.
-- **Error:** message below in Negative at 12px. Money inputs are typed (R$ or %, kept in sync); no sliders for amounts.
-
-### Navigation
-- shadcn sidebar with three groups: top (Mês, Inbox, Transações, Faturas), Planejamento, Gerenciar. Lucide icon + label per item, active item highlighted by the sidebar accent, Inbox shows a count badge. On mobile the sidebar becomes a sheet that closes on navigation.
-
-### Budget Bar (signature)
-A thin horizontal progress bar per group or category: Surface Chip track, Ink Hover fill within the cap, Negative Bar fill when exceeded, Text Faint fill when the item is muted. Always paired with the figures it represents.
+- **Card** (`.card`): title row (13px Text Secondary, actions or "Link ›" on the right), then content. The building block of every page.
+- **Hero**: label, 34px figure with smaller cents, one muted line under it, and optionally a row of 3 parts separated by a top Divider.
+- **Buttons**: `.btn-primary` (blue fill, one per form or dialog) and `.btn-secondary` (outlined, most actions); in card headers they shrink to `px-2.5 py-1 text-xs`. Destructive actions ("Excluir") live inside the edit dialog, as a ghost button on the left of the footer.
+- **Pill select / chips**: rounded-full, 12px; selected state in Brand Soft with Primary text.
+- **Tabs**: underline tabs under the area (section-tabs), or a segmented control in Brand Soft for in-page toggles.
+- **Dialogs**: create and edit share one dialog; rare actions (delete, connect to Open Finance) go inside it.
+- **Charts**: hand-written SVG, no library (see `features/month/components/spend-chart.tsx`, `features/investments/components/growth-chart.tsx`).
 
 ## Do's and Don'ts
 
-### Do:
-- **Do** put the answer to "como está o mês" in the first viewport of the home, with the dominant figure at Stat size.
-- **Do** use `tabular-nums` and right alignment for every amount; format with `formatBRL`.
-- **Do** link a figure to the transactions that compose it when it can be drilled into.
-- **Do** check every new screen in both themes; use semantic tokens for every surface, text and border.
-- **Do** show a category's color as a small dot beside its name.
+**Do**
+- Put the answer to the area's main question in the first viewport, at hero size.
+- Link a figure to the list that composes it.
+- Check every screen in both themes and at phone width.
+- Show user colors as dots beside names.
 
-### Don't:
-- **Don't** color ordinary income/expense values red or green in lists; color only results and problems.
-- **Don't** use raw palette classes (`zinc-*`, `red-*`, `bg-white`) or per-element `dark:` color overrides.
-- **Don't** add shadows to in-page blocks.
-- **Don't** use sliders for monetary amounts.
-- **Don't** use a charting library; charts are hand-written SVG.
-- **Don't** color the category name itself.
+**Don't**
+- Color ordinary values red or green in lists.
+- Use raw palette classes or `dark:` color overrides.
+- Add shadows to in-page cards.
+- Use sliders for money, or a charting library.
+- Color the category name itself.

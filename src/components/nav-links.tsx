@@ -23,7 +23,7 @@ const GROUPS: { key: string; className?: string; items: NavItem[] }[] = [
     items: [
       { href: "/", label: "Início", icon: House },
       { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
-      // Until the review moves into Transações and the pending decisions into Início.
+      // Decisions the app could not take alone (recurring, transfers, tag and debt suggestions).
       { href: "/inbox", label: "Inbox", icon: Inbox },
       { href: "/planning", label: "Planejamento", icon: CalendarRange },
       { href: "/net-worth", label: "Patrimônio", icon: Landmark },

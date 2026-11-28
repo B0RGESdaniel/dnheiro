@@ -8,11 +8,11 @@ web
 
 ## Users
 
-One person: the owner (`ALLOWED_EMAIL`), managing their own money. Plans and reviews on desktop; on the phone checks balance, bills and the Inbox. The first question on opening the app is "how is this month going": how much was spent, how much is left, whether the budget holds.
+One person: the owner (`ALLOWED_EMAIL`), young, living with family, with few fixed expenses. Plans and reviews on desktop; on the phone checks balance, bills and what is left. The first questions on opening the app: how much is in the accounts, how much is left to spend this month, how much is being saved.
 
 ## Product Purpose
 
-A personal finance app that turns bank data (Open Finance via Meu Pluggy, plus OFX/CSV files) into an accurate picture of the month and the months ahead: spending by accrual, budget by income split, forecast, bills, fixed expenses, projects and investments. Success means the owner trusts the numbers and sees what matters without digging.
+A personal finance app that turns bank data (Open Finance via Meu Pluggy, plus OFX/CSV files) into an accurate picture of the month and the months ahead. Concepts follow YNAB (funds for future spending, saving as a line of the plan); look and mechanics follow Copilot ("restam", tags, goals outside the month's spending, transaction review). Success means the owner trusts the numbers and sees what matters without digging.
 
 ## Positioning
 
@@ -20,17 +20,19 @@ Built around one person's real finances and decisions, not a generic budgeting p
 
 ## Operating Context
 
-- Data arrives by sync (Pluggy) or file import; new transactions land unreviewed in a derived Inbox until confirmed or edited.
-- Monthly rhythm: review the current month (home), adjust budget caps, look at the forecast for the next months.
-- Salary varies (arrives as "TRANSFERENCIA RECEBIDA"); 13th and vacation pay are configured per year.
+- Data arrives by sync (Pluggy) or file import; new transactions land unreviewed in Transações → "A revisar" until confirmed or edited. Pending decisions (ambiguous recurring items, transfers, tag and debt suggestions, new holdings' fund) show in Início's Pendências.
+- Monthly rhythm: check Início (balance, what's left, spending pace, next 14 days), review transactions, adjust the Orçamento, look at Próximos meses.
+- Salary varies (arrives as "TRANSFERENCIA RECEBIDA"); the expected income is typed in the Orçamento.
 - Transactions before Sep/2026 are uncategorized on purpose.
 
 ## Capabilities and Constraints
 
-- Routes: month (home), inbox, transactions, accounts, bills, budget, categories, rules, recurring (fixos), debts, projects, reserves, investments, data (sync + import).
+- Areas: Início, Transações, Planejamento (Orçamento, Próximos meses, Recorrentes, Projetos, A receber e a pagar), Patrimônio (fundos and holdings) and Ajustes (contas e cartões, categorias, regras, sincronizar e importar). Plus the Inbox and bill details.
 - Money in integer cents; dates are calendar days in America/Sao_Paulo.
 - Categories are neutral; the month's net decides where they show. Bill payments and own-account transfers stay out of income/expenses.
-- Budget = income split by priority groups (Fixos, Reservas, Investir, Essenciais, Estilo de vida) with caps typed in R$ or %; no sliders for amounts. Reservas (short/mid term) are distinct from Investir (long term).
+- Money model: Renda → Fixos (recurring, installments, planned expenses) → Guardar (each fund's R$/mês) → Livre; Restam = Livre − the month's day-to-day spending. Optional caps in R$ inside Livre; no sliders for amounts.
+- Funds: money with one purpose (Emergência, a trip, Investimentos). Each holding belongs whole to one fund; saved = its real balance. A transaction can be marked as paid by a fund, leaving the month's spending.
+- Projects are tags: they group transactions, with no link to funds or the budget.
 - UI copy in pt-BR; code in English.
 - Single user; not deployed yet.
 
