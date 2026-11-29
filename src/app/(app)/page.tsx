@@ -98,7 +98,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
-        <BalanceHero balances={balances} />
+        <BalanceHero balances={balances} saved={data.saved} toSave={data.plan.save} />
         <PlanHero
           data={data}
           title="Restam no mês"
@@ -106,22 +106,23 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
         />
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
-        <div className="grid gap-4">
-          <Card title="Gasto do mês" link={{ href: `/transactions?m=${month}`, label: "Transações" }}>
+        {/* Two columns from lg; below it the columns dissolve and the phone order puts bills and the next days first. */}
+        <div className="grid gap-4 max-lg:contents">
+          <Card title="Gasto do mês" link={{ href: `/transactions?m=${month}`, label: "Transações" }} className="max-lg:order-3">
             <SpendChart daily={daily.slice(0, day)} days={days} free={data.plan.free} />
           </Card>
           {(pending.holdings.length > 0 || decisions > 0 || toReview > 0) && (
-            <PendingCard holdings={pending} decisions={decisions} toReview={toReview} />
+            <PendingCard holdings={pending} decisions={decisions} toReview={toReview} className="max-lg:order-4" />
           )}
-          <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/planning/recurring", label: "Recorrentes" }}>
+          <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/planning/recurring", label: "Recorrentes" }} className="max-lg:order-2">
             <UpcomingList items={upcoming} until={until} />
           </Card>
         </div>
-        <div className="grid gap-4">
-          <Card title="Faturas" link={{ href: "/bills", label: "Detalhes" }}>
+        <div className="grid gap-4 max-lg:contents">
+          <Card title="Faturas" link={{ href: "/bills", label: "Detalhes" }} className="max-lg:order-1">
             <Bills cards={cards} today={today} />
           </Card>
-          <CategoriesCard data={data} />
+          <CategoriesCard data={data} className="max-lg:order-5" />
         </div>
       </div>
     </>
@@ -160,9 +161,19 @@ async function OtherMonth({ month, past }: { month: YearMonth; past: boolean }) 
 
 const daysIn = (month: YearMonth) => Number(addDays(monthRange(month).end, -1).slice(8, 10));
 
-function Card({ title, link, children }: { title: string; link?: { href: string; label: string }; children: ReactNode }) {
+function Card({
+  title,
+  link,
+  className,
+  children,
+}: {
+  title: string;
+  link?: { href: string; label: string };
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <section aria-label={title} className="card">
+    <section aria-label={title} className={`card @container ${className ?? ""}`}>
       <h2 className="flex items-baseline justify-between gap-2 text-[13px] font-medium text-soft">
         {title}
         {link && (
@@ -188,7 +199,7 @@ function Big({ cents }: { cents: number }) {
   );
 }
 
-function BalanceHero({ balances }: { balances: AccountBalance[] }) {
+function BalanceHero({ balances, saved, toSave }: { balances: AccountBalance[]; saved: number; toSave: number }) {
   const total = balances.reduce((sum, b) => sum + b.balance, 0);
   const updated = balances.reduce<Date | null>((min, b) => (min === null || b.updatedAt < min ? b.updatedAt : min), null);
   return (
@@ -209,7 +220,27 @@ function BalanceHero({ balances }: { balances: AccountBalance[] }) {
           </ul>
         </>
       )}
+      {(saved !== 0 || toSave > 0) && <SavedInMonth saved={saved} toSave={toSave} />}
     </Card>
+  );
+}
+
+/** The month's net deposits into funds against what the funds ask for. */
+function SavedInMonth({ saved, toSave }: { saved: number; toSave: number }) {
+  const pct = toSave > 0 ? Math.min(100, (Math.max(0, saved) / toSave) * 100) : 100;
+  return (
+    <Link href="/net-worth" className="group mt-3 block text-[13px] tabular-nums">
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="text-muted-foreground group-hover:text-primary">Guardado no mês</span>
+        <span>
+          <span className="font-medium">{formatBRL(saved)}</span>
+          {toSave > 0 && <span className="text-muted-foreground"> de {formatBRL(toSave)}</span>}
+        </span>
+      </span>
+      <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-bar-soft">
+        <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+      </span>
+    </Link>
   );
 }
 
@@ -220,7 +251,7 @@ function PlanHero({ data, title, sub }: { data: PlanMonth; title: string; sub: s
     <Card title={title} link={{ href: budgetHref(data.month), label: "Orçamento" }}>
       <Big cents={future ? plan.free : plan.left} />
       <p className="text-[13px] text-muted-foreground">{sub}</p>
-      <dl className="mt-3.5 grid grid-cols-4 gap-2 border-t border-divider pt-3 text-xs text-muted-foreground tabular-nums">
+      <dl className="mt-3.5 grid grid-cols-2 gap-x-2 gap-y-2.5 border-t border-divider pt-3 text-xs text-muted-foreground tabular-nums @sm:grid-cols-4">
         <Flow label="Renda" value={plan.income} />
         <Flow label="Fixos" value={plan.fixed} />
         <Flow label="Guardar" value={plan.save} />
@@ -234,7 +265,7 @@ function Flow({ label, value }: { label: string; value: number }) {
   return (
     <div>
       <dt>{label}</dt>
-      <dd className="mt-0.5 text-sm font-medium text-foreground">{formatBRL(value).replace("R$", "").trim()}</dd>
+      <dd className="mt-0.5 text-sm font-medium text-foreground">{formatBRL(value)}</dd>
     </div>
   );
 }
@@ -263,13 +294,15 @@ function PendingCard({
   holdings,
   decisions,
   toReview,
+  className,
 }: {
   holdings: Awaited<ReturnType<typeof listPendingHoldings>>;
   decisions: number;
   toReview: number;
+  className?: string;
 }) {
   return (
-    <section aria-label="Pendências" className="card border-[color-mix(in_oklch,var(--primary)_35%,var(--border))]">
+    <section aria-label="Pendências" className={`card border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] ${className ?? ""}`}>
       <h2 className="text-[13px] font-medium text-soft">Pendências</h2>
       <div className="mt-3 space-y-4">
         {holdings.holdings.map((h) => (
@@ -351,7 +384,7 @@ function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
                 <span className="flex items-center gap-1.5">
                   <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: card.color }} />
                   <b className="font-medium">{card.name}</b>
-                  <span className="rounded-full bg-brand-soft px-2 text-[11px] text-primary">aberta</span>
+                  <span className="rounded-full bg-brand-soft px-2 text-xs text-primary sm:text-[11px]">aberta</span>
                 </span>
                 <span className="block text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</span>
               </span>
@@ -372,11 +405,11 @@ function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
   );
 }
 
-function CategoriesCard({ data }: { data: PlanMonth }) {
+function CategoriesCard({ data, className }: { data: PlanMonth; className?: string }) {
   const top = data.caps.filter((c) => c.parentId === null && c.spent > 0).slice(0, TOP_CATEGORIES);
   const max = Math.max(1, ...top.map((c) => c.spent));
   return (
-    <Card title="Categorias" link={{ href: budgetHref(data.month), label: "Ver todas" }}>
+    <Card title="Categorias" link={{ href: budgetHref(data.month), label: "Ver todas" }} className={className}>
       {top.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">Nenhum gasto no dia a dia ainda.</p>
       ) : (

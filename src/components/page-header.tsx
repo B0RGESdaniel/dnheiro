@@ -17,7 +17,7 @@ export function PageHeader({ title, description, actions }: { title: ReactNode; 
 
 /** A month title between previous/next arrows; the title keeps a minimum width so the arrows don't jump. */
 export function MonthNav({ prev, next, className, children }: { prev: string; next: string; className?: string; children: ReactNode }) {
-  const arrow = "btn-secondary inline-flex size-9 shrink-0 items-center justify-center p-0";
+  const arrow = "btn-secondary inline-flex size-11 shrink-0 sm:size-9 items-center justify-center p-0";
   return (
     <div className="flex items-center gap-3">
       <Link href={prev} className={arrow} aria-label="Mês anterior">
