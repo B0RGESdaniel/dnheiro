@@ -10,6 +10,7 @@ import { listInboxItems } from "@/features/inbox/queries";
 import { countUnreviewed } from "@/features/transactions/queries";
 import { SpendChart } from "@/features/month/components/spend-chart";
 import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
+import { leftState, type LeftState } from "@/features/month/overview";
 import {
   addDays,
   currentYearMonth,
@@ -82,6 +83,9 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
   const day = Number(today.slice(8, 10));
   // Fund questions are asked here, one holding at a time; the Inbox keeps the rest.
   const decisions = inbox.length;
+  const left = leftState({ incomeTyped: data.income !== null, received: data.received, free: data.plan.free, left: data.plan.left });
+  // Nothing coming in is counted: the balance after everything listed below.
+  const projected = flow.hasBalance ? flow.free - planned.reduce((sum, p) => sum + p.amount, 0) : null;
   const upcoming: UpcomingItem[] = [
     ...flow.events.map((e) => ({
       date: e.date,
@@ -102,7 +106,8 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
         <PlanHero
           data={data}
           title="Restam no mês"
-          sub={`de ${formatBRL(data.plan.free)} livres · ${days === day ? "último dia do mês" : `${days - day} ${days - day === 1 ? "dia" : "dias"} até o fim do mês`}`}
+          sub={<LeftLine state={left} free={data.plan.free} month={month} daysLeft={days - day} />}
+          noIncome={left.kind === "no-income"}
         />
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
@@ -115,7 +120,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
             <PendingCard holdings={pending} decisions={decisions} toReview={toReview} className="max-lg:order-4" />
           )}
           <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/planning/recurring", label: "Recorrentes" }} className="max-lg:order-2">
-            <UpcomingList items={upcoming} until={until} />
+            <UpcomingList items={upcoming} until={until} projected={projected} />
           </Card>
         </div>
         <div className="grid gap-4 max-lg:contents">
@@ -244,13 +249,24 @@ function SavedInMonth({ saved, toSave }: { saved: number; toSave: number }) {
   );
 }
 
-function PlanHero({ data, title, sub }: { data: PlanMonth; title: string; sub: string }) {
+function PlanHero({ data, title, sub, noIncome = false }: { data: PlanMonth; title: string; sub: ReactNode; noIncome?: boolean }) {
   const { plan } = data;
   const future = data.month > currentYearMonth();
   return (
     <Card title={title} link={{ href: budgetHref(data.month), label: "Orçamento" }}>
-      <Big cents={future ? plan.free : plan.left} />
-      <p className="text-[13px] text-muted-foreground">{sub}</p>
+      {noIncome ? (
+        <>
+          <p className="mt-2.5 mb-1 text-xl leading-tight font-medium">Renda esperada não digitada</p>
+          <Link href={budgetHref(data.month)} className="text-[13px] text-primary hover:underline">
+            Digite a renda esperada no Orçamento ›
+          </Link>
+        </>
+      ) : (
+        <>
+          <Big cents={future ? plan.free : plan.left} />
+          <p className="text-[13px] text-muted-foreground">{sub}</p>
+        </>
+      )}
       <dl className="mt-3.5 grid grid-cols-2 gap-x-2 gap-y-2.5 border-t border-divider pt-3 text-xs text-muted-foreground tabular-nums @sm:grid-cols-4">
         <Flow label="Renda" value={plan.income} />
         <Flow label="Fixos" value={plan.fixed} />
@@ -259,6 +275,31 @@ function PlanHero({ data, title, sub }: { data: PlanMonth; title: string; sub: s
       </dl>
     </Card>
   );
+}
+
+/** The line under the current month's Restam. */
+function LeftLine({ state, free, month, daysLeft }: { state: LeftState; free: number; month: YearMonth; daysLeft: number }) {
+  if (state.kind === "overcommitted") {
+    return (
+      <>
+        Fixos e Guardar passam da renda em {formatBRL(state.short)} ·{" "}
+        <Link href={budgetHref(month)} className="text-primary hover:underline">
+          Ajustar no Orçamento ›
+        </Link>
+      </>
+    );
+  }
+  if (state.kind === "over") {
+    return (
+      <>
+        {formatBRL(state.over)} acima dos {formatBRL(state.free)} livres ·{" "}
+        <Link href={budgetHref(month)} className="text-primary hover:underline">
+          Ver categorias ›
+        </Link>
+      </>
+    );
+  }
+  return `de ${formatBRL(free)} livres · ${daysLeft === 0 ? "último dia do mês" : `${daysLeft} ${daysLeft === 1 ? "dia" : "dias"} até o fim do mês`}`;
 }
 
 function Flow({ label, value }: { label: string; value: number }) {
@@ -333,33 +374,41 @@ function PendingCard({
 
 type UpcomingItem = { date: IsoDate; label: string; amount: number; bill: boolean; href: string | null; color: string | null; late: boolean };
 
-function UpcomingList({ items, until }: { items: UpcomingItem[]; until: IsoDate }) {
+function UpcomingList({ items, until, projected }: { items: UpcomingItem[]; until: IsoDate; projected: number | null }) {
   if (items.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nada vence até {formatShortDate(until)}.</p>;
   return (
-    <ul className="mt-2 divide-y divide-divider text-sm tabular-nums">
-      {items.map((item, i) => {
-        const label = (
-          <span className={`flex min-w-0 items-center gap-1.5 ${item.bill ? "font-medium" : ""}`}>
-            {item.color && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />}
-            <span className="truncate">{item.label}</span>
-            {item.late && <span className="rounded bg-negative-soft px-1.5 py-0.5 text-xs font-normal text-negative">atrasado</span>}
-          </span>
-        );
-        return (
-          <li key={i} className="grid grid-cols-[3.25rem_1fr_auto] items-center gap-x-2.5 py-2">
-            <span className="text-xs text-muted-foreground">{formatShortDate(item.date)}</span>
-            {item.href ? (
-              <Link href={item.href} className="min-w-0 hover:underline">
-                {label}
-              </Link>
-            ) : (
-              label
-            )}
-            <span className={item.bill ? "font-medium" : ""}>{formatBRL(item.amount)}</span>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="mt-2 divide-y divide-divider text-sm tabular-nums">
+        {items.map((item, i) => {
+          const label = (
+            <span className={`flex min-w-0 items-center gap-1.5 ${item.bill ? "font-medium" : ""}`}>
+              {item.color && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />}
+              <span className="truncate">{item.label}</span>
+              {item.late && <span className="rounded bg-negative-soft px-1.5 py-0.5 text-xs font-normal text-negative">atrasado</span>}
+            </span>
+          );
+          return (
+            <li key={i} className="grid grid-cols-[3.25rem_1fr_auto] items-center gap-x-2.5 py-2">
+              <span className="text-xs text-muted-foreground">{formatShortDate(item.date)}</span>
+              {item.href ? (
+                <Link href={item.href} className="min-w-0 hover:underline">
+                  {label}
+                </Link>
+              ) : (
+                label
+              )}
+              <span className={item.bill ? "font-medium" : ""}>{formatBRL(item.amount)}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {projected !== null && (
+        <p className="flex justify-between gap-3 border-t border-divider pt-2.5 text-sm tabular-nums">
+          <span className="text-muted-foreground">Saldo previsto em {formatShortDate(until)}</span>
+          <span className={`font-medium ${projected < 0 ? "text-negative" : ""}`}>{formatBRL(projected)}</span>
+        </p>
+      )}
+    </>
   );
 }
 

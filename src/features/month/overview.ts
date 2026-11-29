@@ -14,3 +14,21 @@ export function nextOnDayOfMonth(today: IsoDate, day: number): IsoDate {
 }
 
 export type UnpaidBill = { id: string; dueDate: IsoDate; owed: number; overdue: boolean };
+
+/**
+ * What the Restam hero says. Without a typed income and before any income arrives, the month's
+ * free amount is meaningless (negative from day one), so the hero asks for the income instead.
+ */
+export type LeftState =
+  | { kind: "no-income" }
+  | { kind: "overcommitted"; short: number }
+  | { kind: "over"; over: number; free: number }
+  | { kind: "within"; left: number; free: number };
+
+export function leftState(input: { incomeTyped: boolean; received: number; free: number; left: number }): LeftState {
+  if (!input.incomeTyped && input.received <= 0) return { kind: "no-income" };
+  // Fixos and Guardar alone already take more than the income.
+  if (input.free < 0) return { kind: "overcommitted", short: -input.free };
+  if (input.left < 0) return { kind: "over", over: -input.left, free: input.free };
+  return { kind: "within", left: input.left, free: input.free };
+}
