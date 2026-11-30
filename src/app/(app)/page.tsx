@@ -255,8 +255,8 @@ function PlanHero({ data, title, sub, noIncome = false }: { data: PlanMonth; tit
       {noIncome ? (
         <>
           <p className="mt-2.5 mb-1 text-xl leading-tight font-medium">Salário não informado</p>
-          <Link href={budgetHref(data.month)} className="text-[13px] text-primary hover:underline">
-            Informe o salário no Orçamento ›
+          <Link href="/settings/salary" className="text-[13px] text-primary hover:underline">
+            Informe o salário em Ajustes ›
           </Link>
         </>
       ) : (

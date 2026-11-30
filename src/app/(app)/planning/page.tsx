@@ -5,9 +5,7 @@ import { AddCap, MonthBadge, RemoveCap } from "@/features/budget/components/budg
 import { AddCapButton, AmountInput, Chevron, Op, PlanStrip } from "@/features/budget/components/plan-editor";
 import { getPlanMonth, linkCandidates, type Carry, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
 import { FundDialog } from "@/features/funds/components/fund-dialog";
-import { SalaryCard } from "@/features/income/components/salary-card";
 import { PAYCHECK_LABEL } from "@/features/income/income";
-import { getSalary } from "@/features/income/queries";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
 import { listProjectOptions } from "@/features/projects/queries";
 import { listCategoryOptions } from "@/features/transactions/queries";
@@ -55,11 +53,10 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
   const scope: Scope = rawScope === "month" ? "month" : "default";
   const target = scope === "month" ? month : null;
   const data = await getPlanMonth(month);
-  const [categories, projects, candidates, salary] = await Promise.all([
+  const [categories, projects, candidates] = await Promise.all([
     listCategoryOptions(),
     listProjectOptions(),
     linkCandidates(data.planned),
-    getSalary(),
   ]);
   const options: PlannedOptions = { categories: categories.map(({ id, name }) => ({ id, name })), projects };
   const { plan } = data;
@@ -130,10 +127,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
       />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="grid gap-4">
-          <FundsCard data={data} />
-          <SalaryCard salary={salary} categories={options.categories} year={Number(month.slice(0, 4))} />
-        </div>
+        <FundsCard data={data} />
         <FreeCard data={data} target={target} label={label} past={past} />
       </div>
     </div>
@@ -260,7 +254,7 @@ function IncomePanel({ data }: { data: PlanMonth }) {
     <div className="text-sm">
       {!income.configured ? (
         <p className="py-2 text-muted-foreground">
-          Sem salário informado, a renda é só o que entrou. Informe o salário em <a href="#salary" className="text-primary hover:underline">Salário, férias e 13º</a>.
+          Sem salário informado, a renda é só o que entrou. Informe o salário em <Link href="/settings/salary" className="text-primary hover:underline">Ajustes › Salário e férias</Link>.
         </p>
       ) : (
         <>
@@ -316,6 +310,11 @@ function IncomePanel({ data }: { data: PlanMonth }) {
         <span>Renda do mês</span>
         <span className="tabular-nums">{formatBRL(data.plan.income)}</span>
       </div>
+      {income.configured && (
+        <Link href="/settings/salary" className="mt-3 inline-block text-primary hover:underline">
+          Salário, férias e 13º →
+        </Link>
+      )}
     </div>
   );
 }

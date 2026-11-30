@@ -5,6 +5,7 @@ const TABS: SectionTab[] = [
   { href: "/settings", label: "Contas e cartões" },
   { href: "/settings/categories", label: "Categorias" },
   { href: "/settings/rules", label: "Regras" },
+  { href: "/settings/salary", label: "Salário e férias" },
   { href: "/settings/data", label: "Sincronizar e importar" },
 ];
 
