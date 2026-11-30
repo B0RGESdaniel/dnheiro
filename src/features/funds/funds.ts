@@ -33,7 +33,8 @@ export type FundInput = {
 
 /**
  * A fund's monthly amount. A deadline fund recalculates every month from what was in it when the
- * month started, so depositing doesn't shrink the month's own amount. The others ask their
+ * month started, so depositing doesn't shrink the month's own amount; past the deadline it asks
+ * for all that is missing. The others ask their
  * monthly amount; a target-only fund stops asking once reached and asks again if it is drawn
  * below the target.
  */
@@ -49,7 +50,9 @@ export function fundMonthly(fund: FundInput, month: YearMonth): FundMonthly {
   const missing = Math.max(0, fund.targetAmount - start);
   const monthsLeft = Math.max(0, monthsBetween(month, fund.targetMonth) + 1);
   const status: FundStatus = missing === 0 ? "reached" : monthsLeft === 0 ? "overdue" : "active";
-  return { rule: "deadline", amount: status === "active" ? Math.ceil(missing / monthsLeft) : 0, monthsLeft, status };
+  // Past the deadline without the target: it keeps asking for all that's missing.
+  const amount = status === "active" ? Math.ceil(missing / monthsLeft) : missing;
+  return { rule: "deadline", amount, monthsLeft, status };
 }
 
 /**

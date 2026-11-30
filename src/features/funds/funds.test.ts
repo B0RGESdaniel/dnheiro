@@ -19,9 +19,9 @@ describe("fundMonthly", () => {
     expect(fundMonthly({ ...trip, monthlyAmount: 30000 }, "2026-11").amount).toBe(56223);
   });
 
-  it("asks nothing once reached or past the deadline", () => {
+  it("asks nothing once reached, and all that's missing past the deadline", () => {
     expect(fundMonthly({ ...trip, balance: 500000 }, "2026-11")).toMatchObject({ amount: 0, status: "reached" });
-    expect(fundMonthly(trip, "2027-07")).toMatchObject({ amount: 0, status: "overdue", monthsLeft: 0 });
+    expect(fundMonthly(trip, "2027-07")).toMatchObject({ amount: 449780, status: "overdue", monthsLeft: 0 });
   });
 
   it("target only: the monthly amount while below the target, nothing once there, back when drawn", () => {
