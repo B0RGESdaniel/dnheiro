@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, categories, investmentMovements, investments, plannedEntries, projects, reserves, transactions } from "@/db/schema";
@@ -9,9 +9,11 @@ import type { InstallmentPlan } from "@/features/installments/installments";
 import { getSalary, incomeInMonth, type IncomeInMonth } from "@/features/income/queries";
 import { paychecksInMonth, type Paycheck } from "@/features/income/payroll";
 import { listInstallmentPlans } from "@/features/installments/queries";
+import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { addDays, currentYearMonth, monthRange, shiftYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
 import { resolveBudget, type BudgetLine, type BudgetValue } from "./budget";
+import { carrySource, openingCash } from "./carry";
 import {
   capRows,
   dailySpent,
@@ -74,6 +76,51 @@ export type PlanCap = CapRow & {
   average: number;
 };
 
+/** What a month brings from the one before. */
+export type Carry =
+  | {
+      source: "actual";
+      amount: number;
+      /** Checking balances at the last sync. */
+      cash: number;
+      /** What the cards owe: unpaid bills and the open ones. */
+      cardDebt: number;
+      /** Movements since the month started, undone to reach its first day. */
+      movedSince: number;
+      syncedAt: Date;
+    }
+  | { source: "projected"; amount: number };
+
+/** Free cash when `month` started (see `openingCash`), or null without Open Finance balances. */
+const actualCarry = cache(async (month: YearMonth): Promise<Carry | null> => {
+  const [balances, cards] = await Promise.all([listBalances(), listCardOverviews()]);
+  if (balances.length === 0) return null;
+  const accountIds = [...balances.map((b) => b.id), ...cards.map((c) => c.id)];
+  const [moved] = await db
+    .select({ total: sql<string>`coalesce(sum(${transactions.amount}), 0)` })
+    .from(transactions)
+    .where(and(inArray(transactions.accountId, accountIds), gte(transactions.date, monthRange(month).start)));
+  const cash = balances.reduce((sum, b) => sum + b.balance, 0);
+  const cardDebt = cards.reduce((sum, c) => sum + c.openAmount + c.unpaid.reduce((s, u) => s + u.owed, 0), 0);
+  const movedSince = Number(moved?.total ?? 0);
+  return {
+    source: "actual",
+    amount: openingCash({ cash, cardDebt, movedSince }),
+    cash,
+    cardDebt,
+    movedSince,
+    syncedAt: new Date(Math.max(...balances.map((b) => b.updatedAt.getTime()))),
+  };
+});
+
+/** The carry of `month`: real for the current month and earlier, what the current one has left for the next. */
+async function carryOf(month: YearMonth, current: YearMonth): Promise<Carry | null> {
+  const source = carrySource(month, current);
+  if (source === "actual") return actualCarry(month);
+  if (source === "projected") return { source, amount: (await getPlanMonth(current)).plan.left };
+  return null;
+}
+
 /** Money that came in outside the paychecks, by category (null: uncategorized). */
 export type IncomeExtra = { categoryId: string | null; name: string; color: string | null; amount: number };
 
@@ -82,6 +129,7 @@ export type PlanMonth = {
   /** Null for months other than the current one. */
   today: IsoDate | null;
   income: IncomeInMonth & { extras: IncomeExtra[] };
+  carry: Carry | null;
   /** Everything that came in (day-to-day inflows by net). */
   received: number;
   plan: MonthPlan;
@@ -320,7 +368,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     (averages.get(id) ?? 0) + (parentId === null ? categoryRows.filter((k) => k.parentId === id).reduce((s, k) => s + (averages.get(k.id) ?? 0), 0) : 0);
 
   const { received, spent } = splitNets({ nets, uncategorized });
-  const income = await incomeInMonth(month, current, received);
+  const [income, carry] = await Promise.all([incomeInMonth(month, current, received), carryOf(month, current)]);
   const salaryCategoryId = (await getSalary())?.category?.id ?? null;
   const extras: IncomeExtra[] = [
     ...categoryRows
@@ -330,6 +378,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
   ].sort((a, b) => b.amount - a.amount);
   const capAmounts = new Map([...budget.caps].map(([id, v]) => [id, v.amount]));
   const plan = monthPlan({
+    carry: carry?.amount ?? 0,
     income: income.income,
     fixed: [
       ...recurring,
@@ -344,6 +393,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     month,
     today: month === current ? today : null,
     income: { ...income, extras },
+    carry,
     received,
     plan,
     recurring,
@@ -369,6 +419,8 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
 
 export type UpcomingMonth = {
   month: YearMonth;
+  /** Only the first month: what the current one has left today. */
+  carry: number | null;
   income: number;
   /** The expected paychecks that make the income. */
   paychecks: Paycheck[];
@@ -406,6 +458,7 @@ export const getUpcoming = cache(async (count: number): Promise<Upcoming> => {
     db.select({ id: accounts.id, name: accounts.name, color: accounts.color }).from(accounts),
     getSalary(),
   ]);
+  const nextCarry = await carryOf(months[0]!, current);
   const accountById = new Map(accountRows.map((a) => [a.id, a]));
 
   return {
@@ -415,13 +468,15 @@ export const getUpcoming = cache(async (count: number): Promise<Upcoming> => {
       const plannedHere = planned.filter((p) => p.month === month);
       const save = fundsInMonth(fundData, lines, month, today).funds.reduce((sum, f) => sum + f.monthly.amount, 0);
       const paychecks = salary ? paychecksInMonth(salary.gross, month, salary.vacations) : [];
+      const carry = month === months[0] ? (nextCarry?.amount ?? null) : null;
       const plan = monthPlan({
+        carry: carry ?? 0,
         income: paychecks.reduce((sum, p) => sum + p.amount, 0),
         fixed: [recurring, installments.amount, ...plannedHere.map((p) => p.amount)].map((expected) => ({ expected, actual: 0 })),
         save,
         spent: 0,
       });
-      return { month, income: plan.income, paychecks, recurring, installments, planned: plannedHere, save, free: plan.free };
+      return { month, carry, income: plan.income, paychecks, recurring, installments, planned: plannedHere, save, free: plan.free };
     }),
     plans: plans.map((p) => ({ ...p, account: accountById.get(p.accountId) ?? { name: "Cartão", color: "#71717a" } })),
     planned,

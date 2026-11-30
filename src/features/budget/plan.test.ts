@@ -5,16 +5,22 @@ describe("monthPlan", () => {
   it("income → fixed → save → free, and spending takes from free", () => {
     expect(
       monthPlan({
+        carry: 0,
         income: 300000,
         fixed: [{ expected: 35000, actual: 0 }],
         save: 90000,
         spent: 98000,
       }),
-    ).toEqual({ income: 300000, fixed: 35000, save: 90000, free: 175000, spent: 98000, left: 77000 });
+    ).toEqual({ carry: 0, income: 300000, fixed: 35000, save: 90000, free: 175000, spent: 98000, left: 77000 });
+  });
+
+  it("starts from what the month before left, short or over", () => {
+    expect(monthPlan({ carry: -134846, income: 557351, fixed: [{ expected: 104726, actual: 0 }], save: 187439, spent: 0 }).free).toBe(130340);
   });
 
   it("counts a charged fixed item once, at the larger of estimate and charge", () => {
     const plan = monthPlan({
+      carry: 0,
       income: 100000,
       fixed: [
         { expected: 5000, actual: 5490 },
@@ -28,7 +34,7 @@ describe("monthPlan", () => {
   });
 
   it("goes negative when spending passes what was free", () => {
-    expect(monthPlan({ income: 100000, fixed: [], save: 60000, spent: 50000 }).left).toBe(-10000);
+    expect(monthPlan({ carry: 0, income: 100000, fixed: [], save: 60000, spent: 50000 }).left).toBe(-10000);
   });
 });
 

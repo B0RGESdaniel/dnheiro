@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { MonthNav } from "@/components/page-header";
 import { AddCap, MonthBadge, RemoveCap } from "@/features/budget/components/budget-editor";
-import { AddCapButton, AmountInput, Chevron, Op, PlanStrip, ResetLine } from "@/features/budget/components/plan-editor";
-import { getPlanMonth, linkCandidates, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
+import { AddCapButton, AmountInput, Chevron, Op, PlanStrip, ResetLine, SaveCarryButton } from "@/features/budget/components/plan-editor";
+import { getPlanMonth, linkCandidates, type Carry, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
 import { SalaryCard } from "@/features/income/components/salary-card";
 import { PAYCHECK_LABEL } from "@/features/income/income";
 import { getSalary } from "@/features/income/queries";
@@ -13,6 +13,7 @@ import { listCategoryOptions } from "@/features/transactions/queries";
 import {
   addDays,
   currentYearMonth,
+  formatDateTime,
   formatShortDate,
   formatYearMonth,
   isValidYearMonth,
@@ -85,9 +86,11 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
       </header>
 
       <PlanStrip
-        income={<IncomeTile data={data} />}
-        incomePanel={<IncomePanel data={data} />}
-        fixed={
+        carry={data.carry ? { tile: <CarryTile carry={data.carry} month={month} />, panel: <CarryPanel data={data} carry={data.carry} /> } : undefined}
+        income={{ tile: <IncomeTile data={data} />, panel: <IncomePanel data={data} /> }}
+        fixed={{
+          panel: <FixedPanel data={data} options={options} candidates={Object.fromEntries(candidates)} />,
+          tile: (
           <Tile
             swatch="bg-soft"
             label={
@@ -98,7 +101,8 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
             value={plan.fixed}
             sub={`${count(data.recurring.length, "recorrente")} · ${count(data.installments.length, "parcela")}${data.planned.length > 0 ? ` · ${count(data.planned.length, "previsto")}` : ""}`}
           />
-        }
+          ),
+        }}
         rest={
           <>
             <Op>−</Op>
@@ -114,9 +118,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
                 sub={
                   <>
                     gasto {formatBRL(plan.spent)} ·{" "}
-                    <span className={plan.left < 0 ? "text-negative" : ""}>
-                      {past ? "sobrou" : "restam"} {formatBRL(plan.left)}
-                    </span>
+                    <span className={plan.left < 0 ? "text-negative" : ""}>{leftText(plan.left, past)}</span>
                   </>
                 }
               />
@@ -124,7 +126,6 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
           </>
         }
         bar={<SplitBar plan={plan} />}
-        panel={<FixedPanel data={data} options={options} candidates={Object.fromEntries(candidates)} />}
       />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -135,6 +136,10 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
     </div>
   );
 }
+
+/** "restam R$ X", or "passou R$ X" past what the month had ("sobrou" / "faltou" once it's over). */
+const leftText = (left: number, past: boolean) =>
+  left < 0 ? `${past ? "faltou" : "passou"} ${formatBRL(-left)}` : `${past ? "sobrou" : "restam"} ${formatBRL(left)}`;
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -151,6 +156,87 @@ function Tile({ swatch, label, value, sub }: { swatch: string; label: ReactNode;
   );
 }
 
+
+const monthShort = (ym: YearMonth) => shortMonth(ym).slice(0, 3);
+
+function CarryTile({ carry, month }: { carry: Carry; month: YearMonth }) {
+  return (
+    <Tile
+      swatch={carry.amount < 0 ? "bg-negative-strong" : "bg-soft"}
+      label={
+        <>
+          Vindo de {monthShort(shiftYearMonth(month, -1))} <Chevron />
+        </>
+      }
+      value={carry.amount}
+      sub={carry.source === "actual" ? "contas − cartões na virada" : `o que ${monthShort(shiftYearMonth(month, -1))} tem hoje`}
+    />
+  );
+}
+
+function CarryPanel({ data, carry }: { data: PlanMonth; carry: Carry }) {
+  const previous = shortMonth(shiftYearMonth(data.month, -1));
+  return (
+    <div className="text-sm">
+      {carry.source === "actual" ? (
+        <ul className="divide-y divide-divider">
+          <li className="flex items-baseline gap-3 py-2">
+            <span className="min-w-0 flex-1">
+              Contas correntes
+              <span className="block text-xs text-muted-foreground">saldo na última sincronização ({formatDateTime(carry.syncedAt)})</span>
+            </span>
+            <span className="tabular-nums">{formatBRL(carry.cash)}</span>
+          </li>
+          <li className="flex items-baseline gap-3 py-2">
+            <span className="min-w-0 flex-1">
+              Cartões
+              <span className="block text-xs text-muted-foreground">faturas abertas e fechadas não pagas: compras que já contaram como gasto</span>
+            </span>
+            <span className="tabular-nums">{formatBRL(-carry.cardDebt)}</span>
+          </li>
+          <li className="flex items-baseline gap-3 py-2">
+            <span className="min-w-0 flex-1">
+              Movimentos desde {formatShortDate(monthRange(data.month).start)} desfeitos
+              <span className="block text-xs text-muted-foreground">o que entrou e saiu no mês, para chegar à virada</span>
+            </span>
+            <span className="tabular-nums">{formatBRL(-carry.movedSince)}</span>
+          </li>
+        </ul>
+      ) : (
+        <p className="py-2 text-muted-foreground">
+          O que {previous} tem livre hoje. Muda conforme você gasta e, na virada do mês, dá lugar ao saldo real das contas.
+        </p>
+      )}
+      <div className="mt-1 flex justify-between border-t border-border pt-2 font-medium">
+        <span>Vindo de {previous}</span>
+        <span className={`tabular-nums ${carry.amount < 0 ? "text-negative" : ""}`}>{formatBRL(carry.amount)}</span>
+      </div>
+      {carry.amount < 0 ? (
+        <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
+          {previous[0]!.toUpperCase() + previous.slice(1)} terminou devendo: a renda deste mês cobre esse valor antes de sobrar para o dia a dia.
+        </p>
+      ) : (
+        carry.amount > 0 &&
+        data.funds.length > 0 && (
+          <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
+            Já está no Livre. Quer guardar? Soma ao Guardar do fundo só neste mês:{" "}
+            {data.funds.map((f, i) => (
+              <span key={f.id}>
+                {i > 0 && " · "}
+                <SaveCarryButton
+                  budgetKey={{ month: data.month, kind: "reserve", categoryId: null, reserveId: f.id }}
+                  cents={f.monthly.amount + carry.amount}
+                >
+                  guardar em {f.name}
+                </SaveCarryButton>
+              </span>
+            ))}
+          </p>
+        )
+      )}
+    </div>
+  );
+}
 
 function IncomeTile({ data }: { data: PlanMonth }) {
   const { income } = data;
@@ -245,6 +331,7 @@ function IncomePanel({ data }: { data: PlanMonth }) {
 
 function SplitBar({ plan }: { plan: PlanMonth["plan"] }) {
   const parts = [
+    { value: -plan.carry, className: "bg-negative-strong opacity-60" },
     { value: plan.fixed, className: "bg-soft" },
     { value: plan.save, className: "bg-primary" },
     { value: Math.max(0, plan.free), className: FREE_SWATCH },
@@ -495,8 +582,8 @@ function FreeCard({ data, target, label, past }: { data: PlanMonth; target: stri
       <SectionHead id="livre" title="Livre para o mês" total={plan.free} />
       <div className="mt-3 flex items-end justify-between gap-4">
         <div>
-          <span className="text-xs text-muted-foreground">{past ? "Sobrou" : "Restam"}</span>
-          <p className={`text-[28px] leading-tight font-medium tabular-nums ${plan.left < 0 ? "text-negative" : ""}`}>{formatBRL(plan.left)}</p>
+          <span className="text-xs text-muted-foreground">{plan.left < 0 ? (past ? "Faltou" : "Passou") : past ? "Sobrou" : "Restam"}</span>
+          <p className={`text-[28px] leading-tight font-medium tabular-nums ${plan.left < 0 ? "text-negative" : ""}`}>{formatBRL(Math.abs(plan.left))}</p>
         </div>
         <p className="text-right text-xs text-muted-foreground">
           gasto {formatBRL(plan.spent)}

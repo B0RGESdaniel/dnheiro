@@ -86,60 +86,71 @@ export function ResetLine({ budgetKey, children }: { budgetKey: BudgetKey; child
   );
 }
 
+type Panel = "carry" | "income" | "fixed";
+
 /**
- * The month strip: the Renda and Fixos tiles open their panel under the tiles, one at a time. The
- * other tiles come from the server as they are.
+ * The month strip: the Vindo de, Renda and Fixos tiles open their panel under the tiles, one at a
+ * time. The other tiles come from the server as they are.
  */
 export function PlanStrip({
+  carry,
   income,
-  incomePanel,
   fixed,
   rest,
   bar,
-  panel,
 }: {
-  income: ReactNode;
-  incomePanel: ReactNode;
-  fixed: ReactNode;
+  /** Absent for months too far ahead to know. */
+  carry?: { tile: ReactNode; panel: ReactNode };
+  income: { tile: ReactNode; panel: ReactNode };
+  fixed: { tile: ReactNode; panel: ReactNode };
   rest: ReactNode;
   bar: ReactNode;
-  panel: ReactNode;
 }) {
-  const [open, setOpen] = useState<"income" | "fixed" | null>(null);
-  const toggle = (which: "income" | "fixed") => setOpen(open === which ? null : which);
+  const [open, setOpen] = useState<Panel | null>(null);
+  const panels: [Panel, ReactNode][] = [
+    ["carry", carry?.panel],
+    ["income", income.panel],
+    ["fixed", fixed.panel],
+  ];
+  const toggle = (which: Panel, tile: ReactNode, what: string) => (
+    <button
+      type="button"
+      aria-expanded={open === which}
+      aria-controls={`plan-${which}`}
+      onClick={() => setOpen(open === which ? null : which)}
+      className="rounded-lg px-2.5 py-2 text-left hover:bg-muted aria-expanded:bg-brand-soft"
+    >
+      {tile}
+      <span className="sr-only">
+        {open === which ? "Esconder" : "Mostrar"} {what}
+      </span>
+    </button>
+  );
   return (
     <section aria-label="Resumo do mês" className="card">
-      <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]">
-        <button
-          type="button"
-          aria-expanded={open === "income"}
-          aria-controls="plan-income"
-          onClick={() => toggle("income")}
-          className="rounded-lg px-2.5 py-2 text-left hover:bg-muted aria-expanded:bg-brand-soft"
-        >
-          {income}
-          <span className="sr-only">{open === "income" ? "Esconder" : "Mostrar"} a renda</span>
-        </button>
+      <div
+        className={`grid grid-cols-2 gap-1.5 ${carry ? "lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr_auto_1fr]" : "lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]"}`}
+      >
+        {carry && (
+          <>
+            {toggle("carry", carry.tile, "o que veio do mês anterior")}
+            <Op>+</Op>
+          </>
+        )}
+        {toggle("income", income.tile, "a renda")}
         <Op>−</Op>
-        <button
-          type="button"
-          aria-expanded={open === "fixed"}
-          aria-controls="plan-fixed"
-          onClick={() => toggle("fixed")}
-          className="rounded-lg px-2.5 py-2 text-left hover:bg-muted aria-expanded:bg-brand-soft"
-        >
-          {fixed}
-          <span className="sr-only">{open === "fixed" ? "Esconder" : "Mostrar"} os fixos</span>
-        </button>
+        {toggle("fixed", fixed.tile, "os fixos")}
         {rest}
       </div>
       {bar}
-      <div id="plan-income" hidden={open !== "income"} className="mt-4 border-t border-divider pt-1">
-        {incomePanel}
-      </div>
-      <div id="plan-fixed" hidden={open !== "fixed"} className="mt-4 border-t border-divider pt-1">
-        {panel}
-      </div>
+      {panels.map(
+        ([key, panel]) =>
+          panel && (
+            <div key={key} id={`plan-${key}`} hidden={open !== key} className="mt-4 border-t border-divider pt-1">
+              {panel}
+            </div>
+          ),
+      )}
     </section>
   );
 }
@@ -168,6 +179,21 @@ export function AddCapButton({ budgetKey, cents, name }: { budgetKey: BudgetKey;
       onClick={() => startTransition(async () => void (await setBudgetAmount(budgetKey, Math.max(1000, Math.ceil(cents / 1000) * 1000))))}
     >
       + teto
+    </button>
+  );
+}
+
+/** Sets a fund's amount for the month to take what came from the month before. */
+export function SaveCarryButton({ budgetKey, cents, children }: { budgetKey: BudgetKey; cents: number; children: ReactNode }) {
+  const [pending, startTransition] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      className="text-primary hover:underline disabled:opacity-50"
+      onClick={() => startTransition(async () => void (await setBudgetAmount(budgetKey, cents)))}
+    >
+      {children}
     </button>
   );
 }

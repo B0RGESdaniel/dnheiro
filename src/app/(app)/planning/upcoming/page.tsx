@@ -103,6 +103,7 @@ function MonthCard({ data }: { data: UpcomingMonth }) {
   const { ending } = data.installments;
   const endingTotal = ending.reduce((s, e) => s + e.amount, 0);
   const parts = [
+    { value: -(data.carry ?? 0), className: "bg-negative-strong opacity-60" },
     { value: fixed, className: "bg-soft" },
     { value: data.save, className: "bg-primary" },
     { value: Math.max(0, data.free), className: FREE_SWATCH },
@@ -129,6 +130,17 @@ function MonthCard({ data }: { data: UpcomingMonth }) {
         </div>
       )}
       <ul className="divide-y divide-divider text-[13px]">
+        {data.carry !== null && (
+          <Line
+            label={
+              <>
+                Vindo de {monthName(shiftYearMonth(data.month, -1)).slice(0, 3)}{" "}
+                <span className="text-xs text-muted-foreground">o que {monthName(shiftYearMonth(data.month, -1))} tem livre hoje</span>
+              </>
+            }
+            value={data.carry}
+          />
+        )}
         <Line
           label={
             <>

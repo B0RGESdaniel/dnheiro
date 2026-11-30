@@ -188,11 +188,11 @@ function Card({
 }
 
 /** "R$ 851,71" with the cents smaller. */
-function Big({ cents }: { cents: number }) {
+function Big({ cents, negative = cents < 0 }: { cents: number; negative?: boolean }) {
   const text = formatBRL(cents);
   const comma = text.lastIndexOf(",");
   return (
-    <p className={`mt-2.5 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums ${cents < 0 ? "text-negative" : ""}`}>
+    <p className={`mt-2.5 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums ${negative ? "text-negative" : ""}`}>
       {text.slice(0, comma)}
       <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
     </p>
@@ -247,8 +247,11 @@ function SavedInMonth({ saved, toSave }: { saved: number; toSave: number }) {
 function PlanHero({ data, title, sub, noIncome = false }: { data: PlanMonth; title: string; sub: ReactNode; noIncome?: boolean }) {
   const { plan } = data;
   const future = data.month > currentYearMonth();
+  // Past what the month had: say by how much, not a negative "restam".
+  const over = !future && plan.left < 0;
+  const past = data.month < currentYearMonth();
   return (
-    <Card title={title} link={{ href: budgetHref(data.month), label: "Orçamento" }}>
+    <Card title={over ? (past ? "Faltou no mês" : "Passou do livre") : title} link={{ href: budgetHref(data.month), label: "Orçamento" }}>
       {noIncome ? (
         <>
           <p className="mt-2.5 mb-1 text-xl leading-tight font-medium">Salário não informado</p>
@@ -258,8 +261,18 @@ function PlanHero({ data, title, sub, noIncome = false }: { data: PlanMonth; tit
         </>
       ) : (
         <>
-          <Big cents={future ? plan.free : plan.left} />
-          <p className="text-[13px] text-muted-foreground">{sub}</p>
+          <Big cents={future ? plan.free : Math.abs(plan.left)} negative={future ? plan.free < 0 : over} />
+          <p className="text-[13px] text-muted-foreground">
+            {sub}
+            {plan.carry !== 0 && (
+              <>
+                {" · "}
+                <span className={plan.carry < 0 ? "text-negative" : ""}>
+                  {formatBRL(plan.carry)} vindo de {formatYearMonth(shiftYearMonth(data.month, -1)).split(" ")[0]}
+                </span>
+              </>
+            )}
+          </p>
         </>
       )}
       <dl className="mt-3.5 grid grid-cols-2 gap-x-2 gap-y-2.5 border-t border-divider pt-3 text-xs text-muted-foreground tabular-nums @sm:grid-cols-4">
@@ -277,7 +290,7 @@ function LeftLine({ state, free, month, daysLeft }: { state: LeftState; free: nu
   if (state.kind === "overcommitted") {
     return (
       <>
-        Fixos e Guardar passam da renda em {formatBRL(state.short)} ·{" "}
+        Fixos e Guardar passam do que o mês tem em {formatBRL(state.short)} ·{" "}
         <Link href={budgetHref(month)} className="text-primary hover:underline">
           Ajustar no Orçamento ›
         </Link>
