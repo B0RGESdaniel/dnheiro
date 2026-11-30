@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capRows, dailySpent, installmentsInMonth, monthPlan, recurringInMonth, splitNets } from "./plan";
+import { averageWindow, capRows, dailySpent, installmentsInMonth, monthPlan, recurringInMonth, splitNets } from "./plan";
 
 describe("monthPlan", () => {
   it("income → fixed → save → free, and spending takes from free", () => {
@@ -155,5 +155,19 @@ describe("dailySpent", () => {
       { date: "2026-11-03", categoryId: "food", net: -4000, outflow: -6000 },
     ];
     expect(dailySpent(rows, nets, 4)).toEqual([5000, 7000, 11000, 11000]);
+  });
+});
+
+describe("averageWindow", () => {
+  it("takes the last complete months", () => {
+    expect(averageWindow("2027-03", "2026-09", 3)).toEqual({ from: "2026-12", count: 3 });
+  });
+
+  it("starts no earlier than the categorized history", () => {
+    expect(averageWindow("2026-11", "2026-09", 3)).toEqual({ from: "2026-09", count: 2 });
+  });
+
+  it("is empty before a complete categorized month", () => {
+    expect(averageWindow("2026-09", "2026-09", 3)).toBeNull();
   });
 });

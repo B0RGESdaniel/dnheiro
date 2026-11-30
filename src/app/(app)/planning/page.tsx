@@ -446,7 +446,7 @@ function FreeCard({ data, target, label, past }: { data: PlanMonth; target: stri
       ) : (
         <ul className="divide-y divide-divider text-sm">
           {data.caps.map((c) => (
-            <CapItem key={c.categoryId} cap={c} month={data.month} target={target} label={label} max={max} average={data.uncapped.find((u) => u.id === c.categoryId)?.average ?? 0} />
+            <CapItem key={c.categoryId} cap={c} month={data.month} target={target} label={label} max={max} average={c.average} />
           ))}
         </ul>
       )}

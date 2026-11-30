@@ -1,5 +1,5 @@
 import { expectedDate, periodOf, type Direction, type Period, type Schedule } from "@/features/recurring/schedule";
-import type { IsoDate, YearMonth } from "@/lib/dates";
+import { shiftYearMonth, type IsoDate, type YearMonth } from "@/lib/dates";
 
 /** One fixed item of the month (recurring, installment, planned expense), positive cents. */
 export type FixedItem = { expected: number; actual: number };
@@ -189,4 +189,16 @@ export function dailySpent(
   }
   let total = 0;
   return byDay.map((v) => (total += v));
+}
+
+/**
+ * The complete months behind the day-to-day averages: up to `months` before `current`, none
+ * before `since` (the history before it has no categories). Empty when there is none yet.
+ */
+export function averageWindow(current: YearMonth, since: YearMonth, months: number): { from: YearMonth; count: number } | null {
+  let from = shiftYearMonth(current, -months);
+  if (from < since) from = since;
+  let count = 0;
+  for (let m = from; m < current; m = shiftYearMonth(m, 1)) count += 1;
+  return count > 0 ? { from, count } : null;
 }

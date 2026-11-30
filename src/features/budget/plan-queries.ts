@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, categories, investmentMovements, investments, plannedEntries, projects, reserves, transactions } from "@/db/schema";
@@ -22,7 +22,7 @@ import {
   type MonthPlan,
   type RecurringInMonth,
 } from "./plan";
-import { listBudgetLines, variableAverages } from "./queries";
+import { dayToDay, listBudgetLines, variableAverages } from "./queries";
 
 export type InstallmentInMonth = {
   key: string;
@@ -66,7 +66,11 @@ export type FundInMonth = {
   monthly: FundMonthly;
 };
 
-export type PlanCap = CapRow & { value: BudgetValue | null };
+export type PlanCap = CapRow & {
+  value: BudgetValue | null;
+  /** Monthly day-to-day average of the last months (with its subcategories when top-level), positive cents. */
+  average: number;
+};
 
 export type PlanMonth = {
   month: YearMonth;
@@ -86,23 +90,6 @@ export type PlanMonth = {
   uncapped: { id: string; name: string; average: number; installments: number }[];
 };
 
-/**
- * The month's day-to-day transactions: what Fixos and the funds already cover is left out —
- * transfers, recurring and installment outflows, expenses paid with a fund's money and the
- * transactions of a planned expense.
- */
-function dayToDay(month: YearMonth) {
-  const { start, end } = monthRange(month);
-  return and(
-    gte(transactions.date, start),
-    lt(transactions.date, end),
-    eq(transactions.isTransfer, false),
-    isNull(transactions.paidByFundId),
-    or(gt(transactions.amount, 0), and(isNull(transactions.recurringExpenseId), or(isNull(transactions.installmentTotal), lt(transactions.installmentTotal, 2)))),
-    sql`not exists (select 1 from ${plannedEntries} where ${plannedEntries.transactionId} = ${transactions.id})`,
-  );
-}
-
 /** Day-to-day money of the month by category (signed cents, my part). */
 const dayToDayNets = cache(async (month: YearMonth) => {
   const rows = await db
@@ -113,7 +100,7 @@ const dayToDayNets = cache(async (month: YearMonth) => {
       outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
     })
     .from(transactions)
-    .where(dayToDay(month))
+    .where(dayToDay(monthRange(month).start, monthRange(month).end))
     .groupBy(transactions.categoryId);
   const nets = new Map<string, number>();
   let uncategorized = { inflow: 0, outflow: 0 };
@@ -137,7 +124,7 @@ export const getDailySpent = cache(async (month: YearMonth): Promise<number[]> =
         outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
       })
       .from(transactions)
-      .where(dayToDay(month))
+      .where(dayToDay(monthRange(month).start, monthRange(month).end))
       .groupBy(transactions.date, transactions.categoryId),
   ]);
   const days = Number(addDays(end, -1).slice(8, 10));
@@ -323,6 +310,8 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
   ].sort((a, b) => b.amount - a.amount);
 
   const { funds, saved } = fundsInMonth(fundData, lines, month, today);
+  const averageOf = (id: string, parentId: string | null) =>
+    (averages.get(id) ?? 0) + (parentId === null ? categoryRows.filter((k) => k.parentId === id).reduce((s, k) => s + (averages.get(k.id) ?? 0), 0) : 0);
 
   const { received, spent } = splitNets({ nets, uncategorized });
   const capAmounts = new Map([...budget.caps].map(([id, v]) => [id, v.amount]));
@@ -349,14 +338,19 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     planned,
     funds,
     saved,
-    caps: capRows({ categories: categoryRows, nets, caps: capAmounts }).map((row) => ({ ...row, value: budget.caps.get(row.categoryId) ?? null })),
+    caps: capRows({ categories: categoryRows, nets, caps: capAmounts }).map((row) => ({
+      ...row,
+      value: budget.caps.get(row.categoryId) ?? null,
+      average: averageOf(row.categoryId, row.parentId),
+    })),
     uncapped: categoryRows
       .filter((c) => !budget.caps.has(c.id))
-      .map((c) => {
-        const own = averages.get(c.id) ?? 0;
-        const children = c.parentId === null ? categoryRows.filter((k) => k.parentId === c.id).reduce((s, k) => s + (averages.get(k.id) ?? 0), 0) : 0;
-        return { id: c.id, name: c.parentId ? `${categoryName.get(c.parentId) ?? ""} › ${c.name}` : c.name, average: own + children, installments: 0 };
-      }),
+      .map((c) => ({
+        id: c.id,
+        name: c.parentId ? `${categoryName.get(c.parentId) ?? ""} › ${c.name}` : c.name,
+        average: averageOf(c.id, c.parentId),
+        installments: 0,
+      })),
   };
 });
 
