@@ -10,7 +10,7 @@ import { listInboxItems } from "@/features/inbox/queries";
 import { countUnreviewed } from "@/features/transactions/queries";
 import { SpendChart } from "@/features/month/components/spend-chart";
 import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
-import { leftState, type LeftState } from "@/features/month/overview";
+import { categoryBar, leftState, type LeftState } from "@/features/month/overview";
 import {
   addDays,
   currentYearMonth,
@@ -24,7 +24,7 @@ import {
   type IsoDate,
   type YearMonth,
 } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
+import { formatBRL, formatReais } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
@@ -463,21 +463,35 @@ function CategoriesCard({ data, className }: { data: PlanMonth; className?: stri
       ) : (
         <ul className="mt-1 divide-y divide-divider text-sm tabular-nums">
           {top.map((c) => {
-            const over = c.cap !== null && c.spent > c.cap;
-            const pct = c.cap !== null ? (c.cap > 0 ? Math.min(100, (c.spent / c.cap) * 100) : 100) : (c.spent / max) * 100;
+            const bar = categoryBar(c, max);
+            // A subcategory with a cap of its own shows up only once it goes past it.
+            const overChildren = data.caps.filter((k) => k.parentId === c.categoryId && k.cap !== null && k.spent > k.cap);
             return (
               <li key={c.categoryId} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 py-2.5">
                 <Link href={`/transactions?${new URLSearchParams({ m: data.month, category: c.categoryId })}`} className="flex min-w-0 items-center gap-1.5 hover:underline">
                   <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
                   <span className="truncate">{c.name}</span>
                 </Link>
-                <span className={over ? "text-negative" : ""}>
+                <span className={bar.over ? "text-negative" : ""}>
                   {formatBRL(c.spent)}
-                  {c.cap !== null && <span className="text-xs text-muted-foreground"> / {formatBRL(c.cap).replace("R$", "").trim()}</span>}
+                  {c.cap !== null ? (
+                    <span className="text-xs text-muted-foreground"> / {formatReais(c.cap)}</span>
+                  ) : (
+                    c.average > 0 && <span className="text-xs text-muted-foreground"> média {formatReais(c.average)}</span>
+                  )}
                 </span>
-                <div aria-hidden className="col-span-2 h-1.5 overflow-hidden rounded-full bg-bar-soft">
-                  <span className={`block h-full rounded-full ${over ? "bg-negative" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+                <div aria-hidden className="relative col-span-2 h-1.5 rounded-full bg-bar-soft">
+                  <span className={`block h-full rounded-full ${bar.over ? "bg-negative" : "bg-primary"}`} style={{ width: `${bar.fill}%` }} />
+                  {bar.tick !== null && (
+                    <span className="absolute -top-[3px] h-3 w-0.5 -translate-x-1/2 rounded-full bg-foreground/55" style={{ left: `${bar.tick}%` }} />
+                  )}
                 </div>
+                {overChildren.map((k) => (
+                  <p key={k.categoryId} className="col-span-2 flex items-center gap-1.5 text-xs text-negative">
+                    <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: k.color }} />
+                    {k.name} passou do teto em {formatBRL(k.spent - (k.cap ?? 0))}
+                  </p>
+                ))}
               </li>
             );
           })}

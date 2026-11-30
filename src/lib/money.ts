@@ -41,5 +41,12 @@ export function formatBRL(cents: number): string {
   return brl.format(cents / 100);
 }
 
+const reais = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
+/** Whole reais without the symbol ("1.081"), for a secondary reference next to a full amount. */
+export function formatReais(cents: number): string {
+  return reais.format(Math.round(cents / 100));
+}
+
 /** Cents as typed in a money field: "1234,50" (no symbol, no thousands separator). */
 export const toReais = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
