@@ -20,7 +20,7 @@ Built around one person's real finances and decisions, not a generic budgeting p
 
 ## Operating Context
 
-- Data arrives by sync (Pluggy) or file import; new transactions land unreviewed in Transações → "A revisar" until confirmed or edited. Pending decisions (ambiguous recurring items, transfers, tag and debt suggestions, new holdings' fund) show in Início's Pendências.
+- Data arrives by sync (Pluggy) or file import; new transactions land unreviewed in the Inbox until confirmed or edited. The Inbox is the one place for decisions: questions about a transaction (ambiguous recurring items, transfers, tag and debt suggestions) are asked in its side panel, and the ones with no transaction (a recurring item that didn't show up, an overdue debt, a new holding's fund) are cards on top. Início's Pendências points to it.
 - Monthly rhythm: check Início (balance, what's left, spending pace, next 14 days), review transactions, adjust the Orçamento, look at Próximos meses.
 - Salary varies (arrives as "TRANSFERENCIA RECEBIDA"); the expected income is typed in the Orçamento.
 - Transactions before Sep/2026 are uncategorized on purpose.

@@ -15,7 +15,6 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { inboxCount } from "@/features/inbox/queries";
-import { countUnreviewed } from "@/features/transactions/queries";
 import { lastSyncAt } from "@/features/sync/queries";
 import { requireSession } from "@/lib/session";
 
@@ -28,11 +27,6 @@ const syncedAt = new Intl.DateTimeFormat("pt-BR", {
 });
 
 const badges = {
-  "/transactions": (
-    <Suspense>
-      <ReviewBadge />
-    </Suspense>
-  ),
   "/inbox": (
     <Suspense>
       <InboxBadge />
@@ -101,12 +95,6 @@ async function SidebarAccount() {
       </SidebarMenuItem>
     </SidebarMenu>
   );
-}
-
-async function ReviewBadge() {
-  await requireSession();
-  const count = await countUnreviewed();
-  return count > 0 ? <span className="tabular-nums">{count}</span> : null;
 }
 
 async function InboxBadge() {

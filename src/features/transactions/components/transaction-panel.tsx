@@ -3,6 +3,8 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { TransactionQuestions } from "@/features/inbox/components/transaction-questions";
+import type { InboxQuestion } from "@/features/inbox/items";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
 import { RuleForm } from "@/features/rules/components/rule-form";
 import { formatBRL } from "@/lib/money";
@@ -38,9 +40,15 @@ export function TransactionPanel({
   onClose,
   onNext,
   onSplit,
+  questions = [],
+  inbox = false,
 }: {
   tx: TransactionListItem;
   options: PanelOptions;
+  /** The Inbox's open questions about this transaction, asked on top. */
+  questions?: InboxQuestion[];
+  /** Listed in the Inbox: "Próxima" stays once reviewed, to walk the list. */
+  inbox?: boolean;
   onClose: () => void;
   /** After confirming: the next one to review, if any. */
   onNext: () => void;
@@ -103,6 +111,10 @@ export function TransactionPanel({
         )}
         {tx.settles && <p className="mt-1 text-xs text-muted-foreground">Acerto de {tx.settles.name}: essa parte não conta como receita.</p>}
       </div>
+
+      {questions.length > 0 && (
+        <TransactionQuestions transactionId={tx.id} amount={tx.amount} questions={questions} onAnswered={() => setReviewed(true)} />
+      )}
 
       <Field label="Categoria">
         <span className="flex items-center gap-2">
@@ -236,7 +248,14 @@ export function TransactionPanel({
           </button>
         )}
         {reviewed ? (
-          <span className="ml-auto text-xs text-muted-foreground">✓ revisada</span>
+          <>
+            <span className="ml-auto text-xs text-muted-foreground">✓ revisada</span>
+            {inbox && (
+              <button type="button" onClick={onNext} className="btn-secondary py-1.5">
+                Próxima ›
+              </button>
+            )}
+          </>
         ) : (
           <button
             type="button"

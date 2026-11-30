@@ -1,14 +1,14 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { MonthNav } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
 import { listFundOptions } from "@/features/funds/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { FilterBar } from "@/features/transactions/components/filter-bar";
-import { ReviewAllButton } from "@/features/transactions/components/review-all-button";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
 import { filtersToSearch, OPEN_BILL, PAGE_SIZE, parseFilters, type TransactionFilters } from "@/features/transactions/filters";
-import { countUnreviewed, listCategoryOptions, listTransactions, sumTransactions } from "@/features/transactions/queries";
+import { listCategoryOptions, listTransactions, sumTransactions } from "@/features/transactions/queries";
 import { formatYearMonth, shiftYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
@@ -25,26 +25,27 @@ const href = (filters: TransactionFilters, overrides: Partial<TransactionFilters
 
 async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions">, "searchParams">) {
   await requireSession();
-  const filters = parseFilters(await searchParams);
-  const [accounts, categories, projects, funds, rows, totals, unreviewed] = await Promise.all([
+  const params = await searchParams;
+  // The old "A revisar" tab: transactions to review live in the Inbox now.
+  if (params.review === "1") redirect("/inbox");
+  const filters = parseFilters(params);
+  const [accounts, categories, projects, funds, rows, totals] = await Promise.all([
     listAccounts(),
     listCategoryOptions(),
     listProjectOptions(),
     listFundOptions(),
     listTransactions(filters),
     sumTransactions(filters),
-    countUnreviewed(),
   ]);
   const lastPage = Math.max(1, Math.ceil(totals.count / PAGE_SIZE));
   const openCard = filters.billId === OPEN_BILL ? accounts.find((a) => a.id === filters.accountId) : undefined;
   const accountOptions = accounts.map(({ id, name }) => ({ id, name }));
-  const toReview = rows.filter((r) => !r.reviewed).map((r) => r.id);
 
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">Transações</h1>
-        {filters.month && !filters.review && !filters.billId && (
+        {filters.month && !filters.billId && (
           <span className="ml-auto">
             <MonthNav prev={href(filters, { month: shiftYearMonth(filters.month, -1) })} next={href(filters, { month: shiftYearMonth(filters.month, 1) })} className="text-base capitalize sm:min-w-40">
               {formatYearMonth(filters.month)}
@@ -63,29 +64,14 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
           </Link>
         </p>
       ) : (
-        <>
-          <nav aria-label="Quais" className="inline-flex rounded-lg border border-border bg-card p-0.5 text-sm">
-            {[false, true].map((review) => (
-              <Link
-                key={String(review)}
-                href={href(filters, { review })}
-                aria-current={filters.review === review ? "page" : undefined}
-                className="flex items-center gap-1.5 rounded-md px-3 py-1 text-muted-foreground aria-[current=page]:bg-brand-soft aria-[current=page]:font-medium aria-[current=page]:text-primary"
-              >
-                {review ? "A revisar" : "Todas"}
-                {review && unreviewed > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground tabular-nums">{unreviewed}</span>}
-              </Link>
-            ))}
-          </nav>
-          <FilterBar
-            // Uncontrolled inputs: remount so defaultValue follows the URL when the page is reused.
-            key={`filters${filtersToSearch(filters, { page: 1 })}`}
-            filters={filters}
-            accounts={accountOptions}
-            categories={categories.map(({ id, name }) => ({ id, name }))}
-            projects={projects.map(({ id, name }) => ({ id, name }))}
-          />
-        </>
+        <FilterBar
+          // Uncontrolled inputs: remount so defaultValue follows the URL when the page is reused.
+          key={`filters${filtersToSearch(filters, { page: 1 })}`}
+          filters={filters}
+          accounts={accountOptions}
+          categories={categories.map(({ id, name }) => ({ id, name }))}
+          projects={projects.map(({ id, name }) => ({ id, name }))}
+        />
       )}
 
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground tabular-nums">
@@ -104,15 +90,8 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
         <span className="text-faint">sem transferências</span>
       </p>
 
-      {filters.review && toReview.length > 0 && (
-        <div className="card flex flex-wrap items-center gap-3 border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] px-4 py-3 text-sm">
-          <span className="flex-1">Chegaram pelo sync ou pela importação e ainda não foram vistas. Abra uma para ajustar, ou confirme como estão.</span>
-          <ReviewAllButton ids={toReview} />
-        </div>
-      )}
-
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{filters.review ? "Nada a revisar: todas as transações já foram vistas." : "Nenhuma transação encontrada."}</p>
+        <p className="text-sm text-muted-foreground">Nenhuma transação encontrada.</p>
       ) : (
         <TransactionTable
           key={`table${filtersToSearch(filters)}`}

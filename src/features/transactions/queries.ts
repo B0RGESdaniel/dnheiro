@@ -1,7 +1,6 @@
 import "server-only";
-import { and, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { cache } from "react";
 import { db } from "@/db";
 import { accounts, bills, categories, debtPayments, debts, projects, recurringExpenses, reserves, transactions } from "@/db/schema";
 import { labeledTree } from "@/features/categories/tree";
@@ -52,9 +51,8 @@ export type TransactionTotals = { income: number; expense: number; count: number
 
 /** Everything matching the filters, on every page. Only touches `transactions` columns. */
 export function transactionsWhere(f: TransactionFilters): SQL | undefined {
-  const conditions: SQL[] = f.review
-    ? [isNull(transactions.reviewedAt)]
-    : f.billId === OPEN_BILL
+  const conditions: SQL[] =
+    f.billId === OPEN_BILL
       ? [
           isNull(transactions.billId),
           // After the card's last closed bill, as the open amount on the bills page.
@@ -82,7 +80,38 @@ export function transactionsWhere(f: TransactionFilters): SQL | undefined {
 }
 
 export async function listTransactions(f: TransactionFilters): Promise<TransactionListItem[]> {
-  const rows = await db
+  return selectTransactions(transactionsWhere(f), PAGE_SIZE, (f.page - 1) * PAGE_SIZE);
+}
+
+/** Not reviewed yet, and not already in `exclude`. */
+function unreviewed(exclude: string[]): SQL | undefined {
+  return and(isNull(transactions.reviewedAt), exclude.length > 0 ? notInArray(transactions.id, exclude) : undefined);
+}
+
+/**
+ * The Inbox's transactions: the ones with a question (all of them, a handful), then the first
+ * page of the ones only waiting for review. `waiting` counts the latter on every page.
+ */
+export async function listInboxTransactions(questionIds: string[]): Promise<{ asked: TransactionListItem[]; toReview: TransactionListItem[]; waiting: number }> {
+  const [asked, toReview, [waiting]] = await Promise.all([
+    questionIds.length > 0 ? selectTransactions(inArray(transactions.id, questionIds)) : Promise.resolve([]),
+    selectTransactions(unreviewed(questionIds), PAGE_SIZE),
+    db.select({ count: count() }).from(transactions).where(unreviewed(questionIds)),
+  ]);
+  return { asked, toReview, waiting: waiting?.count ?? 0 };
+}
+
+/** How many transactions the Inbox lists: unreviewed or with a question. */
+export async function countInboxTransactions(questionIds: string[]): Promise<number> {
+  const [row] = await db
+    .select({ count: count() })
+    .from(transactions)
+    .where(questionIds.length > 0 ? or(isNull(transactions.reviewedAt), inArray(transactions.id, questionIds)) : isNull(transactions.reviewedAt));
+  return row?.count ?? 0;
+}
+
+async function selectTransactions(where: SQL | undefined, limit?: number, offset = 0): Promise<TransactionListItem[]> {
+  const query = db
     .select({
       id: transactions.id,
       date: transactions.date,
@@ -119,10 +148,10 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
     .leftJoin(peer, eq(peer.id, transactions.transferPeerId))
     .leftJoin(peerAccount, eq(peerAccount.id, peer.accountId))
     .leftJoin(splitDebt, eq(splitDebt.sourceTransactionId, transactions.id))
-    .where(transactionsWhere(f))
+    .where(where)
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
-    .limit(PAGE_SIZE)
-    .offset((f.page - 1) * PAGE_SIZE);
+    .offset(offset);
+  const rows = await (limit === undefined ? query : query.limit(limit));
 
   return rows.map(({ installmentNumber, installmentTotal, projectId, projectName, projectColor, fundId, fundName, fundColor, splitExpected, splitClosed, splitReceived, settlesName, settlesAmount, ...row }) => ({
     ...row,
@@ -146,12 +175,6 @@ export async function sumTransactions(f: TransactionFilters): Promise<Transactio
     .where(transactionsWhere(f));
   return { income: Number(row?.income ?? 0), expense: Number(row?.expense ?? 0), count: row?.count ?? 0 };
 }
-
-/** Transactions not reviewed yet, from every month (the Transações badge and tab). */
-export const countUnreviewed = cache(async (): Promise<number> => {
-  const [row] = await db.select({ count: count() }).from(transactions).where(isNull(transactions.reviewedAt));
-  return row?.count ?? 0;
-});
 
 /** For the pickers: tree order, subcategories labeled "Alimentação › Mercado"; `shortName` is the own name. */
 export async function listCategoryOptions() {

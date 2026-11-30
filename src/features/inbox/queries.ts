@@ -8,38 +8,18 @@ import { listOpenDebts } from "@/features/debts/queries";
 import { previewDebtSuggestions } from "@/features/debts/service";
 import { previewProjectSuggestions } from "@/features/projects/service";
 import type { ReviewItem } from "@/features/recurring/match";
+import type { Direction } from "@/features/recurring/schedule";
 import { previewRecurringMatch } from "@/features/recurring/service";
 import { previewTransferMatch } from "@/features/transfers/service";
-import type { Cadence, Direction, Period } from "@/features/recurring/schedule";
+import { listPendingHoldings } from "@/features/funds/queries";
+import { countInboxTransactions } from "@/features/transactions/queries";
+import { splitInbox, type InboxDebt, type InboxItem, type InboxTransaction } from "./items";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 
 /** How far from the expected date the "pick the transaction" list looks. */
 const PICKER_DAYS = 15;
 /** Older ambiguous transfers aren't worth asking about (they'd flood the first run). */
 const TRANSFER_REVIEW_DAYS = 60;
-
-/** The recurring item and the one charge the question is about (its expected amount is the charge's). */
-export type InboxExpense = { id: string; chargeId: string; name: string; direction: Direction; expectedAmount: number; cadence: Cadence };
-export type InboxTransaction = {
-  id: string;
-  date: IsoDate;
-  amount: number;
-  description: string;
-  accountName: string;
-  accountColor: string;
-};
-
-export type InboxItem =
-  | { key: string; kind: "ambiguous"; expense: InboxExpense; period: Period; transactions: InboxTransaction[] }
-  | { key: string; kind: "check"; reason: "amount" | "date"; expense: InboxExpense; period: Period; transaction: InboxTransaction }
-  | { key: string; kind: "missing"; expense: InboxExpense; period: Period; expected: IsoDate; candidates: InboxTransaction[] }
-  | { key: string; kind: "transfer"; period: Period; outflow: InboxTransaction; inflows: InboxTransaction[] }
-  | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] }
-  | { key: string; kind: "debt"; period: Period; transaction: InboxTransaction; debts: InboxDebt[] }
-  | { key: string; kind: "debt-overdue"; period: Period; debt: InboxDebt & { dueDate: IsoDate } };
-
-export type InboxProject = { id: string; name: string; color: string };
-export type InboxDebt = { id: string; name: string; direction: Direction; amount: number; remaining: number };
 
 const keyOf = (item: ReviewItem) => `${item.kind}:${item.chargeId}:${item.period}`;
 
@@ -228,7 +208,17 @@ export const listInboxItems = cache(async (): Promise<InboxItem[]> => {
   return [...items.filter((i): i is InboxItem => i !== null), ...others].sort((a, b) => a.period.localeCompare(b.period));
 });
 
-/** Decisions waiting in the Inbox (new transactions are reviewed in Transações). */
+/**
+ * The Inbox split for the page: questions by transaction (asked in the side panel), items with no
+ * transaction, and the holdings whose fund was never confirmed. Deduped per request.
+ */
+export const getInbox = cache(async () => {
+  const [items, holdings] = await Promise.all([listInboxItems(), listPendingHoldings()]);
+  return { ...splitInbox(items), holdings };
+});
+
+/** Everything the Inbox lists: cards on top plus transactions unreviewed or with a question. */
 export async function inboxCount(): Promise<number> {
-  return (await listInboxItems()).length;
+  const { questions, standalone, holdings } = await getInbox();
+  return standalone.length + holdings.holdings.length + (await countInboxTransactions(Object.keys(questions)));
 }

@@ -15,7 +15,6 @@ describe("parseFilters", () => {
       projectId: null,
       kind: null,
       billId: null,
-      review: false,
       q: "",
       page: 1,
     });
@@ -74,7 +73,6 @@ describe("filtersToSearch", () => {
       { m: "2026-10", bill: ACCOUNT },
       { m: "2026-10", bill: OPEN_BILL, account: ACCOUNT },
       { m: "2026-10", project: ACCOUNT },
-      { m: "2026-10", review: "1", category: UNCATEGORIZED },
     ]) {
       const filters = parseFilters(params, now);
       const again = parseFilters(Object.fromEntries(new URLSearchParams(filtersToSearch(filters))), now);

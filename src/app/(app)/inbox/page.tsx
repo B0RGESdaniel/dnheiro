@@ -1,27 +1,19 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
-import { InboxItemCard } from "@/features/inbox/components/inbox-item-card";
-import { listInboxItems, type InboxItem } from "@/features/inbox/queries";
+import { listAccounts } from "@/features/accounts/queries";
+import { HoldingFundChips } from "@/features/funds/components/holding-fund-chips";
+import { listFundOptions } from "@/features/funds/queries";
+import { InboxCard, StandaloneCard } from "@/features/inbox/components/standalone-card";
+import { getInbox } from "@/features/inbox/queries";
+import { listProjectOptions } from "@/features/projects/queries";
+import { TransactionTable } from "@/features/transactions/components/transaction-table";
+import { listCategoryOptions, listInboxTransactions } from "@/features/transactions/queries";
 import { requireSession } from "@/lib/session";
-
-const SECTIONS: { kind: InboxItem["kind"]; title: string }[] = [
-  { kind: "ambiguous", title: "Qual é a do período?" },
-  { kind: "check", title: "Confirmar ocorrência" },
-  { kind: "missing", title: "Não apareceram" },
-  { kind: "transfer", title: "Transferências entre contas" },
-  { kind: "debt", title: "Pagamento de pendência?" },
-  { kind: "debt-overdue", title: "Pendências vencidas" },
-  { kind: "project", title: "É de um projeto?" },
-];
 
 export default function InboxPage() {
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title="Inbox"
-        description="O que o app não conseguiu decidir sozinho. Cada resposta fica guardada e não é perguntada de novo. As transações novas são revisadas em Transações."
-      />
+    <div className="space-y-4">
+      <PageHeader title="Inbox" description="Tudo o que precisa de você. Cada resposta fica guardada e não é perguntada de novo." />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <InboxView />
       </Suspense>
@@ -31,35 +23,53 @@ export default function InboxPage() {
 
 async function InboxView() {
   await requireSession();
-  const items = await listInboxItems();
+  const { questions, standalone, holdings } = await getInbox();
+  const [{ asked, toReview, waiting }, accounts, categories, projects, funds] = await Promise.all([
+    listInboxTransactions(Object.keys(questions)),
+    listAccounts(),
+    listCategoryOptions(),
+    listProjectOptions(),
+    listFundOptions(),
+  ]);
+  const rows = [...asked, ...toReview];
 
-  if (items.length === 0) {
-    return (
-      <p className="text-sm text-soft">
-        Nada pendente. As <Link href="/planning/recurring" className="underline">recorrentes</Link> estão em
-        dia e não há transferências para confirmar.
-      </p>
-    );
+  if (standalone.length === 0 && holdings.holdings.length === 0 && rows.length === 0) {
+    return <p className="text-sm text-soft">Nada pendente: todas as transações estão revisadas e não há nada para decidir.</p>;
   }
 
-  return <DecisionSections items={items} />;
-}
-
-function DecisionSections({ items }: { items: InboxItem[] }) {
-  return SECTIONS.map(({ kind, title }) => {
-    const list = items.filter((i) => i.kind === kind);
-    if (list.length === 0) return null;
-    return (
-      <section key={kind} className="space-y-3">
-        <h2 className="text-lg font-semibold">
-          {title} <span className="text-sm font-normal text-muted-foreground">({list.length})</span>
-        </h2>
-        <ul className="space-y-3">
-          {list.map((item) => (
-            <InboxItemCard key={item.key} item={item} />
+  return (
+    <>
+      {(standalone.length > 0 || holdings.holdings.length > 0) && (
+        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {holdings.holdings.map((h) => (
+            <InboxCard key={h.id} title="Ativo sem fundo" note="novo">
+              <HoldingFundChips holding={h} funds={holdings.funds} />
+            </InboxCard>
           ))}
-        </ul>
-      </section>
-    );
-  });
+          {standalone.map((item) => (
+            <StandaloneCard key={item.key} item={item} />
+          ))}
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <TransactionTable
+          rows={rows}
+          // Nothing beyond these rows to select: "select all matching" never shows here.
+          total={rows.length}
+          search=""
+          questions={questions}
+          categories={categories}
+          projects={projects}
+          funds={funds}
+          accounts={accounts.map(({ id, name }) => ({ id, name }))}
+        />
+      )}
+      {waiting > toReview.length && (
+        <p className="text-sm text-muted-foreground">
+          Mostrando {toReview.length} de {waiting} para revisar. As próximas aparecem conforme estas saem da lista.
+        </p>
+      )}
+    </>
+  );
 }

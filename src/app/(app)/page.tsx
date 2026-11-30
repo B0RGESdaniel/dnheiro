@@ -4,10 +4,7 @@ import { MonthNav } from "@/components/page-header";
 import { upcomingCycles } from "@/features/bills/cycles";
 import { datedPlanned, getDailySpent, getPlanMonth, type PlanMonth } from "@/features/budget/plan-queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
-import { HoldingFundChips } from "@/features/funds/components/holding-fund-chips";
-import { listPendingHoldings } from "@/features/funds/queries";
-import { listInboxItems } from "@/features/inbox/queries";
-import { countUnreviewed } from "@/features/transactions/queries";
+import { inboxCount } from "@/features/inbox/queries";
 import { SpendChart } from "@/features/month/components/spend-chart";
 import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
 import { categoryBar, leftState, type LeftState } from "@/features/month/overview";
@@ -68,21 +65,17 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
 async function CurrentMonth({ month }: { month: YearMonth }) {
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const [data, daily, balances, cards, pending, inbox, toReview, flow, planned] = await Promise.all([
+  const [data, daily, balances, cards, inbox, flow, planned] = await Promise.all([
     getPlanMonth(month),
     getDailySpent(month),
     listBalances(),
     listCardOverviews(),
-    listPendingHoldings(),
-    listInboxItems(),
-    countUnreviewed(),
+    inboxCount(),
     getCashFlow(until),
     datedPlanned(today, until),
   ]);
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));
-  // Fund questions are asked here, one holding at a time; the Inbox keeps the rest.
-  const decisions = inbox.length;
   const left = leftState({ incomeTyped: data.income !== null, received: data.received, free: data.plan.free, left: data.plan.left });
   // Nothing coming in is counted: the balance after everything listed below.
   const projected = flow.hasBalance ? flow.free - planned.reduce((sum, p) => sum + p.amount, 0) : null;
@@ -116,9 +109,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
           <Card title="Gasto do mês" link={{ href: `/transactions?m=${month}`, label: "Transações" }} className="max-lg:order-3">
             <SpendChart daily={daily.slice(0, day)} days={days} free={data.plan.free} />
           </Card>
-          {(pending.holdings.length > 0 || decisions > 0 || toReview > 0) && (
-            <PendingCard holdings={pending} decisions={decisions} toReview={toReview} className="max-lg:order-4" />
-          )}
+          {inbox > 0 && <PendingCard count={inbox} className="max-lg:order-4" />}
           <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/planning/recurring", label: "Recorrentes" }} className="max-lg:order-2">
             <UpcomingList items={upcoming} until={until} projected={projected} />
           </Card>
@@ -331,43 +322,14 @@ function FundsHero({ data, past }: { data: PlanMonth; past: boolean }) {
   );
 }
 
-function PendingCard({
-  holdings,
-  decisions,
-  toReview,
-  className,
-}: {
-  holdings: Awaited<ReturnType<typeof listPendingHoldings>>;
-  decisions: number;
-  toReview: number;
-  className?: string;
-}) {
+/** Points to the Inbox, where every decision waits. */
+function PendingCard({ count, className }: { count: number; className?: string }) {
   return (
     <section aria-label="Pendências" className={`card border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] ${className ?? ""}`}>
       <h2 className="text-[13px] font-medium text-soft">Pendências</h2>
-      <div className="mt-3 space-y-4">
-        {holdings.holdings.map((h) => (
-          <HoldingFundChips key={h.id} holding={h} funds={holdings.funds} />
-        ))}
-      </div>
-      <ul className="mt-3 space-y-1.5 text-sm">
-        {decisions > 0 && (
-          <li>
-            <Link href="/inbox" className="text-primary hover:underline">
-              {decisions === 1 ? "1 decisão" : `${decisions} decisões`} sobre recorrentes, transferências e dívidas ›
-            </Link>
-          </li>
-        )}
-        <li>
-          {toReview > 0 ? (
-            <Link href="/transactions?review=1" className="text-primary hover:underline">
-              {toReview === 1 ? "1 transação" : `${toReview} transações`} para revisar ›
-            </Link>
-          ) : (
-            <span className="text-muted-foreground">Todas as transações revisadas</span>
-          )}
-        </li>
-      </ul>
+      <Link href="/inbox" className="mt-2 block text-sm text-primary hover:underline">
+        {count === 1 ? "1 item" : `${count} itens`} no Inbox ›
+      </Link>
     </section>
   );
 }
