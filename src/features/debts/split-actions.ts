@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, gt, gte, inArray, isNotNull, lte, not, or, sql } from "drizzle-orm";
+import { and, type Column, desc, eq, gt, gte, inArray, isNotNull, lte, not, or, sql, type Table } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -44,13 +44,21 @@ const REIMBURSEMENTS_CATEGORY = "Reembolsos";
  * How an inflow is already used outside the debt `debtId`: the part paying back other splits, and
  * whether it pays a plain debt (which takes it whole).
  */
+/** `"table"."column"`: Drizzle drops the table name in single-table selects, which makes subqueries ambiguous. */
+function qualified(table: Table, column: Column) {
+  return sql`${table}.${sql.identifier(column.name)}`;
+}
+
 function otherUses(debtId: string | null) {
-  const other = debtId ? sql`and ${debtPayments.debtId} <> ${debtId}` : sql``;
+  const payDebtId = qualified(debtPayments, debtPayments.debtId);
+  const payTransactionId = qualified(debtPayments, debtPayments.transactionId);
+  const transactionId = qualified(transactions, transactions.id);
+  const other = debtId ? sql`and ${payDebtId} <> ${debtId}` : sql``;
   return {
-    usedElsewhere: sql<number>`coalesce((select sum(${debtPayments.amount}) from ${debtPayments}
-      where ${debtPayments.transactionId} = ${transactions.id} ${other}), 0)`.mapWith(Number),
-    onPlainDebt: sql<boolean>`exists (select 1 from ${debtPayments} inner join ${debts} on ${debts.id} = ${debtPayments.debtId}
-      where ${debtPayments.transactionId} = ${transactions.id} and not ${debts.split})`,
+    usedElsewhere: sql<number>`coalesce((select sum(${qualified(debtPayments, debtPayments.amount)}) from ${debtPayments}
+      where ${payTransactionId} = ${transactionId} ${other}), 0)`.mapWith(Number),
+    onPlainDebt: sql<boolean>`exists (select 1 from ${debtPayments} inner join ${debts} on ${qualified(debts, debts.id)} = ${payDebtId}
+      where ${payTransactionId} = ${transactionId} and not ${qualified(debts, debts.split)})`,
   };
 }
 
