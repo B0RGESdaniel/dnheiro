@@ -2,10 +2,11 @@ import "server-only";
 import { and, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { budgetLines, plannedEntries, transactions } from "@/db/schema";
+import { budgetLines, plannedEntries, spendingTargets, transactions } from "@/db/schema";
 import { ownAmount } from "@/features/debts/split-sql";
 import { currentYearMonth, monthRange, type IsoDate, type YearMonth } from "@/lib/dates";
 import type { BudgetLine } from "./budget";
+import type { TargetLine } from "./capacity";
 import { averageWindow } from "./plan";
 
 /** Months behind the day-to-day averages. */
@@ -23,6 +24,10 @@ export const listBudgetLines = cache(async (): Promise<BudgetLine[]> =>
       amount: budgetLines.amount,
     })
     .from(budgetLines),
+);
+
+export const listSpendingTargets = cache(async (): Promise<TargetLine[]> =>
+  db.select({ month: spendingTargets.month, amount: spendingTargets.amount }).from(spendingTargets),
 );
 
 /**
@@ -65,3 +70,6 @@ export const variableAverages = cache(async (): Promise<Map<string | null, numbe
   }
   return averages;
 });
+
+/** Average monthly day-to-day spending of the last complete months, all categories together. */
+export const dayToDayAverage = cache(async (): Promise<number> => [...(await variableAverages()).values()].reduce((sum, v) => sum + v, 0));

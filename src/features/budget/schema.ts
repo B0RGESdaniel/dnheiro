@@ -4,7 +4,10 @@ import { isValidYearMonth } from "@/lib/dates";
 /** Upper bound for any budget amount (cents): R$ 1 milhão. */
 export const MAX_BUDGET_AMOUNT = 100_000_000;
 
-const month = z.string().refine(isValidYearMonth, "Mês inválido").nullable();
+/** A YYYY-MM month. */
+export const monthSchema = z.string().refine(isValidYearMonth, "Mês inválido");
+
+const month = monthSchema.nullable();
 
 /** Which cap: a category's default (month null) or its adjustment for a month. */
 export const budgetKeySchema = z.object({ month, categoryId: z.uuid() });

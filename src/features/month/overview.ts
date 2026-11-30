@@ -18,18 +18,21 @@ export type UnpaidBill = { id: string; dueDate: IsoDate; owed: number; overdue: 
 /**
  * What the Restam hero says. Without a salary set and before any income arrives, the month's
  * free amount is meaningless (negative from day one), so the hero asks for the income instead.
+ * `short` is a month that has less for the day-to-day than the spending target.
  */
 export type LeftState =
   | { kind: "no-income" }
   | { kind: "overcommitted"; short: number }
   | { kind: "over"; over: number; free: number }
+  | { kind: "short"; left: number; free: number; missing: number }
   | { kind: "within"; left: number; free: number };
 
-export function leftState(input: { salarySet: boolean; received: number; free: number; left: number }): LeftState {
+export function leftState(input: { salarySet: boolean; received: number; free: number; left: number; target: number }): LeftState {
   if (!input.salarySet && input.received <= 0) return { kind: "no-income" };
-  // Fixos and Guardar alone already take more than the income.
+  // Fixos alone already take more than the income.
   if (input.free < 0) return { kind: "overcommitted", short: -input.free };
   if (input.left < 0) return { kind: "over", over: -input.left, free: input.free };
+  if (input.free < input.target) return { kind: "short", left: input.left, free: input.free, missing: input.target - input.free };
   return { kind: "within", left: input.left, free: input.free };
 }
 

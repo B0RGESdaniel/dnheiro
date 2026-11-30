@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { MonthNav } from "@/components/page-header";
-import { CapEditor, MonthBadge, NewCapEditor } from "@/features/budget/components/budget-editor";
+import { CapEditor, MonthBadge, NewCapEditor, TargetEditor, TargetMonthBadge } from "@/features/budget/components/budget-editor";
 import { Op, PlanStrip } from "@/features/budget/components/plan-editor";
-import { getPlanMonth, linkCandidates, type Carry, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
+import { getPlanMonth, getUpcoming, linkCandidates, type Carry, type FundInMonth, type FundOutlook, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
 import { FundDialog } from "@/features/funds/components/fund-dialog";
+import { FundOrder } from "@/features/funds/components/fund-order";
 import { PAYCHECK_LABEL } from "@/features/income/income";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
 import { listProjectOptions } from "@/features/projects/queries";
@@ -35,8 +36,6 @@ const href = (month: YearMonth) => `/planning?${new URLSearchParams({ m: month }
 
 const shortMonth = (ym: YearMonth) => formatYearMonth(ym).split(" ")[0]!;
 
-/** "jun/2027". */
-const deadlineLabel = (ym: YearMonth) => `${shortMonth(ym).slice(0, 3)}/${ym.slice(0, 4)}`;
 
 const FREE_SWATCH = "bg-[color-mix(in_oklch,var(--primary)_30%,var(--bar-soft))]";
 
@@ -45,14 +44,15 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
   const { m } = await searchParams;
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
   const data = await getPlanMonth(month);
-  const [categories, projects, candidates] = await Promise.all([
+  const past = month < currentYearMonth();
+  const [categories, projects, candidates, outlook] = await Promise.all([
     listCategoryOptions(),
     listProjectOptions(),
     linkCandidates(data.planned),
+    past ? Promise.resolve(null) : getUpcoming().then((u) => u.projection),
   ]);
   const options: PlannedOptions = { categories: categories.map(({ id, name }) => ({ id, name })), projects };
   const { plan } = data;
-  const past = month < currentYearMonth();
   const label = formatYearMonth(month);
 
   return (
@@ -73,38 +73,59 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
             swatch="bg-soft"
             label="Fixos"
             value={plan.fixed}
-            sub={`${count(data.recurring.length, "recorrente")} · ${count(data.installments.length, "parcela")}${data.planned.length > 0 ? ` · ${count(data.planned.length, "previsto")}` : ""}`}
+            sub={[
+              count(data.recurring.length, "recorrente"),
+              count(data.installments.length, "parcela"),
+              ...(data.planned.length > 0 ? [count(data.planned.length, "previsto")] : []),
+              ...(data.debts.payable.length > 0 ? [`${data.debts.payable.length} a pagar`] : []),
+            ].join(" · ")}
           />
           ),
         }}
         rest={
-          <>
-            <Op>−</Op>
-            <a href="#guardar" className="rounded-lg px-2.5 py-2 hover:bg-muted">
-              <Tile swatch="bg-primary" label="Guardar" value={plan.save} sub={`pedido ${formatBRL(data.asked)} · guardado ${formatBRL(data.saved)}`} />
-            </a>
-            <Op>=</Op>
-            <a href="#livre" className="rounded-lg px-2.5 py-2 hover:bg-muted">
-              <Tile
-                swatch={FREE_SWATCH}
-                label="Livre"
-                value={plan.free}
-                sub={
-                  <>
-                    gasto {formatBRL(plan.spent)} ·{" "}
-                    <span className={plan.left < 0 ? "text-negative" : ""}>{leftText(plan.left, past)}</span>
-                  </>
-                }
-              />
-            </a>
-          </>
+          past ? (
+            <>
+              <Op>−</Op>
+              <a href="#guardar" className="rounded-lg px-2.5 py-2 hover:bg-muted">
+                <Tile swatch="bg-primary" label="Guardou" value={plan.save} sub="o que entrou nos fundos" />
+              </a>
+              <Op>=</Op>
+              <a href="#alvo" className="rounded-lg px-2.5 py-2 hover:bg-muted">
+                <Tile
+                  swatch={FREE_SWATCH}
+                  label="Livre"
+                  value={plan.free}
+                  sub={
+                    <>
+                      gasto {formatBRL(plan.spent)} ·{" "}
+                      <span className={plan.left < 0 ? "text-negative" : ""}>{leftText(plan.left, past)}</span>
+                    </>
+                  }
+                />
+              </a>
+            </>
+          ) : (
+            <>
+              <Op>−</Op>
+              <a href="#alvo" className="rounded-lg px-2.5 py-2 hover:bg-muted">
+                <Tile swatch={FREE_SWATCH} label="Gasto alvo" value={data.target.amount} sub={targetSub(data)} />
+              </a>
+              <Op>=</Op>
+              <a
+                href="#guardar"
+                className="rounded-lg border border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] bg-brand-soft px-2.5 py-2 hover:border-primary"
+              >
+                <Tile swatch="bg-primary" label="Cabe guardar" value={data.capacity} sub={capacitySub(data)} />
+              </a>
+            </>
+          )
         }
-        bar={<SplitBar plan={plan} />}
+        bar={<SplitBar data={data} past={past} />}
       />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <FundsCard data={data} />
-        <FreeCard data={data} past={past} />
+        <SpendingCard data={data} past={past} />
+        <FundsCard data={data} past={past} outlook={outlook} />
       </div>
     </div>
   );
@@ -115,6 +136,22 @@ const leftText = (left: number, past: boolean) =>
   left < 0 ? `${past ? "faltou" : "passou"} ${formatBRL(-left)}` : `${past ? "sobrou" : "restam"} ${formatBRL(left)}`;
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** Under the target tile: where it comes from. */
+function targetSub(data: PlanMonth): string {
+  const { target } = data;
+  if (!target.value) return "a média real; defina o seu";
+  if (target.average <= 0) return target.value.source === "month" ? `só em ${monthShort(data.month)}` : "por mês";
+  const diff = Math.round((1 - target.amount / target.average) * 100);
+  return `média real ${plain(target.average)}${diff > 0 ? ` · −${diff}%` : diff < 0 ? ` · +${-diff}%` : ""}`;
+}
+
+/** Under the capacity tile: what the funds ask, and what is left past them. */
+function capacitySub(data: PlanMonth): string {
+  if (data.capacity < 0) return "nem o gasto alvo cabe";
+  if (data.slack > 0) return `fundos levam ${plain(data.capacity - data.slack)} · folga ${plain(data.slack)}`;
+  return `os fundos pedem ${plain(data.asked)}`;
+}
 
 function Tile({ swatch, label, value, sub }: { swatch: string; label: ReactNode; value: number; sub: ReactNode }) {
   return (
@@ -274,6 +311,14 @@ function IncomePanel({ data }: { data: PlanMonth }) {
           </ul>
         </>
       )}
+      {data.debts.receivable.length > 0 && (
+        <>
+          <h3 className="mt-3 mb-0.5 text-[13px] font-medium text-soft">
+            A receber <span className="font-normal text-faint">· o que falta, com vencimento no mês</span>
+          </h3>
+          <DebtList debts={data.debts.receivable} />
+        </>
+      )}
       <div className="mt-1 flex justify-between border-t border-border pt-2 font-medium">
         <span>Renda do mês</span>
         <span className="tabular-nums">{formatBRL(data.plan.income)}</span>
@@ -287,12 +332,15 @@ function IncomePanel({ data }: { data: PlanMonth }) {
   );
 }
 
-function SplitBar({ plan }: { plan: PlanMonth["plan"] }) {
+/** How the month's money splits, in the strip's order: the target before what is left to set aside, once the month is over what was set aside before what was free. */
+function SplitBar({ data, past }: { data: PlanMonth; past: boolean }) {
+  const { plan } = data;
+  const save = { value: plan.save, className: "bg-primary" };
+  const free = { value: Math.max(0, plan.free), className: FREE_SWATCH };
   const parts = [
     { value: -plan.carry, className: "bg-negative-strong opacity-60" },
     { value: plan.fixed, className: "bg-soft" },
-    { value: plan.save, className: "bg-primary" },
-    { value: Math.max(0, plan.free), className: FREE_SWATCH },
+    ...(past ? [save, free] : [free, save]),
   ].filter((p) => p.value > 0);
   if (parts.length === 0) return null;
   return (
@@ -375,10 +423,37 @@ function FixedPanel({
           }
         />
       </div>
+      {data.debts.payable.length > 0 && (
+        <div>
+          <SubHead label="A pagar" total={data.debts.payable.reduce((s, d) => s + d.remaining, 0)} />
+          <DebtList debts={data.debts.payable} />
+        </div>
+      )}
       <Link href="/planning/recurring" className="inline-block text-primary hover:underline">
         Recorrentes →
       </Link>
     </div>
+  );
+}
+
+/** Open debts due in the month, with what is still to come. */
+function DebtList({ debts }: { debts: PlanMonth["debts"]["payable"] }) {
+  return (
+    <ul className="divide-y divide-divider">
+      {debts.map((d) => (
+        <li key={d.id} className="flex items-center gap-2 py-1.5">
+          <span className="min-w-0 flex-1 truncate">
+            {d.name} {d.dueDate && <span className="text-xs text-muted-foreground">vence {formatShortDate(d.dueDate)}</span>}
+          </span>
+          <span className="tabular-nums">{formatBRL(d.remaining)}</span>
+        </li>
+      ))}
+      <li className="py-1.5 text-xs">
+        <Link href="/transactions/debts" className="text-primary hover:underline">
+          A receber e a pagar →
+        </Link>
+      </li>
+    </ul>
   );
 }
 
@@ -412,17 +487,42 @@ function SectionHead({ id, title, total }: { id: string; title: string; total: n
   );
 }
 
-function FundsCard({ data }: { data: PlanMonth }) {
+/** "1.234,56" without the currency, for the compact amounts under the bars. */
+const plain = (cents: number) => formatBRL(cents).replace("R$", "").trim();
+
+/** "jul/27". */
+const shortYm = (ym: YearMonth) => `${monthShort(ym)}/${ym.slice(2, 4)}`;
+
+/** Guardar: what the month can set aside, split among the funds in line. */
+function FundsCard({ data, past, outlook }: { data: PlanMonth; past: boolean; outlook: FundOutlook | null }) {
+  const short = !past && data.capacity < data.asked;
   return (
     <section aria-labelledby="guardar" className="card">
-      <SectionHead id="guardar" title="Guardar" total={data.plan.save} />
-      <p className="mt-0.5 text-xs text-muted-foreground">Cada fundo pede um valor por mês; se você guardar mais, conta o que guardou.</p>
+      <SectionHead id="guardar" title={past ? "Guardou" : "Guardar"} total={data.plan.save} />
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {past
+          ? "O que entrou em cada fundo no mês: compras − vendas dos ativos dele."
+          : "O que cabe no mês vai para os fundos nesta ordem: cada um leva o que pede até acabar. Use as setas para mudar a ordem."}
+      </p>
+      {short && (
+        <p className="mt-2.5 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
+          {data.capacity <= 0 ? (
+            <>Nem o gasto alvo cabe este mês, então nada sobra para os fundos.</>
+          ) : (
+            <>
+              Cabem <b className="font-medium tabular-nums">{plain(data.capacity)}</b> dos <span className="tabular-nums">{plain(data.asked)}</span> que os fundos
+              pedem; quem está mais acima na fila recebe primeiro.
+            </>
+          )}
+          {data.plan.carry < 0 && <> {shortMonth(shiftYearMonth(data.month, -1))[0]!.toUpperCase() + shortMonth(shiftYearMonth(data.month, -1)).slice(1)} passou {plain(-data.plan.carry)}, que sai daqui.</>}
+        </p>
+      )}
       {data.funds.length === 0 ? (
         <Empty>Nenhum fundo.</Empty>
       ) : (
         <ul className="mt-1 divide-y divide-divider">
-          {data.funds.map((f) => (
-            <FundRow key={f.id} fund={f} />
+          {data.funds.map((f, i) => (
+            <FundRow key={f.id} fund={f} position={i + 1} last={i === data.funds.length - 1} past={past} outlook={outlook} target={data.target.amount} />
           ))}
         </ul>
       )}
@@ -433,16 +533,29 @@ function FundsCard({ data }: { data: PlanMonth }) {
   );
 }
 
-/** "1.234,56" without the currency, for the compact amounts under the bars. */
-const plain = (cents: number) => formatBRL(cents).replace("R$", "").trim();
-
-/** A fund in the month: on top what it asks and what went in; below, apart, its target. */
-function FundRow({ fund }: { fund: FundInMonth }) {
+/** A fund in line: what it gets of what it asks, the month's deposits, its target and when it gets there. */
+function FundRow({
+  fund,
+  position,
+  last,
+  past,
+  outlook,
+  target,
+}: {
+  fund: FundInMonth;
+  position: number;
+  last: boolean;
+  past: boolean;
+  outlook: FundOutlook | null;
+  target: number;
+}) {
   const { monthly } = fund;
   const reached = monthly.status === "reached";
   const pct = fund.targetAmount ? Math.min(100, (fund.balance / fund.targetAmount) * 100) : null;
-  const monthPct = monthly.amount > 0 ? Math.min(100, (fund.deposited / monthly.amount) * 100) : fund.deposited > 0 ? 100 : 0;
-  const extra = fund.deposited - monthly.amount;
+  const monthPct = fund.suggested > 0 ? Math.min(100, (fund.deposited / fund.suggested) * 100) : fund.deposited > 0 ? 100 : 0;
+  const planArrival = outlook?.plan.arrival.get(fund.id) ?? null;
+  const realArrival = outlook?.real.arrival.get(fund.id) ?? null;
+  const lever = outlook?.levers.get(fund.id);
   const edit = (text: string) => (
     <FundDialog
       fund={fund}
@@ -454,93 +567,177 @@ function FundRow({ fund }: { fund: FundInMonth }) {
     />
   );
 
-  const target =
-    fund.targetAmount === null
-      ? `${formatBRL(fund.balance)} guardados · sem alvo`
-      : `${formatBRL(fund.balance)} de ${formatBRL(fund.targetAmount)} · ${
-          fund.targetMonth === null
-            ? "sem prazo"
-            : `até ${deadlineLabel(fund.targetMonth)}${monthly.monthsLeft ? ` · ${monthly.monthsLeft === 1 ? "último mês" : `${monthly.monthsLeft} meses`}` : ""}`
-        }`;
-
   return (
-    <li className="py-3.5">
-      <div className="flex items-center gap-2">
-        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
-        <span className="min-w-0 flex-1 truncate font-medium">{fund.name}</span>
-        {reached ? (
-          <span className="text-sm text-positive">alvo atingido</span>
-        ) : (
-          <span className="tabular-nums">
-            {formatBRL(monthly.amount)} <span className="text-xs text-muted-foreground">{monthly.rule === "deadline" ? "calculado" : "por mês"}</span>
-          </span>
-        )}
-      </div>
-      {monthly.amount > 0 || fund.deposited > 0 ? (
-        <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-x-3 text-xs tabular-nums">
-          <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-bar-soft">
-            <span className="block h-full rounded-full" style={{ width: `${monthPct}%`, backgroundColor: fund.color }} />
-          </div>
-          {extra > 0 ? (
-            <span className="text-positive">
-              guardou {plain(fund.deposited)} ·{" "}
-              <span className="rounded-full bg-positive-soft px-2 text-[11px]">+{plain(extra)} além</span>
-            </span>
-          ) : extra === 0 ? (
-            <span className="text-positive">guardou {plain(fund.deposited)}</span>
+    <li className="grid grid-cols-[auto_1fr] gap-x-3 py-3.5">
+      <FundOrder id={fund.id} name={fund.name} position={position} last={last} />
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
+          <span className="min-w-0 flex-1 truncate font-medium">{fund.name}</span>
+          {reached ? (
+            <span className="text-sm text-positive">alvo atingido</span>
+          ) : past ? (
+            <span className="tabular-nums">{plain(fund.deposited)}</span>
           ) : (
-            <span>
-              guardou {plain(fund.deposited)} · <span className="font-medium text-soft">falta {plain(-extra)}</span>
+            <span className="tabular-nums">
+              {plain(fund.suggested)} <span className="text-xs text-muted-foreground">de {plain(monthly.amount)}</span>
             </span>
           )}
         </div>
-      ) : (
-        !reached && <p className="mt-1.5 text-xs text-muted-foreground">nada pedido · {edit("definir valor por mês")}</p>
-      )}
-      <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-t border-dashed border-divider pt-2 text-xs text-muted-foreground tabular-nums">
-        <span className="min-w-0 truncate">{target}</span>
-        {edit("Editar")}
-        {pct !== null && (
-          <>
-            <div aria-hidden className="h-1 overflow-hidden rounded-full bg-bar-soft">
-              <span className="block h-full rounded-full opacity-45" style={{ width: `${pct}%`, backgroundColor: fund.color }} />
+
+        {!past && !reached && (fund.suggested > 0 || fund.deposited > 0) && (
+          <div className="mt-1.5 grid grid-cols-[1fr_auto] items-center gap-x-3 text-xs tabular-nums">
+            <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-bar-soft">
+              <span className="block h-full rounded-full" style={{ width: `${monthPct}%`, backgroundColor: fund.color }} />
             </div>
-            <span>{Math.round(pct)}%</span>
-          </>
+            {fund.deposited > fund.suggested ? (
+              <span className="text-positive">guardou {plain(fund.deposited)} · além do que cabia</span>
+            ) : (
+              <span className="text-muted-foreground">
+                guardou {plain(fund.deposited)}
+                {fund.suggested > fund.deposited && <> · falta {plain(fund.suggested - fund.deposited)}</>}
+              </span>
+            )}
+          </div>
+        )}
+        {!past && !reached && fund.suggested === 0 && monthly.amount > 0 && position > 1 && (
+          <p className="mt-1 text-xs text-muted-foreground">espera os fundos acima na fila</p>
+        )}
+        {!reached && monthly.rule !== "deadline" && monthly.amount === 0 && (
+          <p className="mt-1 text-xs text-muted-foreground">pede 0/mês · {edit("definir quanto por mês")}</p>
+        )}
+
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span className="text-muted-foreground tabular-nums">
+            {fund.targetAmount === null
+              ? `${formatBRL(fund.balance)} · sem alvo`
+              : `${formatBRL(fund.balance)} de ${formatBRL(fund.targetAmount)}${fund.targetMonth ? ` · prazo ${shortYm(fund.targetMonth)}` : " · sem prazo"}`}
+          </span>
+          {!past && !reached && fund.targetAmount !== null && (
+            <>
+              <Arrival label="no plano" month={planArrival} deadline={fund.targetMonth} />
+              {realArrival !== planArrival && <Arrival label="no ritmo real" month={realArrival} deadline={fund.targetMonth} real />}
+            </>
+          )}
+          <span className="ml-auto">{edit("Editar")}</span>
+        </div>
+        {pct !== null && (
+          <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-bar-soft">
+            <span className="block h-full rounded-full opacity-45" style={{ width: `${pct}%`, backgroundColor: fund.color }} />
+          </div>
+        )}
+
+        {!past && !reached && fund.targetMonth && lever !== undefined && lever !== 0 && (
+          <p className="mt-2 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs text-warning">
+            {lever === null ? (
+              <>Nenhum corte realista chega em {shortYm(fund.targetMonth)}: {edit("mude o prazo ou o alvo")}.</>
+            ) : (
+              <>
+                Para chegar em {shortYm(fund.targetMonth)}: gasto alvo <b className="font-medium tabular-nums">{plain(lever)}/mês menor</b> ({plain(Math.max(0, target - lever))}) ·{" "}
+                <a href="#alvo" className="underline">
+                  ajustar alvo
+                </a>{" "}
+                ou {edit(planArrival ? `mudar prazo para ${shortYm(planArrival)}` : "mudar o prazo")}
+              </>
+            )}
+          </p>
         )}
       </div>
     </li>
   );
 }
 
-function FreeCard({ data, past }: { data: PlanMonth; past: boolean }) {
-  const { plan } = data;
+/** "no plano chega jul/27", warned when past the deadline. */
+function Arrival({ label, month, deadline, real = false }: { label: string; month: YearMonth | null; deadline: YearMonth | null; real?: boolean }) {
+  const late = month === null || (deadline !== null && month > deadline);
+  const tone = !late ? "bg-positive-soft text-positive" : real ? "bg-negative-soft text-negative" : "bg-warning-soft text-warning";
+  return (
+    <span className={`rounded-full px-2 text-[11px] ${tone}`}>
+      {label} {month ? `chega ${shortYm(month)}` : "não chega em 5 anos"}
+    </span>
+  );
+}
+
+/** The day-to-day: the target, what is left of it, and the caps that break it down. */
+function SpendingCard({ data, past }: { data: PlanMonth; past: boolean }) {
+  const { plan, target } = data;
   const used = plan.free > 0 ? Math.min(100, (plan.spent / plan.free) * 100) : plan.spent > 0 ? 100 : 0;
   const days = Number(addDays(monthRange(data.month).end, -1).slice(8, 10));
+  const day = data.today ? Number(data.today.slice(8, 10)) : null;
   const max = Math.max(1, ...data.caps.filter((c) => c.parentId === null).map((c) => c.spent));
   const monthName = shortMonth(data.month);
+  const capsTotal = data.caps.filter((c) => c.parentId === null && c.cap !== null).reduce((s, c) => s + (c.cap ?? 0), 0);
+  const below = target.average - target.amount;
 
   return (
-    <section aria-labelledby="livre" className="card">
-      <SectionHead id="livre" title="Livre para o mês" total={plan.free} />
-      <div className="mt-3 flex items-end justify-between gap-4">
-        <div>
-          <span className="text-xs text-muted-foreground">{plan.left < 0 ? (past ? "Faltou" : "Passou") : past ? "Sobrou" : "Restam"}</span>
-          <p className={`text-[28px] leading-tight font-medium tabular-nums ${plan.left < 0 ? "text-negative" : ""}`}>{formatBRL(Math.abs(plan.left))}</p>
-        </div>
-        <p className="text-right text-xs text-muted-foreground">
-          gasto {formatBRL(plan.spent)}
-          {data.today && (
-            <>
-              <br />
-              dia {Number(data.today.slice(8, 10))} de {days}
-            </>
-          )}
-        </p>
+    <section aria-labelledby="alvo" className="card">
+      <div className="flex items-baseline gap-2">
+        <h2 id="alvo" className="flex-1 scroll-mt-6 text-[15px] font-semibold">
+          Gasto do dia a dia
+        </h2>
+        {day && (
+          <span className="text-xs text-muted-foreground">
+            dia {day} de {days}
+          </span>
+        )}
       </div>
-      <div aria-hidden className="mt-1.5 mb-3 h-1.5 overflow-hidden rounded-full bg-bar-soft">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <span className="text-xs text-muted-foreground">{past ? "Livre no mês" : "Alvo do mês"}</span>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            {past ? (
+              <span className="text-[22px] font-medium tabular-nums">{plain(plan.free)}</span>
+            ) : (
+              <TargetEditor month={data.month} monthName={monthName} value={target.value} amount={target.amount} average={target.average} />
+            )}
+            {!past && target.value?.source === "month" && (
+              <TargetMonthBadge month={data.month} monthShort={monthShort(data.month)} defaultAmount={target.value.defaultAmount} />
+            )}
+          </div>
+        </div>
+        <div className="text-right">
+          <span className="text-xs text-muted-foreground">{plan.left < 0 ? (past ? "Faltou" : "Passou") : past ? "Sobrou" : "Restam"}</span>
+          <p className={`text-[28px] leading-tight font-medium tabular-nums ${plan.left < 0 ? "text-negative" : ""}`}>{plain(Math.abs(plan.left))}</p>
+        </div>
+      </div>
+      <div aria-hidden className="mt-2.5 mb-1 h-1.5 overflow-hidden rounded-full bg-bar-soft">
         <span className={`block h-full rounded-full ${plan.left < 0 ? "bg-negative" : "bg-primary"}`} style={{ width: `${used}%` }} />
       </div>
+      <p className="flex justify-between text-xs text-muted-foreground tabular-nums">
+        <span>gasto {plain(plan.spent)}</span>
+        {day && day < days && plan.spent > 0 && <span>no ritmo para ~{plain(Math.round((plan.spent / day) * days))} no mês</span>}
+      </p>
+
+      {!past && (
+        <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
+          {data.capacity < 0 ? (
+            <>
+              Nem o gasto alvo cabe este mês: o mês tem <b className="font-medium tabular-nums">{plain(Math.max(0, plan.free))}</b> para o dia a dia, faltam{" "}
+              <span className="tabular-nums">{plain(target.amount - Math.max(0, plan.free))}</span>.
+            </>
+          ) : !target.value ? (
+            <>Sem alvo definido, o plano usa a sua média real ({plain(target.average)}). Mirar um pouco abaixo dela é o que libera dinheiro para os fundos.</>
+          ) : below > 0 ? (
+            <>
+              Sua média real é <b className="font-medium tabular-nums">{plain(target.average)}</b>. Mirando {plain(target.amount)}, cabem{" "}
+              <b className="font-medium tabular-nums">{plain(below)} a mais por mês</b> para os fundos.
+            </>
+          ) : (
+            <>Seu alvo está na média real ({plain(target.average)}) ou acima: baixá-lo é o que libera dinheiro para os fundos.</>
+          )}
+          {plan.free > target.amount && data.slack > 0 && <> Este mês há uma folga de {plain(data.slack)} além do alvo.</>}
+        </p>
+      )}
+
+      <h3 className="mt-4 mb-1 flex flex-wrap justify-between gap-x-3 text-[13px] font-medium">
+        <span>Tetos por categoria</span>
+        {capsTotal > 0 && !past && (
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">
+            somam {plain(capsTotal)} de {plain(target.amount)}
+            {target.amount > capsTotal && ` · ${plain(target.amount - capsTotal)} sem teto`}
+          </span>
+        )}
+      </h3>
       {data.caps.length === 0 ? (
         <Empty>Nenhum gasto no dia a dia ainda.</Empty>
       ) : (
@@ -556,7 +753,7 @@ function FreeCard({ data, past }: { data: PlanMonth; past: boolean }) {
         </div>
       )}
       <p className="mt-3 text-xs text-muted-foreground">
-        Tetos são opcionais. O de uma categoria inclui as subcategorias; fixos, parcelas e o que um fundo pagou ficam de fora.
+        Os tetos detalham o alvo; o de uma categoria inclui as subcategorias. Fixos, parcelas e o que um fundo pagou ficam de fora.
       </p>
     </section>
   );

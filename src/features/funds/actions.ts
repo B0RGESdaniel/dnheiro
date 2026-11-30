@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, not, sql } from "drizzle-orm";
+import { and, asc, eq, not, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -60,6 +60,27 @@ export async function setHoldingFund(investmentId: string, fundId: string): Prom
     .where(eq(investments.id, ids.data.investmentId))
     .returning({ id: investments.id });
   if (updated.length === 0) return { ok: false, message: "Ativo não encontrado" };
+  refresh();
+  return { ok: true };
+}
+
+/** Moves a fund one place up or down in line for what the month can set aside. */
+export async function moveFund(id: string, direction: "up" | "down"): Promise<ActionResult> {
+  await requireSession();
+  const target = z.uuid().safeParse(id);
+  if (!target.success || (direction !== "up" && direction !== "down")) return { ok: false, message: "Fundo inválido" };
+  const order = await db.select({ id: reserves.id }).from(reserves).orderBy(asc(reserves.priority), asc(reserves.name));
+  const index = order.findIndex((f) => f.id === target.data);
+  const other = index + (direction === "up" ? -1 : 1);
+  if (index < 0 || other < 0 || other >= order.length) return { ok: true };
+  // Renumber the whole line so ties left by older rows can't stall a move.
+  const next = order.map((f) => f.id);
+  [next[index], next[other]] = [next[other]!, next[index]!];
+  const positions = sql.join(
+    next.map((fundId, i) => sql`when ${fundId}::uuid then ${i + 1}`),
+    sql` `,
+  );
+  await db.update(reserves).set({ priority: sql`case ${reserves.id} ${positions} end` });
   refresh();
   return { ok: true };
 }

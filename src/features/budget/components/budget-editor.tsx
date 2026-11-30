@@ -5,7 +5,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { parseMoney, toReais } from "@/lib/money";
-import { removeBudgetLine, removeCap, saveCap, type ActionResult } from "../actions";
+import { removeBudgetLine, removeCap, resetMonthTarget, saveCap, saveTarget, type ActionResult } from "../actions";
 import type { BudgetValue } from "../budget";
 import type { CapScope } from "../schema";
 
@@ -32,12 +32,141 @@ function useRun() {
 /** What a category spent before, to fill the cap in one click. */
 type Hints = { average: number; lastMonth: number };
 
-type CapTarget = {
+type MonthOnScreen = {
   /** The month on screen. */
   month: string;
   /** "novembro". */
   monthName: string;
 };
+
+/** A one-click amount beside the input. */
+type Shortcut = { label: string; cents: number };
+
+/**
+ * An amount in R$ with shortcuts and where it applies (every month or only this one), saved
+ * through `onSave`. Shared by the caps and the spending target.
+ */
+function AmountForm({
+  monthName,
+  title,
+  top,
+  shortcuts,
+  initial,
+  scope: initialScope,
+  submitLabel,
+  canSubmit = true,
+  onSave,
+  onRemove,
+  onDone,
+}: {
+  monthName: string;
+  title: string;
+  /** Above the amount (the category to pick, for a new cap). */
+  top?: ReactNode;
+  shortcuts: Shortcut[];
+  initial: number;
+  scope: CapScope;
+  submitLabel: string;
+  canSubmit?: boolean;
+  onSave: (cents: number, scope: CapScope) => Promise<ActionResult>;
+  onRemove?: { label: string; action: () => Promise<ActionResult> };
+  onDone: () => void;
+}) {
+  const { pending, error, run } = useRun();
+  const [text, setText] = useState(initial > 0 ? toReais(initial) : "");
+  const [scope, setScope] = useState<CapScope>(initialScope);
+  const [invalid, setInvalid] = useState(false);
+
+  function submit() {
+    let cents: number;
+    try {
+      cents = Math.abs(parseMoney(text || "0", ","));
+    } catch {
+      return setInvalid(true);
+    }
+    setInvalid(false);
+    run(() => onSave(cents, scope), onDone);
+  }
+
+  return (
+    <form
+      className="space-y-3 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <p className="font-medium">{title}</p>
+      {top}
+      <label
+        className={`flex items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1.5 text-base focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 ${invalid ? "border-destructive" : "border-input"}`}
+      >
+        <span className="text-muted-foreground">R$</span>
+        <input
+          inputMode="decimal"
+          aria-label="Valor"
+          aria-invalid={invalid}
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className="w-full bg-transparent text-right tabular-nums outline-none"
+        />
+      </label>
+      {shortcuts.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {shortcuts.map((s) => (
+            <Hint key={s.label} onClick={() => setText(toReais(s.cents))}>
+              {s.label} · {plain(s.cents)}
+            </Hint>
+          ))}
+        </div>
+      )}
+      <div role="radiogroup" aria-label="Vale para" className="flex rounded-lg border border-border p-0.5 text-[13px]">
+        {(["default", "month"] as const).map((s) => (
+          <button
+            key={s}
+            type="button"
+            role="radio"
+            aria-checked={scope === s}
+            onClick={() => setScope(s)}
+            className="flex-1 rounded-md px-2 py-1 text-muted-foreground aria-checked:bg-brand-soft aria-checked:font-medium aria-checked:text-primary"
+          >
+            {s === "default" ? "Todo mês" : `Só em ${monthName}`}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {scope === "default" ? `Muda o padrão, a partir de ${monthName}.` : `Vale só para ${monthName}; os outros meses seguem o padrão.`}
+      </p>
+      {(error || invalid) && <p className="text-xs text-destructive">{invalid ? "Valor inválido" : error}</p>}
+      <div className="flex items-center justify-between gap-2 pt-1">
+        {onRemove ? (
+          <Button type="button" variant="ghost" size="sm" className="px-1 text-destructive" disabled={pending} onClick={() => run(onRemove.action, onDone)}>
+            {onRemove.label}
+          </Button>
+        ) : (
+          <span />
+        )}
+        <span className="flex gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={onDone}>
+            Cancelar
+          </Button>
+          <Button type="submit" size="sm" disabled={pending || !canSubmit}>
+            {submitLabel}
+          </Button>
+        </span>
+      </div>
+    </form>
+  );
+}
+
+const capShortcuts = (h: Hints | null): Shortcut[] =>
+  h
+    ? [
+        ...(h.average > 0 ? [{ label: "média 3 meses", cents: h.average }] : []),
+        ...(h.lastMonth > 0 ? [{ label: "mês passado", cents: h.lastMonth }] : []),
+      ]
+    : [];
 
 /** The cap's value as a button ("800,00 ✎"), or "+ teto" without one; both open the cap editor. */
 export function CapEditor({
@@ -47,7 +176,7 @@ export function CapEditor({
   name,
   value,
   hints,
-}: CapTarget & { categoryId: string; name: string; value: BudgetValue | null; hints: Hints }) {
+}: MonthOnScreen & { categoryId: string; name: string; value: BudgetValue | null; hints: Hints }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -73,12 +202,15 @@ export function CapEditor({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 rounded-xl">
         {open && (
-          <CapForm
-            month={month}
+          <AmountForm
             monthName={monthName}
             title={`Teto de ${name}`}
-            categories={null}
-            initial={{ categoryId, value, hints }}
+            shortcuts={capShortcuts(hints)}
+            initial={value?.amount ?? roundUp(hints.average || hints.lastMonth)}
+            scope={value?.source === "month" ? "month" : "default"}
+            submitLabel={value ? "Salvar" : "Criar teto"}
+            onSave={(cents, scope) => saveCap({ month, categoryId, scope }, cents)}
+            onRemove={value ? { label: "Remover teto", action: () => removeCap({ month, categoryId }) } : undefined}
             onDone={() => setOpen(false)}
           />
         )}
@@ -88,7 +220,7 @@ export function CapEditor({
 }
 
 /** "+ Teto para outra categoria": the editor with a category to pick first. */
-export function NewCapEditor({ month, monthName, categories }: CapTarget & { categories: ({ id: string; name: string } & Hints)[] }) {
+export function NewCapEditor({ month, monthName, categories }: MonthOnScreen & { categories: ({ id: string; name: string } & Hints)[] }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -98,67 +230,23 @@ export function NewCapEditor({ month, monthName, categories }: CapTarget & { cat
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 rounded-xl">
-        {open && <CapForm month={month} monthName={monthName} title="Novo teto" categories={categories} initial={null} onDone={() => setOpen(false)} />}
+        {open && <NewCapForm month={month} monthName={monthName} categories={categories} onDone={() => setOpen(false)} />}
       </PopoverContent>
     </Popover>
   );
 }
 
-function CapForm({
-  month,
-  monthName,
-  title,
-  categories,
-  initial,
-  onDone,
-}: CapTarget & {
-  title: string;
-  /** To pick from (a new cap), or null when the category is given. */
-  categories: ({ id: string; name: string } & Hints)[] | null;
-  initial: { categoryId: string; value: BudgetValue | null; hints: Hints } | null;
-  onDone: () => void;
-}) {
-  const { pending, error, run } = useRun();
-  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
-  const hints = initial?.hints ?? categories?.find((c) => c.id === categoryId) ?? null;
-  const suggested = (h: Hints | null) => (h ? roundUp(h.average || h.lastMonth) : 0);
-  const [text, setText] = useState(() => {
-    const cents = initial?.value?.amount ?? suggested(hints);
-    return cents > 0 ? toReais(cents) : "";
-  });
-  const [scope, setScope] = useState<CapScope>(initial?.value?.source === "month" ? "month" : "default");
-  const [invalid, setInvalid] = useState(false);
-  const exists = initial?.value != null;
-
-  function pick(id: string) {
-    setCategoryId(id);
-    const cents = suggested(categories?.find((c) => c.id === id) ?? null);
-    setText(cents > 0 ? toReais(cents) : "");
-  }
-
-  function submit() {
-    let cents: number;
-    try {
-      cents = Math.abs(parseMoney(text || "0", ","));
-    } catch {
-      return setInvalid(true);
-    }
-    if (!categoryId) return;
-    setInvalid(false);
-    run(() => saveCap({ month, categoryId, scope }, cents), onDone);
-  }
-
+function NewCapForm({ month, monthName, categories, onDone }: MonthOnScreen & { categories: ({ id: string; name: string } & Hints)[]; onDone: () => void }) {
+  const [categoryId, setCategoryId] = useState("");
+  const chosen = categories.find((c) => c.id === categoryId) ?? null;
   return (
-    <form
-      className="space-y-3 text-sm"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <p className="font-medium">{title}</p>
-      {categories && (
-        <select value={categoryId} onChange={(e) => pick(e.target.value)} className="input w-full" aria-label="Categoria">
+    <AmountForm
+      // Remount on a new category so the amount starts from its average.
+      key={categoryId}
+      monthName={monthName}
+      title="Novo teto"
+      top={
+        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="input w-full" aria-label="Categoria">
           <option value="">Escolha a categoria…</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -166,70 +254,86 @@ function CapForm({
             </option>
           ))}
         </select>
-      )}
-      <label
-        className={`flex items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1.5 text-base focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 ${invalid ? "border-destructive" : "border-input"}`}
-      >
-        <span className="text-muted-foreground">R$</span>
-        <input
-          inputMode="decimal"
-          aria-label="Valor do teto"
-          aria-invalid={invalid}
-          autoFocus
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          className="w-full bg-transparent text-right tabular-nums outline-none"
-        />
-      </label>
-      {hints && (hints.average > 0 || hints.lastMonth > 0) && (
-        <div className="flex flex-wrap gap-1.5">
-          {hints.average > 0 && <Hint onClick={() => setText(toReais(hints.average))}>média 3 meses · {plain(hints.average)}</Hint>}
-          {hints.lastMonth > 0 && <Hint onClick={() => setText(toReais(hints.lastMonth))}>mês passado · {plain(hints.lastMonth)}</Hint>}
-        </div>
-      )}
-      <div role="radiogroup" aria-label="Vale para" className="flex rounded-lg border border-border p-0.5 text-[13px]">
-        {(["default", "month"] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={scope === s}
-            onClick={() => setScope(s)}
-            className="flex-1 rounded-md px-2 py-1 text-muted-foreground aria-checked:bg-brand-soft aria-checked:font-medium aria-checked:text-primary"
-          >
-            {s === "default" ? "Todo mês" : `Só em ${monthName}`}
-          </button>
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {scope === "default" ? `Muda o padrão, a partir de ${monthName}.` : `Vale só para ${monthName}; os outros meses seguem o padrão.`}
-      </p>
-      {(error || invalid) && <p className="text-xs text-destructive">{invalid ? "Valor inválido" : error}</p>}
-      <div className="flex items-center justify-between gap-2 pt-1">
-        {exists ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="px-1 text-destructive"
-            disabled={pending}
-            onClick={() => run(() => removeCap({ month, categoryId }), onDone)}
-          >
-            Remover teto
-          </Button>
-        ) : (
-          <span />
+      }
+      shortcuts={capShortcuts(chosen)}
+      initial={chosen ? roundUp(chosen.average || chosen.lastMonth) : 0}
+      scope="default"
+      submitLabel="Criar teto"
+      canSubmit={chosen !== null}
+      onSave={(cents, scope) => saveCap({ month, categoryId, scope }, cents)}
+      onDone={onDone}
+    />
+  );
+}
+
+/** The day-to-day spending target as a big button; it opens its editor with the average and cuts from it. */
+export function TargetEditor({
+  month,
+  monthName,
+  value,
+  amount,
+  average,
+}: MonthOnScreen & {
+  /** The target stored, or null while the average stands in. */
+  value: BudgetValue | null;
+  amount: number;
+  average: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const tens = (cents: number) => Math.round(cents / 1000) * 1000;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Gasto alvo: ${plain(amount)}. Editar`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-0.5 text-[22px] font-medium tabular-nums hover:border-primary"
+        >
+          {plain(amount)}
+          <Pencil aria-hidden className="size-3.5 text-faint" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 rounded-xl">
+        {open && (
+          <AmountForm
+            monthName={monthName}
+            title="Gasto alvo do dia a dia"
+            shortcuts={
+              average > 0
+                ? [
+                    { label: "média real", cents: tens(average) },
+                    { label: "−10%", cents: tens(average * 0.9) },
+                    { label: "−20%", cents: tens(average * 0.8) },
+                  ]
+                : []
+            }
+            initial={amount}
+            scope={value?.source === "month" ? "month" : "default"}
+            submitLabel="Salvar"
+            onSave={(cents, scope) => saveTarget({ month, scope }, cents)}
+            onDone={() => setOpen(false)}
+          />
         )}
-        <span className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onDone}>
-            Cancelar
-          </Button>
-          <Button type="submit" size="sm" disabled={pending || !categoryId}>
-            {exists ? "Salvar" : "Criar teto"}
-          </Button>
-        </span>
-      </div>
-    </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** "só em dez · padrão 2.300,00 · voltar" beside a target the month adjusts. */
+export function TargetMonthBadge({ month, monthShort, defaultAmount }: { month: string; monthShort: string; defaultAmount: number | null }) {
+  const { pending, run } = useRun();
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1 rounded-full bg-info-soft px-2 text-[11px] text-info">
+      só em {monthShort}
+      {defaultAmount !== null && (
+        <>
+          <span>· padrão {plain(defaultAmount)} ·</span>
+          <button type="button" disabled={pending} className="underline" onClick={() => run(() => resetMonthTarget(month))}>
+            voltar
+          </button>
+        </>
+      )}
+    </span>
   );
 }
 

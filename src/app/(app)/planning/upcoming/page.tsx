@@ -27,7 +27,7 @@ const shortLabel = (ym: YearMonth) => `${monthName(ym).slice(0, 3)}/${ym.slice(2
 
 async function UpcomingView() {
   await requireSession();
-  const [upcoming, categories, projects] = await Promise.all([getUpcoming(MONTHS), listCategoryOptions(), listProjectOptions()]);
+  const [upcoming, categories, projects] = await Promise.all([getUpcoming(), listCategoryOptions(), listProjectOptions()]);
   const candidates = await linkCandidates(upcoming.planned);
   const options: PlannedOptions = { categories: categories.map(({ id, name }) => ({ id, name })), projects };
 
@@ -37,12 +37,12 @@ async function UpcomingView() {
         Quanto fica livre em cada mês com o que já está contratado: parcelas, recorrentes, gastos previstos e o que os fundos pedem.
       </p>
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {upcoming.months.map((m) => (
+        {upcoming.months.slice(0, MONTHS).map((m) => (
           <MonthCard key={m.month} data={m} />
         ))}
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <InstallmentsCard plans={upcoming.plans} months={upcoming.months} />
+        <InstallmentsCard plans={upcoming.plans} months={upcoming.months.slice(0, MONTHS)} />
         <section aria-labelledby="coming" className="card">
           <div className="flex items-baseline gap-2">
             <h2 id="coming" className="flex-1 text-[15px] font-semibold">

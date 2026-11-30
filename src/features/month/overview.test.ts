@@ -15,23 +15,27 @@ describe("nextOnDayOfMonth", () => {
 
 describe("leftState", () => {
   it("asks for the salary when none is set and nothing came in", () => {
-    expect(leftState({ salarySet: false, received: 0, free: -250000, left: -250000 })).toEqual({ kind: "no-income" });
+    expect(leftState({ salarySet: false, received: 0, free: -250000, left: -250000, target: 0 })).toEqual({ kind: "no-income" });
   });
 
   it("uses what came in when no salary is set", () => {
-    expect(leftState({ salarySet: false, received: 500000, free: 200000, left: 150000 })).toEqual({ kind: "within", left: 150000, free: 200000 });
+    expect(leftState({ salarySet: false, received: 500000, free: 200000, left: 150000, target: 0 })).toEqual({ kind: "within", left: 150000, free: 200000 });
   });
 
   it("reports how far past the free amount the month is", () => {
-    expect(leftState({ salarySet: true, received: 0, free: 300000, left: -23000 })).toEqual({ kind: "over", over: 23000, free: 300000 });
+    expect(leftState({ salarySet: true, received: 0, free: 300000, left: -23000, target: 300000 })).toEqual({ kind: "over", over: 23000, free: 300000 });
   });
 
   it("flags fixed items and funds taking more than the income", () => {
-    expect(leftState({ salarySet: true, received: 0, free: -20000, left: -45000 })).toEqual({ kind: "overcommitted", short: 20000 });
+    expect(leftState({ salarySet: true, received: 0, free: -20000, left: -45000, target: 230000 })).toEqual({ kind: "overcommitted", short: 20000 });
+  });
+
+  it("flags a month with less for the day-to-day than the target", () => {
+    expect(leftState({ salarySet: true, received: 0, free: 62608, left: 21408, target: 232000 })).toEqual({ kind: "short", left: 21408, free: 62608, missing: 169392 });
   });
 
   it("is within at exactly zero left", () => {
-    expect(leftState({ salarySet: true, received: 0, free: 300000, left: 0 }).kind).toBe("within");
+    expect(leftState({ salarySet: true, received: 0, free: 300000, left: 0, target: 300000 }).kind).toBe("within");
   });
 });
 
