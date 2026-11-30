@@ -45,6 +45,8 @@ export type ProjectionInput = {
   installments: Pick<InstallmentPlan, "accountId" | "amount" | "lastBilled" | "upcoming">[];
   /** Open debts (a pagar / a receber) with what's left of them (positive cents). */
   debts: { name: string; direction: Direction; dueDate: IsoDate | null; remaining: number }[];
+  /** Paychecks still to come (positive cents), calculated from the payroll. */
+  paychecks: { date: IsoDate; amount: number; label: string }[];
 };
 
 /** How sure an event is: committed now; estimated (from history) and planned (by the user) come next. */
@@ -55,9 +57,9 @@ export type BillParts = { open: number; installments: number; fixed: number };
 
 export type CashFlowEvent = {
   date: IsoDate;
-  /** Cents leaving the checking accounts (negative). */
+  /** Cents leaving the checking accounts (negative), or a paycheck coming in (positive). */
   amount: number;
-  kind: "bill" | "open-bill" | "future-bill" | "recurring" | "debt";
+  kind: "bill" | "open-bill" | "future-bill" | "recurring" | "debt" | "income";
   certainty: Certainty;
   label: string;
   /** Open and future bills: what they're made of. */
@@ -76,9 +78,9 @@ export type Projection = {
   days: { date: IsoDate; balance: number }[];
   /** Everything already committed until the horizon (positive cents). */
   committed: number;
-  /** startBalance − committed: what's left if nothing comes in. */
+  /** startBalance − committed + the paychecks: the balance at the horizon. */
   free: number;
-  /** First day the balance goes below zero, if nothing comes in. */
+  /** First day the balance goes below zero. */
   shortfall: IsoDate | null;
   /** Owed to me and due by the horizon (overdue included): shown apart, never in the balance. */
   receivable: number;
@@ -148,9 +150,8 @@ export function forecastCardBills(
  * What is already committed against the checking balance from today to the horizon: bills
  * to pay, the open bill and later ones (purchases so far, remaining installments, fixed
  * items charged on the card), fixed expenses on the checking side and debts I owe with a due
- * date. Income is left
- * out on purpose: it varies too much to forecast (vacation, 13th), so the projection answers
- * "how far does today's balance go", not "how much will I have". Derived; nothing is stored.
+ * date, against the paychecks the payroll still expects. Other income (irregular) is left out.
+ * Derived; nothing is stored.
  */
 export function projectCashFlow(input: ProjectionInput): Projection {
   const { today, startBalance } = input;
@@ -229,6 +230,11 @@ export function projectCashFlow(input: ProjectionInput): Projection {
     }
   }
 
+  for (const p of input.paychecks) {
+    if (p.date > end || p.amount <= 0) continue;
+    events.push({ date: p.date, amount: p.amount, kind: "income", certainty: "committed", label: p.label, account: null, late: false });
+  }
+
   events.sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);
   let balance = startBalance;
   let shortfall: IsoDate | null = startBalance < 0 ? today : null;
@@ -251,7 +257,7 @@ export function projectCashFlow(input: ProjectionInput): Projection {
     end,
     events: withBalance,
     days,
-    committed: startBalance - balance,
+    committed: -events.reduce((sum, e) => sum + Math.min(0, e.amount), 0),
     free: balance,
     shortfall,
     receivable,

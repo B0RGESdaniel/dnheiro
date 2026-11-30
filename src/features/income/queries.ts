@@ -3,8 +3,8 @@ import { and, asc, eq, gt, gte, lt } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { categories, salarySettings, transactions, vacations } from "@/db/schema";
-import { monthRange, type YearMonth } from "@/lib/dates";
-import { matchPaychecks, monthIncome, type PaycheckInMonth, type SalaryDeposit } from "./income";
+import { monthRange, type IsoDate, type YearMonth } from "@/lib/dates";
+import { matchPaychecks, monthIncome, PAYCHECK_LABEL, upcomingPaychecks, type PaycheckInMonth, type SalaryDeposit } from "./income";
 import { paychecksInMonth, type Vacation } from "./payroll";
 
 export type Salary = {
@@ -73,4 +73,16 @@ export async function incomeInMonth(month: YearMonth, current: YearMonth, receiv
   const { paychecks, unexpected } = matchPaychecks(expected, deposits);
   const { income, pending } = monthIncome({ month, current, received, paychecks });
   return { configured: true, paychecks, unexpected, pending, income };
+}
+
+/** The paychecks still to come from today to `until`, for the cash flow projection. */
+export async function listUpcomingPaychecks(today: IsoDate, until: IsoDate): Promise<{ date: IsoDate; amount: number; label: string }[]> {
+  const salary = await getSalary();
+  if (!salary?.category) return [];
+  const deposits = await salaryDeposits(salary.category.id, today.slice(0, 7));
+  return upcomingPaychecks({ gross: salary.gross, vacations: salary.vacations, today, until, deposits }).map((p) => ({
+    date: p.date,
+    amount: p.amount,
+    label: PAYCHECK_LABEL[p.kind],
+  }));
 }

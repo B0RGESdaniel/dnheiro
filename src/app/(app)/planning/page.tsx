@@ -5,7 +5,7 @@ import { AddCap, MonthBadge, RemoveCap } from "@/features/budget/components/budg
 import { AddCapButton, AmountInput, Chevron, Op, PlanStrip, ResetLine } from "@/features/budget/components/plan-editor";
 import { getPlanMonth, linkCandidates, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
 import { SalaryCard } from "@/features/income/components/salary-card";
-import type { PaycheckKind } from "@/features/income/payroll";
+import { PAYCHECK_LABEL } from "@/features/income/income";
 import { getSalary } from "@/features/income/queries";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
 import { listProjectOptions } from "@/features/projects/queries";
@@ -151,12 +151,6 @@ function Tile({ swatch, label, value, sub }: { swatch: string; label: ReactNode;
   );
 }
 
-const PAYCHECK_LABEL: Record<PaycheckKind, string> = {
-  salary: "Salário",
-  vacation: "Pagamento das férias",
-  "thirteenth-first": "13º · 1ª parcela",
-  "thirteenth-second": "13º · 2ª parcela",
-};
 
 function IncomeTile({ data }: { data: PlanMonth }) {
   const { income } = data;

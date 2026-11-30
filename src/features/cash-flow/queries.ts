@@ -2,12 +2,13 @@ import "server-only";
 import { cache } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { listOpenDebts } from "@/features/debts/queries";
+import { listUpcomingPaychecks } from "@/features/income/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
 import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { daysBetween } from "@/features/recurring/schedule";
-import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
+import { addDays, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import {
   forecastCardBills,
   projectCashFlow,
@@ -18,9 +19,13 @@ import {
 
 export type CashFlow = Projection & { hasBalance: boolean };
 
+/** How far ahead the paychecks are looked up: beyond any horizon the pages ask for. */
+const PAYCHECK_LOOKAHEAD_DAYS = 120;
+
 /** Today's data in the projection's shape. Its queries are shared with the month and cards pages (deduped per request). */
 const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horizonDays"> & { hasBalance: boolean }> => {
-  const [balances, cards, accounts, recurring, installments, skipped, debts] = await Promise.all([
+  const today = todayInSaoPaulo();
+  const [balances, cards, accounts, recurring, installments, skipped, debts, paychecks] = await Promise.all([
     listBalances(),
     listCardOverviews(),
     listAccounts(),
@@ -28,10 +33,11 @@ const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horiz
     listInstallmentPlans(),
     listRecurringSkips(),
     listOpenDebts(),
+    listUpcomingPaychecks(today, addDays(today, PAYCHECK_LOOKAHEAD_DAYS)),
   ]);
 
   return {
-    today: todayInSaoPaulo(),
+    today,
     startBalance: balances.reduce((sum, b) => sum + b.balance, 0),
     hasBalance: balances.length > 0,
     accounts: accounts.map(({ id, name, color, type }) => ({ id, name, color, type })),
@@ -43,6 +49,7 @@ const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horiz
     recurring: recurring.flatMap((r) => chargeEntries(r, skipped.get(r.id))),
     installments,
     debts: debts.map(({ name, direction, dueDate, remaining }) => ({ name, direction, dueDate, remaining })),
+    paychecks,
   };
 });
 

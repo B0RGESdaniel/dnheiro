@@ -77,18 +77,22 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));
   const left = leftState({ salarySet: data.income.configured, received: data.received, free: data.plan.free, left: data.plan.left });
-  // Nothing coming in is counted: the balance after everything listed below.
+  // The balance after everything listed below, the paychecks included.
   const projected = flow.hasBalance ? flow.free - planned.reduce((sum, p) => sum + p.amount, 0) : null;
   const upcoming: UpcomingItem[] = [
-    ...flow.events.map((e) => ({
-      date: e.date,
-      label: e.label,
-      amount: -e.amount,
-      bill: e.kind !== "recurring" && e.kind !== "debt",
-      href: e.account && e.kind !== "recurring" && e.kind !== "debt" ? `/bills?card=${e.account.id}` : null,
-      color: e.account?.color ?? null,
-      late: e.late,
-    })),
+    ...flow.events.map((e) => {
+      const bill = e.kind === "bill" || e.kind === "open-bill" || e.kind === "future-bill";
+      return {
+        date: e.date,
+        label: e.label,
+        // Positive = going out; a paycheck is negative.
+        amount: -e.amount,
+        bill,
+        href: bill && e.account ? `/bills?card=${e.account.id}` : null,
+        color: e.account?.color ?? null,
+        late: e.late,
+      };
+    }),
     ...planned.map((p) => ({ date: p.date!, label: p.name, amount: p.amount, bill: false, href: null, color: null, late: false })),
   ].sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 
@@ -359,7 +363,9 @@ function UpcomingList({ items, until, projected }: { items: UpcomingItem[]; unti
               ) : (
                 label
               )}
-              <span className={item.bill ? "font-medium" : ""}>{formatBRL(item.amount)}</span>
+              <span className={item.bill ? "font-medium" : item.amount < 0 ? "text-positive" : ""}>
+                {item.amount < 0 ? `+${formatBRL(-item.amount)}` : formatBRL(item.amount)}
+              </span>
             </li>
           );
         })}

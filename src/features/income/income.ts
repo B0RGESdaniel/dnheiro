@@ -1,5 +1,12 @@
-import type { IsoDate, YearMonth } from "@/lib/dates";
-import type { Paycheck } from "./payroll";
+import { shiftYearMonth, type IsoDate, type YearMonth } from "@/lib/dates";
+import { paychecksInMonth, type Paycheck, type PaycheckKind, type Vacation } from "./payroll";
+
+export const PAYCHECK_LABEL: Record<PaycheckKind, string> = {
+  salary: "Salário",
+  vacation: "Pagamento das férias",
+  "thirteenth-first": "13º · 1ª parcela",
+  "thirteenth-second": "13º · 2ª parcela",
+};
 
 /** A deposit in the salary category. */
 export type SalaryDeposit = { date: IsoDate; amount: number };
@@ -37,4 +44,28 @@ export function monthIncome(input: {
   const pending =
     input.month < input.current ? 0 : input.paychecks.filter((p) => p.deposit === null).reduce((sum, p) => sum + p.amount, 0);
   return { income: input.received + pending, pending };
+}
+
+/**
+ * The paychecks still to come from today to `until`: this month's not paid yet by `deposits`
+ * (this month's salary deposits) and the later months' expected ones. One expected before today
+ * and not in yet is counted today.
+ */
+export function upcomingPaychecks(input: {
+  gross: number;
+  vacations: readonly Vacation[];
+  today: IsoDate;
+  until: IsoDate;
+  deposits: readonly SalaryDeposit[];
+}): Paycheck[] {
+  const current = input.today.slice(0, 7);
+  const out: Paycheck[] = [];
+  for (let month = current; month <= input.until.slice(0, 7); month = shiftYearMonth(month, 1)) {
+    const expected = paychecksInMonth(input.gross, month, input.vacations);
+    const open: Paycheck[] = month === current ? matchPaychecks(expected, input.deposits).paychecks.filter((p) => p.deposit === null) : expected;
+    for (const p of open) {
+      if (p.date <= input.until) out.push({ kind: p.kind, date: p.date < input.today ? input.today : p.date, amount: p.amount, vacationId: p.vacationId });
+    }
+  }
+  return out;
 }
