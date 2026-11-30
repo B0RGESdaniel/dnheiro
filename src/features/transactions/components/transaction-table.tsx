@@ -186,11 +186,11 @@ function TransactionRow({
         onClick={onOpen}
         aria-expanded={open}
         className={`grid min-w-0 flex-1 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2.5 text-left text-sm ${
-          compact ? "md:grid-cols-[0.5rem_minmax(0,1fr)_9rem_auto]" : "md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem]"
+          compact ? "md:grid-cols-[0.5rem_minmax(0,1fr)_9rem_7rem]" : "md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem]"
         }`}
       >
         <span aria-label={tx.reviewed ? undefined : "A revisar"} className={`size-2 rounded-full ${tx.reviewed ? "" : "bg-primary"}`} />
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
           <span className="truncate">{tx.description}</span>
           <Badges tx={tx} />
         </span>

@@ -111,7 +111,7 @@ export function TransactionPanel({
             aria-label="Categoria"
             value={categoryId ?? ""}
             onChange={(e) => changeCategory(e.target.value || null)}
-            className="input py-1.5"
+            className="input min-w-0 py-1.5"
           >
             <option value="">Sem categoria</option>
             {options.categories.map((c) => (

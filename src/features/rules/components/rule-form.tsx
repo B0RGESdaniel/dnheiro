@@ -30,7 +30,7 @@ type FormProps = {
   /** Prefill for a new rule (e.g. suggested from a transaction). */
   defaults?: { pattern?: string; categoryId?: string };
   onDone: () => void;
-  /** Fields side by side (inside the transactions table) instead of stacked (dialog). */
+  /** Compact two-column layout (inside the transaction side panel) instead of stacked (dialog). */
   inline?: boolean;
 };
 
@@ -101,14 +101,14 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <FieldGroup className={cn(inline && "grid gap-3 sm:grid-cols-[8rem_1fr_12rem_6rem_auto] sm:items-start")}>
+      <FieldGroup className={cn(inline && "grid grid-flow-dense grid-cols-[minmax(0,1fr)_5rem] gap-3 *:min-w-0")}>
         <Controller
           name="matchType"
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor={field.name}>Tipo</FieldLabel>
-              <select {...field} id={field.name} aria-invalid={fieldState.invalid} className="input">
+              <select {...field} id={field.name} aria-invalid={fieldState.invalid} className="input min-w-0">
                 {Object.entries(MATCH_TYPE_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
@@ -123,7 +123,7 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
           name="pattern"
           control={form.control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field data-invalid={fieldState.invalid} className={cn(inline && "col-span-2")}>
               <FieldLabel htmlFor={field.name}>Padrão</FieldLabel>
               <Input
                 {...field}
@@ -142,9 +142,9 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
           name="target"
           control={form.control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field data-invalid={fieldState.invalid} className={cn(inline && "col-span-2")}>
               <FieldLabel htmlFor={field.name}>Ação</FieldLabel>
-              <select {...field} id={field.name} aria-invalid={fieldState.invalid} className="input">
+              <select {...field} id={field.name} aria-invalid={fieldState.invalid} className="input min-w-0">
                 <option value="" disabled>
                   Escolha…
                 </option>
@@ -172,7 +172,7 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
             </Field>
           )}
         />
-        {inline && <div className="sm:pt-6">{submitButton}</div>}
+        {inline && <div className="col-span-2">{submitButton}</div>}
       </FieldGroup>
       {pattern.trim() !== "" && test && <PatternTest result={test} />}
       {rootError && <FieldError>{rootError}</FieldError>}
