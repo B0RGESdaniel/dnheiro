@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { getPlanMonth, type FundInMonth } from "@/features/budget/plan-queries";
+import { getPlanMonth, getUpcoming, type FundInMonth } from "@/features/budget/plan-queries";
 import { FundDialog } from "@/features/funds/components/fund-dialog";
 import { HoldingFundSelect } from "@/features/funds/components/holding-fund-select";
 import { fundEarnings, type FundEarnings } from "@/features/funds/funds";
@@ -47,14 +47,16 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
   const dimension: Dimension = DIMENSIONS.includes(by as Dimension) ? (by as Dimension) : "class";
   const current = currentYearMonth();
   const today = todayInSaoPaulo();
-  const [parts, holdings, movements, days, plan, fundOptions] = await Promise.all([
+  const [parts, holdings, movements, days, plan, fundOptions, upcoming] = await Promise.all([
     currentNetWorthParts(),
     listInvestments(),
     listMovements(),
     listDayTotals(),
     getPlanMonth(current),
     listFundOptions(),
+    getUpcoming(),
   ]);
+  const arrival = upcoming.projection.plan.arrival;
 
   const months = Array.from({ length: CHART_MONTHS }, (_, i) => shiftYearMonth(current, -i));
   const bars = growthSeries({ months, movements, days });
@@ -168,8 +170,15 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
           <p className="mt-3 text-sm text-muted-foreground">Nenhum fundo.</p>
         ) : (
           <ul className="mt-2 divide-y divide-divider">
-            {plan.funds.map((f) => (
-              <FundRow key={f.id} fund={f} earnings={earnings.get(f.id) ?? null} holdings={holdingCount.get(f.id) ?? 0} />
+            {plan.funds.map((f, i) => (
+              <FundRow
+                key={f.id}
+                fund={f}
+                position={i + 1}
+                arrival={arrival.get(f.id) ?? null}
+                earnings={earnings.get(f.id) ?? null}
+                holdings={holdingCount.get(f.id) ?? 0}
+              />
             ))}
           </ul>
         )}
@@ -309,14 +318,30 @@ const deadline = (ym: string) => {
   return `${name!.slice(0, 3)}/${ym.slice(2, 4)}`;
 };
 
-function FundRow({ fund, earnings, holdings }: { fund: FundInMonth; earnings: FundEarnings | null; holdings: number }) {
+function FundRow({
+  fund,
+  position,
+  arrival,
+  earnings,
+  holdings,
+}: {
+  fund: FundInMonth;
+  /** Place in line for what each month can set aside. */
+  position: number;
+  /** When it gets to its target with the spending target (null: not within 5 years, or no target). */
+  arrival: string | null;
+  earnings: FundEarnings | null;
+  holdings: number;
+}) {
   const pct = fund.targetAmount ? Math.min(100, (fund.balance / fund.targetAmount) * 100) : null;
   const goal =
     fund.targetAmount === null
       ? "sem alvo"
       : `${Math.round(pct ?? 0)}% de ${formatBRL(fund.targetAmount)}${fund.targetMonth ? ` até ${deadline(fund.targetMonth)}` : " · sem prazo"}`;
   const monthly =
-    fund.monthly.status === "reached" ? "alvo atingido" : fund.monthly.amount > 0 ? `${formatBRL(fund.monthly.amount)}/mês` : "nada por mês";
+    fund.monthly.status === "reached"
+      ? "alvo atingido"
+      : `${position}º na fila${fund.targetAmount === null ? "" : arrival ? ` · chega ${deadline(arrival)}` : " · não chega em 5 anos"}`;
 
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-1.5 py-3 md:grid-cols-[minmax(9rem,1fr)_2fr_auto]">
