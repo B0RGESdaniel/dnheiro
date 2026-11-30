@@ -160,6 +160,8 @@ export type PlanMonth = {
   capacity: number;
   /** Capacity no fund took: it stays in the Livre. */
   slack: number;
+  /** Deposits past what fit (deposited − suggested, per fund): they came out of the day-to-day money. */
+  overSaved: number;
   /** Open debts with a due date that count in the month (current month and ahead). */
   debts: { payable: DebtListItem[]; receivable: DebtListItem[] };
   caps: PlanCap[];
@@ -462,6 +464,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     target,
     capacity,
     slack: past ? 0 : Math.max(0, Math.max(0, capacity) - funds.reduce((sum, f) => sum + f.suggested, 0)),
+    overSaved: past ? 0 : funds.reduce((sum, f) => sum + Math.max(0, f.deposited - f.suggested), 0),
     debts: { payable, receivable },
     caps: capRows({ categories: categoryRows, nets, caps: capAmounts }).map((row) => ({
       ...row,

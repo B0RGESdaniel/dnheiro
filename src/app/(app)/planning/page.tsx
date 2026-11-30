@@ -694,10 +694,14 @@ function SpendingCard({ data, past }: { data: PlanMonth; past: boolean }) {
               <TargetMonthBadge month={data.month} monthShort={monthShort(data.month)} defaultAmount={target.value.defaultAmount} />
             )}
           </div>
+          {!past && plan.free < target.amount && (
+            <p className="mt-1 text-xs text-warning tabular-nums">o mês tinha {plain(Math.max(0, plan.free))} para o dia a dia</p>
+          )}
         </div>
         <div className="text-right">
           <span className="text-xs text-muted-foreground">{plan.left < 0 ? (past ? "Faltou" : "Passou") : past ? "Sobrou" : "Restam"}</span>
           <p className={`text-[28px] leading-tight font-medium tabular-nums ${plan.left < 0 ? "text-negative" : ""}`}>{plain(Math.abs(plan.left))}</p>
+          <p className="text-xs text-muted-foreground tabular-nums">de {plain(Math.max(0, plan.free))} do mês</p>
         </div>
       </div>
       <div aria-hidden className="mt-2.5 mb-1 h-1.5 overflow-hidden rounded-full bg-bar-soft">
@@ -709,24 +713,31 @@ function SpendingCard({ data, past }: { data: PlanMonth; past: boolean }) {
       </p>
 
       {!past && (
-        <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
+        <div className="mt-3 space-y-1.5 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
+          {data.overSaved > 0 && (
+            <p>
+              Você guardou <b className="font-medium tabular-nums">{plain(data.overSaved)}</b> além do que cabia (
+              <span className="tabular-nums">{plain(Math.max(0, data.capacity))}</span>): isso saiu do dinheiro do dia a dia, que ficou em{" "}
+              <span className="tabular-nums">{plain(Math.max(0, plan.free))}</span>.
+            </p>
+          )}
           {data.capacity < 0 ? (
-            <>
-              Nem o gasto alvo cabe este mês: o mês tem <b className="font-medium tabular-nums">{plain(Math.max(0, plan.free))}</b> para o dia a dia, faltam{" "}
-              <span className="tabular-nums">{plain(target.amount - Math.max(0, plan.free))}</span>.
-            </>
+            <p>
+              Nem o gasto alvo cabe este mês: depois dos fixos sobram <b className="font-medium tabular-nums">{plain(Math.max(0, data.capacity + target.amount))}</b>{" "}
+              para o dia a dia, faltam <span className="tabular-nums">{plain(-data.capacity)}</span> para o alvo.
+            </p>
           ) : !target.value ? (
-            <>Sem alvo definido, o plano usa a sua média real ({plain(target.average)}). Mirar um pouco abaixo dela é o que libera dinheiro para os fundos.</>
+            <p>Sem alvo definido, o plano usa a sua média real ({plain(target.average)}). Mirar um pouco abaixo dela é o que libera dinheiro para os fundos.</p>
           ) : below > 0 ? (
-            <>
+            <p>
               Sua média real é <b className="font-medium tabular-nums">{plain(target.average)}</b>. Mirando {plain(target.amount)}, cabem{" "}
               <b className="font-medium tabular-nums">{plain(below)} a mais por mês</b> para os fundos.
-            </>
+            </p>
           ) : (
-            <>Seu alvo está na média real ({plain(target.average)}) ou acima: baixá-lo é o que libera dinheiro para os fundos.</>
+            <p>Seu alvo está na média real ({plain(target.average)}) ou acima: baixá-lo é o que libera dinheiro para os fundos.</p>
           )}
-          {plan.free > target.amount && data.slack > 0 && <> Este mês há uma folga de {plain(data.slack)} além do alvo.</>}
-        </p>
+          {data.slack > 0 && <p>Este mês há uma folga de {plain(data.slack)} além do alvo.</p>}
+        </div>
       )}
 
       <h3 className="mt-4 mb-1 flex flex-wrap justify-between gap-x-3 text-[13px] font-medium">

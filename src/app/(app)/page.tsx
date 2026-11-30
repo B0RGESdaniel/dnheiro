@@ -103,7 +103,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
         <PlanHero
           data={data}
           title="Restam no mês"
-          sub={<LeftLine state={left} free={data.plan.free} target={data.target.amount} month={month} daysLeft={days - day} />}
+          sub={<LeftLine state={left} free={data.plan.free} target={data.target.amount} overSaved={data.overSaved} month={month} daysLeft={days - day} />}
           noIncome={left.kind === "no-income"}
         />
       </div>
@@ -295,7 +295,23 @@ function PlanHero({ data, title, sub, noIncome = false }: { data: PlanMonth; tit
 }
 
 /** The line under the current month's Restam. */
-function LeftLine({ state, free, target, month, daysLeft }: { state: LeftState; free: number; target: number; month: YearMonth; daysLeft: number }) {
+function LeftLine({
+  state,
+  free,
+  target,
+  overSaved,
+  month,
+  daysLeft,
+}: {
+  state: LeftState;
+  free: number;
+  target: number;
+  /** Deposits past what fit: they came out of the day-to-day money. */
+  overSaved: number;
+  month: YearMonth;
+  daysLeft: number;
+}) {
+  const why = overSaved > 0 ? ` (guardou ${formatBRL(overSaved)} além do que cabia)` : "";
   const toBudget = (text: string) => (
     <Link href={budgetHref(month)} className="text-primary hover:underline">
       {text}
@@ -305,13 +321,17 @@ function LeftLine({ state, free, target, month, daysLeft }: { state: LeftState; 
     return <>Os fixos passam do que o mês tem em {formatBRL(state.short)} · {toBudget("Ajustar no Orçamento ›")}</>;
   }
   if (state.kind === "over") {
-    return <>acima dos {formatBRL(state.free)} do mês para o dia a dia · {toBudget("Ver categorias ›")}</>;
+    return (
+      <>
+        acima dos {formatBRL(state.free)} que o mês tinha para o dia a dia{why} · {toBudget("Ver no Orçamento ›")}
+      </>
+    );
   }
   if (state.kind === "short") {
     return (
       <>
         <span className="text-negative">
-          Nem o gasto alvo cabe: o mês tem {formatBRL(state.free)} para o dia a dia, faltam {formatBRL(state.missing)} para os {formatBRL(target)}.
+          O mês tem {formatBRL(state.free)} para o dia a dia{why}, {formatBRL(state.missing)} abaixo do alvo de {formatBRL(target)}.
         </span>{" "}
         {toBudget("Ver no Orçamento ›")}
       </>
