@@ -419,6 +419,24 @@ export const budgetLines = pgTable(
   ],
 );
 
+// The day-to-day spending target: what the month can set aside is what is left after the fixed
+// items and it. A line with no month is the default; a month's line overrides it in that month.
+export const spendingTargets = pgTable(
+  "spending_targets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // YYYY-MM, or null for the default.
+    month: text("month"),
+    // Cents.
+    amount: integer("amount").notNull(),
+    createdAt,
+  },
+  (t) => [
+    unique("spending_targets_month_uq").on(t.month).nullsNotDistinct(),
+    check("spending_targets_values_ck", sql`${t.amount} >= 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`),
+  ],
+);
+
 // A fund: money with one purpose (Emergência, a trip, Investimentos). What is in it is the balance of
 // the holdings that belong to it. Its monthly amount follows the target: target + deadline = what's
 // missing over the months left; target only = `monthly_amount` until reached; no target = `monthly_amount`.
@@ -434,6 +452,8 @@ export const reserves = pgTable(
     targetMonth: text("target_month"),
     // Cents to set aside each month, for a fund without a deadline (a deadline fund calculates its own).
     monthlyAmount: integer("monthly_amount").notNull().default(0),
+    // Place in line for what the month can set aside: lower first. New funds go last.
+    priority: integer("priority").notNull().default(0),
     // Where new holdings fall until the user decides (one fund only).
     isDefault: boolean("is_default").notNull().default(false),
     createdAt,

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, not } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -22,7 +22,8 @@ export async function saveFund(values: FundFormValues, id?: string): Promise<Act
       const updated = await db.update(reserves).set(parsed.data).where(eq(reserves.id, target.data)).returning({ id: reserves.id });
       if (updated.length === 0) return { ok: false, message: "Fundo não encontrado" };
     } else {
-      await db.insert(reserves).values(parsed.data);
+      // Last in line for what the month can set aside.
+      await db.insert(reserves).values({ ...parsed.data, priority: sql`(select coalesce(max(${reserves.priority}), 0) + 1 from ${reserves})` });
     }
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;

@@ -241,7 +241,7 @@ async function fundsWithMovements(since: IsoDate) {
         monthlyAmount: reserves.monthlyAmount,
       })
       .from(reserves)
-      .orderBy(sql`${reserves.targetMonth} asc nulls last`, sql`${reserves.targetAmount} asc nulls last`, asc(reserves.name)),
+      .orderBy(asc(reserves.priority), asc(reserves.name)),
     db.select({ externalId: investments.externalId, fundId: investments.fundId, balance: investments.balance }).from(investments).where(isNotNull(investments.fundId)),
     db
       .select({ investmentExternalId: investmentMovements.investmentExternalId, date: investmentMovements.date, type: investmentMovements.type, amount: investmentMovements.amount })
