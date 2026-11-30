@@ -42,7 +42,7 @@ export function SpendChart({ daily, days, free }: { daily: number[]; days: numbe
         {pace !== null && (
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="h-0.5 w-3.5 bg-faint" />
-            {last < days ? "ritmo até hoje" : "livre"} <span className="tabular-nums">{formatBRL(pace)}</span>
+            {last < days ? "ritmo até hoje" : "livre do mês"} <span className="tabular-nums">{formatBRL(pace)}</span>
           </span>
         )}
       </figcaption>
