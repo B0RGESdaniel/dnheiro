@@ -1,81 +1,13 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useState, useTransition, type ReactNode } from "react";
-import { parseMoney, toReais } from "@/lib/money";
-import { setBudgetAmount } from "../actions";
-import type { BudgetKey } from "../schema";
-
-/** An amount in R$ saved on blur or Enter (Escape puts it back). */
-export function AmountInput({
-  budgetKey,
-  label,
-  cents,
-  className = "w-28",
-}: {
-  budgetKey: BudgetKey;
-  label: string;
-  cents: number;
-  className?: string;
-}) {
-  const [pending, startTransition] = useTransition();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  function commit() {
-    if (draft === null) return;
-    let value: number;
-    try {
-      value = Math.abs(parseMoney(draft || "0", ","));
-    } catch {
-      return setError("Valor inválido");
-    }
-    setDraft(null);
-    setError(null);
-    if (value === cents) return;
-    startTransition(async () => {
-      const result = await setBudgetAmount(budgetKey, value);
-      if (!result.ok) setError(result.message);
-    });
-  }
-
-  return (
-    <span className="inline-flex flex-col items-end">
-      <label
-        className={`inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 ${error ? "border-destructive" : "border-input"}`}
-      >
-        <span className="text-muted-foreground">R$</span>
-        <input
-          inputMode="decimal"
-          aria-label={label}
-          aria-invalid={error !== null}
-          disabled={pending}
-          value={draft ?? toReais(cents)}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit();
-            }
-            if (e.key === "Escape") {
-              setDraft(null);
-              setError(null);
-            }
-          }}
-          className={`bg-transparent text-right tabular-nums outline-none ${className}`}
-        />
-      </label>
-      {error && <span className="text-xs text-destructive">{error}</span>}
-    </span>
-  );
-}
+import { useState, type ReactNode } from "react";
 
 type Panel = "carry" | "income" | "fixed";
 
 /**
- * The month strip: the Vindo de, Renda and Fixos tiles open their panel under the tiles, one at a
- * time. The other tiles come from the server as they are.
+ * The month strip: the Vindo de, Renda and Fixos tiles look like buttons and open their panel
+ * under the tiles, one at a time. The other tiles come from the server as they are.
  */
 export function PlanStrip({
   carry,
@@ -97,17 +29,18 @@ export function PlanStrip({
     ["income", income.panel],
     ["fixed", fixed.panel],
   ];
-  const toggle = (which: Panel, tile: ReactNode, what: string) => (
+  const toggle = (which: Panel, tile: ReactNode) => (
     <button
       type="button"
       aria-expanded={open === which}
       aria-controls={`plan-${which}`}
       onClick={() => setOpen(open === which ? null : which)}
-      className="rounded-lg px-2.5 py-2 text-left hover:bg-muted aria-expanded:bg-brand-soft"
+      className="group rounded-lg border border-border bg-sunken px-2.5 py-2 text-left hover:border-[color-mix(in_oklch,var(--primary)_40%,var(--border))] aria-expanded:border-[color-mix(in_oklch,var(--primary)_45%,var(--border))] aria-expanded:bg-brand-soft"
     >
       {tile}
-      <span className="sr-only">
-        {open === which ? "Esconder" : "Mostrar"} {what}
+      <span className="mt-1.5 inline-flex items-center gap-0.5 text-xs font-medium text-primary">
+        {open === which ? "esconder detalhes" : "ver detalhes"}
+        <ChevronDown aria-hidden className="size-3.5 transition-transform group-aria-expanded:rotate-180" />
       </span>
     </button>
   );
@@ -118,13 +51,13 @@ export function PlanStrip({
       >
         {carry && (
           <>
-            {toggle("carry", carry.tile, "o que veio do mês anterior")}
+            {toggle("carry", carry.tile)}
             <Op>+</Op>
           </>
         )}
-        {toggle("income", income.tile, "a renda")}
+        {toggle("income", income.tile)}
         <Op>−</Op>
-        {toggle("fixed", fixed.tile, "os fixos")}
+        {toggle("fixed", fixed.tile)}
         {rest}
       </div>
       {bar}
@@ -145,25 +78,5 @@ export function Op({ children }: { children: ReactNode }) {
     <span aria-hidden className="hidden self-center text-lg text-faint lg:block">
       {children}
     </span>
-  );
-}
-
-export function Chevron() {
-  return <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />;
-}
-
-/** "+ teto" beside a category without one: starts it at the recent average, rounded up to R$ 10. */
-export function AddCapButton({ budgetKey, cents, name }: { budgetKey: BudgetKey; cents: number; name: string }) {
-  const [pending, startTransition] = useTransition();
-  return (
-    <button
-      type="button"
-      disabled={pending}
-      title={`Criar teto para ${name}`}
-      className="text-xs text-primary hover:underline disabled:opacity-50"
-      onClick={() => startTransition(async () => void (await setBudgetAmount(budgetKey, Math.max(1000, Math.ceil(cents / 1000) * 1000))))}
-    >
-      + teto
-    </button>
   );
 }

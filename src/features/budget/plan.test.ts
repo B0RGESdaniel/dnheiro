@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageWindow, capRows, dailySpent, installmentsInMonth, monthPlan, recurringInMonth, splitNets } from "./plan";
+import { averageWindow, capRows, categorySpending, dailySpent, installmentsInMonth, monthPlan, recurringInMonth, splitNets } from "./plan";
 
 describe("monthPlan", () => {
   it("income → fixed → save → free, and spending takes from free", () => {
@@ -83,6 +83,22 @@ describe("splitNets", () => {
       received: 202361 + 21300 + 1000,
       spent: 62827 + 59376 + 500,
     });
+  });
+});
+
+describe("categorySpending", () => {
+  it("adds the subcategories to a top-level category and counts an inflow net as nothing", () => {
+    const categories = [
+      { id: "transp", parentId: null },
+      { id: "uber", parentId: "transp" },
+      { id: "gifts", parentId: null },
+    ];
+    const nets = new Map([
+      ["transp", -10000],
+      ["uber", -5000],
+      ["gifts", 3000],
+    ]);
+    expect(Object.fromEntries(categorySpending(categories, nets))).toEqual({ transp: 15000, uber: 5000, gifts: 0 });
   });
 });
 

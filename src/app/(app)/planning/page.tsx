@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { MonthNav } from "@/components/page-header";
-import { AddCap, MonthBadge, RemoveCap } from "@/features/budget/components/budget-editor";
-import { AddCapButton, AmountInput, Chevron, Op, PlanStrip } from "@/features/budget/components/plan-editor";
+import { CapEditor, MonthBadge, NewCapEditor } from "@/features/budget/components/budget-editor";
+import { Op, PlanStrip } from "@/features/budget/components/plan-editor";
 import { getPlanMonth, linkCandidates, type Carry, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
 import { FundDialog } from "@/features/funds/components/fund-dialog";
 import { PAYCHECK_LABEL } from "@/features/income/income";
@@ -31,13 +31,7 @@ export default function BudgetPage({ searchParams }: PageProps<"/planning">) {
   );
 }
 
-type Scope = "default" | "month";
-
-function href(month: YearMonth, scope: Scope): string {
-  const params = new URLSearchParams({ m: month });
-  if (scope === "month") params.set("scope", "month");
-  return `/planning?${params}`;
-}
+const href = (month: YearMonth) => `/planning?${new URLSearchParams({ m: month })}`;
 
 const shortMonth = (ym: YearMonth) => formatYearMonth(ym).split(" ")[0]!;
 
@@ -48,10 +42,8 @@ const FREE_SWATCH = "bg-[color-mix(in_oklch,var(--primary)_30%,var(--bar-soft))]
 
 async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "searchParams">) {
   await requireSession();
-  const { m, scope: rawScope } = await searchParams;
+  const { m } = await searchParams;
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
-  const scope: Scope = rawScope === "month" ? "month" : "default";
-  const target = scope === "month" ? month : null;
   const data = await getPlanMonth(month);
   const [categories, projects, candidates] = await Promise.all([
     listCategoryOptions(),
@@ -66,21 +58,9 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
-        <MonthNav prev={href(shiftYearMonth(month, -1), scope)} next={href(shiftYearMonth(month, 1), scope)} className="capitalize sm:min-w-52">
+        <MonthNav prev={href(shiftYearMonth(month, -1))} next={href(shiftYearMonth(month, 1))} className="capitalize sm:min-w-52">
           {label}
         </MonthNav>
-        <nav aria-label="Onde salvar" className="ml-auto inline-flex rounded-lg border border-border bg-card p-0.5 text-sm">
-          {(["default", "month"] as const).map((s) => (
-            <Link
-              key={s}
-              href={href(month, s)}
-              aria-current={scope === s ? "page" : undefined}
-              className="rounded-md px-3 py-1 text-muted-foreground aria-[current=page]:bg-brand-soft aria-[current=page]:font-medium aria-[current=page]:text-primary"
-            >
-              {s === "default" ? "Todo mês" : <>Só em {shortMonth(month)}</>}
-            </Link>
-          ))}
-        </nav>
       </header>
 
       <PlanStrip
@@ -91,11 +71,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
           tile: (
           <Tile
             swatch="bg-soft"
-            label={
-              <>
-                Fixos <Chevron />
-              </>
-            }
+            label="Fixos"
             value={plan.fixed}
             sub={`${count(data.recurring.length, "recorrente")} · ${count(data.installments.length, "parcela")}${data.planned.length > 0 ? ` · ${count(data.planned.length, "previsto")}` : ""}`}
           />
@@ -128,7 +104,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <FundsCard data={data} />
-        <FreeCard data={data} target={target} label={label} past={past} />
+        <FreeCard data={data} past={past} />
       </div>
     </div>
   );
@@ -160,11 +136,7 @@ function CarryTile({ carry, month }: { carry: Carry; month: YearMonth }) {
   return (
     <Tile
       swatch={carry.amount < 0 ? "bg-negative-strong" : "bg-soft"}
-      label={
-        <>
-          Vindo de {monthShort(shiftYearMonth(month, -1))} <Chevron />
-        </>
-      }
+      label={`Vindo de ${monthShort(shiftYearMonth(month, -1))}`}
       value={carry.amount}
       sub={carry.source === "actual" ? "contas − cartões na virada" : `o que ${monthShort(shiftYearMonth(month, -1))} tem hoje`}
     />
@@ -230,11 +202,7 @@ function IncomeTile({ data }: { data: PlanMonth }) {
   return (
     <Tile
       swatch="bg-positive-strong"
-      label={
-        <>
-          Renda <Chevron />
-        </>
-      }
+      label="Renda"
       value={data.plan.income}
       sub={
         !income.configured
@@ -448,96 +416,109 @@ function FundsCard({ data }: { data: PlanMonth }) {
   return (
     <section aria-labelledby="guardar" className="card">
       <SectionHead id="guardar" title="Guardar" total={data.plan.save} />
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        O que cada fundo pede no mês; se guardar mais, conta o que guardou. Guardado = compras − vendas dos ativos do fundo.
-      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">Cada fundo pede um valor por mês; se você guardar mais, conta o que guardou.</p>
       {data.funds.length === 0 ? (
         <Empty>Nenhum fundo.</Empty>
       ) : (
-        <ul className="mt-2 divide-y divide-divider">
+        <ul className="mt-1 divide-y divide-divider">
           {data.funds.map((f) => (
             <FundRow key={f.id} fund={f} />
           ))}
         </ul>
       )}
-      <Link href="/net-worth#fundos" className="mt-3 inline-block text-sm text-primary hover:underline">
-        Fundos →
+      <Link href="/net-worth#fundos" className="mt-2 inline-block text-[13px] text-primary hover:underline">
+        Fundos em Patrimônio →
       </Link>
     </section>
   );
 }
 
+/** "1.234,56" without the currency, for the compact amounts under the bars. */
+const plain = (cents: number) => formatBRL(cents).replace("R$", "").trim();
+
+/** A fund in the month: on top what it asks and what went in; below, apart, its target. */
 function FundRow({ fund }: { fund: FundInMonth }) {
   const { monthly } = fund;
+  const reached = monthly.status === "reached";
   const pct = fund.targetAmount ? Math.min(100, (fund.balance / fund.targetAmount) * 100) : null;
-  const missing = monthly.amount - fund.deposited;
+  const monthPct = monthly.amount > 0 ? Math.min(100, (fund.deposited / monthly.amount) * 100) : fund.deposited > 0 ? 100 : 0;
+  const extra = fund.deposited - monthly.amount;
+  const edit = (text: string) => (
+    <FundDialog
+      fund={fund}
+      trigger={
+        <button type="button" className="text-primary hover:underline">
+          {text}
+        </button>
+      }
+    />
+  );
 
-  const rule =
+  const target =
     fund.targetAmount === null
-      ? "Sem alvo"
-      : fund.targetMonth === null
-        ? `Alvo ${formatBRL(fund.targetAmount)} · sem prazo`
-        : `${formatBRL(fund.targetAmount)} até ${deadlineLabel(fund.targetMonth)}${monthly.monthsLeft ? ` · ${monthly.monthsLeft === 1 ? "último mês" : `${monthly.monthsLeft} meses`}` : ""}`;
+      ? `${formatBRL(fund.balance)} guardados · sem alvo`
+      : `${formatBRL(fund.balance)} de ${formatBRL(fund.targetAmount)} · ${
+          fund.targetMonth === null
+            ? "sem prazo"
+            : `até ${deadlineLabel(fund.targetMonth)}${monthly.monthsLeft ? ` · ${monthly.monthsLeft === 1 ? "último mês" : `${monthly.monthsLeft} meses`}` : ""}`
+        }`;
 
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-3">
-      <div className="min-w-0">
-        <span className="flex items-center gap-2 font-medium">
-          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
-          {fund.name}
-        </span>
-        <span className="text-xs text-muted-foreground">{rule}</span>
-      </div>
-      <div className="flex flex-col items-end gap-0.5">
-        {monthly.status === "reached" ? (
+    <li className="py-3.5">
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
+        <span className="min-w-0 flex-1 truncate font-medium">{fund.name}</span>
+        {reached ? (
           <span className="text-sm text-positive">alvo atingido</span>
         ) : (
-          <span className="tabular-nums">{formatBRL(monthly.amount)}</span>
+          <span className="tabular-nums">
+            {formatBRL(monthly.amount)} <span className="text-xs text-muted-foreground">{monthly.rule === "deadline" ? "calculado" : "por mês"}</span>
+          </span>
         )}
-        <span className="text-xs text-muted-foreground">
-          {monthly.status !== "reached" && (monthly.rule === "deadline" ? "calculado · " : "por mês · ")}
-          <FundDialog
-            fund={fund}
-            trigger={
-              <button type="button" className="text-primary hover:underline">
-                Editar
-              </button>
-            }
-          />
-        </span>
       </div>
-      {pct !== null && (
-        <div aria-hidden className="col-span-2 h-1.5 overflow-hidden rounded-full bg-bar-soft">
-          <span className="block h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: fund.color }} />
-        </div>
-      )}
-      <div className="col-span-2 flex flex-wrap justify-between gap-x-4 text-xs text-muted-foreground">
-        <span className="tabular-nums">
-          {formatBRL(fund.balance)}
-          {fund.targetAmount ? ` de ${formatBRL(fund.targetAmount)} · ${Math.round(pct ?? 0)}%` : " guardados"}
-        </span>
-        {fund.deposited > monthly.amount ? (
-          <span className="text-positive">guardou {formatBRL(fund.deposited)} no mês{monthly.amount > 0 && `, ${formatBRL(fund.deposited - monthly.amount)} além`}</span>
-        ) : (
-          monthly.amount > 0 &&
-          (missing <= 0 ? (
-            <span className="text-positive">guardou {formatBRL(fund.deposited)} no mês</span>
+      {monthly.amount > 0 || fund.deposited > 0 ? (
+        <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-x-3 text-xs tabular-nums">
+          <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-bar-soft">
+            <span className="block h-full rounded-full" style={{ width: `${monthPct}%`, backgroundColor: fund.color }} />
+          </div>
+          {extra > 0 ? (
+            <span className="text-positive">
+              guardou {plain(fund.deposited)} ·{" "}
+              <span className="rounded-full bg-positive-soft px-2 text-[11px]">+{plain(extra)} além</span>
+            </span>
+          ) : extra === 0 ? (
+            <span className="text-positive">guardou {plain(fund.deposited)}</span>
           ) : (
             <span>
-              guardou {formatBRL(fund.deposited)} · falta <span className="font-medium text-soft tabular-nums">{formatBRL(missing)}</span>
+              guardou {plain(fund.deposited)} · <span className="font-medium text-soft">falta {plain(-extra)}</span>
             </span>
-          ))
+          )}
+        </div>
+      ) : (
+        !reached && <p className="mt-1.5 text-xs text-muted-foreground">nada pedido · {edit("definir valor por mês")}</p>
+      )}
+      <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-t border-dashed border-divider pt-2 text-xs text-muted-foreground tabular-nums">
+        <span className="min-w-0 truncate">{target}</span>
+        {edit("Editar")}
+        {pct !== null && (
+          <>
+            <div aria-hidden className="h-1 overflow-hidden rounded-full bg-bar-soft">
+              <span className="block h-full rounded-full opacity-45" style={{ width: `${pct}%`, backgroundColor: fund.color }} />
+            </div>
+            <span>{Math.round(pct)}%</span>
+          </>
         )}
       </div>
     </li>
   );
 }
 
-function FreeCard({ data, target, label, past }: { data: PlanMonth; target: string | null; label: string; past: boolean }) {
+function FreeCard({ data, past }: { data: PlanMonth; past: boolean }) {
   const { plan } = data;
   const used = plan.free > 0 ? Math.min(100, (plan.spent / plan.free) * 100) : plan.spent > 0 ? 100 : 0;
   const days = Number(addDays(monthRange(data.month).end, -1).slice(8, 10));
   const max = Math.max(1, ...data.caps.filter((c) => c.parentId === null).map((c) => c.spent));
+  const monthName = shortMonth(data.month);
 
   return (
     <section aria-labelledby="livre" className="card">
@@ -565,13 +546,13 @@ function FreeCard({ data, target, label, past }: { data: PlanMonth; target: stri
       ) : (
         <ul className="divide-y divide-divider text-sm">
           {data.caps.map((c) => (
-            <CapItem key={c.categoryId} cap={c} month={data.month} target={target} label={label} max={max} average={c.average} />
+            <CapItem key={c.categoryId} cap={c} month={data.month} monthName={monthName} max={max} />
           ))}
         </ul>
       )}
       {data.uncapped.length > 0 && (
         <div className="mt-3">
-          <AddCap target={target} categories={data.uncapped} />
+          <NewCapEditor month={data.month} monthName={monthName} categories={data.uncapped} />
         </div>
       )}
       <p className="mt-3 text-xs text-muted-foreground">
@@ -581,25 +562,9 @@ function FreeCard({ data, target, label, past }: { data: PlanMonth; target: stri
   );
 }
 
-function CapItem({
-  cap,
-  month,
-  target,
-  label,
-  max,
-  average,
-}: {
-  cap: PlanCap;
-  month: YearMonth;
-  target: string | null;
-  label: string;
-  max: number;
-  average: number;
-}) {
-  const key = { categoryId: cap.categoryId };
+function CapItem({ cap, month, monthName, max }: { cap: PlanCap; month: YearMonth; monthName: string; max: number }) {
   const over = cap.cap !== null && cap.spent > cap.cap;
   const pct = cap.cap !== null ? (cap.cap > 0 ? Math.min(100, (cap.spent / cap.cap) * 100) : 100) : (cap.spent / max) * 100;
-  const removable = cap.value && (target === null ? cap.value.source === "default" : cap.value.source === "month");
   const transactionsHref = `/transactions?${new URLSearchParams({ m: month, category: cap.categoryId })}`;
 
   return (
@@ -609,31 +574,26 @@ function CapItem({
         <Link href={transactionsHref} className="hover:underline">
           {cap.name}
         </Link>
-        {cap.cap === null ? (
-          <AddCapButton budgetKey={{ month: target, ...key }} cents={average || cap.spent} name={cap.name} />
-        ) : (
+        {cap.cap !== null && (
           <span className={`text-xs ${over ? "text-negative" : "text-muted-foreground"}`}>
-            {over ? `passou ${formatBRL(cap.spent - cap.cap)}` : `restam ${formatBRL(cap.cap - cap.spent)}`}
+            {over ? `passou ${plain(cap.spent - cap.cap)}` : `restam ${plain(cap.cap - cap.spent)}`}
           </span>
         )}
         {cap.value?.source === "month" && (
-          <MonthBadge
-            month={month}
-            monthLabel={label}
-            defaultText={cap.value.defaultAmount === null ? null : formatBRL(cap.value.defaultAmount)}
-            reset={{ kind: "line", key }}
-          />
+          <MonthBadge month={month} monthShort={monthName.slice(0, 3)} categoryId={cap.categoryId} defaultAmount={cap.value.defaultAmount} />
         )}
       </span>
       <span className="flex items-center gap-1.5 tabular-nums">
-        <span className={over ? "text-negative" : ""}>{formatBRL(cap.spent)}</span>
-        {cap.cap !== null && (
-          <>
-            <span className="text-muted-foreground">/</span>
-            <AmountInput key={`${target}:${cap.cap}`} budgetKey={{ month: target, ...key }} label={`Teto de ${cap.name}`} cents={cap.cap} className="w-16" />
-            {removable && <RemoveCap target={target} categoryId={cap.categoryId} name={cap.name} />}
-          </>
-        )}
+        <span className={over ? "text-negative" : ""}>{plain(cap.spent)}</span>
+        {cap.cap !== null && <span className="text-muted-foreground">/</span>}
+        <CapEditor
+          month={month}
+          monthName={monthName}
+          categoryId={cap.categoryId}
+          name={cap.name}
+          value={cap.value}
+          hints={{ average: cap.average, lastMonth: cap.lastMonth }}
+        />
       </span>
       <div aria-hidden className="col-span-2 h-1.5 overflow-hidden rounded-full bg-bar-soft">
         <span className={`block h-full rounded-full ${over ? "bg-negative" : cap.cap !== null ? "bg-primary" : "bg-faint"}`} style={{ width: `${pct}%` }} />

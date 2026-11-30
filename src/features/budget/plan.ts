@@ -106,6 +106,23 @@ export type CapRow = {
 };
 
 /**
+ * Day-to-day spending of each category (positive cents), a top-level one with its subcategories.
+ * A category whose net is an inflow spent nothing.
+ */
+export function categorySpending(
+  categories: readonly { id: string; parentId: string | null }[],
+  nets: ReadonlyMap<string, number>,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const c of categories) {
+    let net = nets.get(c.id) ?? 0;
+    if (c.parentId === null) for (const k of categories) if (k.parentId === c.id) net += nets.get(k.id) ?? 0;
+    out.set(c.id, Math.max(0, -net));
+  }
+  return out;
+}
+
+/**
  * The Livre list: top-level categories that spent or have a cap, biggest spending first, each
  * followed by its subcategories that have a cap of their own.
  */
@@ -114,17 +131,13 @@ export function capRows(input: {
   nets: ReadonlyMap<string, number>;
   caps: ReadonlyMap<string, number>;
 }): CapRow[] {
-  const spentOf = (id: string, withChildren: boolean) => {
-    let net = input.nets.get(id) ?? 0;
-    if (withChildren) for (const c of input.categories) if (c.parentId === id) net += input.nets.get(c.id) ?? 0;
-    return Math.max(0, -net);
-  };
+  const spending = categorySpending(input.categories, input.nets);
   const row = (c: (typeof input.categories)[number]): CapRow => ({
     categoryId: c.id,
     parentId: c.parentId,
     name: c.name,
     color: c.color,
-    spent: spentOf(c.id, c.parentId === null),
+    spent: spending.get(c.id) ?? 0,
     cap: input.caps.get(c.id) ?? null,
   });
   const tops = input.categories

@@ -12,3 +12,8 @@ export const budgetKeySchema = z.object({ month, categoryId: z.uuid() });
 export type BudgetKey = z.infer<typeof budgetKeySchema>;
 
 export const budgetAmountSchema = z.number().int().min(0).max(MAX_BUDGET_AMOUNT);
+
+/** Where a cap typed in a month goes: every month (the default) or only that one. */
+export const capScopeSchema = z.enum(["default", "month"]);
+
+export type CapScope = z.infer<typeof capScopeSchema>;

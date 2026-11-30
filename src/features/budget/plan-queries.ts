@@ -16,6 +16,7 @@ import { resolveCaps, type BudgetValue } from "./budget";
 import { carrySource, openingCash } from "./carry";
 import {
   capRows,
+  categorySpending,
   dailySpent,
   installmentsInMonth,
   monthPlan,
@@ -73,11 +74,15 @@ export type FundInMonth = {
   counted: number;
 };
 
-export type PlanCap = CapRow & {
-  value: BudgetValue | null;
-  /** Monthly day-to-day average of the last months (with its subcategories when top-level), positive cents. */
+/** What a category spent before, to suggest a cap (positive cents, with its subcategories when top-level). */
+export type CapHints = {
+  /** Monthly day-to-day average of the last months. */
   average: number;
+  /** The month before's day-to-day spending. */
+  lastMonth: number;
 };
+
+export type PlanCap = CapRow & CapHints & { value: BudgetValue | null };
 
 /** What a month brings from the one before. */
 export type Carry =
@@ -145,8 +150,8 @@ export type PlanMonth = {
   /** What the funds ask of the month; `plan.save` is what they take (see `FundInMonth.counted`). */
   asked: number;
   caps: PlanCap[];
-  /** Categories without a cap in force, with their recent day-to-day average, to add one. */
-  uncapped: { id: string; name: string; average: number; installments: number }[];
+  /** Categories without a cap in force, with what they spent before, to add one. */
+  uncapped: ({ id: string; name: string } & CapHints)[];
 };
 
 /** Day-to-day money of the month by category (signed cents, my part). */
@@ -323,10 +328,11 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
   const current = currentYearMonth();
   const today = todayInSaoPaulo();
   const { start } = monthRange(month);
-  const [lines, categoryRows, { nets, uncategorized }, recurringItems, skipped, plans, posted, planned, averages, fundData] = await Promise.all([
+  const [lines, categoryRows, { nets, uncategorized }, previous, recurringItems, skipped, plans, posted, planned, averages, fundData] = await Promise.all([
     listBudgetLines(),
     db.select({ id: categories.id, name: categories.name, color: categories.color, parentId: categories.parentId }).from(categories).orderBy(asc(categories.name)),
     dayToDayNets(month),
+    dayToDayNets(shiftYearMonth(month, -1)),
     listRecurringExpenses(),
     listRecurringSkips(),
     month >= current ? listInstallmentPlans() : Promise.resolve([]),
@@ -367,8 +373,12 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
   ].sort((a, b) => b.amount - a.amount);
 
   const { funds, saved } = fundsInMonth(fundData, month, today);
-  const averageOf = (id: string, parentId: string | null) =>
-    (averages.get(id) ?? 0) + (parentId === null ? categoryRows.filter((k) => k.parentId === id).reduce((s, k) => s + (averages.get(k.id) ?? 0), 0) : 0);
+  const lastMonth = categorySpending(categoryRows, previous.nets);
+  const hintsOf = (id: string, parentId: string | null): CapHints => ({
+    average:
+      (averages.get(id) ?? 0) + (parentId === null ? categoryRows.filter((k) => k.parentId === id).reduce((s, k) => s + (averages.get(k.id) ?? 0), 0) : 0),
+    lastMonth: lastMonth.get(id) ?? 0,
+  });
 
   const { received, spent } = splitNets({ nets, uncategorized });
   const [income, carry] = await Promise.all([incomeInMonth(month, current, received), carryOf(month, current)]);
@@ -408,15 +418,14 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     caps: capRows({ categories: categoryRows, nets, caps: capAmounts }).map((row) => ({
       ...row,
       value: caps.get(row.categoryId) ?? null,
-      average: averageOf(row.categoryId, row.parentId),
+      ...hintsOf(row.categoryId, row.parentId),
     })),
     uncapped: categoryRows
       .filter((c) => !caps.has(c.id))
       .map((c) => ({
         id: c.id,
         name: c.parentId ? `${categoryName.get(c.parentId) ?? ""} › ${c.name}` : c.name,
-        average: averageOf(c.id, c.parentId),
-        installments: 0,
+        ...hintsOf(c.id, c.parentId),
       })),
   };
 });
