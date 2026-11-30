@@ -129,9 +129,11 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
       />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <FundsCard data={data} target={target} label={label} />
+        <div className="grid gap-4">
+          <FundsCard data={data} target={target} label={label} />
+          <SalaryCard salary={salary} categories={options.categories} year={Number(month.slice(0, 4))} />
+        </div>
         <FreeCard data={data} target={target} label={label} past={past} />
-        <SalaryCard salary={salary} categories={options.categories} year={Number(month.slice(0, 4))} />
       </div>
     </div>
   );
