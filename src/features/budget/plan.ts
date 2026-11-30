@@ -11,7 +11,7 @@ export type MonthPlan = {
   income: number;
   /** Fixed items, each at the larger of what was expected and what was charged. */
   fixed: number;
-  /** The funds' monthly amounts. */
+  /** What goes to the funds: each at the larger of what it asks and what was deposited (only deposited once the month is over). */
   save: number;
   /** Carry + income − fixed − save: what the month has for day-to-day spending. */
   free: number;

@@ -6,11 +6,8 @@ export const MAX_BUDGET_AMOUNT = 100_000_000;
 
 const month = z.string().refine(isValidYearMonth, "Mês inválido").nullable();
 
-/** Which amount: the default (month null) or a month's adjustment, of a kind (with its category or reserve). */
-export const budgetKeySchema = z
-  .object({ month, kind: z.enum(["income", "cap", "reserve"]), categoryId: z.uuid().nullable(), reserveId: z.uuid().nullable() })
-  .refine((key) => (key.kind === "cap") === (key.categoryId !== null), { message: "Teto precisa de categoria" })
-  .refine((key) => (key.kind === "reserve") === (key.reserveId !== null), { message: "Linha precisa de reserva" });
+/** Which cap: a category's default (month null) or its adjustment for a month. */
+export const budgetKeySchema = z.object({ month, categoryId: z.uuid() });
 
 export type BudgetKey = z.infer<typeof budgetKeySchema>;
 

@@ -74,7 +74,7 @@ export function AddCap({
       onSubmit={(e) => {
         e.preventDefault();
         if (!chosen) return;
-        run(() => setBudgetAmount({ month: target, kind: "cap", categoryId: chosen.id, reserveId: null }, suggestion));
+        run(() => setBudgetAmount({ month: target, categoryId: chosen.id }, suggestion));
         setCategoryId("");
       }}
     >
@@ -111,7 +111,7 @@ export function RemoveCap({ target, categoryId, name }: Target & { categoryId: s
       disabled={pending}
       onClick={() => {
         if (!window.confirm(`Remover o teto de ${name}${target === null ? " (de todos os meses)" : ""}?`)) return;
-        run(() => removeBudgetLine({ month: target, kind: "cap", categoryId, reserveId: null }));
+        run(() => removeBudgetLine({ month: target, categoryId }));
       }}
     >
       Remover

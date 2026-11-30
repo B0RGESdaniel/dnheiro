@@ -2,8 +2,9 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { MonthNav } from "@/components/page-header";
 import { AddCap, MonthBadge, RemoveCap } from "@/features/budget/components/budget-editor";
-import { AddCapButton, AmountInput, Chevron, Op, PlanStrip, ResetLine, SaveCarryButton } from "@/features/budget/components/plan-editor";
+import { AddCapButton, AmountInput, Chevron, Op, PlanStrip } from "@/features/budget/components/plan-editor";
 import { getPlanMonth, linkCandidates, type Carry, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
+import { FundDialog } from "@/features/funds/components/fund-dialog";
 import { SalaryCard } from "@/features/income/components/salary-card";
 import { PAYCHECK_LABEL } from "@/features/income/income";
 import { getSalary } from "@/features/income/queries";
@@ -107,7 +108,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
           <>
             <Op>−</Op>
             <a href="#guardar" className="rounded-lg px-2.5 py-2 hover:bg-muted">
-              <Tile swatch="bg-primary" label="Guardar" value={plan.save} sub={`guardado ${formatBRL(data.saved)}`} />
+              <Tile swatch="bg-primary" label="Guardar" value={plan.save} sub={`pedido ${formatBRL(data.asked)} · guardado ${formatBRL(data.saved)}`} />
             </a>
             <Op>=</Op>
             <a href="#livre" className="rounded-lg px-2.5 py-2 hover:bg-muted">
@@ -130,7 +131,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="grid gap-4">
-          <FundsCard data={data} target={target} label={label} />
+          <FundsCard data={data} />
           <SalaryCard salary={salary} categories={options.categories} year={Number(month.slice(0, 4))} />
         </div>
         <FreeCard data={data} target={target} label={label} past={past} />
@@ -218,21 +219,9 @@ function CarryPanel({ data, carry }: { data: PlanMonth; carry: Carry }) {
           {previous[0]!.toUpperCase() + previous.slice(1)} terminou devendo: a renda deste mês cobre esse valor antes de sobrar para o dia a dia.
         </p>
       ) : (
-        carry.amount > 0 &&
-        data.funds.length > 0 && (
+        carry.amount > 0 && (
           <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
-            Já está no Livre. Quer guardar? Soma ao Guardar do fundo só neste mês:{" "}
-            {data.funds.map((f, i) => (
-              <span key={f.id}>
-                {i > 0 && " · "}
-                <SaveCarryButton
-                  budgetKey={{ month: data.month, kind: "reserve", categoryId: null, reserveId: f.id }}
-                  cents={f.monthly.amount + carry.amount}
-                >
-                  guardar em {f.name}
-                </SaveCarryButton>
-              </span>
-            ))}
+            Já está no Livre. Se guardar parte num fundo, o que entrar nele conta no Guardar do mês.
           </p>
         )
       )}
@@ -456,17 +445,19 @@ function SectionHead({ id, title, total }: { id: string; title: string; total: n
   );
 }
 
-function FundsCard({ data, target, label }: { data: PlanMonth; target: string | null; label: string }) {
+function FundsCard({ data }: { data: PlanMonth }) {
   return (
     <section aria-labelledby="guardar" className="card">
       <SectionHead id="guardar" title="Guardar" total={data.plan.save} />
-      <p className="mt-0.5 text-xs text-muted-foreground">O que cada fundo pede no mês. Guardado = compras − vendas dos ativos do fundo.</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        O que cada fundo pede no mês; se guardar mais, conta o que guardou. Guardado = compras − vendas dos ativos do fundo.
+      </p>
       {data.funds.length === 0 ? (
         <Empty>Nenhum fundo.</Empty>
       ) : (
         <ul className="mt-2 divide-y divide-divider">
           {data.funds.map((f) => (
-            <FundRow key={f.id} fund={f} month={data.month} target={target} label={label} />
+            <FundRow key={f.id} fund={f} />
           ))}
         </ul>
       )}
@@ -477,11 +468,8 @@ function FundsCard({ data, target, label }: { data: PlanMonth; target: string | 
   );
 }
 
-function FundRow({ fund, month, target, label }: { fund: FundInMonth; month: YearMonth; target: string | null; label: string }) {
+function FundRow({ fund }: { fund: FundInMonth }) {
   const { monthly } = fund;
-  // A deadline fund recalculates every month: what is typed holds only for the month on screen.
-  const lineMonth = monthly.rule === "deadline" ? month : target;
-  const key = { kind: "reserve" as const, categoryId: null, reserveId: fund.id };
   const pct = fund.targetAmount ? Math.min(100, (fund.balance / fund.targetAmount) * 100) : null;
   const missing = monthly.amount - fund.deposited;
 
@@ -505,15 +493,19 @@ function FundRow({ fund, month, target, label }: { fund: FundInMonth; month: Yea
         {monthly.status === "reached" ? (
           <span className="text-sm text-positive">alvo atingido</span>
         ) : (
-          <AmountInput
-            key={`${lineMonth}:${monthly.amount}`}
-            budgetKey={{ month: lineMonth, ...key }}
-            label={`Quanto guardar por mês em ${fund.name}`}
-            cents={monthly.amount}
-            className="w-24"
-          />
+          <span className="tabular-nums">{formatBRL(monthly.amount)}</span>
         )}
-        <FundSource fund={fund} month={month} label={label} reset={key} />
+        <span className="text-xs text-muted-foreground">
+          {monthly.status !== "reached" && (monthly.rule === "deadline" ? "calculado · " : "por mês · ")}
+          <FundDialog
+            fund={fund}
+            trigger={
+              <button type="button" className="text-primary hover:underline">
+                Editar
+              </button>
+            }
+          />
+        </span>
       </div>
       {pct !== null && (
         <div aria-hidden className="col-span-2 h-1.5 overflow-hidden rounded-full bg-bar-soft">
@@ -525,52 +517,21 @@ function FundRow({ fund, month, target, label }: { fund: FundInMonth; month: Yea
           {formatBRL(fund.balance)}
           {fund.targetAmount ? ` de ${formatBRL(fund.targetAmount)} · ${Math.round(pct ?? 0)}%` : " guardados"}
         </span>
-        {monthly.amount > 0 &&
+        {fund.deposited > monthly.amount ? (
+          <span className="text-positive">guardou {formatBRL(fund.deposited)} no mês{monthly.amount > 0 && `, ${formatBRL(fund.deposited - monthly.amount)} além`}</span>
+        ) : (
+          monthly.amount > 0 &&
           (missing <= 0 ? (
             <span className="text-positive">guardou {formatBRL(fund.deposited)} no mês</span>
           ) : (
             <span>
               guardou {formatBRL(fund.deposited)} · falta <span className="font-medium text-soft tabular-nums">{formatBRL(missing)}</span>
             </span>
-          ))}
+          ))
+        )}
       </div>
     </li>
   );
-}
-
-/** Where the fund's amount comes from: calculated, typed for every month or only for this one. */
-function FundSource({
-  fund,
-  month,
-  label,
-  reset,
-}: {
-  fund: FundInMonth;
-  month: YearMonth;
-  label: string;
-  reset: { kind: "reserve"; categoryId: null; reserveId: string };
-}) {
-  const { monthly, value } = fund;
-  if (monthly.status === "reached") return null;
-  if (monthly.rule === "deadline") {
-    if (value?.source !== "month") return <span className="text-xs text-muted-foreground">calculado</span>;
-    return (
-      <span className="text-xs text-muted-foreground">
-        só em {shortMonth(month)} · <ResetLine budgetKey={{ month, ...reset }}>voltar a {formatBRL(monthly.suggested ?? 0)}</ResetLine>
-      </span>
-    );
-  }
-  if (value?.source === "month") {
-    return (
-      <MonthBadge
-        month={month}
-        monthLabel={label}
-        defaultText={value.defaultAmount === null ? null : formatBRL(value.defaultAmount)}
-        reset={{ kind: "line", key: reset }}
-      />
-    );
-  }
-  return <span className="text-xs text-muted-foreground">{value ? "por mês" : "nada definido"}</span>;
 }
 
 function FreeCard({ data, target, label, past }: { data: PlanMonth; target: string | null; label: string; past: boolean }) {
@@ -636,7 +597,7 @@ function CapItem({
   max: number;
   average: number;
 }) {
-  const key = { kind: "cap" as const, categoryId: cap.categoryId, reserveId: null };
+  const key = { categoryId: cap.categoryId };
   const over = cap.cap !== null && cap.spent > cap.cap;
   const pct = cap.cap !== null ? (cap.cap > 0 ? Math.min(100, (cap.spent / cap.cap) * 100) : 100) : (cap.spent / max) * 100;
   const removable = cap.value && (target === null ? cap.value.source === "default" : cap.value.source === "month");

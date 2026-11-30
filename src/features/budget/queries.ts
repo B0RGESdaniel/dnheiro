@@ -19,9 +19,7 @@ export const listBudgetLines = cache(async (): Promise<BudgetLine[]> =>
     .select({
       id: budgetLines.id,
       month: budgetLines.month,
-      kind: budgetLines.kind,
       categoryId: budgetLines.categoryId,
-      reserveId: budgetLines.reserveId,
       amount: budgetLines.amount,
     })
     .from(budgetLines),

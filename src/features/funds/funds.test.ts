@@ -1,49 +1,63 @@
 import { describe, expect, it } from "vitest";
-import { fundBalances, fundContributions, fundEarnings, fundMonthly, projectedFundMonthly, unconfirmedHoldings } from "./funds";
+import { fundBalances, fundContributions, fundCounted, fundEarnings, fundMonthly, projectedFundMonthly, unconfirmedHoldings } from "./funds";
 
 describe("fundMonthly", () => {
-  const trip = { targetAmount: 500000, targetMonth: "2027-06", balance: 50220, contributed: 0 };
+  const trip = { targetAmount: 500000, targetMonth: "2027-06", monthlyAmount: 0, balance: 50220, contributed: 0 };
 
   it("splits what's missing over the months left, this one included, rounding up", () => {
     // Nov/2026 → Jun/2027 = 8 months; (5000 − 502,20) ÷ 8.
-    expect(fundMonthly(trip, "2026-11", null)).toEqual({
-      rule: "deadline",
-      amount: 56223,
-      suggested: 56223,
-      monthsLeft: 8,
-      status: "active",
-    });
+    expect(fundMonthly(trip, "2026-11")).toEqual({ rule: "deadline", amount: 56223, monthsLeft: 8, status: "active" });
   });
 
   it("sets the pace on the month's start, so a deposit doesn't shrink the month's own amount", () => {
-    const before = fundMonthly({ ...trip, balance: 20000, contributed: 0 }, "2026-11", null);
-    const after = fundMonthly({ ...trip, balance: 50000, contributed: 30000 }, "2026-11", null);
+    const before = fundMonthly({ ...trip, balance: 20000, contributed: 0 }, "2026-11");
+    const after = fundMonthly({ ...trip, balance: 50000, contributed: 30000 }, "2026-11");
     expect(after.amount).toBe(before.amount);
   });
 
-  it("takes a typed amount only when it is for this month", () => {
-    expect(fundMonthly(trip, "2026-11", { amount: 30000, forMonth: true })).toMatchObject({ amount: 30000, suggested: 56223 });
-    expect(fundMonthly(trip, "2026-11", { amount: 30000, forMonth: false }).amount).toBe(56223);
+  it("a deadline fund ignores a monthly amount: it calculates its own", () => {
+    expect(fundMonthly({ ...trip, monthlyAmount: 30000 }, "2026-11").amount).toBe(56223);
   });
 
   it("asks nothing once reached or past the deadline", () => {
-    expect(fundMonthly({ ...trip, balance: 500000 }, "2026-11", null)).toMatchObject({ amount: 0, status: "reached" });
-    expect(fundMonthly(trip, "2027-07", null)).toMatchObject({ amount: 0, status: "overdue", monthsLeft: 0 });
+    expect(fundMonthly({ ...trip, balance: 500000 }, "2026-11")).toMatchObject({ amount: 0, status: "reached" });
+    expect(fundMonthly(trip, "2027-07")).toMatchObject({ amount: 0, status: "overdue", monthsLeft: 0 });
   });
 
-  it("target only: the typed amount while below the target, nothing once there, back when drawn", () => {
-    const emergency = { targetAmount: 1000000, targetMonth: null, balance: 51578, contributed: 0 };
-    const typed = { amount: 30000, forMonth: false };
-    expect(fundMonthly(emergency, "2026-11", typed)).toMatchObject({ rule: "target", amount: 30000, status: "active" });
-    expect(fundMonthly({ ...emergency, balance: 1000000 }, "2026-11", typed)).toMatchObject({ amount: 0, status: "reached" });
-    expect(fundMonthly({ ...emergency, balance: 900000 }, "2026-12", typed).amount).toBe(30000);
-    expect(fundMonthly(emergency, "2026-11", null).amount).toBe(0);
+  it("target only: the monthly amount while below the target, nothing once there, back when drawn", () => {
+    const emergency = { targetAmount: 1000000, targetMonth: null, monthlyAmount: 30000, balance: 51578, contributed: 0 };
+    expect(fundMonthly(emergency, "2026-11")).toMatchObject({ rule: "target", amount: 30000, status: "active" });
+    expect(fundMonthly({ ...emergency, balance: 1000000 }, "2026-11")).toMatchObject({ amount: 0, status: "reached" });
+    expect(fundMonthly({ ...emergency, balance: 900000 }, "2026-12").amount).toBe(30000);
+    expect(fundMonthly({ ...emergency, monthlyAmount: 0 }, "2026-11").amount).toBe(0);
   });
 
-  it("no target: the typed amount", () => {
-    const invest = { targetAmount: null, targetMonth: null, balance: 285354, contributed: 0 };
-    expect(fundMonthly(invest, "2026-11", { amount: 20000, forMonth: false })).toMatchObject({ rule: "open", amount: 20000 });
-    expect(fundMonthly(invest, "2026-11", null).amount).toBe(0);
+  it("no target: the monthly amount", () => {
+    const invest = { targetAmount: null, targetMonth: null, monthlyAmount: 20000, balance: 285354, contributed: 0 };
+    expect(fundMonthly(invest, "2026-11")).toMatchObject({ rule: "open", amount: 20000 });
+    expect(fundMonthly({ ...invest, monthlyAmount: 0 }, "2026-11").amount).toBe(0);
+  });
+});
+
+describe("fundCounted", () => {
+  it("takes the larger of what the fund asks and what was deposited in the current month", () => {
+    expect(fundCounted({ asked: 100000, deposited: 30000, past: false })).toBe(100000);
+    expect(fundCounted({ asked: 100000, deposited: 100000, past: false })).toBe(100000);
+    expect(fundCounted({ asked: 100000, deposited: 250000, past: false })).toBe(250000);
+  });
+
+  it("counts a deposit into a fund that asks nothing (target reached, open fund without an amount)", () => {
+    expect(fundCounted({ asked: 0, deposited: 40000, past: false })).toBe(40000);
+  });
+
+  it("counts only what was deposited once the month is over", () => {
+    expect(fundCounted({ asked: 100000, deposited: 30000, past: true })).toBe(30000);
+    expect(fundCounted({ asked: 100000, deposited: 0, past: true })).toBe(0);
+  });
+
+  it("never counts a withdrawal as negative saving", () => {
+    expect(fundCounted({ asked: 100000, deposited: -50000, past: false })).toBe(100000);
+    expect(fundCounted({ asked: 100000, deposited: -50000, past: true })).toBe(0);
   });
 });
 
@@ -95,31 +109,23 @@ describe("unconfirmedHoldings", () => {
 });
 
 describe("projectedFundMonthly", () => {
-  const trip = { targetAmount: 500000, targetMonth: "2027-06", balance: 50220, contributed: 0 };
-  const none = () => null;
+  const trip = { targetAmount: 500000, targetMonth: "2027-06", monthlyAmount: 0, balance: 50220, contributed: 0 };
 
   it("keeps a deadline fund's pace: the months before are taken as deposited", () => {
-    expect(projectedFundMonthly(trip, "2026-11", "2026-11", none).amount).toBe(56223);
-    expect(projectedFundMonthly(trip, "2026-11", "2026-12", none).amount).toBe(56223);
-    expect(projectedFundMonthly(trip, "2026-11", "2027-06", none)).toMatchObject({ amount: 56222, monthsLeft: 1 });
+    expect(projectedFundMonthly(trip, "2026-11", "2026-11").amount).toBe(56223);
+    expect(projectedFundMonthly(trip, "2026-11", "2026-12").amount).toBe(56223);
+    expect(projectedFundMonthly(trip, "2026-11", "2027-06")).toMatchObject({ amount: 56222, monthsLeft: 1 });
   });
 
   it("counts what was already deposited this month when it is more than planned", () => {
     const ahead = { ...trip, balance: 150220, contributed: 100000 };
-    expect(projectedFundMonthly(ahead, "2026-11", "2026-12", none).amount).toBe(49969);
-  });
-
-  it("a typed amount for one month moves the months after it", () => {
-    const typed = (m: string) => (m === "2026-11" ? { amount: 0, forMonth: true } : null);
-    // Nothing in November: the gap is split over the 7 months left.
-    expect(projectedFundMonthly(trip, "2026-11", "2026-12", typed).amount).toBe(64255);
+    expect(projectedFundMonthly(ahead, "2026-11", "2026-12").amount).toBe(49969);
   });
 
   it("a target-only fund stops asking once the deposits get there", () => {
-    const emergency = { targetAmount: 1000000, targetMonth: null, balance: 950000, contributed: 0 };
-    const typed = () => ({ amount: 30000, forMonth: false });
-    expect(projectedFundMonthly(emergency, "2026-11", "2026-12", typed).amount).toBe(30000);
-    expect(projectedFundMonthly(emergency, "2026-11", "2027-01", typed)).toMatchObject({ amount: 0, status: "reached" });
+    const emergency = { targetAmount: 1000000, targetMonth: null, monthlyAmount: 30000, balance: 950000, contributed: 0 };
+    expect(projectedFundMonthly(emergency, "2026-11", "2026-12").amount).toBe(30000);
+    expect(projectedFundMonthly(emergency, "2026-11", "2027-01")).toMatchObject({ amount: 0, status: "reached" });
   });
 });
 

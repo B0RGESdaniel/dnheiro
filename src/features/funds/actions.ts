@@ -10,7 +10,7 @@ import { zodFailure, type ActionResult } from "@/lib/action-result";
 import { requireSession } from "@/lib/session";
 import { fundInputSchema, type FundFormValues } from "./schema";
 
-/** Creates a fund, or updates the one with `id`. Its monthly amount is set in the Orçamento. */
+/** Creates a fund, or updates the one with `id`. */
 export async function saveFund(values: FundFormValues, id?: string): Promise<ActionResult<keyof FundFormValues>> {
   await requireSession();
   const parsed = fundInputSchema.safeParse(values);

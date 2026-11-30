@@ -295,6 +295,13 @@
       "when": 1796055357107,
       "tag": "0041_salary_vacations",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796066418160,
+      "tag": "0042_fund_monthly_amount",
+      "breakpoints": true
     }
   ]
 }

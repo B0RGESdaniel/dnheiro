@@ -99,7 +99,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
-        <BalanceHero balances={balances} saved={data.saved} toSave={data.plan.save} />
+        <BalanceHero balances={balances} saved={data.saved} toSave={data.asked} />
         <PlanHero
           data={data}
           title="Restam no mês"
@@ -323,14 +323,16 @@ function FundsHero({ data, past }: { data: PlanMonth; past: boolean }) {
   const funds = data.funds.filter((f) => f.monthly.amount > 0 || f.deposited > 0);
   return (
     <Card title={past ? "Guardado no mês" : "Guardar"} link={{ href: budgetHref(data.month), label: "Fundos" }}>
-      <Big cents={past ? data.saved : data.plan.save} />
-      <p className="text-[13px] text-muted-foreground">{past ? `de ${formatBRL(data.plan.save)} planejados` : "o que os fundos pedem no mês"}</p>
+      <Big cents={data.plan.save} />
+      <p className="text-[13px] text-muted-foreground">
+        {past ? `de ${formatBRL(data.asked)} planejados` : data.plan.save > data.asked ? `pedido ${formatBRL(data.asked)} · guardou além` : "o que os fundos pedem no mês"}
+      </p>
       {funds.length > 0 && (
         <ul className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-divider pt-3 text-[13px] tabular-nums">
           {funds.map((f) => (
             <li key={f.id} className="flex items-center gap-1.5">
               <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: f.color }} />
-              {f.name} {formatBRL(past ? f.deposited : f.monthly.amount)}
+              {f.name} {formatBRL(f.counted)}
             </li>
           ))}
         </ul>

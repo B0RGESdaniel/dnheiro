@@ -4,9 +4,9 @@ import { monthsBetween, shiftYearMonth, type YearMonth } from "@/lib/dates";
 export type FundRule =
   /** Target and deadline: what's missing over the months left. */
   | "deadline"
-  /** Target only (Emergência): a typed amount while below the target. */
+  /** Target only (Emergência): the fund's monthly amount while below the target. */
   | "target"
-  /** No target (Investimentos): a typed amount. */
+  /** No target (Investimentos): the fund's monthly amount. */
   | "open";
 
 export type FundStatus = "reached" | "overdue" | "active";
@@ -15,8 +15,6 @@ export type FundMonthly = {
   rule: FundRule;
   /** What to set aside this month (cents). */
   amount: number;
-  /** Deadline funds: the amount from the target, before any typed override. */
-  suggested: number | null;
   /** Months from this one to the deadline, both included; null without a deadline. */
   monthsLeft: number | null;
   status: FundStatus;
@@ -25,6 +23,8 @@ export type FundMonthly = {
 export type FundInput = {
   targetAmount: number | null;
   targetMonth: YearMonth | null;
+  /** Cents a month, for a fund without a deadline. */
+  monthlyAmount: number;
   /** What is in the fund now (cents). */
   balance: number;
   /** Net deposits this month, already inside the balance: the pace is set on the month's start. */
@@ -33,29 +33,32 @@ export type FundInput = {
 
 /**
  * A fund's monthly amount. A deadline fund recalculates every month from what was in it when the
- * month started, so depositing doesn't shrink the month's own amount; only an amount typed for
- * this very month replaces it. The others take the typed amount (default or this month's); a
- * target-only fund stops asking once reached and asks again if it is drawn below the target.
+ * month started, so depositing doesn't shrink the month's own amount. The others ask their
+ * monthly amount; a target-only fund stops asking once reached and asks again if it is drawn
+ * below the target.
  */
-export function fundMonthly(
-  fund: FundInput,
-  month: YearMonth,
-  typed: { amount: number; forMonth: boolean } | null,
-): FundMonthly {
+export function fundMonthly(fund: FundInput, month: YearMonth): FundMonthly {
   if (fund.targetAmount === null) {
-    return { rule: "open", amount: typed?.amount ?? 0, suggested: null, monthsLeft: null, status: "active" };
+    return { rule: "open", amount: fund.monthlyAmount, monthsLeft: null, status: "active" };
   }
   if (fund.targetMonth === null) {
-    if (fund.balance >= fund.targetAmount) return { rule: "target", amount: 0, suggested: null, monthsLeft: null, status: "reached" };
-    return { rule: "target", amount: typed?.amount ?? 0, suggested: null, monthsLeft: null, status: "active" };
+    if (fund.balance >= fund.targetAmount) return { rule: "target", amount: 0, monthsLeft: null, status: "reached" };
+    return { rule: "target", amount: fund.monthlyAmount, monthsLeft: null, status: "active" };
   }
   const start = fund.balance - fund.contributed;
   const missing = Math.max(0, fund.targetAmount - start);
   const monthsLeft = Math.max(0, monthsBetween(month, fund.targetMonth) + 1);
   const status: FundStatus = missing === 0 ? "reached" : monthsLeft === 0 ? "overdue" : "active";
-  const suggested = status === "active" ? Math.ceil(missing / monthsLeft) : 0;
-  const amount = typed?.forMonth ? typed.amount : suggested;
-  return { rule: "deadline", amount, suggested, monthsLeft, status };
+  return { rule: "deadline", amount: status === "active" ? Math.ceil(missing / monthsLeft) : 0, monthsLeft, status };
+}
+
+/**
+ * What a fund takes from the month's money: the larger of what it asks and what was deposited,
+ * as the fixed items do; once the month is over, only what was deposited.
+ */
+export function fundCounted(input: { asked: number; deposited: number; past: boolean }): number {
+  const deposited = Math.max(0, input.deposited);
+  return input.past ? deposited : Math.max(input.asked, deposited);
 }
 
 /** What is in each fund: the whole balance of every holding that belongs to it. */
@@ -96,19 +99,14 @@ export function unconfirmedHoldings<T extends { balance: number; fundId: string 
  * keeps its pace instead of asking for the whole gap again; a target-only fund that gets there
  * stops asking.
  */
-export function projectedFundMonthly(
-  fund: FundInput,
-  current: YearMonth,
-  month: YearMonth,
-  typedFor: (month: YearMonth) => { amount: number; forMonth: boolean } | null,
-): FundMonthly {
+export function projectedFundMonthly(fund: FundInput, current: YearMonth, month: YearMonth): FundMonthly {
   let state = fund;
   for (let m = current; m < month; m = shiftYearMonth(m, 1)) {
-    const { amount } = fundMonthly(state, m, typedFor(m));
+    const { amount } = fundMonthly(state, m);
     const start = state.balance - state.contributed;
     state = { ...state, balance: start + Math.max(state.contributed, amount), contributed: 0 };
   }
-  return fundMonthly(state, month, typedFor(month));
+  return fundMonthly(state, month);
 }
 
 export type FundEarnings = {

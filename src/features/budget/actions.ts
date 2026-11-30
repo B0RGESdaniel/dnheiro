@@ -16,15 +16,10 @@ function monthIs(column: typeof budgetLines.month, month: string | null): SQL {
 }
 
 function whereLine(key: BudgetKey): SQL | undefined {
-  return and(
-    monthIs(budgetLines.month, key.month),
-    eq(budgetLines.kind, key.kind),
-    key.categoryId === null ? isNull(budgetLines.categoryId) : eq(budgetLines.categoryId, key.categoryId),
-    key.reserveId === null ? isNull(budgetLines.reserveId) : eq(budgetLines.reserveId, key.reserveId),
-  );
+  return and(monthIs(budgetLines.month, key.month), eq(budgetLines.categoryId, key.categoryId));
 }
 
-/** Sets an amount (the default, or this month's adjustment), creating it if needed. */
+/** Sets a cap (the default, or this month's adjustment), creating it if needed. */
 export async function setBudgetAmount(key: BudgetKey, amount: number): Promise<ActionResult> {
   await requireSession();
   const parsedKey = budgetKeySchema.safeParse(key);
@@ -40,7 +35,7 @@ export async function setBudgetAmount(key: BudgetKey, amount: number): Promise<A
   return { ok: true };
 }
 
-/** Removes an amount: a month's adjustment (back to the default) or a default (e.g. a cap). */
+/** Removes a cap: a month's adjustment (back to the default) or the default itself. */
 export async function removeBudgetLine(key: BudgetKey): Promise<ActionResult> {
   await requireSession();
   const parsed = budgetKeySchema.safeParse(key);

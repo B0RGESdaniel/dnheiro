@@ -31,7 +31,6 @@ export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yea
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
 // What kind of commitment a recurring item is (a bill, a subscription, a membership), to group the Fixos.
 export const recurringKindEnum = pgEnum("recurring_kind", ["bill", "subscription", "membership", "other"]);
-export const budgetKindEnum = pgEnum("budget_kind", ["income", "cap", "reserve"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -397,40 +396,32 @@ export const netWorthSnapshots = pgTable("net_worth_snapshots", {
   takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
 });
 
-// The monthly budget's amounts: expected income (income), spending caps per category (cap) and the
-// monthly amount set aside for each reserve (reserve).
-// Lines with no month are the default, valid every month; a line for a month overrides the
-// default with the same kind (and category) in that month only.
+// Spending caps per category, inside the Livre. A line with no month is the default, valid every
+// month; a line for a month overrides the default of its category in that month only.
 export const budgetLines = pgTable(
   "budget_lines",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     // YYYY-MM, or null for the default.
     month: text("month"),
-    kind: budgetKindEnum("kind").notNull(),
-    // Caps only. A cap measures the category's day-to-day net in the month (categories are neutral):
+    // A cap measures the category's day-to-day net in the month (categories are neutral):
     // installments inside, recurring items out (they're in Fixos).
-    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "cascade" }),
-    // Reserve lines only.
-    reserveId: uuid("reserve_id").references((): AnyPgColumn => reserves.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
     // Cents.
     amount: integer("amount").notNull(),
     createdAt,
   },
   (t) => [
-    unique("budget_lines_key_uq").on(t.month, t.kind, t.categoryId, t.reserveId).nullsNotDistinct(),
-    check(
-      "budget_lines_values_ck",
-      sql`${t.amount} >= 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')
-        AND ((${t.kind} = 'cap') = (${t.categoryId} IS NOT NULL))
-        AND ((${t.kind} = 'reserve') = (${t.reserveId} IS NOT NULL))`,
-    ),
+    unique("budget_lines_key_uq").on(t.month, t.categoryId).nullsNotDistinct(),
+    check("budget_lines_values_ck", sql`${t.amount} >= 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`),
   ],
 );
 
 // A fund: money with one purpose (Emergência, a trip, Investimentos). What is in it is the balance of
 // the holdings that belong to it. Its monthly amount follows the target: target + deadline = what's
-// missing over the months left; target only = a typed amount until reached; no target = a typed amount.
+// missing over the months left; target only = `monthly_amount` until reached; no target = `monthly_amount`.
 export const reserves = pgTable(
   "reserves",
   {
@@ -441,6 +432,8 @@ export const reserves = pgTable(
     targetAmount: integer("target_amount"),
     // YYYY-MM to reach it by; null = no deadline.
     targetMonth: text("target_month"),
+    // Cents to set aside each month, for a fund without a deadline (a deadline fund calculates its own).
+    monthlyAmount: integer("monthly_amount").notNull().default(0),
     // Where new holdings fall until the user decides (one fund only).
     isDefault: boolean("is_default").notNull().default(false),
     createdAt,
@@ -448,7 +441,7 @@ export const reserves = pgTable(
   (t) => [
     check(
       "reserves_values_ck",
-      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0)
+      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0) AND ${t.monthlyAmount} >= 0
         AND (${t.targetMonth} IS NULL OR (${t.targetAmount} IS NOT NULL AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'))`,
     ),
     uniqueIndex("reserves_one_default_uq").on(t.isDefault).where(sql`${t.isDefault}`),

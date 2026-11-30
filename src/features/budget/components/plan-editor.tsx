@@ -3,7 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState, useTransition, type ReactNode } from "react";
 import { parseMoney, toReais } from "@/lib/money";
-import { removeBudgetLine, setBudgetAmount } from "../actions";
+import { setBudgetAmount } from "../actions";
 import type { BudgetKey } from "../schema";
 
 /** An amount in R$ saved on blur or Enter (Escape puts it back). */
@@ -68,21 +68,6 @@ export function AmountInput({
       </label>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </span>
-  );
-}
-
-/** Removes a stored amount: a month's adjustment goes back to the default (or to the calculated one). */
-export function ResetLine({ budgetKey, children }: { budgetKey: BudgetKey; children: ReactNode }) {
-  const [pending, startTransition] = useTransition();
-  return (
-    <button
-      type="button"
-      disabled={pending}
-      className="text-primary hover:underline disabled:opacity-50"
-      onClick={() => startTransition(async () => void (await removeBudgetLine(budgetKey)))}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -179,21 +164,6 @@ export function AddCapButton({ budgetKey, cents, name }: { budgetKey: BudgetKey;
       onClick={() => startTransition(async () => void (await setBudgetAmount(budgetKey, Math.max(1000, Math.ceil(cents / 1000) * 1000))))}
     >
       + teto
-    </button>
-  );
-}
-
-/** Sets a fund's amount for the month to take what came from the month before. */
-export function SaveCarryButton({ budgetKey, cents, children }: { budgetKey: BudgetKey; cents: number; children: ReactNode }) {
-  const [pending, startTransition] = useTransition();
-  return (
-    <button
-      type="button"
-      disabled={pending}
-      className="text-primary hover:underline disabled:opacity-50"
-      onClick={() => startTransition(async () => void (await setBudgetAmount(budgetKey, cents)))}
-    >
-      {children}
     </button>
   );
 }
