@@ -292,7 +292,7 @@ function LeftLine({ state, free, month, daysLeft }: { state: LeftState; free: nu
   if (state.kind === "over") {
     return (
       <>
-        {formatBRL(state.over)} acima dos {formatBRL(state.free)} livres ·{" "}
+        acima dos {formatBRL(state.free)} livres ·{" "}
         <Link href={budgetHref(month)} className="text-primary hover:underline">
           Ver categorias ›
         </Link>
