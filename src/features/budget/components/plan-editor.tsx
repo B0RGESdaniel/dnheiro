@@ -87,42 +87,57 @@ export function ResetLine({ budgetKey, children }: { budgetKey: BudgetKey; child
 }
 
 /**
- * The month strip: the Fixos tile opens the panel with its items under the tiles. The other
- * tiles come from the server as they are.
+ * The month strip: the Renda and Fixos tiles open their panel under the tiles, one at a time. The
+ * other tiles come from the server as they are.
  */
 export function PlanStrip({
   income,
+  incomePanel,
   fixed,
   rest,
   bar,
   panel,
 }: {
   income: ReactNode;
+  incomePanel: ReactNode;
   fixed: ReactNode;
   rest: ReactNode;
   bar: ReactNode;
   panel: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"income" | "fixed" | null>(null);
+  const toggle = (which: "income" | "fixed") => setOpen(open === which ? null : which);
   return (
     <section aria-label="Resumo do mês" className="card">
       <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]">
-        {income}
+        <button
+          type="button"
+          aria-expanded={open === "income"}
+          aria-controls="plan-income"
+          onClick={() => toggle("income")}
+          className="rounded-lg px-2.5 py-2 text-left hover:bg-muted aria-expanded:bg-brand-soft"
+        >
+          {income}
+          <span className="sr-only">{open === "income" ? "Esconder" : "Mostrar"} a renda</span>
+        </button>
         <Op>−</Op>
         <button
           type="button"
-          aria-expanded={open}
+          aria-expanded={open === "fixed"}
           aria-controls="plan-fixed"
-          onClick={() => setOpen(!open)}
+          onClick={() => toggle("fixed")}
           className="rounded-lg px-2.5 py-2 text-left hover:bg-muted aria-expanded:bg-brand-soft"
         >
           {fixed}
-          <span className="sr-only">{open ? "Esconder" : "Mostrar"} os fixos</span>
+          <span className="sr-only">{open === "fixed" ? "Esconder" : "Mostrar"} os fixos</span>
         </button>
         {rest}
       </div>
       {bar}
-      <div id="plan-fixed" hidden={!open} className="mt-4 border-t border-divider pt-1">
+      <div id="plan-income" hidden={open !== "income"} className="mt-4 border-t border-divider pt-1">
+        {incomePanel}
+      </div>
+      <div id="plan-fixed" hidden={open !== "fixed"} className="mt-4 border-t border-divider pt-1">
         {panel}
       </div>
     </section>

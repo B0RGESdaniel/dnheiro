@@ -76,7 +76,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
   ]);
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));
-  const left = leftState({ incomeTyped: data.income !== null, received: data.received, free: data.plan.free, left: data.plan.left });
+  const left = leftState({ salarySet: data.income.configured, received: data.received, free: data.plan.free, left: data.plan.left });
   // Nothing coming in is counted: the balance after everything listed below.
   const projected = flow.hasBalance ? flow.free - planned.reduce((sum, p) => sum + p.amount, 0) : null;
   const upcoming: UpcomingItem[] = [
@@ -247,9 +247,9 @@ function PlanHero({ data, title, sub, noIncome = false }: { data: PlanMonth; tit
     <Card title={title} link={{ href: budgetHref(data.month), label: "Orçamento" }}>
       {noIncome ? (
         <>
-          <p className="mt-2.5 mb-1 text-xl leading-tight font-medium">Renda esperada não digitada</p>
+          <p className="mt-2.5 mb-1 text-xl leading-tight font-medium">Salário não informado</p>
           <Link href={budgetHref(data.month)} className="text-[13px] text-primary hover:underline">
-            Digite a renda esperada no Orçamento ›
+            Informe o salário no Orçamento ›
           </Link>
         </>
       ) : (

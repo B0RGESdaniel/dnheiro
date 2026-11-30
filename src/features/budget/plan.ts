@@ -5,7 +5,7 @@ import { shiftYearMonth, type IsoDate, type YearMonth } from "@/lib/dates";
 export type FixedItem = { expected: number; actual: number };
 
 export type MonthPlan = {
-  /** The expected income, or what came in when it was more. */
+  /** What came in, plus the paychecks still expected (see `monthIncome`). */
   income: number;
   /** Fixed items, each at the larger of what was expected and what was charged. */
   fixed: number;
@@ -24,17 +24,10 @@ export type MonthPlan = {
  * then the funds; what is left is free, and day-to-day spending takes from it. A fixed item
  * charged above its estimate counts at the charge, never twice.
  */
-export function monthPlan(input: {
-  expectedIncome: number;
-  receivedIncome: number;
-  fixed: readonly FixedItem[];
-  save: number;
-  spent: number;
-}): MonthPlan {
-  const income = Math.max(input.expectedIncome, input.receivedIncome);
+export function monthPlan(input: { income: number; fixed: readonly FixedItem[]; save: number; spent: number }): MonthPlan {
   const fixed = input.fixed.reduce((sum, item) => sum + Math.max(item.expected, item.actual), 0);
-  const free = income - fixed - input.save;
-  return { income, fixed, save: input.save, free, spent: input.spent, left: free - input.spent };
+  const free = input.income - fixed - input.save;
+  return { income: input.income, fixed, save: input.save, free, spent: input.spent, left: free - input.spent };
 }
 
 export type RecurringInMonth = {

@@ -4,6 +4,9 @@ import { MonthNav } from "@/components/page-header";
 import { AddCap, MonthBadge, RemoveCap } from "@/features/budget/components/budget-editor";
 import { AddCapButton, AmountInput, Chevron, Op, PlanStrip, ResetLine } from "@/features/budget/components/plan-editor";
 import { getPlanMonth, linkCandidates, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
+import { SalaryCard } from "@/features/income/components/salary-card";
+import type { PaycheckKind } from "@/features/income/payroll";
+import { getSalary } from "@/features/income/queries";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
 import { listProjectOptions } from "@/features/projects/queries";
 import { listCategoryOptions } from "@/features/transactions/queries";
@@ -50,7 +53,12 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
   const scope: Scope = rawScope === "month" ? "month" : "default";
   const target = scope === "month" ? month : null;
   const data = await getPlanMonth(month);
-  const [categories, projects, candidates] = await Promise.all([listCategoryOptions(), listProjectOptions(), linkCandidates(data.planned)]);
+  const [categories, projects, candidates, salary] = await Promise.all([
+    listCategoryOptions(),
+    listProjectOptions(),
+    linkCandidates(data.planned),
+    getSalary(),
+  ]);
   const options: PlannedOptions = { categories: categories.map(({ id, name }) => ({ id, name })), projects };
   const { plan } = data;
   const past = month < currentYearMonth();
@@ -77,7 +85,8 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
       </header>
 
       <PlanStrip
-        income={<IncomeTile data={data} target={target} label={label} />}
+        income={<IncomeTile data={data} />}
+        incomePanel={<IncomePanel data={data} />}
         fixed={
           <Tile
             swatch="bg-soft"
@@ -121,6 +130,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <FundsCard data={data} target={target} label={label} />
         <FreeCard data={data} target={target} label={label} past={past} />
+        <SalaryCard salary={salary} categories={options.categories} year={Number(month.slice(0, 4))} />
       </div>
     </div>
   );
@@ -141,34 +151,100 @@ function Tile({ swatch, label, value, sub }: { swatch: string; label: ReactNode;
   );
 }
 
-function IncomeTile({ data, target, label }: { data: PlanMonth; target: string | null; label: string }) {
-  const expected = data.income?.amount ?? 0;
+const PAYCHECK_LABEL: Record<PaycheckKind, string> = {
+  salary: "Salário",
+  vacation: "Pagamento das férias",
+  "thirteenth-first": "13º · 1ª parcela",
+  "thirteenth-second": "13º · 2ª parcela",
+};
+
+function IncomeTile({ data }: { data: PlanMonth }) {
+  const { income } = data;
+  const fromSalary = income.paychecks.reduce((sum, p) => sum + (p.deposit?.amount ?? 0), 0) + income.unexpected.reduce((sum, d) => sum + d.amount, 0);
+  const extras = income.extras.reduce((sum, e) => sum + e.amount, 0);
   return (
-    <div className="px-2.5 py-2">
-      <span className="text-[13px] text-soft">Renda</span>
-      <div className="mt-1">
-        <AmountInput
-          key={`${target}:${expected}`}
-          budgetKey={{ month: target, kind: "income", categoryId: null, reserveId: null }}
-          label="Renda esperada"
-          cents={expected}
-          className="w-28 text-lg"
-        />
-      </div>
-      <span className="mt-0.5 block text-xs text-muted-foreground">
-        recebido {formatBRL(data.received)}
-        {data.received > expected && expected > 0 && " · vale o recebido"}
-      </span>
-      {data.income?.source === "month" && (
-        <span className="mt-1 block">
-          <MonthBadge
-            month={data.month}
-            monthLabel={label}
-            defaultText={data.income.defaultAmount === null ? null : formatBRL(data.income.defaultAmount)}
-            reset={{ kind: "line", key: { kind: "income", categoryId: null, reserveId: null } }}
-          />
-        </span>
+    <Tile
+      swatch="bg-positive-strong"
+      label={
+        <>
+          Renda <Chevron />
+        </>
+      }
+      value={data.plan.income}
+      sub={
+        !income.configured
+          ? `recebido ${formatBRL(data.received)}`
+          : income.pending > 0
+            ? `falta cair ${formatBRL(income.pending)}`
+            : `salário ${formatBRL(fromSalary)} · extras ${formatBRL(extras)}`
+      }
+    />
+  );
+}
+
+function IncomePanel({ data }: { data: PlanMonth }) {
+  const { income } = data;
+  const past = data.month < currentYearMonth();
+  return (
+    <div className="text-sm">
+      {!income.configured ? (
+        <p className="py-2 text-muted-foreground">
+          Sem salário informado, a renda é só o que entrou. Informe o salário em <a href="#salary" className="text-primary hover:underline">Salário, férias e 13º</a>.
+        </p>
+      ) : (
+        <>
+          <h3 className="mt-3 mb-0.5 flex justify-between text-[13px] font-medium text-soft">
+            <span>Folha</span>
+            <span className="text-xs font-normal text-muted-foreground">previsto · caiu</span>
+          </h3>
+          <ul className="divide-y divide-divider">
+            {income.paychecks.map((p) => (
+              <li key={`${p.kind}:${p.date}`} className="flex items-baseline gap-3 py-2">
+                <span className="min-w-0 flex-1">
+                  {PAYCHECK_LABEL[p.kind]}
+                  {p.kind === "salary" && p.vacationId && <span className="text-muted-foreground"> com dias de férias</span>}
+                  <span className="block text-xs text-muted-foreground">
+                    {p.deposit ? `caiu ${formatShortDate(p.deposit.date)} · vale o que caiu` : past ? "não caiu" : `previsto para ${formatShortDate(p.date)}`}
+                  </span>
+                </span>
+                <span className="w-28 text-right text-muted-foreground tabular-nums">{formatBRL(p.amount)}</span>
+                <span className="w-28 text-right tabular-nums">{p.deposit ? formatBRL(p.deposit.amount) : "—"}</span>
+              </li>
+            ))}
+            {income.unexpected.map((d) => (
+              <li key={`extra:${d.date}:${d.amount}`} className="flex items-baseline gap-3 py-2">
+                <span className="min-w-0 flex-1">
+                  Outro depósito do salário <span className="block text-xs text-muted-foreground">caiu {formatShortDate(d.date)}</span>
+                </span>
+                <span className="w-28 text-right text-muted-foreground">—</span>
+                <span className="w-28 text-right tabular-nums">{formatBRL(d.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
+      {income.extras.length > 0 && (
+        <>
+          <h3 className="mt-3 mb-0.5 text-[13px] font-medium text-soft">
+            Outras entradas <span className="font-normal text-faint">· somam quando caem</span>
+          </h3>
+          <ul className="divide-y divide-divider">
+            {income.extras.map((e) => (
+              <li key={e.categoryId ?? "none"} className="flex items-center gap-3 py-2">
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  {e.color && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: e.color }} />}
+                  <span className="truncate">{e.name}</span>
+                </span>
+                <span className="w-28 text-right tabular-nums">{formatBRL(e.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="mt-1 flex justify-between border-t border-border pt-2 font-medium">
+        <span>Renda do mês</span>
+        <span className="tabular-nums">{formatBRL(data.plan.income)}</span>
+      </div>
     </div>
   );
 }

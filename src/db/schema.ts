@@ -590,3 +590,37 @@ export const plannedEntries = pgTable(
     check("planned_incomes_values_ck", sql`${t.amount} > 0 AND ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
   ],
 );
+
+// The payroll the expected income comes from (CLT): one row. The net salary, the vacation pay and
+// the 13th are calculated from the gross; deposits in the category are the paychecks.
+export const salarySettings = pgTable(
+  "salary_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    // Cents, monthly gross salary.
+    gross: integer("gross").notNull(),
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("salary_settings_ck", sql`${t.id} = 1 AND ${t.gross} > 0`)],
+);
+
+// A vacation period: paid ahead (with the 13th's first installment when advanced), its days
+// discounted from the salary of the months it falls in.
+export const vacations = pgTable(
+  "vacations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    startDate: date("start_date", { mode: "string" }).notNull().unique(),
+    days: integer("days").notNull(),
+    // Cents, the 13th's first installment paid with it; null when not advanced.
+    thirteenthAdvance: integer("thirteenth_advance"),
+    createdAt,
+  },
+  (t) => [
+    check("vacations_values_ck", sql`${t.days} BETWEEN 1 AND 30 AND (${t.thirteenthAdvance} IS NULL OR ${t.thirteenthAdvance} > 0)`),
+  ],
+);
+
+export type SalarySettings = typeof salarySettings.$inferSelect;
+export type VacationRow = typeof vacations.$inferSelect;

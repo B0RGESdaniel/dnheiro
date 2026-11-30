@@ -6,6 +6,8 @@ import { accounts, categories, investmentMovements, investments, plannedEntries,
 import { ownAmount } from "@/features/debts/split-sql";
 import { fundBalances, fundContributions, fundMonthly, projectedFundMonthly, type FundMonthly } from "@/features/funds/funds";
 import type { InstallmentPlan } from "@/features/installments/installments";
+import { getSalary, incomeInMonth, type IncomeInMonth } from "@/features/income/queries";
+import { paychecksInMonth, type Paycheck } from "@/features/income/payroll";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { addDays, currentYearMonth, monthRange, shiftYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
@@ -72,11 +74,15 @@ export type PlanCap = CapRow & {
   average: number;
 };
 
+/** Money that came in outside the paychecks, by category (null: uncategorized). */
+export type IncomeExtra = { categoryId: string | null; name: string; color: string | null; amount: number };
+
 export type PlanMonth = {
   month: YearMonth;
   /** Null for months other than the current one. */
   today: IsoDate | null;
-  income: BudgetValue | null;
+  income: IncomeInMonth & { extras: IncomeExtra[] };
+  /** Everything that came in (day-to-day inflows by net). */
   received: number;
   plan: MonthPlan;
   recurring: RecurringInMonth[];
@@ -314,10 +320,17 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     (averages.get(id) ?? 0) + (parentId === null ? categoryRows.filter((k) => k.parentId === id).reduce((s, k) => s + (averages.get(k.id) ?? 0), 0) : 0);
 
   const { received, spent } = splitNets({ nets, uncategorized });
+  const income = await incomeInMonth(month, current, received);
+  const salaryCategoryId = (await getSalary())?.category?.id ?? null;
+  const extras: IncomeExtra[] = [
+    ...categoryRows
+      .filter((c) => c.id !== salaryCategoryId && (nets.get(c.id) ?? 0) > 0)
+      .map((c) => ({ categoryId: c.id, name: c.name, color: c.color, amount: nets.get(c.id)! })),
+    ...(uncategorized.inflow > 0 ? [{ categoryId: null, name: "Sem categoria", color: null, amount: uncategorized.inflow }] : []),
+  ].sort((a, b) => b.amount - a.amount);
   const capAmounts = new Map([...budget.caps].map(([id, v]) => [id, v.amount]));
   const plan = monthPlan({
-    expectedIncome: budget.income?.amount ?? 0,
-    receivedIncome: received,
+    income: income.income,
     fixed: [
       ...recurring,
       ...installments.map((i) => ({ expected: i.amount, actual: i.posted ? i.amount : 0 })),
@@ -330,7 +343,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
   return {
     month,
     today: month === current ? today : null,
-    income: budget.income,
+    income: { ...income, extras },
     received,
     plan,
     recurring,
@@ -357,6 +370,8 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
 export type UpcomingMonth = {
   month: YearMonth;
   income: number;
+  /** The expected paychecks that make the income. */
+  paychecks: Paycheck[];
   recurring: number;
   installments: InstallmentsInMonth;
   planned: PlannedInMonth[];
@@ -381,7 +396,7 @@ export const getUpcoming = cache(async (count: number): Promise<Upcoming> => {
   const today = todayInSaoPaulo();
   const current = currentYearMonth();
   const months = Array.from({ length: count }, (_, i) => shiftYearMonth(current, i + 1));
-  const [lines, recurringItems, skipped, plans, planned, fundData, accountRows] = await Promise.all([
+  const [lines, recurringItems, skipped, plans, planned, fundData, accountRows, salary] = await Promise.all([
     listBudgetLines(),
     listRecurringExpenses(),
     listRecurringSkips(),
@@ -389,6 +404,7 @@ export const getUpcoming = cache(async (count: number): Promise<Upcoming> => {
     openPlanned(current, months.at(-1)!),
     fundsWithMovements(monthRange(current).start),
     db.select({ id: accounts.id, name: accounts.name, color: accounts.color }).from(accounts),
+    getSalary(),
   ]);
   const accountById = new Map(accountRows.map((a) => [a.id, a]));
 
@@ -398,14 +414,14 @@ export const getUpcoming = cache(async (count: number): Promise<Upcoming> => {
       const installments = installmentsInMonth(plans, month);
       const plannedHere = planned.filter((p) => p.month === month);
       const save = fundsInMonth(fundData, lines, month, today).funds.reduce((sum, f) => sum + f.monthly.amount, 0);
+      const paychecks = salary ? paychecksInMonth(salary.gross, month, salary.vacations) : [];
       const plan = monthPlan({
-        expectedIncome: resolveBudget(lines, month).income?.amount ?? 0,
-        receivedIncome: 0,
+        income: paychecks.reduce((sum, p) => sum + p.amount, 0),
         fixed: [recurring, installments.amount, ...plannedHere.map((p) => p.amount)].map((expected) => ({ expected, actual: 0 })),
         save,
         spent: 0,
       });
-      return { month, income: plan.income, recurring, installments, planned: plannedHere, save, free: plan.free };
+      return { month, income: plan.income, paychecks, recurring, installments, planned: plannedHere, save, free: plan.free };
     }),
     plans: plans.map((p) => ({ ...p, account: accountById.get(p.accountId) ?? { name: "Cartão", color: "#71717a" } })),
     planned,

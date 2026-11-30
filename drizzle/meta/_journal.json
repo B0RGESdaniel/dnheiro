@@ -288,6 +288,13 @@
       "when": 1795836023769,
       "tag": "0040_cleanup_old_model",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796055357107,
+      "tag": "0041_salary_vacations",
+      "breakpoints": true
     }
   ]
 }

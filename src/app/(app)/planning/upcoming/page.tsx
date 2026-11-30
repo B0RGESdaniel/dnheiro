@@ -129,7 +129,14 @@ function MonthCard({ data }: { data: UpcomingMonth }) {
         </div>
       )}
       <ul className="divide-y divide-divider text-[13px]">
-        <Line label="Renda" value={data.income} />
+        <Line
+          label={
+            <>
+              Renda {incomeNote(data) && <span className="text-xs text-muted-foreground">{incomeNote(data)}</span>}
+            </>
+          }
+          value={data.income}
+        />
         <Line
           label={
             <>
@@ -156,6 +163,16 @@ function MonthCard({ data }: { data: UpcomingMonth }) {
       )}
     </section>
   );
+}
+
+/** "com férias · 13º" when the month's income has more than the plain salary. */
+function incomeNote(data: UpcomingMonth): string | null {
+  const notes = [
+    data.paychecks.some((p) => p.kind === "vacation") && "férias",
+    data.paychecks.some((p) => p.kind === "salary" && p.vacationId !== null) && "salário com dias de férias",
+    data.paychecks.some((p) => p.kind.startsWith("thirteenth")) && "13º",
+  ].filter(Boolean);
+  return notes.length > 0 ? notes.join(" · ") : null;
 }
 
 function Line({ label, value }: { label: ReactNode; value: number }) {
