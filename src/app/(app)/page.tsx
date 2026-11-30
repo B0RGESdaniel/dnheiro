@@ -421,11 +421,6 @@ function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
           card.closingDay && card.dueDay
             ? upcomingCycles({ closingDay: card.closingDay, dueDay: card.dueDay, expectedClose: card.expectedClose }, today, addDays(today, 70))[0]
             : undefined;
-        const meta = [
-          cycle && `fecha ${formatShortDate(cycle.close)} · vence ${formatShortDate(cycle.due)}`,
-          `${card.purchaseCount} ${card.purchaseCount === 1 ? "compra" : "compras"}`,
-          card.pendingCount > 0 && `${card.pendingCount} pendente${card.pendingCount > 1 ? "s" : ""}`,
-        ].filter(Boolean);
         return (
           <li key={card.id} className="py-3">
             <Link href={`/bills?card=${card.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 hover:[&_b]:underline">
@@ -435,7 +430,11 @@ function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
                   <b className="font-medium">{card.name}</b>
                   <span className="rounded-full bg-brand-soft px-2 text-xs text-primary sm:text-[11px]">aberta</span>
                 </span>
-                <span className="block text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</span>
+                {cycle && (
+                  <span className="block text-xs text-muted-foreground tabular-nums">
+                    fecha {formatShortDate(cycle.close)} · vence {formatShortDate(cycle.due)}
+                  </span>
+                )}
               </span>
               <span className="text-lg font-medium tabular-nums">{formatBRL(card.openAmount)}</span>
             </Link>
