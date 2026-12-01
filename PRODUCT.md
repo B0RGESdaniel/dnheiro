@@ -21,18 +21,18 @@ Built around one person's real finances and decisions, not a generic budgeting p
 ## Operating Context
 
 - Data arrives by sync (Pluggy) or file import; new transactions land unreviewed in the Inbox until confirmed or edited. The Inbox is the one place for decisions: questions about a transaction (ambiguous recurring items, transfers, tag and debt suggestions) are asked in its side panel, and the ones with no transaction (a recurring item that didn't show up, an overdue debt, a new holding's fund) are cards on top. Início's Pendências points to it.
-- Monthly rhythm: check Início (balance, what's left, spending pace, next 14 days), review transactions, adjust the Orçamento, look at Próximos meses.
-- Salary varies (arrives as "TRANSFERENCIA RECEBIDA"); the expected income is typed in the Orçamento.
+- Monthly rhythm: check Início (today only: balance, what's left, spending pace, bills, next 14 days), clear the Inbox, adjust the Orçamento (which browses past and future months), look at Próximos meses and Compromissos.
+- Income is computed from the payroll (gross salary, INSS, vacations, 13th) set in Ajustes › Salário e férias; salary deposits pay the expected paychecks in date order. Irregular income only counts once it arrives.
 - Transactions before Sep/2026 are uncategorized on purpose.
 
 ## Capabilities and Constraints
 
-- Areas: Início, Transações (list, A receber e a pagar), Planejamento (Orçamento, Próximos meses, Recorrentes, Tags), Patrimônio (holdings grouped by motivo) and Ajustes (contas e cartões, categorias, regras, sincronizar e importar). Plus the Inbox and bill details.
+- Areas, with each area's pages listed in the sidebar (no tab rows): Início (today), Inbox, Transações (Lista, Faturas, Tags), Planejamento (Orçamento, Próximos meses, Compromissos: recurring, installments, planned expenses and debts in one place), Patrimônio (holdings grouped by motivo) and Ajustes (contas e cartões, categorias, regras, salário e férias, sincronizar e importar). Sync runs straight from the sidebar.
 - Money in integer cents; dates are calendar days in America/Sao_Paulo.
 - Categories are neutral; the month's net decides where they show. Bill payments and own-account transfers stay out of income/expenses.
-- Money model: Renda → Fixos (recurring, installments, planned expenses) → Guardar (each fund's R$/mês) → Livre; Restam = Livre − the month's day-to-day spending. Optional caps in R$ inside Livre; no sliders for amounts.
-- Funds: money with one purpose (Emergência, a trip, Investimentos). Each holding belongs whole to one fund; saved = its real balance. A transaction can be marked as paid by a fund, leaving the month's spending.
-- Projects are tags: they group transactions, with no link to funds or the budget.
+- Money model: Renda − Fixos (recurring, installments, planned expenses, debts due) − Gasto alvo (the day-to-day target) = Cabe guardar, shown beside what the deadline goals ask, never split automatically. Restam = the target (capped by what the month has after the fixed items) − the day-to-day spending; saving never comes out before it. Depositing more than fits is a neutral note with what the month really closes with, not "over budget". What fits and is not deposited carries to the next month. Optional caps per category detail the target; no sliders for amounts.
+- Holdings have a motivo (Emergência, a trip, Investimentos = the default): each holding belongs whole to one, saved = its real balance; a motivo may have a target and a deadline, and then asks what is missing per month. Created and edited in Patrimônio; Planejamento only reads. No priority queue, typed R$/mês or "paid by a fund": a trip's spending is normal month spending.
+- Tags group transactions of one subject (a job, a trip), with no link to holdings or the budget.
 - UI copy in pt-BR; code in English.
 - Single user; not deployed yet.
 
