@@ -93,7 +93,7 @@ function Summary({ months, funds, target }: { months: UpcomingMonth[]; funds: Fu
   return (
     <div className="space-y-3">
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Cabe guardar" value={<>{formatBRL(fits)}<span className="text-xs font-normal text-muted-foreground">/mês</span></>}>
+        <Kpi label="Cabe guardar por mês" value={formatBRL(fits)}>
           em média nos próximos {months.length} meses · {formatBRL(capacity)} no total
         </Kpi>
         <Kpi label="Mês mais apertado" value={<span className="capitalize">{monthName(tightest.month)}</span>}>
@@ -105,8 +105,8 @@ function Summary({ months, funds, target }: { months: UpcomingMonth[]; funds: Fu
             ? `libera ${plain(months[0]!.installments.amount)}/mês aos poucos, conforme cada compra termina`
             : "nenhuma compra parcelada em andamento"}
         </Kpi>
-        <Kpi label="Metas pedem" value={<>{formatBRL(asked)}<span className="text-xs font-normal text-muted-foreground">/mês</span></>}>
-          {asked === 0 ? "nenhuma meta com prazo" : `cabem ${plain(fits)}/mês em média · ${fits >= asked ? "dá para todas" : `faltam ${plain(asked - fits)}/mês`}`}
+        <Kpi label="Metas pedem por mês" value={formatBRL(asked)}>
+          {asked === 0 ? "nenhuma meta com prazo" : `em média · ${fits >= asked ? "cabe guardar o que todas pedem" : `faltam ${plain(asked - fits)}/mês para todas`}`}
         </Kpi>
       </dl>
       <dl className="grid overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-2 lg:grid-cols-4">
@@ -157,6 +157,9 @@ function Mini({ label, value, tone = "none", children }: { label: string; value:
 function CapacityChart({ months }: { months: UpcomingMonth[] }) {
   const max = Math.max(1, ...months.map((m) => Math.max(m.capacity, m.realCapacity)));
   const height = (v: number) => `${Math.max(0, v) / max * 100}%`;
+  // On a phone the labels would collide: only the current month, the lowest and the highest.
+  const byCapacity = months.map((m, i) => [m.capacity, i] as const).sort((a, b) => a[0] - b[0]);
+  const labeled = new Set([0, byCapacity[0]?.[1] ?? 0, byCapacity.at(-1)?.[1] ?? 0]);
   return (
     <section aria-labelledby="capacity" className="card">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -173,9 +176,11 @@ function CapacityChart({ months }: { months: UpcomingMonth[] }) {
         </span>
       </div>
       <div aria-hidden className="mt-6 grid h-36 items-end gap-2" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>
-        {months.map((m) => (
+        {months.map((m, i) => (
           <div key={m.month} className="relative flex h-full items-end justify-center gap-0.5">
-            <span className={`absolute -top-5 text-[10.5px] tabular-nums ${m.capacity < 0 ? "text-negative" : "text-soft"}`}>
+            <span
+              className={`absolute -top-5 text-[10.5px] tabular-nums ${m.capacity < 0 ? "text-negative" : "text-soft"} ${labeled.has(i) ? "" : "max-sm:hidden"}`}
+            >
               {Math.round(m.capacity / 100).toLocaleString("pt-BR")}
             </span>
             <span className="w-[42%] rounded-t bg-primary" style={{ height: height(m.capacity) }} />
@@ -184,8 +189,10 @@ function CapacityChart({ months }: { months: UpcomingMonth[] }) {
         ))}
       </div>
       <div className="mt-1.5 grid gap-2 border-t border-border pt-1.5 text-center text-xs text-muted-foreground" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>
-        {months.map((m) => (
-          <span key={m.month}>{monthName(m.month).slice(0, 3)}</span>
+        {months.map((m, i) => (
+          <span key={m.month} className={labeled.has(i) ? "" : "max-sm:invisible"}>
+            {monthName(m.month).slice(0, 3)}
+          </span>
         ))}
       </div>
       <ul className="sr-only">
@@ -251,11 +258,12 @@ function MonthList({ months, funds }: { months: UpcomingMonth[]; funds: Fund[] }
   const groups = groupMonths(months, events);
   return (
     <section aria-label="Mês a mês" className="card pt-3">
-      <div className="grid grid-cols-[6rem_repeat(3,minmax(0,1fr))_minmax(0,1.15fr)_0.75rem] gap-2.5 border-b border-border pt-1 pb-1.5 text-right text-[11px] text-muted-foreground">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_0.75rem] sm:grid-cols-[6rem_repeat(3,minmax(0,1fr))_minmax(0,1.15fr)_0.75rem] gap-2.5 border-b border-border pt-1 pb-1.5 text-right text-[11px] text-muted-foreground">
         <span className="text-left">Mês</span>
-        <span>Renda</span>
-        <span>Fixos</span>
-        <span>Gasto alvo</span>
+        {/* On a phone only the month and what fits; the rest is in the open month. */}
+        <span className="max-sm:hidden">Renda</span>
+        <span className="max-sm:hidden">Fixos</span>
+        <span className="max-sm:hidden">Gasto alvo</span>
         <span>Cabe guardar</span>
         <span />
       </div>
@@ -284,17 +292,17 @@ function MonthRow({ group, chips, funds, open }: { group: UpcomingMonth[]; chips
 
   return (
     <details open={open} className="group border-t border-divider first-of-type:border-t-0">
-      <summary className="grid cursor-pointer list-none grid-cols-[6rem_repeat(3,minmax(0,1fr))_minmax(0,1.15fr)_0.75rem] items-center gap-2.5 pt-2.5 pb-1 text-right text-[13px] tabular-nums hover:bg-sunken [&::-webkit-details-marker]:hidden">
+      <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_0.75rem] sm:grid-cols-[6rem_repeat(3,minmax(0,1fr))_minmax(0,1.15fr)_0.75rem] items-center gap-2.5 pt-2.5 pb-1 text-right text-[13px] tabular-nums hover:bg-sunken [&::-webkit-details-marker]:hidden">
         <span className="text-left text-sm font-medium capitalize">
           {name}
           {m.month.endsWith("-01") && group.length === 1 && <span className="ml-1 text-xs font-normal text-muted-foreground">{m.month.slice(2, 4)}</span>}
         </span>
-        <span>
+        <span className="max-sm:hidden">
           {plain(income)}
           {m.carry !== null && m.carry !== 0 && <span className="block text-[11px] text-muted-foreground">com {plain(m.carry)} de antes</span>}
         </span>
-        <span>−{plain(m.fixed)}</span>
-        <span>−{plain(m.target)}</span>
+        <span className="max-sm:hidden">−{plain(m.fixed)}</span>
+        <span className="max-sm:hidden">−{plain(m.target)}</span>
         <span className={`text-base font-semibold ${m.capacity < 0 ? "text-negative" : ""}`}>{plain(m.capacity)}</span>
         <span aria-hidden className="text-faint transition-transform group-open:rotate-90">
           ›
