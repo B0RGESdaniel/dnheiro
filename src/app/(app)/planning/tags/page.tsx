@@ -5,7 +5,7 @@ import { listProjects } from "@/features/projects/queries";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 
-export default function ProjectsPage() {
+export default function TagsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start gap-3">

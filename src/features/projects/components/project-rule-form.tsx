@@ -28,9 +28,9 @@ export function ProjectRuleDialog({ projectId, rule, today, trigger }: Props) {
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Regra do projeto</DialogTitle>
+          <DialogTitle>Regra da tag</DialogTitle>
           <DialogDescription>
-            Transações sem projeto que casarem com o padrão vão para o Inbox para você confirmar. Nada é marcado sozinho.
+            Transações sem tag que casarem com o padrão vão para o Inbox para você confirmar. Nada é marcado sozinho.
           </DialogDescription>
         </DialogHeader>
         {open && <ProjectRuleForm projectId={projectId} rule={rule} today={today} onDone={() => setOpen(false)} />}

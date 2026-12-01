@@ -108,7 +108,7 @@ export function ProjectCard({ project, today }: { project: ProjectListItem; toda
           <Link href="/transactions" className="underline">
             Transações
           </Link>{" "}
-          (selecione as linhas e use &quot;Definir projeto&quot;) ou crie um padrão para receber sugestões.
+          (selecione as linhas e escolha a tag na barra de seleção) ou crie um padrão para receber sugestões.
         </p>
       ) : (
         <>

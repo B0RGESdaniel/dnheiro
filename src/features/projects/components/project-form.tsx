@@ -62,7 +62,7 @@ function ProjectForm({ project, onDone }: { project?: ProjectOption; onDone: () 
       {rootError && <FieldError>{rootError}</FieldError>}
       <DialogFooter>
         <Button type="submit" disabled={pending}>
-          {project ? "Salvar" : "Criar projeto"}
+          {project ? "Salvar" : "Criar tag"}
         </Button>
       </DialogFooter>
     </form>

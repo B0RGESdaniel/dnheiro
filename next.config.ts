@@ -10,7 +10,8 @@ const nextConfig: NextConfig = {
     const moved: [string, string][] = [
       ["/budget", "/planning"],
       ["/recurring", "/planning/recurring"],
-      ["/projects", "/planning/projects"],
+      ["/projects", "/planning/tags"],
+      ["/planning/projects", "/planning/tags"],
       ["/reserves", "/net-worth"],
       ["/planning/reserves", "/net-worth"],
       ["/debts", "/transactions/debts"],
@@ -22,7 +23,7 @@ const nextConfig: NextConfig = {
       ["/data", "/settings/data"],
       ["/cash-flow", "/"],
       ["/month", "/"],
-      ["/goals", "/planning/projects"],
+      ["/goals", "/planning/tags"],
       ["/installments", "/bills"],
       ["/cards", "/bills"],
     ];
