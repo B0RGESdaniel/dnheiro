@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -76,14 +77,14 @@ function PlannedRow({
         <span className="truncate">{item.name}</span>
         {item.project && (
           <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 text-[11px] text-soft">
-            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: item.project.color }} />
+            <ColorDot color={item.project.color} className="size-1.5" />
             {item.project.name}
           </span>
         )}
       </span>
       <span className="text-right tabular-nums">{formatBRL(item.amount)}</span>
       <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-        {item.category && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.category.color }} />}
+        {item.category && <ColorDot color={item.category.color} className="size-2" />}
         <span className="truncate">{[item.category?.name ?? "sem categoria", ...meta].join(" · ")}</span>
       </span>
       <span className="flex items-center justify-end gap-3 text-xs">

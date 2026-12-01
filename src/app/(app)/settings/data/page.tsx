@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { listAccounts } from "@/features/accounts/queries";
 import { ImportForm } from "@/features/import/components/import-form";
 import { SyncPanel } from "@/features/sync/components/sync-panel";
@@ -43,7 +44,7 @@ async function BankReads() {
     <ul className="divide-y divide-divider">
       {[...banks].map(([institution, bank]) => (
         <li key={institution} className="flex items-center gap-3 py-2.5">
-          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: bank.color }} />
+          <ColorDot color={bank.color} className="size-2" />
           <span className="min-w-0 flex-1">
             <span className="block font-medium">{institution}</span>
             <span className="block truncate text-xs text-muted-foreground">{bank.names.join(" · ")}</span>

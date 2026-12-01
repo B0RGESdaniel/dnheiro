@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatIsoDate } from "@/lib/dates";
@@ -61,11 +62,7 @@ export function RecurringCard({
     <li className={`py-3 ${pending ? "opacity-60" : ""} ${item.endedAt ? "text-muted-foreground" : ""}`}>
       <details className="group">
         <summary className="flex cursor-pointer list-none items-center gap-3">
-          <span
-            aria-hidden
-            className={`size-2.5 shrink-0 rounded-full ${item.categoryColor ? "" : "border border-faint"}`}
-            style={item.categoryColor ? { backgroundColor: item.categoryColor } : undefined}
-          />
+          <ColorDot color={item.categoryColor} className="size-2.5" />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{item.name}</span>
             <span className="block text-xs text-muted-foreground">

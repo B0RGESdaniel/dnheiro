@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { CategoryDialog } from "@/features/categories/components/category-form";
 import { listCategories, type CategoryListItem } from "@/features/categories/queries";
 import { requireSession } from "@/lib/session";
@@ -84,7 +85,7 @@ function CategoryButton({ category }: { category: CategoryListItem }) {
       type="button"
       className={`flex w-full items-center gap-3 rounded-md py-2.5 text-left text-sm hover:bg-muted/60 ${sub ? "pl-6" : "pl-1"} pr-1`}
     >
-      <span aria-hidden className={`shrink-0 rounded-full ${sub ? "size-1.5" : "size-2"}`} style={{ backgroundColor: category.color }} />
+      <ColorDot color={category.color} className={sub ? "size-1.5" : "size-2"} />
       <span className="min-w-0 flex-1">
         <span className={sub ? "" : "font-medium"}>{category.name}</span>
         {category.ruleCount > 0 && (

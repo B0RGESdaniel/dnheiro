@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { MonthNav } from "@/components/page-header";
 import { CapEditor, MonthBadge, NewCapEditor, TargetEditor, TargetMonthBadge } from "@/features/budget/components/budget-editor";
 import { Op, PlanStrip } from "@/features/budget/components/plan-editor";
@@ -294,7 +295,7 @@ function IncomePanel({ data }: { data: PlanMonth }) {
             {income.extras.map((e) => (
               <li key={e.categoryId ?? "none"} className="flex items-center gap-3 py-2">
                 <span className="flex min-w-0 flex-1 items-center gap-2">
-                  {e.color && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: e.color }} />}
+                  {e.color && <ColorDot color={e.color} className="size-2" />}
                   <span className="truncate">{e.name}</span>
                 </span>
                 <span className="w-28 text-right tabular-nums">{formatBRL(e.amount)}</span>
@@ -541,7 +542,7 @@ function FundRow({ fund, past }: { fund: FundInMonth; past: boolean }) {
   return (
     <li className="py-3">
       <div className="flex items-center gap-2">
-        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
+        <ColorDot color={fund.color} className="size-2" />
         <span className="min-w-0 flex-1 truncate font-medium">{fund.name}</span>
         <span className="tabular-nums">
           {plain(fund.deposited)}
@@ -694,7 +695,7 @@ function CapItem({ cap, month, monthName, max }: { cap: PlanCap; month: YearMont
   return (
     <li className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-2 ${cap.parentId ? "pl-5" : ""}`}>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cap.color }} />
+        <ColorDot color={cap.color} className="size-2" />
         <Link href={transactionsHref} className="hover:underline">
           {cap.name}
         </Link>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { formatShortDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { setHoldingFund } from "../actions";
@@ -39,7 +40,7 @@ export function HoldingFundChips({ holding, funds }: { holding: PendingHolding; 
               f.id === holding.fundId ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"
             }`}
           >
-            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: f.color }} />
+            <ColorDot color={f.color} className="size-1.5" />
             {f.name}
           </button>
         ))}

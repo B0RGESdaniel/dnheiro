@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { listCategories } from "@/features/categories/queries";
 import { labeledTree } from "@/features/categories/tree";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
@@ -111,7 +112,7 @@ function RuleButton({ rule }: { rule: RuleListItem }) {
         <span className="text-muted-foreground">⇄ Transferência</span>
       ) : (
         <span className="flex min-w-0 items-center gap-1.5">
-          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: rule.categoryColor ?? undefined }} />
+          <ColorDot color={rule.categoryColor ?? undefined} className="size-2" />
           <span className="truncate">{rule.categoryName}</span>
         </span>
       )}

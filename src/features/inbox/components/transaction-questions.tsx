@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { linkDebtPayment, rejectDebtSuggestion } from "@/features/debts/actions";
 import { acceptProjectSuggestion, rejectProjectSuggestion } from "@/features/projects/actions";
@@ -161,7 +162,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                 onClick={() => answer(() => acceptProjectSuggestion(id, p.id))}
                 className={`${single ? "btn-primary" : "btn-secondary"} inline-flex items-center gap-1.5 px-3 py-1 text-xs`}
               >
-                <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: p.color }} />
+                <ColorDot color={p.color} className="size-1.5" />
                 {single ? "Sim, é" : p.name}
               </button>
             ))}

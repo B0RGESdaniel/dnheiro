@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { getPlanMonth, type FundInMonth } from "@/features/budget/plan-queries";
 import { FundDialog } from "@/features/funds/components/fund-dialog";
 import { HoldingFundSelect } from "@/features/funds/components/holding-fund-select";
@@ -297,7 +298,7 @@ function FundGroup({ fund, earnings, children }: { fund: FundInMonth; earnings: 
   return (
     <section aria-label={fund.name} className="py-4">
       <div className="flex items-center gap-2.5">
-        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
+        <ColorDot color={fund.color} className="size-2.5" />
         <h3 className="truncate text-[15px] font-semibold">{fund.name}</h3>
         <FundDialog
           fund={fund}

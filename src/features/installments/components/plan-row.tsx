@@ -1,3 +1,4 @@
+import { ColorDot } from "@/components/color-dot";
 import { formatBRL } from "@/lib/money";
 import type { IsoDate } from "@/lib/dates";
 import type { InstallmentPlan } from "../installments";
@@ -9,11 +10,7 @@ export function PlanRow({ plan, categoryColor }: { plan: InstallmentPlan; catego
   const paid = plan.lastNumber / plan.total;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-      <span
-        aria-hidden
-        className={`size-2.5 shrink-0 rounded-full ${categoryColor ? "" : "border border-faint"}`}
-        style={categoryColor ? { backgroundColor: categoryColor } : undefined}
-      />
+      <ColorDot color={categoryColor} className="size-2.5" />
       <span className="min-w-0 flex-1">
         <span className="block truncate" title={plan.description}>
           {plan.description}

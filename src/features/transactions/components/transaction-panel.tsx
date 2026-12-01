@@ -1,5 +1,6 @@
 "use client";
 
+import { ColorDot } from "@/components/color-dot";
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
@@ -17,7 +18,7 @@ import {
 } from "../actions";
 import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
-import { CategoryDot, dayLabel, type CategoryOption } from "./transaction-columns";
+import { dayLabel, type CategoryOption } from "./transaction-columns";
 
 export type PanelOptions = {
   categories: CategoryOption[];
@@ -115,7 +116,7 @@ export function TransactionPanel({
 
       <Field label="Categoria">
         <span className="flex items-center gap-2">
-          <CategoryDot color={category?.color ?? null} />
+          <ColorDot color={category?.color ?? null} />
           <select
             aria-label="Categoria"
             value={categoryId ?? ""}
@@ -159,7 +160,7 @@ export function TransactionPanel({
 
       <Field label="Tag">
         <span className="flex items-center gap-2">
-          <CategoryDot color={options.projects.find((p) => p.id === projectId)?.color ?? null} />
+          <ColorDot color={options.projects.find((p) => p.id === projectId)?.color ?? null} />
           <select
             aria-label="Tag"
             value={projectId ?? ""}

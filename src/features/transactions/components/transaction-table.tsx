@@ -10,8 +10,9 @@ import { formatBRL } from "@/lib/money";
 import { bulkUpdateTransactions, markReviewed, type BulkChange, type BulkTarget } from "../actions";
 import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
-import { CategoryDot, columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "./transaction-columns";
+import { columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "./transaction-columns";
 import { TransactionPanel, type PanelOptions } from "./transaction-panel";
+import { ColorDot } from "@/components/color-dot";
 
 type Props = PanelOptions & {
   rows: TransactionListItem[];
@@ -239,12 +240,12 @@ function TransactionRow({
           <Badges tx={tx} />
         </span>
         <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-[13px] md:text-foreground">
-          <CategoryDot color={category?.color ?? null} className="size-2" />
+          <ColorDot color={category?.color ?? null} className="size-2" />
           <span className="truncate">{tx.isTransfer ? transferLabel(tx) : (category?.shortName ?? category?.name ?? "Sem categoria")}</span>
         </span>
         {!compact && (
           <span className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:flex">
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: tx.accountColor }} />
+            <ColorDot color={tx.accountColor} className="size-1.5" />
             <span className="truncate">{tx.accountName}</span>
           </span>
         )}
@@ -283,7 +284,7 @@ function Badges({ tx }: { tx: TransactionListItem }) {
       )}
       {tx.project && (
         <span className={`${badge} inline-flex items-center gap-1 rounded-full`}>
-          <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: tx.project.color }} />
+          <ColorDot color={tx.project.color} className="size-1.5" />
           {tx.project.name}
         </span>
       )}
@@ -381,7 +382,7 @@ function BulkBar({
             {count} {count === 1 ? "selecionada" : "selecionadas"}
           </span>
           <span className="flex items-center gap-1.5">
-            <CategoryDot color={categories.find((c) => c.id === categoryId)?.color ?? null} />
+            <ColorDot color={categories.find((c) => c.id === categoryId)?.color ?? null} />
             <select aria-label="Categoria para as selecionadas" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={pending} className="input w-48 py-1">
               <option value={KEEP}>Categoria: manter</option>
               <option value="">Sem categoria</option>
@@ -393,7 +394,7 @@ function BulkBar({
             </select>
           </span>
           <span className="flex items-center gap-1.5">
-            <CategoryDot color={projects.find((p) => p.id === projectId)?.color ?? null} />
+            <ColorDot color={projects.find((p) => p.id === projectId)?.color ?? null} />
             <select aria-label="Tag para as selecionadas" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={pending} className="input w-40 py-1">
               <option value={KEEP}>Tag: manter</option>
               <option value="">Sem tag</option>

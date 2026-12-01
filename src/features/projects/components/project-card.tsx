@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { addDays, formatIsoDate, formatShortDate, formatYearMonth, monthRange, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { deleteProject } from "../actions";
@@ -56,7 +57,7 @@ export function ProjectCard({ project, today }: { project: ProjectListItem; toda
   return (
     <section aria-label={project.name} className={`card ${project.completedOn ? "opacity-75" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
+        <ColorDot color={project.color} className="size-2.5" />
         <h2 className="text-base font-semibold">{project.name}</h2>
         <span className="text-xs text-muted-foreground">
           {project.completedOn ? `concluída em ${formatIsoDate(project.completedOn)}` : span(summary.first, summary.last)}

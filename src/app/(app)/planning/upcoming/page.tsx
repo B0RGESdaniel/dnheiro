@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { getPlanMonth, getUpcoming, linkCandidates, type FundInMonth, type UpcomingMonth, type UpcomingPlan } from "@/features/budget/plan-queries";
 import { PAYCHECK_LABEL } from "@/features/income/income";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
@@ -433,7 +434,7 @@ function InstallmentsCard({ plans, months }: { plans: UpcomingPlan[]; months: Up
         [...cards.values()].map((card) => (
           <div key={card.name} className="mt-4">
             <h3 className="flex items-center gap-2 text-[13px] font-medium">
-              <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: card.color }} />
+              <ColorDot color={card.color} className="size-2" />
               <span className="flex-1">{card.name}</span>
               <span className="text-xs font-normal text-muted-foreground">
                 {card.plans.length} {card.plans.length === 1 ? "compra" : "compras"}

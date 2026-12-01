@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { setHoldingFund } from "../actions";
 import type { FundOption } from "../queries";
 
@@ -15,7 +16,7 @@ export function HoldingFundSelect({ holdingId, fundId, funds }: { holdingId: str
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-2 ${error ? "border-destructive" : "border-border"} ${pending ? "opacity-60" : ""}`}
     >
-      <span aria-hidden className={`size-2 shrink-0 rounded-full ${color ? "" : "border border-faint"}`} style={color ? { backgroundColor: color } : undefined} />
+      <ColorDot color={color} className="size-2" />
       <select
         aria-label="Motivo da aplicação"
         value={value}

@@ -1,3 +1,4 @@
+import { ColorDot } from "@/components/color-dot";
 import { formatBRL } from "@/lib/money";
 import type { Slice } from "../investments";
 
@@ -22,7 +23,7 @@ export function DistributionBar({ slices }: { slices: Slice[] }) {
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {slices.map((s, i) => (
           <li key={s.label} className="flex items-center gap-1.5">
-            <span className={`size-2.5 rounded-full ${s.color ? "" : shade(i)}`} style={{ backgroundColor: s.color }} />
+            {s.color ? <ColorDot color={s.color} /> : <span className={`size-2.5 shrink-0 rounded-full ${shade(i)}`} />}
             {s.label}
             <span className="text-muted-foreground tabular-nums">
               {Math.round(s.share * 100)}% · {formatBRL(s.total)}

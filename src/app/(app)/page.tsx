@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { ColorDot } from "@/components/color-dot";
 import { MonthNav } from "@/components/page-header";
 import { upcomingCycles } from "@/features/bills/cycles";
 import { datedPlanned, getDailySpent, getPlanMonth, type PlanMonth } from "@/features/budget/plan-queries";
@@ -213,7 +214,7 @@ function BalanceHero({ balances, saved, toSave }: { balances: AccountBalance[]; 
           <ul className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-divider pt-3 text-[13px] tabular-nums">
             {balances.map((b) => (
               <li key={b.id} className="flex items-center gap-1.5">
-                <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: b.color }} />
+                <ColorDot color={b.color} className="size-2" />
                 {b.name} {formatBRL(b.balance)}
               </li>
             ))}
@@ -362,7 +363,7 @@ function FundsHero({ data, past }: { data: PlanMonth; past: boolean }) {
         <ul className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-divider pt-3 text-[13px] tabular-nums">
           {funds.map((f) => (
             <li key={f.id} className="flex items-center gap-1.5">
-              <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: f.color }} />
+              <ColorDot color={f.color} className="size-2" />
               {f.name} {formatBRL(f.counted)}
             </li>
           ))}
@@ -394,7 +395,7 @@ function UpcomingList({ items, until, projected }: { items: UpcomingItem[]; unti
         {items.map((item, i) => {
           const label = (
             <span className={`flex min-w-0 items-center gap-1.5 ${item.bill ? "font-medium" : ""}`}>
-              {item.color && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />}
+              {item.color && <ColorDot color={item.color} className="size-2" />}
               <span className="truncate">{item.label}</span>
               {item.late && <span className="rounded bg-negative-soft px-1.5 py-0.5 text-xs font-normal text-negative">atrasado</span>}
             </span>
@@ -440,7 +441,7 @@ function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
             <Link href={`/bills?card=${card.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 hover:[&_b]:underline">
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5">
-                  <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: card.color }} />
+                  <ColorDot color={card.color} className="size-2" />
                   <b className="font-medium">{card.name}</b>
                   <span className="rounded-full bg-brand-soft px-2 text-xs text-primary sm:text-[11px]">aberta</span>
                 </span>
@@ -483,7 +484,7 @@ function CategoriesCard({ data, className }: { data: PlanMonth; className?: stri
             return (
               <li key={c.categoryId} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 py-2.5">
                 <Link href={`/transactions?${new URLSearchParams({ m: data.month, category: c.categoryId })}`} className="flex min-w-0 items-center gap-1.5 hover:underline">
-                  <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
+                  <ColorDot color={c.color} className="size-2" />
                   <span className="truncate">{c.name}</span>
                 </Link>
                 <span className={bar.over ? "text-negative" : ""}>
@@ -502,7 +503,7 @@ function CategoriesCard({ data, className }: { data: PlanMonth; className?: stri
                 </div>
                 {overChildren.map((k) => (
                   <p key={k.categoryId} className="col-span-2 flex items-center gap-1.5 text-xs text-negative">
-                    <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: k.color }} />
+                    <ColorDot color={k.color} className="size-1.5" />
                     {k.name} passou do teto em {formatBRL(k.spent - (k.cap ?? 0))}
                   </p>
                 ))}
