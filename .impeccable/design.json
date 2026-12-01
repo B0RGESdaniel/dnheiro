@@ -254,7 +254,7 @@
       "refersTo": "button-primary",
       "description": "Blue fill; one per form or dialog.",
       "html": "<button class=\"ds-btn-primary\">Salvar</button>",
-      "css": ".ds-btn-primary { background: var(--primary, #2563eb); color: var(--primary-foreground, #fafafa); border: 1px solid transparent; border-radius: 8px; padding: 8px 16px; font: 500 14px/20px Geist, system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-primary:hover { background: var(--primary-hover, #1d4ed8); } .ds-btn-primary:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: .5; cursor: not-allowed; }"
+      "css": ".ds-btn-primary { background: var(--primary, #2563eb); color: var(--primary-foreground, #fafafa); border: 1px solid transparent; border-radius: 8px; padding: 8px 16px; font: 500 14px/20px Inter, system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-primary:hover { background: var(--primary-hover, #1d4ed8); } .ds-btn-primary:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: .5; cursor: not-allowed; }"
     },
     {
       "name": "Secondary Button",
@@ -262,7 +262,7 @@
       "refersTo": "button-secondary",
       "description": "Outlined; most actions. Shrinks to px-2.5 py-1 text-xs in card headers.",
       "html": "<button class=\"ds-btn-secondary\">Editar</button>",
-      "css": ".ds-btn-secondary { background: transparent; color: var(--foreground, #09090b); border: 1px solid var(--input, #d4d4d8); border-radius: 8px; padding: 8px 12px; font: 400 14px/20px Geist, system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-secondary:hover { background: var(--sunken, #fafafa); } .ds-btn-secondary:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-btn-secondary:disabled { opacity: .5; cursor: not-allowed; }"
+      "css": ".ds-btn-secondary { background: transparent; color: var(--foreground, #09090b); border: 1px solid var(--input, #d4d4d8); border-radius: 8px; padding: 8px 12px; font: 400 14px/20px Inter, system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-secondary:hover { background: var(--sunken, #fafafa); } .ds-btn-secondary:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-btn-secondary:disabled { opacity: .5; cursor: not-allowed; }"
     },
     {
       "name": "Input",
@@ -270,7 +270,7 @@
       "refersTo": "input",
       "description": "Text and money fields.",
       "html": "<input class=\"ds-input\" placeholder=\"0,00\" />",
-      "css": ".ds-input { width: 100%; background: var(--background, #ffffff); color: var(--foreground, #09090b); border: 1px solid var(--input, #d4d4d8); border-radius: 8px; padding: 8px 12px; font: 400 14px/20px Geist, system-ui, sans-serif; outline: none; } .ds-input::placeholder { color: var(--muted-foreground, #71717a); } .ds-input:focus { border-color: var(--ring, #3b82f6); box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring, #3b82f6) 30%, transparent); }"
+      "css": ".ds-input { width: 100%; background: var(--background, #ffffff); color: var(--foreground, #09090b); border: 1px solid var(--input, #d4d4d8); border-radius: 8px; padding: 8px 12px; font: 400 14px/20px Inter, system-ui, sans-serif; outline: none; } .ds-input::placeholder { color: var(--muted-foreground, #71717a); } .ds-input:focus { border-color: var(--ring, #3b82f6); box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring, #3b82f6) 30%, transparent); }"
     },
     {
       "name": "Card",
@@ -278,7 +278,7 @@
       "refersTo": "card",
       "description": "The building block of every page: title row (13px Text Secondary, 'Link ›' on the right), then content.",
       "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Faturas <a href=\"#\">Detalhes ›</a></h2><p class=\"ds-card-body\">Nada vence até 13/12.</p></section>",
-      "css": ".ds-card { background: var(--card, #ffffff); color: var(--foreground, #09090b); border: 1px solid var(--border, #e4e4e7); border-radius: 12px; padding: 20px; font-family: Geist, system-ui, sans-serif; } .ds-card-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; font: 500 13px/1.43 Geist, system-ui, sans-serif; color: var(--soft, #52525b); } .ds-card-title a { font-size: 12px; font-weight: 400; color: var(--muted-foreground, #71717a); text-decoration: none; } .ds-card-title a:hover { color: var(--primary, #2563eb); } .ds-card-title a:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-card-body { margin: 12px 0 0; font-size: 14px; color: var(--muted-foreground, #71717a); }"
+      "css": ".ds-card { background: var(--card, #ffffff); color: var(--foreground, #09090b); border: 1px solid var(--border, #e4e4e7); border-radius: 12px; padding: 20px; font-family: Inter, system-ui, sans-serif; } .ds-card-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; font: 500 13px/1.43 Inter, system-ui, sans-serif; color: var(--soft, #52525b); } .ds-card-title a { font-size: 12px; font-weight: 400; color: var(--muted-foreground, #71717a); text-decoration: none; } .ds-card-title a:hover { color: var(--primary, #2563eb); } .ds-card-title a:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-card-body { margin: 12px 0 0; font-size: 14px; color: var(--muted-foreground, #71717a); }"
     },
     {
       "name": "Hero",
@@ -286,7 +286,7 @@
       "refersTo": null,
       "description": "Card title, 34px tabular figure with smaller muted cents, one muted line, and a footer row separated by a Divider.",
       "html": "<section class=\"ds-card ds-hero\"><h2 class=\"ds-hero-title\">Saldo nas contas</h2><p class=\"ds-hero-fig\">R$ 4.218<span>,37</span></p><p class=\"ds-hero-sub\">só contas correntes · atualizado 29/11 08:12</p><dl class=\"ds-hero-flow\"><div><dt>Renda</dt><dd>6.000,00</dd></div><div><dt>Fixos</dt><dd>2.140,00</dd></div><div><dt>Guardar</dt><dd>1.000,00</dd></div></dl></section>",
-      "css": ".ds-hero { background: var(--card, #ffffff); color: var(--foreground, #09090b); border: 1px solid var(--border, #e4e4e7); border-radius: 12px; padding: 20px; font-family: Geist, system-ui, sans-serif; } .ds-hero-title { margin: 0; font: 500 13px/1.43 Geist, system-ui, sans-serif; color: var(--soft, #52525b); } .ds-hero-fig { margin: 10px 0 4px; font: 500 34px/1.25 Geist, system-ui, sans-serif; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--foreground, #09090b); } .ds-hero-fig span { font-size: 20px; font-weight: 400; color: var(--muted-foreground, #71717a); } .ds-hero-sub { margin: 0; font-size: 13px; color: var(--muted-foreground, #71717a); } .ds-hero-flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--divider, #f4f4f5); font-size: 12px; color: var(--muted-foreground, #71717a); font-variant-numeric: tabular-nums; } .ds-hero-flow dd { margin: 2px 0 0; font-size: 14px; font-weight: 500; color: var(--foreground, #09090b); }"
+      "css": ".ds-hero { background: var(--card, #ffffff); color: var(--foreground, #09090b); border: 1px solid var(--border, #e4e4e7); border-radius: 12px; padding: 20px; font-family: Inter, system-ui, sans-serif; } .ds-hero-title { margin: 0; font: 500 13px/1.43 Inter, system-ui, sans-serif; color: var(--soft, #52525b); } .ds-hero-fig { margin: 10px 0 4px; font: 500 34px/1.25 Inter, system-ui, sans-serif; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--foreground, #09090b); } .ds-hero-fig span { font-size: 20px; font-weight: 400; color: var(--muted-foreground, #71717a); } .ds-hero-sub { margin: 0; font-size: 13px; color: var(--muted-foreground, #71717a); } .ds-hero-flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--divider, #f4f4f5); font-size: 12px; color: var(--muted-foreground, #71717a); font-variant-numeric: tabular-nums; } .ds-hero-flow dd { margin: 2px 0 0; font-size: 14px; font-weight: 500; color: var(--foreground, #09090b); }"
     },
     {
       "name": "Row List",
@@ -294,7 +294,7 @@
       "refersTo": null,
       "description": "Rows inside a card separated by Divider; date, label with user-color dot, right-aligned tabular amount.",
       "html": "<ul class=\"ds-rows\"><li><span class=\"ds-d\">05/12</span><span class=\"ds-l\"><i style=\"background:#8b5cf6\"></i>Nubank</span><b>R$ 1.204,90</b></li><li><span class=\"ds-d\">10/12</span><span class=\"ds-l\">Internet</span><span>R$ 99,90</span></li></ul>",
-      "css": ".ds-rows { list-style: none; margin: 0; padding: 0; font: 400 14px/20px Geist, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--foreground, #09090b); } .ds-rows li { display: grid; grid-template-columns: 3.25rem 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--divider, #f4f4f5); } .ds-rows li:first-child { border-top: 0; } .ds-rows li:hover { background: var(--sunken, #fafafa); } .ds-d { font-size: 12px; color: var(--muted-foreground, #71717a); } .ds-l { display: flex; align-items: center; gap: 6px; } .ds-l i { width: 8px; height: 8px; border-radius: 9999px; } .ds-rows b { font-weight: 500; }"
+      "css": ".ds-rows { list-style: none; margin: 0; padding: 0; font: 400 14px/20px Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--foreground, #09090b); } .ds-rows li { display: grid; grid-template-columns: 3.25rem 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--divider, #f4f4f5); } .ds-rows li:first-child { border-top: 0; } .ds-rows li:hover { background: var(--sunken, #fafafa); } .ds-d { font-size: 12px; color: var(--muted-foreground, #71717a); } .ds-l { display: flex; align-items: center; gap: 6px; } .ds-l i { width: 8px; height: 8px; border-radius: 9999px; } .ds-rows b { font-weight: 500; }"
     },
     {
       "name": "Progress Bar",
@@ -302,7 +302,7 @@
       "refersTo": null,
       "description": "6px, round ends, track in bar-soft; primary fill, negative when a cap is exceeded. Used by categories and Guardado no mês.",
       "html": "<div class=\"ds-prog\"><div class=\"ds-prog-row\"><span>Guardado no mês</span><span><b>R$ 600,00</b> de R$ 1.000,00</span></div><div class=\"ds-prog-track\"><span style=\"width:60%\"></span></div></div>",
-      "css": ".ds-prog { font: 400 13px/1.4 Geist, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--foreground, #09090b); } .ds-prog-row { display: flex; justify-content: space-between; gap: 12px; } .ds-prog-row > span:first-child { color: var(--muted-foreground, #71717a); } .ds-prog-row b { font-weight: 500; } .ds-prog-track { margin-top: 6px; height: 6px; border-radius: 9999px; background: var(--bar-soft, #e4e4e7); overflow: hidden; } .ds-prog-track span { display: block; height: 100%; border-radius: 9999px; background: var(--primary, #2563eb); }"
+      "css": ".ds-prog { font: 400 13px/1.4 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--foreground, #09090b); } .ds-prog-row { display: flex; justify-content: space-between; gap: 12px; } .ds-prog-row > span:first-child { color: var(--muted-foreground, #71717a); } .ds-prog-row b { font-weight: 500; } .ds-prog-track { margin-top: 6px; height: 6px; border-radius: 9999px; background: var(--bar-soft, #e4e4e7); overflow: hidden; } .ds-prog-track span { display: block; height: 100%; border-radius: 9999px; background: var(--primary, #2563eb); }"
     },
     {
       "name": "Status Badges",
@@ -310,7 +310,7 @@
       "refersTo": null,
       "description": "Small pills; color only when it changes what the reader should do.",
       "html": "<span class=\"ds-badge ds-neg\">atrasado</span> <span class=\"ds-badge ds-warn\">pendente</span> <span class=\"ds-badge ds-pos\">recebido</span> <span class=\"ds-badge ds-info\">previsto</span> <span class=\"ds-pill\">aberta</span>",
-      "css": ".ds-badge { display: inline-block; border-radius: 4px; padding: 2px 6px; font: 400 12px/16px Geist, system-ui, sans-serif; } .ds-neg { background: var(--negative-soft, #fef2f2); color: var(--negative, #b91c1c); } .ds-warn { background: var(--warning-soft, #fffbeb); color: var(--warning, #92400e); } .ds-pos { background: var(--positive-soft, #f0fdf4); color: var(--positive, #15803d); } .ds-info { background: var(--info-soft, #f0f9ff); color: var(--info, #075985); } .ds-pill { display: inline-block; border-radius: 9999px; padding: 0 8px; font: 400 11px/16px Geist, system-ui, sans-serif; background: var(--brand-soft, #eef3ff); color: var(--primary, #2563eb); }"
+      "css": ".ds-badge { display: inline-block; border-radius: 4px; padding: 2px 6px; font: 400 12px/16px Inter, system-ui, sans-serif; } .ds-neg { background: var(--negative-soft, #fef2f2); color: var(--negative, #b91c1c); } .ds-warn { background: var(--warning-soft, #fffbeb); color: var(--warning, #92400e); } .ds-pos { background: var(--positive-soft, #f0fdf4); color: var(--positive, #15803d); } .ds-info { background: var(--info-soft, #f0f9ff); color: var(--info, #075985); } .ds-pill { display: inline-block; border-radius: 9999px; padding: 0 8px; font: 400 11px/16px Inter, system-ui, sans-serif; background: var(--brand-soft, #eef3ff); color: var(--primary, #2563eb); }"
     },
     {
       "name": "Sidebar Nav",
@@ -318,12 +318,12 @@
       "refersTo": "nav-active",
       "description": "White sidebar; active item in Brand Soft with Primary text.",
       "html": "<nav class=\"ds-nav\"><a class=\"ds-on\" href=\"#\">Início</a><a href=\"#\">Transações</a><a href=\"#\">Planejamento</a><a href=\"#\">Patrimônio</a></nav>",
-      "css": ".ds-nav { display: flex; flex-direction: column; gap: 2px; width: 200px; padding: 8px; background: var(--sidebar, #ffffff); font: 400 14px/20px Geist, system-ui, sans-serif; } .ds-nav a { padding: 6px 10px; border-radius: 8px; color: var(--sidebar-foreground, #3f3f46); text-decoration: none; } .ds-nav a:hover { background: var(--sidebar-accent, #f4f4f5); } .ds-nav a:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-nav a.ds-on { background: var(--brand-soft, #eef3ff); color: var(--primary, #2563eb); font-weight: 500; }"
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 2px; width: 200px; padding: 8px; background: var(--sidebar, #ffffff); font: 400 14px/20px Inter, system-ui, sans-serif; } .ds-nav a { padding: 6px 10px; border-radius: 8px; color: var(--sidebar-foreground, #3f3f46); text-decoration: none; } .ds-nav a:hover { background: var(--sidebar-accent, #f4f4f5); } .ds-nav a:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-nav a.ds-on { background: var(--brand-soft, #eef3ff); color: var(--primary, #2563eb); font-weight: 500; }"
     }
   ],
   "narrative": {
     "northStar": "Os números na frente",
-    "overview": "Opening the app answers three questions without a click: how much is in the accounts, how much is left to spend this month, how much is being saved. Everything else sits one step behind, reachable by a link on the figure that raised the question.\n\nThe look follows Copilot: a light-gray canvas, white cards with a thin border, big tabular figures, one accent color (blue). Color is withheld from ordinary values and spent only where a number needs attention. Light and dark themes are both first-class.\n\nTailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in the frontmatter are the light theme.",
+    "overview": "Opening the app answers three questions without a click: how much is in the accounts, how much is left to spend this month, how much is being saved. Everything else sits one step behind, reachable by a link on the figure that raised the question.\n\nThe look follows Copilot: a light-gray canvas, white cards with a thin border, big tabular figures, one accent color (blue). Color is withheld from ordinary values and spent only where a number needs attention. Light and dark themes are both first-class.\n\nTailwind v4 + shadcn/ui (new-york) with Inter. Every color is a semantic token in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in the frontmatter are the light theme.",
     "keyCharacteristics": [
       "Pages are stacks and grids of cards (`.card`) on the canvas (`bg-canvas`).",
       "Hero figures at 34px with the cents smaller and muted; one or two heroes side by side at the top of an area.",

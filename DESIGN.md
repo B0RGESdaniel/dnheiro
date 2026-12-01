@@ -25,28 +25,28 @@ colors:
   info-bg: "#f0f9ff"
 typography:
   headline:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "1.5rem"
     fontWeight: 600
     lineHeight: 1.33
   hero:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "34px"
     fontWeight: 500
     lineHeight: 1.25
     fontFeature: "\"tnum\""
   card-title:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 500
     lineHeight: 1.43
   body:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.43
   label:
-    fontFamily: "Geist, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.33
@@ -95,7 +95,7 @@ components:
 
 The look follows Copilot: a light-gray canvas, white cards with a thin border, big tabular figures, one accent color (blue). Color is withheld from ordinary values and spent only where a number needs attention. Light and dark themes are both first-class.
 
-Tailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in the frontmatter are the light theme.
+Tailwind v4 + shadcn/ui (new-york) with Inter. Every color is a semantic token in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in the frontmatter are the light theme.
 
 **Key characteristics**
 - Pages are stacks and grids of cards (`.card`) on the canvas (`bg-canvas`).
@@ -132,7 +132,7 @@ Tailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token i
 
 ## Typography
 
-One family, Geist; Geist Mono only for raw patterns (rules).
+One family, Inter; Geist Mono only for raw patterns (rules).
 
 - **Headline** (600, 24px): page title or the month between arrows.
 - **Hero** (500, 34px, tabular, tight tracking): the dominant figure of an area; cents at 20px in Text Muted.
