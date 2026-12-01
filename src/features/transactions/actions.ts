@@ -1,10 +1,10 @@
 "use server";
 
-import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { reserves, transactions } from "@/db/schema";
+import { transactions } from "@/db/schema";
 import { matchRule } from "@/features/rules/engine";
 import { loadCompiledRules } from "@/features/rules/queries";
 import { suggestPattern } from "@/features/rules/suggest-pattern";
@@ -74,25 +74,6 @@ export async function setTransactionProject(id: string, projectId: string | null
     .returning({ id: transactions.id });
   refresh();
   return { ok: updated.length > 0 };
-}
-
-/** Marks an expense as paid with a fund's money (or not): it leaves the month's spending, keeps its category and tag. */
-export async function setTransactionFund(id: string, fundId: string | null): Promise<{ ok: true } | { ok: false; message: string }> {
-  await requireSession();
-  const input = z.object({ id: z.uuid(), fundId: z.uuid().nullable() }).safeParse({ id, fundId });
-  if (!input.success) return { ok: false, message: "Dados inválidos" };
-  if (input.data.fundId) {
-    const [fund] = await db.select({ id: reserves.id }).from(reserves).where(eq(reserves.id, input.data.fundId));
-    if (!fund) return { ok: false, message: "Fundo não encontrado" };
-  }
-  const updated = await db
-    .update(transactions)
-    .set({ paidByFundId: input.data.fundId, ...reviewed })
-    .where(and(eq(transactions.id, input.data.id), lt(transactions.amount, 0)))
-    .returning({ id: transactions.id });
-  if (updated.length === 0) return { ok: false, message: "Só uma saída pode ser paga por um fundo" };
-  refresh();
-  return { ok: true };
 }
 
 /** Confirms transactions as they are. Only the ids the user saw, never "everything pending" (a sync may have brought more). */

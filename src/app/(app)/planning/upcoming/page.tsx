@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { getPlanMonth, getUpcoming, linkCandidates, type FundInMonth, type Upcoming, type UpcomingMonth, type UpcomingPlan } from "@/features/budget/plan-queries";
+import { getPlanMonth, getUpcoming, linkCandidates, type FundInMonth, type UpcomingMonth, type UpcomingPlan } from "@/features/budget/plan-queries";
 import { PAYCHECK_LABEL } from "@/features/income/income";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
 import { listProjectOptions } from "@/features/projects/queries";
@@ -29,7 +29,7 @@ const plain = (cents: number) => formatBRL(cents).replace("R$", "").trim();
 
 const sum = (values: Iterable<number>) => [...values].reduce((s, v) => s + v, 0);
 
-type Fund = Pick<FundInMonth, "id" | "name" | "color" | "targetAmount" | "targetMonth" | "balance" | "monthly">;
+type Fund = Pick<FundInMonth, "id" | "name" | "color" | "targetAmount" | "targetMonth" | "balance" | "monthly" | "arrival">;
 
 async function UpcomingView({ searchParams }: Pick<PageProps<"/planning/upcoming">, "searchParams">) {
   await requireSession();
@@ -46,8 +46,8 @@ async function UpcomingView({ searchParams }: Pick<PageProps<"/planning/upcoming
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="max-w-prose flex-1 text-sm text-muted-foreground">
-          O que vem pela frente com o que já está contratado: renda da folha, parcelas, recorrentes, previstos e dívidas. O que sobra depois do gasto alvo
-          vai para os fundos, na ordem da fila.
+          O que vem pela frente com o que já está contratado: renda da folha, parcelas, recorrentes, previstos e dívidas. As metas com prazo pedem o que
+          falta até lá; o que sobra depois do gasto alvo fica no Livre.
         </p>
         <nav aria-label="Horizonte" className="inline-flex rounded-lg border border-border bg-card p-0.5 text-sm">
           {HORIZONS.map((n) => (
@@ -63,13 +63,10 @@ async function UpcomingView({ searchParams }: Pick<PageProps<"/planning/upcoming
         </nav>
       </div>
 
-      <Summary months={months} upcoming={upcoming} funds={funds} target={now.target} />
+      <Summary months={months} funds={funds} target={now.target} />
       <CapacityChart months={months} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <MonthList months={months} upcoming={upcoming} funds={funds} />
-        <FundsOnTheWay months={months} upcoming={upcoming} funds={funds} />
-      </div>
+      <MonthList months={months} funds={funds} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
         <InstallmentsCard plans={upcoming.plans} months={months} />
@@ -106,24 +103,23 @@ async function UpcomingView({ searchParams }: Pick<PageProps<"/planning/upcoming
 }
 
 /** The four numbers on top, and a smaller strip with the saving outlook. */
-function Summary({ months, upcoming, funds, target }: { months: UpcomingMonth[]; upcoming: Upcoming; funds: Fund[]; target: { amount: number; average: number } }) {
+function Summary({ months, funds, target }: { months: UpcomingMonth[]; funds: Fund[]; target: { amount: number; average: number } }) {
   if (months.length === 0) return null;
   const last = months.at(-1)!;
-  const { plan, real, levers } = upcoming.projection;
   const free = sum(months.map((m) => m.free));
   const tightest = months.reduce((a, b) => (b.capacity < a.capacity ? b : a));
   const firstFree = months.findIndex((m, i) => m.installments.count === 0 && months.slice(i).every((n) => n.installments.count === 0));
-  const atEnd = (p: typeof plan) => sum(funds.map((f) => p.months[months.length]?.balances.get(f.id) ?? f.balance));
-  const today = sum(funds.map((f) => f.balance));
   const capacity = sum(months.map((m) => Math.max(0, m.capacity)));
   const realCapacity = sum(months.map((m) => Math.max(0, m.realCapacity)));
+  const asked = Math.round(sum(months.map((m) => m.save)) / months.length);
+  const fits = Math.round(capacity / months.length);
   const deadlines = funds.filter((f) => f.targetMonth !== null && f.monthly.status !== "reached").slice(0, 2);
 
   return (
     <div className="space-y-3">
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi label="Livre médio" value={<>{formatBRL(Math.round(free / months.length))}<span className="text-xs font-normal text-muted-foreground">/mês</span></>}>
-          nos próximos {months.length} meses · o alvo e a folga · {formatBRL(free)} no total
+          nos próximos {months.length} meses · o alvo e a sobra · {formatBRL(free)} no total
         </Kpi>
         <Kpi label="Mês mais apertado" value={<span className="capitalize">{monthName(tightest.month)}</span>}>
           {tightest.capacity < 0 ? `nem o gasto alvo cabe: faltam ${plain(-tightest.capacity)}` : `cabe guardar só ${plain(tightest.capacity)}`}
@@ -134,8 +130,8 @@ function Summary({ months, upcoming, funds, target }: { months: UpcomingMonth[];
             ? `libera ${plain(months[0]!.installments.amount)}/mês aos poucos, conforme cada compra termina`
             : "nenhuma compra parcelada em andamento"}
         </Kpi>
-        <Kpi label={`Nos fundos em ${shortLabel(last.month)}`} value={formatBRL(atEnd(plan))}>
-          hoje {formatBRL(today)} · no ritmo real {formatBRL(atEnd(real))} · sem rendimento
+        <Kpi label="Metas pedem" value={<>{formatBRL(asked)}<span className="text-xs font-normal text-muted-foreground">/mês</span></>}>
+          {asked === 0 ? "nenhuma meta com prazo" : `cabem ${plain(fits)}/mês em média · ${fits >= asked ? "dá para todas" : `faltam ${plain(asked - fits)}/mês`}`}
         </Kpi>
       </dl>
       <dl className="grid overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-2 lg:grid-cols-4">
@@ -145,16 +141,13 @@ function Summary({ months, upcoming, funds, target }: { months: UpcomingMonth[];
         <Mini label="Gasto alvo × média real" value={`${plain(target.amount)} × ${plain(target.average)}`}>
           {target.average > 0 && target.amount < target.average
             ? `mirando ${Math.round((1 - target.amount / target.average) * 100)}% abaixo`
-            : "baixar o alvo libera mais para os fundos"}
+            : "baixar o alvo libera mais para guardar"}
         </Mini>
         {deadlines.map((f) => {
-          const arrival = plan.arrival.get(f.id) ?? null;
-          const lever = levers.get(f.id);
-          const late = arrival === null || arrival > f.targetMonth!;
+          const late = f.arrival === null || f.arrival > f.targetMonth!;
           return (
-            <Mini key={f.id} label={f.name} value={arrival ? shortLabel(arrival) : "não chega"} tone={late ? (lever === null ? "negative" : "warning") : "positive"}>
-              prazo {shortLabel(f.targetMonth!)}
-              {late && lever ? ` · ${plain(lever)}/mês a menos chega` : late ? " · mude o prazo ou o alvo" : " · no prazo"}
+            <Mini key={f.id} label={f.name} value={f.arrival ? shortLabel(f.arrival) : "sem aportes"} tone={late ? "warning" : "positive"}>
+              prazo {shortLabel(f.targetMonth!)} · no seu ritmo de aportes{late ? `; pede ${plain(f.monthly.amount)}/mês` : ""}
             </Mini>
           );
         })}
@@ -242,8 +235,8 @@ const CHIP_TONES: Record<Chip["tone"], string> = {
   none: "bg-muted text-muted-foreground",
 };
 
-/** What happens in a month that changes the sum: paychecks beyond the salary, installments ending, debts, planned expenses, funds arriving. */
-function monthEvents(m: UpcomingMonth, upcoming: Upcoming, funds: Fund[]): Chip[] {
+/** What happens in a month that changes the sum: paychecks beyond the salary, installments ending, debts, planned expenses, goals arriving. */
+function monthEvents(m: UpcomingMonth, funds: Fund[]): Chip[] {
   const next = monthName(shiftYearMonth(m.month, 1)).slice(0, 3);
   const ending = m.installments.ending;
   return [
@@ -261,13 +254,13 @@ function monthEvents(m: UpcomingMonth, upcoming: Upcoming, funds: Fund[]): Chip[
     ...m.debts.payable.map((d): Chip => ({ text: `a pagar: ${d.name} ${plain(d.remaining)}${d.dueDate ? ` dia ${Number(d.dueDate.slice(8, 10))}` : ""}`, tone: "warn" })),
     ...m.debts.receivable.map((d): Chip => ({ text: `a receber: ${d.name} ${plain(d.remaining)}`, tone: "info" })),
     ...m.planned.map((p): Chip => ({ text: `previsto: ${p.name} ${plain(p.amount)}`, tone: "warn" })),
-    ...funds.filter((f) => upcoming.projection.plan.arrival.get(f.id) === m.month).map((f): Chip => ({ text: `🎯 ${f.name} completa`, tone: "pos" })),
+    ...funds.filter((f) => f.arrival === m.month).map((f): Chip => ({ text: `🎯 ${f.name} completa no seu ritmo`, tone: "pos" })),
   ];
 }
 
 /** Consecutive months with the same sums and nothing happening in them read as one row ("ago – out"). */
 function groupMonths(months: UpcomingMonth[], events: Map<YearMonth, Chip[]>): UpcomingMonth[][] {
-  const key = (m: UpcomingMonth) => JSON.stringify([m.income, m.fixed, m.target, m.capacity, m.realCapacity, m.carry, [...m.allocation]]);
+  const key = (m: UpcomingMonth) => JSON.stringify([m.income, m.fixed, m.target, m.capacity, m.realCapacity, m.carry, [...m.asks]]);
   const groups: UpcomingMonth[][] = [];
   for (const m of months) {
     const last = groups.at(-1);
@@ -278,8 +271,8 @@ function groupMonths(months: UpcomingMonth[], events: Map<YearMonth, Chip[]>): U
   return groups;
 }
 
-function MonthList({ months, upcoming, funds }: { months: UpcomingMonth[]; upcoming: Upcoming; funds: Fund[] }) {
-  const events = new Map(months.map((m) => [m.month, monthEvents(m, upcoming, funds)]));
+function MonthList({ months, funds }: { months: UpcomingMonth[]; funds: Fund[] }) {
+  const events = new Map(months.map((m) => [m.month, monthEvents(m, funds)]));
   const groups = groupMonths(months, events);
   return (
     <section aria-label="Mês a mês" className="card pt-3">
@@ -303,11 +296,11 @@ function MonthRow({ group, chips, funds, open }: { group: UpcomingMonth[]; chips
   const last = group.at(-1)!;
   const name = group.length > 1 ? `${monthName(m.month).slice(0, 3)} – ${monthName(last.month).slice(0, 3)}` : monthName(m.month);
   const income = (m.carry ?? 0) + m.income;
-  const allocated = funds.filter((f) => (m.allocation.get(f.id) ?? 0) > 0);
+  const asking = funds.filter((f) => m.asks.has(f.id));
   const slack = Math.max(0, m.capacity) - m.save;
   const allChips: Chip[] = [
-    ...allocated.map((f): Chip => ({ text: `${f.name} ${plain(m.allocation.get(f.id)!)}`, tone: "pri" })),
-    ...(slack > 0 ? [{ text: `folga ${plain(slack)}`, tone: "pos" } as Chip] : []),
+    ...asking.map((f): Chip => ({ text: `${f.name} ${plain(m.asks.get(f.id)!)}`, tone: "pri" })),
+    ...(slack > 0 ? [{ text: `sobra ${plain(slack)}`, tone: "pos" } as Chip] : []),
     ...chips,
     ...(m.realCapacity !== m.capacity
       ? [{ text: m.realCapacity < 0 ? `no ritmo real: falta ${plain(-m.realCapacity)}` : `no ritmo real: ${plain(m.realCapacity)}`, tone: m.realCapacity < 0 ? "neg" : "none" } as Chip]
@@ -359,9 +352,9 @@ function MonthDetail({ m, funds }: { m: UpcomingMonth; funds: Fund[] }) {
     ...m.planned.map((p): [string, number] => [`Previsto · ${p.name}`, p.amount]),
     ...m.debts.payable.map((d): [string, number] => [`A pagar · ${d.name}${d.dueDate ? ` (${formatShortDate(d.dueDate)})` : ""}`, d.remaining]),
   ];
-  const save: [string, number][] = funds.filter((f) => (m.allocation.get(f.id) ?? 0) > 0).map((f) => [f.name, m.allocation.get(f.id)!]);
+  const save: [string, number][] = funds.filter((f) => m.asks.has(f.id)).map((f) => [f.name, m.asks.get(f.id)!]);
   const slack = Math.max(0, m.capacity) - m.save;
-  if (slack > 0) save.push(["Folga (fica no Livre)", slack]);
+  if (slack > 0) save.push(["Sobra (fica no Livre)", slack]);
   const total = (m.carry ?? 0) + m.income;
 
   return (
@@ -369,7 +362,7 @@ function MonthDetail({ m, funds }: { m: UpcomingMonth; funds: Fund[] }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <Block title="Renda" swatch="bg-positive-strong" total={total} items={income} />
         <Block title="Fixos" swatch="bg-soft" total={-m.fixed} items={fixed.map(([n, v]) => [n, -v])} />
-        <Block title="Guardar" swatch="bg-primary" total={-m.save} items={save.map(([n, v]) => [n, -v])} empty="Nada cabe nos fundos." />
+        <Block title="Guardar" swatch="bg-primary" total={-m.save} items={save.map(([n, v]) => [n, -v])} empty="Nenhuma meta pede neste mês." />
       </div>
       <p className="mt-2 flex flex-wrap items-baseline justify-end gap-x-2.5 text-[13px] text-soft tabular-nums">
         <span>
@@ -410,78 +403,6 @@ function Block({ title, swatch, total, items, empty }: { title: string; swatch: 
 }
 
 /** Each fund at the end of the horizon, in line, with when it arrives and what gets it there on time. */
-function FundsOnTheWay({ months, upcoming, funds }: { months: UpcomingMonth[]; upcoming: Upcoming; funds: Fund[] }) {
-  const { plan, real, levers } = upcoming.projection;
-  const end = months.at(-1)?.month;
-  return (
-    <section aria-labelledby="funds" className="card">
-      <div className="flex items-baseline gap-2">
-        <h2 id="funds" className="flex-1 text-[15px] font-semibold">
-          Fundos no caminho
-        </h2>
-        {end && <span className="text-xs text-muted-foreground">hoje → {shortLabel(end)}</span>}
-      </div>
-      {funds.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">Nenhum fundo.</p>
-      ) : (
-        <ul className="mt-1 divide-y divide-divider">
-          {funds.map((f, i) => {
-            const projected = plan.months[months.length]?.balances.get(f.id) ?? f.balance;
-            const arrival = plan.arrival.get(f.id) ?? null;
-            const realArrival = real.arrival.get(f.id) ?? null;
-            const lever = levers.get(f.id);
-            const target = f.targetAmount;
-            const scale = Math.max(target ?? 0, projected, 1);
-            const late = target !== null && f.targetMonth !== null && (arrival === null || arrival > f.targetMonth);
-            return (
-              <li key={f.id} className="py-3">
-                <div className="flex items-center gap-2 font-medium">
-                  <span className="grid size-5 place-items-center rounded-full bg-brand-soft text-[11px] text-primary">{i + 1}</span>
-                  <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: f.color }} />
-                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                </div>
-                <div aria-hidden className="relative mt-2 h-2 overflow-hidden rounded-full bg-bar-soft">
-                  <span className="absolute inset-y-0 left-0 rounded-full opacity-35" style={{ width: `${(projected / scale) * 100}%`, backgroundColor: f.color }} />
-                  <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(f.balance / scale) * 100}%`, backgroundColor: f.color }} />
-                </div>
-                <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">
-                  {plain(f.balance)} → {plain(projected)}
-                  {target !== null && ` de ${plain(target)}`}
-                  {target === null
-                    ? " · sem alvo"
-                    : f.monthly.status === "reached"
-                      ? " · alvo atingido"
-                      : arrival
-                        ? (
-                          <>
-                            {" · "}
-                            <span className={late ? "text-warning" : "text-positive"}>chega {shortLabel(arrival)}</span>
-                            {f.targetMonth && ` (prazo ${shortLabel(f.targetMonth)})`}
-                            {realArrival !== arrival && ` · ritmo real ${realArrival ? shortLabel(realArrival) : "não chega"}`}
-                          </>
-                        )
-                        : (
-                          <span className="text-negative"> · não chega em 5 anos</span>
-                        )}
-                </p>
-                {late && (
-                  <p className="mt-1 text-xs text-warning">
-                    {lever ? `${plain(lever)}/mês a menos no gasto alvo chega no prazo` : "nenhum corte realista chega no prazo: mude o prazo ou o alvo"}
-                  </p>
-                )}
-                {target !== null && f.targetMonth === null && f.monthly.amount === 0 && f.monthly.status !== "reached" && (
-                  <p className="mt-1 text-xs text-muted-foreground">parado: pede 0/mês</p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <p className="mt-2 text-xs text-muted-foreground">Projeção só com o que cabe guardar; rendimento fica de fora.</p>
-    </section>
-  );
-}
-
 function InstallmentsCard({ plans, months }: { plans: UpcomingPlan[]; months: UpcomingMonth[] }) {
   const remaining = plans.reduce((s, p) => s + p.remainingAmount, 0);
   const cards = new Map<string, { name: string; color: string; plans: UpcomingPlan[] }>();

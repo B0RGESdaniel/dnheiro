@@ -5,8 +5,7 @@ import { db } from "@/db";
 import { accounts, categories, investmentMovements, investments, plannedEntries, projects, reserves, transactions } from "@/db/schema";
 import { listDebts, type DebtListItem } from "@/features/debts/queries";
 import { ownAmount } from "@/features/debts/split-sql";
-import { fundBalances, fundContributions, fundCounted, fundMonthly, projectedFundMonthly, type FundMonthly } from "@/features/funds/funds";
-import { extendCapacities, fundLever, projectFunds, type ProjectedFund, type Projection } from "@/features/funds/projection";
+import { arrivalAtPace, PACE_MONTHS, fundBalances, fundContributions, fundCounted, fundMonthly, projectedFundMonthly, type FundMonthly } from "@/features/funds/funds";
 import type { InstallmentPlan } from "@/features/installments/installments";
 import { getSalary, incomeInMonth, type IncomeInMonth } from "@/features/income/queries";
 import { paychecksInMonth, type Paycheck } from "@/features/income/payroll";
@@ -15,7 +14,7 @@ import { listBalances, listCardOverviews } from "@/features/month/overview-queri
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { addDays, currentYearMonth, monthRange, shiftYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
 import { resolveCaps, type BudgetValue } from "./budget";
-import { allocateFunds, debtsInMonth, monthCapacity, resolveTarget, targetSuggestions } from "./capacity";
+import { debtsInMonth, monthCapacity, resolveTarget, targetSuggestions } from "./capacity";
 import { carrySource, openingCash } from "./carry";
 import {
   capRows,
@@ -66,17 +65,15 @@ export type FundInMonth = {
   isDefault: boolean;
   targetAmount: number | null;
   targetMonth: YearMonth | null;
-  /** Cents a month, for a fund without a deadline. */
-  monthlyAmount: number;
   balance: number;
   /** Net deposits in the month (buys − sells), positive cents. */
   deposited: number;
-  /** What the fund asks of the month: its pace (`monthly.amount`). */
+  /** What the fund asks of the month (`monthly.amount`): only a deadline fund asks. */
   monthly: FundMonthly;
-  /** What it gets of what the month can set aside, in the funds' order (0 for a past month). */
-  suggested: number;
-  /** What it takes from the month: the larger of suggested and deposited; only deposited once the month is over. */
+  /** What it takes from the month: the larger of what it asks and what was deposited; only deposited once the month is over. */
   counted: number;
+  /** When it reaches its target at the pace of its deposits (see `arrivalAtPace`). */
+  arrival: YearMonth | null;
 };
 
 /** What a category spent before, to suggest a cap (positive cents, with its subcategories when top-level). */
@@ -152,15 +149,13 @@ export type PlanMonth = {
   funds: FundInMonth[];
   /** Net deposits into all funds in the month. */
   saved: number;
-  /** What the funds ask of the month (their paces); `plan.save` is what they take (see `FundInMonth.counted`). */
+  /** What the deadline funds ask of the month; `plan.save` is what the funds take (see `FundInMonth.counted`). */
   asked: number;
   /** The day-to-day spending target in force; without one set, the recent average stands in. */
   target: { amount: number; value: BudgetValue | null; average: number };
   /** Carry + income − fixed − target: what the month can set aside (negative when not even the target fits). */
   capacity: number;
-  /** Capacity no fund took: it stays in the Livre. */
-  slack: number;
-  /** Deposits past what fit (deposited − suggested, per fund): they came out of the day-to-day money. */
+  /** Deposits past what the funds ask (deposited − asked, per fund): they came out of the day-to-day money. */
   overSaved: number;
   /** Open debts with a due date that count in the month (current month and ahead). */
   debts: { payable: DebtListItem[]; receivable: DebtListItem[] };
@@ -235,14 +230,13 @@ async function postedInstallments(month: YearMonth) {
         eq(transactions.isTransfer, false),
         lt(transactions.amount, 0),
         isNull(transactions.recurringExpenseId),
-        isNull(transactions.paidByFundId),
         sql`${transactions.installmentTotal} > 1`,
       ),
     )
     .orderBy(asc(transactions.amount));
 }
 
-/** Funds with what is in them, and the holdings' buys and sells from `since` on. */
+/** The motivos (funds) with what is in them, and the holdings' buys and sells from `since` on. */
 async function fundsWithMovements(since: IsoDate) {
   const [funds, holdings, movements] = await Promise.all([
     db
@@ -253,10 +247,10 @@ async function fundsWithMovements(since: IsoDate) {
         isDefault: reserves.isDefault,
         targetAmount: reserves.targetAmount,
         targetMonth: reserves.targetMonth,
-        monthlyAmount: reserves.monthlyAmount,
       })
       .from(reserves)
-      .orderBy(asc(reserves.priority), asc(reserves.name)),
+      // Deadlines first, then targets, the default last.
+      .orderBy(asc(reserves.isDefault), sql`${reserves.targetMonth} nulls last`, sql`${reserves.targetAmount} is null`, asc(reserves.name)),
     db.select({ externalId: investments.externalId, fundId: investments.fundId, balance: investments.balance }).from(investments).where(isNotNull(investments.fundId)),
     db
       .select({ investmentExternalId: investmentMovements.investmentExternalId, date: investmentMovements.date, type: investmentMovements.type, amount: investmentMovements.amount })
@@ -310,10 +304,10 @@ type FundData = Awaited<ReturnType<typeof fundsWithMovements>>;
 
 /**
  * Each fund in `month`, and the month's net deposits into all of them. `fundData` holds the
- * movements from the start of `month` or of the current month, whichever is earlier. A month
+ * movements from the start of `month`, or of the pace window, whichever is earlier. A month
  * ahead takes the months before it as deposited.
  */
-function fundsInMonth(fundData: FundData, month: YearMonth, today: IsoDate): { funds: Omit<FundInMonth, "suggested" | "counted">[]; saved: number } {
+function fundsInMonth(fundData: FundData, month: YearMonth, today: IsoDate): { funds: FundInMonth[]; saved: number } {
   const current = today.slice(0, 7);
   const ahead = month > current;
   const since = monthRange(ahead ? current : month).start;
@@ -322,12 +316,26 @@ function fundsInMonth(fundData: FundData, month: YearMonth, today: IsoDate): { f
   const balances = fundBalances(fundData.holdings);
   const sinceStart = fundContributions(fundData.movements.filter((m) => m.date >= since && m.date <= today), fundOf);
   const inMonth = fundContributions(ahead ? [] : fundData.movements.filter((m) => m.date >= start && m.date < end), fundOf);
-  const funds = fundData.funds.map((f) => {
+  const byMonth = new Map<YearMonth, Map<string, number>>();
+  for (let m = shiftYearMonth(current, 1 - PACE_MONTHS); m <= current; m = shiftYearMonth(m, 1)) {
+    const range = monthRange(m);
+    byMonth.set(m, fundContributions(fundData.movements.filter((mv) => mv.date >= range.start && mv.date < range.end), fundOf));
+  }
+  const past = month < current;
+  const funds = fundData.funds.map((f): FundInMonth => {
     const balance = balances.get(f.id) ?? 0;
     const input = { ...f, balance, contributed: sinceStart.get(f.id) ?? 0 };
     const deposited = Math.max(0, inMonth.get(f.id) ?? 0);
     const monthly = ahead ? projectedFundMonthly(input, current, month) : fundMonthly(input, month);
-    return { ...f, balance, deposited, monthly };
+    const deposits = new Map([...byMonth].map(([m, totals]) => [m, totals.get(f.id) ?? 0]));
+    return {
+      ...f,
+      balance,
+      deposited,
+      monthly,
+      counted: fundCounted({ asked: monthly.amount, deposited, past }),
+      arrival: arrivalAtPace({ targetAmount: f.targetAmount, balance }, deposits, current),
+    };
   });
   return { funds, saved: [...inMonth.values()].reduce((sum, v) => sum + v, 0) };
 }
@@ -336,7 +344,7 @@ function fundsInMonth(fundData: FundData, month: YearMonth, today: IsoDate): { f
 export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> => {
   const current = currentYearMonth();
   const today = todayInSaoPaulo();
-  const { start } = monthRange(month);
+  const paceStart = shiftYearMonth(current, 1 - PACE_MONTHS);
   const [lines, targetLines, average, debts, categoryRows, { nets, uncategorized }, previous, recurringItems, skipped, plans, posted, planned, averages, fundData] = await Promise.all([
     listBudgetLines(),
     listSpendingTargets(),
@@ -351,8 +359,8 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     postedInstallments(month),
     openPlanned(month, month),
     variableAverages(),
-    // From the month's start, or the current month's for a month ahead: the deposits since then are already in the balances.
-    fundsWithMovements(month < current ? start : monthRange(current).start),
+    // From the month's start or the pace window's, whichever is earlier.
+    fundsWithMovements(monthRange(month < paceStart ? month : paceStart).start),
   ]);
   const caps = resolveCaps(lines, month);
   const categoryName = new Map(categoryRows.map((c) => [c.id, c.name]));
@@ -384,7 +392,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     ),
   ].sort((a, b) => b.amount - a.amount);
 
-  const { funds: baseFunds, saved } = fundsInMonth(fundData, month, today);
+  const { funds, saved } = fundsInMonth(fundData, month, today);
   const lastMonth = categorySpending(categoryRows, previous.nets);
   const hintsOf = (id: string, parentId: string | null): CapHints => ({
     average:
@@ -419,27 +427,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     target: target.amount,
   });
 
-  // What each fund gets: the current month splits its capacity in the funds' order; a month
-  // ahead takes its share from the projection (the months before it as planned).
   const past = month < current;
-  let paces = new Map(baseFunds.map((f) => [f.id, f.monthly.amount]));
-  let shares: Map<string, number>;
-  if (month > current) {
-    const projected = (await getUpcoming()).projection.plan.months.find((m) => m.month === month);
-    paces = projected?.asks ?? paces;
-    shares = projected?.allocation ?? new Map();
-  } else {
-    shares = allocateFunds(capacity, baseFunds.map((f) => ({ id: f.id, asks: f.monthly.amount }))).byFund;
-  }
-  const funds = baseFunds.map((f): FundInMonth => {
-    const suggested = past ? 0 : (shares.get(f.id) ?? 0);
-    return {
-      ...f,
-      monthly: { ...f.monthly, amount: paces.get(f.id) ?? f.monthly.amount },
-      suggested,
-      counted: fundCounted({ asked: suggested, deposited: f.deposited, past }),
-    };
-  });
   const plan = monthPlan({
     carry: carry?.amount ?? 0,
     income: incomeTotal,
@@ -463,8 +451,7 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     asked: funds.reduce((sum, f) => sum + f.monthly.amount, 0),
     target,
     capacity,
-    slack: past ? 0 : Math.max(0, Math.max(0, capacity) - funds.reduce((sum, f) => sum + f.suggested, 0)),
-    overSaved: past ? 0 : funds.reduce((sum, f) => sum + Math.max(0, f.deposited - f.suggested), 0),
+    overSaved: past ? 0 : funds.reduce((sum, f) => sum + Math.max(0, f.deposited - f.monthly.amount), 0),
     debts: { payable, receivable },
     caps: capRows({ categories: categoryRows, nets, caps: capAmounts }).map((row) => ({
       ...row,
@@ -501,25 +488,15 @@ export type UpcomingMonth = {
   /** Carry + income − fixed − target; `realCapacity` with the recent average instead of the target. */
   capacity: number;
   realCapacity: number;
-  /** What each fund gets, by id, in the funds' order. */
-  allocation: Map<string, number>;
+  /** What each deadline fund asks, by id (the months before taken as deposited). */
+  asks: Map<string, number>;
   /** Their sum. */
   save: number;
-  /** Carry + income − fixed − save: the target plus the slack (less when not even the target fits). */
+  /** Carry + income − fixed − save: what is left for the day-to-day. */
   free: number;
 };
 
 export type UpcomingPlan = InstallmentPlan & { account: { name: string; color: string } };
-
-export type FundOutlook = {
-  /** The funds month by month with the target (`plan`) and with the recent average (`real`), 60 months from the current one. */
-  plan: Projection;
-  real: Projection;
-  /** How much less to spend each month for each deadline fund to arrive on time (0 when it does; null without a deadline or out of reach). */
-  levers: Map<string, number | null>;
-  /** The recent day-to-day average behind `real`. */
-  average: number;
-};
 
 export type Upcoming = {
   /** The 12 months after the current one. */
@@ -530,18 +507,14 @@ export type Upcoming = {
   planned: PlannedInMonth[];
   /** The recurring outflows of next month, as a sample of what comes every month. */
   recurring: RecurringInMonth[];
-  projection: FundOutlook;
 };
 
-/** Months detailed ahead, and months the funds are projected over. */
+/** Months detailed ahead. */
 const HORIZON = 12;
-const PROJECTION = 60;
 
 /**
- * The months after the current one with what is already committed in each and what is left to
- * set aside, and the funds projected from the current month on: each month's capacity split in
- * the funds' order, with the target and with the recent average. Past the detailed months a
- * typical month (salary only) repeats.
+ * The months after the current one with what is already committed in each, what the deadline
+ * funds ask and what can be set aside, with the target and with the recent average.
  */
 export const getUpcoming = cache(async (): Promise<Upcoming> => {
   const current = currentYearMonth();
@@ -590,39 +563,21 @@ export const getUpcoming = cache(async (): Promise<Upcoming> => {
   });
 
   // From the current month, whose deposits so far are already in the balances.
-  const funds: ProjectedFund[] = now.funds.map((f) => ({
-    id: f.id,
-    targetAmount: f.targetAmount,
-    targetMonth: f.targetMonth,
-    monthlyAmount: f.monthlyAmount,
-    balance: f.balance,
-    contributed: f.deposited,
-  }));
-  const steady = [...base].reverse().find((m) => m.paychecks.every((p) => p.kind === "salary" && !p.vacationId)) ?? base.at(-1)!;
-  const planMonths = extendCapacities(
-    [{ month: current, capacity: now.capacity }, ...base.map((m) => ({ month: m.month, capacity: m.capacity }))],
-    PROJECTION,
-    steady.capacity,
-  );
-  const realMonths = extendCapacities(
-    [{ month: current, capacity: now.capacity + now.target.amount - average }, ...base.map((m) => ({ month: m.month, capacity: m.realCapacity }))],
-    PROJECTION,
-    steady.realCapacity,
-  );
-  const plan = projectFunds(funds, planMonths);
-  const real = projectFunds(funds, realMonths);
-  const levers = new Map(funds.map((f) => [f.id, fundLever(funds, planMonths, f.id)]));
+  const funds = now.funds.map((f) => ({ id: f.id, targetAmount: f.targetAmount, targetMonth: f.targetMonth, balance: f.balance, contributed: f.deposited }));
 
   return {
     months: base.map((m): UpcomingMonth => {
-      const allocation = plan.months.find((p) => p.month === m.month)?.allocation ?? new Map<string, number>();
-      const save = [...allocation.values()].reduce((sum, v) => sum + v, 0);
-      return { ...m, allocation, save, free: (m.carry ?? 0) + m.income - m.fixed - save };
+      const asks = new Map<string, number>();
+      for (const f of funds) {
+        const amount = projectedFundMonthly(f, current, m.month).amount;
+        if (amount > 0) asks.set(f.id, amount);
+      }
+      const save = [...asks.values()].reduce((sum, v) => sum + v, 0);
+      return { ...m, asks, save, free: (m.carry ?? 0) + m.income - m.fixed - save };
     }),
     plans: plans.map((p) => ({ ...p, account: accountById.get(p.accountId) ?? { name: "Cartão", color: "#71717a" } })),
     planned,
     recurring: recurringInMonth(recurringItems, skipped, months[0]!),
-    projection: { plan, real, levers, average },
   };
 });
 

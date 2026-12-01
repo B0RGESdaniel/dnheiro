@@ -309,6 +309,13 @@
       "when": 1796076111936,
       "tag": "0043_spending_target_fund_priority",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796090533849,
+      "tag": "0044_drop_fund_queue",
+      "breakpoints": true
     }
   ]
 }

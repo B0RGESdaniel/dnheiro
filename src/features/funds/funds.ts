@@ -1,12 +1,12 @@
 import { monthsBetween, shiftYearMonth, type YearMonth } from "@/lib/dates";
 
-/** How a fund's monthly amount comes about, from what its target says. */
+/** What a fund's target says about what it asks each month. */
 export type FundRule =
   /** Target and deadline: what's missing over the months left. */
   | "deadline"
-  /** Target only (Emergência): the fund's monthly amount while below the target. */
+  /** Target only (Emergência): asks nothing, shows how far it is. */
   | "target"
-  /** No target (Investimentos): the fund's monthly amount. */
+  /** No target (Investimentos): asks nothing, shows the balance. */
   | "open";
 
 export type FundStatus = "reached" | "overdue" | "active";
@@ -23,8 +23,6 @@ export type FundMonthly = {
 export type FundInput = {
   targetAmount: number | null;
   targetMonth: YearMonth | null;
-  /** Cents a month, for a fund without a deadline. */
-  monthlyAmount: number;
   /** What is in the fund now (cents). */
   balance: number;
   /** Net deposits this month, already inside the balance: the pace is set on the month's start. */
@@ -32,19 +30,17 @@ export type FundInput = {
 };
 
 /**
- * A fund's monthly amount. A deadline fund recalculates every month from what was in it when the
- * month started, so depositing doesn't shrink the month's own amount; past the deadline it asks
- * for all that is missing. The others ask their
- * monthly amount; a target-only fund stops asking once reached and asks again if it is drawn
- * below the target.
+ * What a fund asks this month. Only a deadline fund asks: what's missing over the months left,
+ * recalculated every month from what was in it when the month started, so depositing doesn't
+ * shrink the month's own amount; past the deadline it asks for all that is missing. A target-only
+ * fund is "reached" while at its target and "active" (below it) otherwise.
  */
 export function fundMonthly(fund: FundInput, month: YearMonth): FundMonthly {
   if (fund.targetAmount === null) {
-    return { rule: "open", amount: fund.monthlyAmount, monthsLeft: null, status: "active" };
+    return { rule: "open", amount: 0, monthsLeft: null, status: "active" };
   }
   if (fund.targetMonth === null) {
-    if (fund.balance >= fund.targetAmount) return { rule: "target", amount: 0, monthsLeft: null, status: "reached" };
-    return { rule: "target", amount: fund.monthlyAmount, monthsLeft: null, status: "active" };
+    return { rule: "target", amount: 0, monthsLeft: null, status: fund.balance >= fund.targetAmount ? "reached" : "active" };
   }
   const start = fund.balance - fund.contributed;
   const missing = Math.max(0, fund.targetAmount - start);
@@ -62,6 +58,36 @@ export function fundMonthly(fund: FundInput, month: YearMonth): FundMonthly {
 export function fundCounted(input: { asked: number; deposited: number; past: boolean }): number {
   const deposited = Math.max(0, input.deposited);
   return input.past ? deposited : Math.max(input.asked, deposited);
+}
+
+/** How far back the deposit pace looks: the last 12 months, this one included. */
+export const PACE_MONTHS = 12;
+
+/**
+ * When a fund with a target gets there at the pace of its deposits: the net deposits since its
+ * first one (within the last 12 months, this one included) averaged over the months since then,
+ * months without a deposit counting as zero. A fund that just started isn't judged by the months
+ * before it existed; one that stopped receiving slows down month by month. `current` when already
+ * reached; null without a target or without a positive pace.
+ */
+export function arrivalAtPace(
+  fund: { targetAmount: number | null; balance: number },
+  deposits: ReadonlyMap<YearMonth, number>,
+  current: YearMonth,
+): YearMonth | null {
+  if (fund.targetAmount === null) return null;
+  if (fund.balance >= fund.targetAmount) return current;
+  let first: YearMonth | null = null;
+  let total = 0;
+  for (let m = shiftYearMonth(current, 1 - PACE_MONTHS); m <= current; m = shiftYearMonth(m, 1)) {
+    const amount = deposits.get(m) ?? 0;
+    if (first === null && amount > 0) first = m;
+    if (first !== null) total += amount;
+  }
+  if (first === null) return null;
+  const pace = total / (monthsBetween(first, current) + 1);
+  if (pace <= 0) return null;
+  return shiftYearMonth(current, Math.ceil((fund.targetAmount - fund.balance) / pace));
 }
 
 /** What is in each fund: the whole balance of every holding that belongs to it. */
@@ -97,10 +123,9 @@ export function unconfirmedHoldings<T extends { balance: number; fundId: string 
 }
 
 /**
- * A fund's monthly amount in a month from `current` on. The months in between are taken as
- * deposited as planned (or what was already deposited this month, if more), so a deadline fund
- * keeps its pace instead of asking for the whole gap again; a target-only fund that gets there
- * stops asking.
+ * What a fund asks in a month from `current` on. The months in between are taken as deposited as
+ * planned (or what was already deposited this month, if more), so a deadline fund keeps its pace
+ * instead of asking for the whole gap again.
  */
 export function projectedFundMonthly(fund: FundInput, current: YearMonth, month: YearMonth): FundMonthly {
   let state = fund;

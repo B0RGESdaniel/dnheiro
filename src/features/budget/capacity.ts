@@ -10,28 +10,6 @@ export function monthCapacity(input: { carry: number; income: number; fixed: num
   return input.carry + input.income - input.fixed - input.target;
 }
 
-export type Allocation = {
-  /** What each fund gets this month, by id (positive cents, 0 when nothing is left for it). */
-  byFund: Map<string, number>;
-  /** Capacity left after every fund took what it asks: it stays in the Livre. */
-  slack: number;
-};
-
-/**
- * Splits the month's capacity among the funds in the order given: each takes what it asks
- * until the capacity runs out, so the first ones are protected and the last ones wait.
- */
-export function allocateFunds(capacity: number, funds: readonly { id: string; asks: number }[]): Allocation {
-  let left = Math.max(0, capacity);
-  const byFund = new Map<string, number>();
-  for (const f of funds) {
-    const amount = Math.min(Math.max(0, f.asks), left);
-    byFund.set(f.id, amount);
-    left -= amount;
-  }
-  return { byFund, slack: left };
-}
-
 /** A stored spending target: `month` null is the default, a month's line overrides it for that month. */
 export type TargetLine = { month: YearMonth | null; amount: number };
 

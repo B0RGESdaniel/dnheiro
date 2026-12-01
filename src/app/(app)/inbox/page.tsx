@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
 import { HoldingFundChips } from "@/features/funds/components/holding-fund-chips";
-import { listFundOptions } from "@/features/funds/queries";
 import { InboxCard, StandaloneCard } from "@/features/inbox/components/standalone-card";
 import { getInbox } from "@/features/inbox/queries";
 import { listProjectOptions } from "@/features/projects/queries";
@@ -24,12 +23,11 @@ export default function InboxPage() {
 async function InboxView() {
   await requireSession();
   const { questions, standalone, holdings } = await getInbox();
-  const [{ asked, toReview, waiting }, accounts, categories, projects, funds] = await Promise.all([
+  const [{ asked, toReview, waiting }, accounts, categories, projects] = await Promise.all([
     listInboxTransactions(Object.keys(questions)),
     listAccounts(),
     listCategoryOptions(),
     listProjectOptions(),
-    listFundOptions(),
   ]);
   const rows = [...asked, ...toReview];
 
@@ -42,7 +40,7 @@ async function InboxView() {
       {(standalone.length > 0 || holdings.holdings.length > 0) && (
         <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
           {holdings.holdings.map((h) => (
-            <InboxCard key={h.id} title="Ativo sem fundo" note="novo">
+            <InboxCard key={h.id} title="Qual o motivo desta aplicação?" note="nova">
               <HoldingFundChips holding={h} funds={holdings.funds} />
             </InboxCard>
           ))}
@@ -61,7 +59,6 @@ async function InboxView() {
           questions={questions}
           categories={categories}
           projects={projects}
-          funds={funds}
           accounts={accounts.map(({ id, name }) => ({ id, name }))}
         />
       )}

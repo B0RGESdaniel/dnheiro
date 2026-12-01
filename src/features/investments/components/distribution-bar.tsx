@@ -11,13 +11,18 @@ export function DistributionBar({ slices }: { slices: Slice[] }) {
     <div className="space-y-2">
       <div className="flex h-3 overflow-hidden rounded-full bg-muted">
         {slices.map((s, i) => (
-          <span key={s.label} className={shade(i)} style={{ width: `${s.share * 100}%` }} title={`${s.label}: ${formatBRL(s.total)}`} />
+          <span
+            key={s.label}
+            className={s.color ? undefined : shade(i)}
+            style={{ width: `${s.share * 100}%`, backgroundColor: s.color }}
+            title={`${s.label}: ${formatBRL(s.total)}`}
+          />
         ))}
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {slices.map((s, i) => (
           <li key={s.label} className="flex items-center gap-1.5">
-            <span className={`size-2.5 rounded-full ${shade(i)}`} />
+            <span className={`size-2.5 rounded-full ${s.color ? "" : shade(i)}`} style={{ backgroundColor: s.color }} />
             {s.label}
             <span className="text-muted-foreground tabular-nums">
               {Math.round(s.share * 100)}% · {formatBRL(s.total)}

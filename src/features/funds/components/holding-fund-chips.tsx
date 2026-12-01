@@ -6,7 +6,7 @@ import { formatBRL } from "@/lib/money";
 import { setHoldingFund } from "../actions";
 import type { FundOption, PendingHolding } from "../queries";
 
-/** A new holding: which fund it belongs to, the current one pre-selected. One click confirms. */
+/** A new holding: its motivo, the current one pre-selected. One click confirms. */
 export function HoldingFundChips({ holding, funds }: { holding: PendingHolding; funds: FundOption[] }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -22,13 +22,13 @@ export function HoldingFundChips({ holding, funds }: { holding: PendingHolding; 
   return (
     <div className="space-y-2">
       <p className="text-sm">
-        <span className="font-medium">Novo ativo · {formatBRL(holding.balance)}</span>
+        <span className="font-medium">Nova aplicação · {formatBRL(holding.balance)}</span>
         <span className="block truncate text-xs text-muted-foreground" title={holding.name}>
           {holding.name}
           {holding.institution && ` · ${holding.institution}`} · desde {formatShortDate(holding.firstSeen)}
         </span>
       </p>
-      <div role="group" aria-label="Fundo do ativo" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label="Motivo da aplicação" className="flex flex-wrap gap-1.5">
         {funds.map((f) => (
           <button
             key={f.id}

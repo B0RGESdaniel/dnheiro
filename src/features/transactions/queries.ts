@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { accounts, bills, categories, debtPayments, debts, projects, recurringExpenses, reserves, transactions } from "@/db/schema";
+import { accounts, bills, categories, debtPayments, debts, projects, recurringExpenses, transactions } from "@/db/schema";
 import { labeledTree } from "@/features/categories/tree";
 import { normalizeDescription } from "@/features/import/normalize";
 import { escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
@@ -24,7 +24,6 @@ export type TransactionListItem = {
   categoryId: string | null;
   project: { id: string; name: string; color: string } | null;
   /** Paid with a fund's money: out of the month's spending. */
-  paidByFund: { id: string; name: string; color: string } | null;
   /** Seen by the user (null `reviewed_at` = new from a sync or import). */
   reviewed: boolean;
   /** Name of the fixed expense this transaction is an occurrence of. */
@@ -128,9 +127,6 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
       projectId: projects.id,
       projectName: projects.name,
       projectColor: projects.color,
-      fundId: reserves.id,
-      fundName: reserves.name,
-      fundColor: reserves.color,
       reviewed: sql<boolean>`${transactions.reviewedAt} is not null`,
       recurringName: recurringExpenses.name,
       peerAccountName: peerAccount.name,
@@ -144,7 +140,6 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(recurringExpenses, eq(recurringExpenses.id, transactions.recurringExpenseId))
     .leftJoin(projects, eq(projects.id, transactions.projectId))
-    .leftJoin(reserves, eq(reserves.id, transactions.paidByFundId))
     .leftJoin(peer, eq(peer.id, transactions.transferPeerId))
     .leftJoin(peerAccount, eq(peerAccount.id, peer.accountId))
     .leftJoin(splitDebt, eq(splitDebt.sourceTransactionId, transactions.id))
@@ -153,12 +148,11 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
     .offset(offset);
   const rows = await (limit === undefined ? query : query.limit(limit));
 
-  return rows.map(({ installmentNumber, installmentTotal, projectId, projectName, projectColor, fundId, fundName, fundColor, splitExpected, splitClosed, splitReceived, settlesName, settlesAmount, ...row }) => ({
+  return rows.map(({ installmentNumber, installmentTotal, projectId, projectName, projectColor, splitExpected, splitClosed, splitReceived, settlesName, settlesAmount, ...row }) => ({
     ...row,
     settles: settlesName !== null && settlesAmount !== null ? { name: settlesName, amount: settlesAmount } : null,
     split: splitExpected !== null ? { expected: splitExpected, received: splitReceived, closed: splitClosed } : null,
     project: projectId && projectName && projectColor ? { id: projectId, name: projectName, color: projectColor } : null,
-    paidByFund: fundId && fundName && fundColor ? { id: fundId, name: fundName, color: fundColor } : null,
     installment: installmentNumber && installmentTotal ? `${installmentNumber}/${installmentTotal}` : null,
   }));
 }

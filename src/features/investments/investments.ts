@@ -114,7 +114,8 @@ function labelOf(h: HoldingLike, by: Dimension): string {
   return h.rateType;
 }
 
-export type Slice = { label: string; total: number; share: number; count: number };
+/** `color` when the slice has its own (a motivo); the bar shades the others. */
+export type Slice = { label: string; total: number; share: number; count: number; color?: string };
 
 /** How the active holdings split by a dimension, biggest first; `share` in 0–1. */
 export function diversification(holdings: readonly HoldingLike[], by: Dimension): Slice[] {

@@ -11,7 +11,6 @@ import { formatBRL } from "@/lib/money";
 import {
   markReviewed,
   setTransactionCategory,
-  setTransactionFund,
   setTransactionProject,
   setTransactionTransfer,
   type RuleSuggestion,
@@ -23,14 +22,13 @@ import { CategoryDot, dayLabel, type CategoryOption } from "./transaction-column
 export type PanelOptions = {
   categories: CategoryOption[];
   projects: CategoryOption[];
-  funds: CategoryOption[];
   accounts: { id: string; name: string }[];
 };
 
 type Rule = { stage: "suggest"; suggestion: RuleSuggestion } | { stage: "apply" } | null;
 
 /**
- * One transaction, every decision about it: category (with the rule offer), tag, paid by a fund,
+ * One transaction, every decision about it: category (with the rule offer), tag,
  * transfer, recurring, split, and confirming it as reviewed. Keyed by the transaction: the
  * fields start from it and follow each change right away; the server refresh confirms them.
  */
@@ -56,7 +54,6 @@ export function TransactionPanel({
 }) {
   const [categoryId, setCategoryId] = useState(tx.categoryId);
   const [projectId, setProjectId] = useState(tx.project?.id ?? null);
-  const [fundId, setFundId] = useState(tx.paidByFund?.id ?? null);
   const [isTransfer, setIsTransfer] = useState(tx.isTransfer);
   const [reviewed, setReviewed] = useState(tx.reviewed);
   const [rule, setRule] = useState<Rule>(null);
@@ -181,25 +178,6 @@ export function TransactionPanel({
           </select>
         </span>
       </Field>
-
-      {outflow && !isTransfer && options.funds.length > 0 && (
-        <Field label="Pago com o dinheiro de um fundo" hint="Sai do gasto do mês e do Restam; continua na categoria e na tag.">
-          <div role="group" aria-label="Fundo" className="flex flex-wrap gap-1.5">
-            {[{ id: null, name: "Não", color: null }, ...options.funds].map((f) => (
-              <button
-                key={f.id ?? "none"}
-                type="button"
-                aria-pressed={fundId === f.id}
-                onClick={() => run(() => setFundId(f.id), () => setTransactionFund(tx.id, f.id))}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-              >
-                {f.color && <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: f.color }} />}
-                {f.name}
-              </button>
-            ))}
-          </div>
-        </Field>
-      )}
 
       {tx.paysBill ? (
         <p className="text-sm text-muted-foreground">Pagamento de fatura: fica fora de entradas e saídas.</p>

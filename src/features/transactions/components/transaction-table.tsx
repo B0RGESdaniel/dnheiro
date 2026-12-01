@@ -210,7 +210,7 @@ function TransactionRow({
 }) {
   const tx = row.original;
   const category = categories.find((c) => c.id === tx.categoryId);
-  const muted = tx.isTransfer || tx.paidByFund !== null || (tx.settles !== null && tx.settles.amount >= tx.amount);
+  const muted = tx.isTransfer || (tx.settles !== null && tx.settles.amount >= tx.amount);
 
   return (
     <li className={`flex items-center gap-3 px-4 hover:bg-brand-soft/50 ${open ? "bg-brand-soft" : row.getIsSelected() ? "bg-sunken" : ""}`}>
@@ -287,7 +287,6 @@ function Badges({ tx }: { tx: TransactionListItem }) {
           {tx.project.name}
         </span>
       )}
-      {tx.paidByFund && <span className={`${badge} bg-positive-soft text-positive`}>pago pelo {tx.paidByFund.name}</span>}
       {tx.split && (
         <span className={`${badge} bg-positive-soft text-positive`} title="Dividida: conta só a sua parte; o resto está em A receber">
           {tx.split.received >= tx.split.expected || tx.split.closed ? "dividida" : `a receber ${formatBRL(tx.split.expected - tx.split.received)}`}

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { getPlanMonth, getUpcoming, type FundInMonth } from "@/features/budget/plan-queries";
+import { getPlanMonth, type FundInMonth } from "@/features/budget/plan-queries";
 import { FundDialog } from "@/features/funds/components/fund-dialog";
 import { HoldingFundSelect } from "@/features/funds/components/holding-fund-select";
 import { fundEarnings, type FundEarnings } from "@/features/funds/funds";
-import { listFundOptions } from "@/features/funds/queries";
+import { listFundOptions, type FundOption } from "@/features/funds/queries";
 import { DistributionBar } from "@/features/investments/components/distribution-bar";
 import { GrowthChart } from "@/features/investments/components/growth-chart";
 import { LiquidityCell } from "@/features/investments/components/liquidity-cell";
@@ -27,7 +27,10 @@ import { requireSession } from "@/lib/session";
 
 /** Months in the growth chart. */
 const CHART_MONTHS = 12;
-const DIMENSIONS = Object.keys(DIMENSION_LABELS) as Dimension[];
+/** How the holdings are split: by motivo (the default) or by one of the portfolio's dimensions. */
+type Split = "fund" | Dimension;
+const SPLITS: Split[] = ["fund", ...(Object.keys(DIMENSION_LABELS) as Dimension[])];
+const SPLIT_LABELS: Record<Split, string> = { fund: "Motivo", ...DIMENSION_LABELS };
 
 export default function NetWorthPage({ searchParams }: PageProps<"/net-worth">) {
   return (
@@ -44,31 +47,38 @@ const dash = <span className="text-faint">—</span>;
 async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "searchParams">) {
   await requireSession();
   const { by } = await searchParams;
-  const dimension: Dimension = DIMENSIONS.includes(by as Dimension) ? (by as Dimension) : "class";
+  const split: Split = SPLITS.includes(by as Split) ? (by as Split) : "fund";
   const current = currentYearMonth();
   const today = todayInSaoPaulo();
-  const [parts, holdings, movements, days, plan, fundOptions, upcoming] = await Promise.all([
+  const [parts, holdings, movements, days, plan, fundOptions] = await Promise.all([
     currentNetWorthParts(),
     listInvestments(),
     listMovements(),
     listDayTotals(),
     getPlanMonth(current),
     listFundOptions(),
-    getUpcoming(),
   ]);
-  const arrival = upcoming.projection.plan.arrival;
 
   const months = Array.from({ length: CHART_MONTHS }, (_, i) => shiftYearMonth(current, -i));
   const bars = growthSeries({ months, movements, days });
-  const [now] = monthlyHistory({ months: [current], movements, days });
+  const [now, ...before] = monthlyHistory({ months: [current, shiftYearMonth(current, -1), shiftYearMonth(current, -2)], movements, days });
   const income12 = incomeSince(movements, addMonths(today, -12));
   const earnings = fundEarnings(holdings, income12);
-  const holdingCount = new Map<string, number>();
-  for (const h of holdings) if (h.fundId && h.balance > 0) holdingCount.set(h.fundId, (holdingCount.get(h.fundId) ?? 0) + 1);
-  const withTarget = plan.funds.filter((f) => f.targetAmount !== null).reduce((s, f) => s + f.balance, 0);
-  const withoutTarget = plan.funds.filter((f) => f.targetAmount === null).reduce((s, f) => s + f.balance, 0);
+  const deposits3 = [now, ...before].reduce((s, m) => s + (m ? m.buys - m.sells : 0), 0);
+  const active = holdings.filter((h) => h.balance > 0 && h.status !== "TOTAL_WITHDRAWAL").sort((a, b) => b.balance - a.balance);
   const income12Total = [...income12.values()].reduce((s, v) => s + v, 0);
   const groups = groupInvestments(holdings);
+  const unassigned = active.filter((h) => h.fundId === null);
+  const slices =
+    split === "fund"
+      ? plan.funds
+          .filter((f) => f.balance > 0)
+          .map((f) => ({ label: f.name, total: f.balance, count: 0, color: f.color, share: parts.investments > 0 ? f.balance / parts.investments : 0 }))
+          .sort((a, b) => b.total - a.total)
+      : diversification(holdings, split);
+  const row = (inv: (typeof holdings)[number]) => (
+    <HoldingRow key={inv.id} inv={inv} income={income12.get(inv.externalId) ?? 0} liquidity={liquidityOf(inv, today)} funds={fundOptions} />
+  );
   const updatedAt = holdings.reduce<Date | null>((d, i) => (!d || i.updatedAt > d ? i.updatedAt : d), null);
 
   return (
@@ -116,8 +126,8 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
           </p>
           <Parts
             items={[
-              ["Em fundos com alvo", formatBRL(withTarget)],
-              ["Sem alvo", formatBRL(withoutTarget)],
+              ["Aportes 3 meses", formatBRL(deposits3)],
+              ["Aplicações", String(active.length)],
               ["Proventos 12m", formatBRL(income12Total)],
             ]}
           />
@@ -152,75 +162,57 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
         )}
       </Card>
 
-      <section id="fundos" aria-label="Fundos" className="card scroll-mt-4">
-        <h2 className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] font-medium text-soft">
-          <span className="flex-1">Fundos</span>
-          <Link href="/planning#guardar" className="text-xs font-normal text-primary hover:underline">
-            R$/mês no Orçamento ›
-          </Link>
-          <FundDialog
-            trigger={
-              <button type="button" className="btn-secondary py-1 text-xs font-normal text-foreground">
-                + Novo fundo
-              </button>
-            }
-          />
-        </h2>
-        {plan.funds.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">Nenhum fundo.</p>
-        ) : (
-          <ul className="mt-2 divide-y divide-divider">
-            {plan.funds.map((f, i) => (
-              <FundRow
-                key={f.id}
-                fund={f}
-                position={i + 1}
-                arrival={arrival.get(f.id) ?? null}
-                earnings={earnings.get(f.id) ?? null}
-                holdings={holdingCount.get(f.id) ?? 0}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
-
       <Card
-        title="Ativos"
+        title="Aplicações"
         aside={
-          <nav className="inline-flex rounded-lg border border-border p-0.5 text-xs font-normal" aria-label="Dividir por">
-            {DIMENSIONS.map((d) => (
-              <Link
-                key={d}
-                href={d === "class" ? "/net-worth" : `/net-worth?by=${d}`}
-                aria-current={d === dimension ? "true" : undefined}
-                className="rounded-md px-2 py-0.5 text-muted-foreground aria-[current=true]:bg-brand-soft aria-[current=true]:text-primary"
-              >
-                {DIMENSION_LABELS[d]}
-              </Link>
-            ))}
-          </nav>
+          <span className="flex flex-wrap items-center gap-2">
+            <nav className="inline-flex rounded-lg border border-border p-0.5 text-xs font-normal" aria-label="Dividir por">
+              {SPLITS.map((d) => (
+                <Link
+                  key={d}
+                  href={d === "fund" ? "/net-worth" : `/net-worth?by=${d}`}
+                  aria-current={d === split ? "true" : undefined}
+                  className="rounded-md px-2 py-0.5 text-muted-foreground aria-[current=true]:bg-brand-soft aria-[current=true]:text-primary"
+                >
+                  {SPLIT_LABELS[d]}
+                </Link>
+              ))}
+            </nav>
+            <FundDialog
+              trigger={
+                <button type="button" className="btn-secondary py-1 text-xs font-normal text-foreground">
+                  + Novo motivo
+                </button>
+              }
+            />
+          </span>
         }
       >
-        {groups.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">Nenhum investimento com saldo.</p>
+        {active.length === 0 && plan.funds.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">Nenhuma aplicação com saldo.</p>
         ) : (
           <>
-            <div className="mt-3">
-              <DistributionBar slices={diversification(holdings, dimension)} />
-            </div>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-sm tabular-nums">
-                <thead className="text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-2 py-1.5 font-normal">Ativo</th>
-                    <th className="px-2 py-1.5 font-normal">Taxa</th>
-                    <th className="px-2 py-1.5 text-right font-normal">Aplicado</th>
-                    <th className="px-2 py-1.5 text-right font-normal">Líquido</th>
-                    <th className="px-2 py-1.5 font-normal">Liquidez</th>
-                    <th className="px-2 py-1.5 font-normal">Vence</th>
-                    <th className="px-2 py-1.5 text-right font-normal">Fundo</th>
-                  </tr>
-                </thead>
+            {slices.length > 0 && (
+              <div className="mt-3">
+                <DistributionBar slices={slices} />
+              </div>
+            )}
+            {split === "fund" ? (
+              <div className="mt-2 divide-y divide-divider">
+                {plan.funds.map((f) => (
+                  <FundGroup key={f.id} fund={f} earnings={earnings.get(f.id) ?? null}>
+                    {active.filter((h) => h.fundId === f.id).map(row)}
+                  </FundGroup>
+                ))}
+                {unassigned.length > 0 && (
+                  <section aria-label="Sem motivo" className="py-4">
+                    <h3 className="text-[15px] font-semibold">Sem motivo</h3>
+                    <HoldingTable>{unassigned.map(row)}</HoldingTable>
+                  </section>
+                )}
+              </div>
+            ) : (
+              <HoldingTable grouped>
                 {groups.map((group) => (
                   <tbody key={group.label}>
                     <tr className="bg-sunken text-xs font-medium text-soft">
@@ -229,46 +221,11 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
                       </td>
                       <td className="px-2 py-1.5 text-right">{formatBRL(group.total)}</td>
                     </tr>
-                    {group.items.map((inv) => {
-                      const profit = inv.investedAmount ? inv.balance - inv.investedAmount : null;
-                      const income = income12.get(inv.externalId) ?? 0;
-                      const where = institutionLabel(inv);
-                      return (
-                        <tr key={inv.id} className="border-t border-divider">
-                          <td className="max-w-64 px-2 py-2">
-                            <span className="block truncate" title={inv.name}>
-                              {shortInvestmentName(inv.name)}
-                            </span>
-                            {(where || income > 0) && (
-                              <span className="block text-xs text-muted-foreground">
-                                {[where, income > 0 && `proventos 12m ${formatBRL(income)}`].filter(Boolean).join(" · ")}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-2 py-2 whitespace-nowrap">{rateLabel(inv) ?? dash}</td>
-                          <td className="px-2 py-2 text-right whitespace-nowrap">{inv.investedAmount === null ? dash : formatBRL(inv.investedAmount)}</td>
-                          <td className="px-2 py-2 text-right whitespace-nowrap">
-                            {formatBRL(inv.balance)}
-                            {profit !== null && (
-                              <span className={`block text-xs ${tone(profit)}`} title="Saldo líquido menos o valor aplicado">
-                                {signed(profit)}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-2 py-2">
-                            <LiquidityCell id={inv.id} label={liquidityOf(inv, today)} override={inv.liquidityOverride} />
-                          </td>
-                          <td className="px-2 py-2 whitespace-nowrap">{inv.dueDate ? formatIsoDate(inv.dueDate) : dash}</td>
-                          <td className="px-2 py-2 text-right">
-                            <HoldingFundSelect holdingId={inv.id} fundId={inv.fundId} funds={fundOptions} />
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {group.items.map(row)}
                   </tbody>
                 ))}
-              </table>
-            </div>
+              </HoldingTable>
+            )}
           </>
         )}
       </Card>
@@ -318,71 +275,142 @@ const deadline = (ym: string) => {
   return `${name!.slice(0, 3)}/${ym.slice(2, 4)}`;
 };
 
-function FundRow({
-  fund,
-  position,
-  arrival,
-  earnings,
-  holdings,
-}: {
-  fund: FundInMonth;
-  /** Place in line for what each month can set aside. */
-  position: number;
-  /** When it gets to its target with the spending target (null: not within 5 years, or no target). */
-  arrival: string | null;
-  earnings: FundEarnings | null;
-  holdings: number;
-}) {
-  const pct = fund.targetAmount ? Math.min(100, (fund.balance / fund.targetAmount) * 100) : null;
-  const goal =
-    fund.targetAmount === null
-      ? "sem alvo"
-      : `${Math.round(pct ?? 0)}% de ${formatBRL(fund.targetAmount)}${fund.targetMonth ? ` até ${deadline(fund.targetMonth)}` : " · sem prazo"}`;
-  const monthly =
-    fund.monthly.status === "reached"
-      ? "alvo atingido"
-      : `${position}º na fila${fund.targetAmount === null ? "" : arrival ? ` · chega ${deadline(arrival)}` : " · não chega em 5 anos"}`;
+const PILL = { warning: "bg-warning-soft text-warning", positive: "bg-positive-soft text-positive", none: "bg-sunken text-muted-foreground" } as const;
+
+function Pill({ tone: t, children }: { tone: keyof typeof PILL; children: ReactNode }) {
+  return <span className={`rounded-full px-2 text-[11.5px] ${PILL[t]}`}>{children}</span>;
+}
+
+/** A motivo with its progress and its holdings. */
+function FundGroup({ fund, earnings, children }: { fund: FundInMonth; earnings: FundEarnings | null; children: ReactNode[] }) {
+  const { targetAmount: target, targetMonth, monthly, arrival } = fund;
+  const pct = target ? Math.min(100, (fund.balance / target) * 100) : null;
+  const pace =
+    monthly.status === "reached" ? (
+      <Pill tone="positive">meta atingida</Pill>
+    ) : target === null ? null : arrival === null ? (
+      <Pill tone="none">nada aplicado nos últimos 12 meses</Pill>
+    ) : (
+      <Pill tone={targetMonth === null ? "none" : arrival > targetMonth ? "warning" : "positive"}>no seu ritmo de aportes chega {deadline(arrival)}</Pill>
+    );
 
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-1.5 py-3 md:grid-cols-[minmax(9rem,1fr)_2fr_auto]">
-      <span className="flex min-w-0 items-center gap-2 font-medium">
-        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
-        <span className="truncate">{fund.name}</span>
-      </span>
-      <span className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">
-        {pct !== null && (
-          <span aria-hidden className="mb-1.5 block h-1.5 overflow-hidden rounded-full bg-bar-soft">
-            <span className="block h-full rounded-full" style={{ width: `${Math.max(pct, 1.5)}%`, backgroundColor: fund.color }} />
-          </span>
-        )}
-        <span className="block text-xs text-muted-foreground tabular-nums">
-          {goal} · {monthly}
-          {earnings && (
-            <>
-              {" · "}
-              {earnings.earned !== null ? (
-                <>
-                  rendeu <span className={tone(earnings.earned)}>{signed(earnings.earned)}</span>
-                </>
-              ) : (
-                `proventos 12m ${formatBRL(earnings.income)}`
-              )}
-            </>
-          )}
-        </span>
-      </span>
-      <span className="text-right text-xs text-muted-foreground tabular-nums">
-        <b className="block text-sm font-medium text-foreground">{formatBRL(fund.balance)}</b>
-        {holdings} {holdings === 1 ? "ativo" : "ativos"} ·{" "}
+    <section aria-label={fund.name} className="py-4">
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
+        <h3 className="truncate text-[15px] font-semibold">{fund.name}</h3>
         <FundDialog
           fund={fund}
           trigger={
-            <button type="button" className="text-primary hover:underline">
+            <button type="button" className="text-xs text-primary hover:underline">
               Editar
             </button>
           }
         />
-      </span>
-    </li>
+        <span className="ml-auto text-[15px] font-medium tabular-nums">{formatBRL(fund.balance)}</span>
+      </div>
+      {pct !== null && (
+        <span aria-hidden className="mt-2.5 block h-2 overflow-hidden rounded-full bg-bar-soft">
+          <span className="block h-full rounded-full" style={{ width: `${Math.max(pct, 1.5)}%`, backgroundColor: fund.color }} />
+        </span>
+      )}
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12.5px] text-muted-foreground tabular-nums">
+        {target === null ? (
+          <span>sem meta</span>
+        ) : (
+          <span>
+            <b className="font-medium text-foreground">{Math.floor(pct ?? 0)}%</b> de {formatBRL(target)}
+            {targetMonth ? ` até ${deadline(targetMonth)}` : " · sem prazo"}
+          </span>
+        )}
+        {monthly.amount > 0 && (
+          <span>
+            {monthly.status === "overdue" ? "prazo passou, faltam " : "faltam "}
+            <b className="font-medium text-foreground">
+              {formatBRL(monthly.amount)}
+              {monthly.status === "overdue" ? "" : "/mês"}
+            </b>
+          </span>
+        )}
+        {pace}
+        {earnings && (earnings.earned !== null ? earnings.earned !== 0 : earnings.income > 0) && (
+          <span>
+            {earnings.earned !== null ? (
+              <>
+                rendeu <span className={tone(earnings.earned)}>{signed(earnings.earned)}</span>
+              </>
+            ) : (
+              <>
+                proventos 12m <b className="font-medium text-foreground">{formatBRL(earnings.income)}</b>
+              </>
+            )}
+          </span>
+        )}
+        {fund.isDefault && <span>aplicação nova cai aqui até você escolher outro motivo</span>}
+      </p>
+      {children.length > 0 ? (
+        <HoldingTable>{children}</HoldingTable>
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">Nenhuma aplicação. Escolha este motivo no seletor de uma aplicação.</p>
+      )}
+    </section>
+  );
+}
+
+/** The holdings' table: rows as children, or `tbody` groups when `grouped`. */
+function HoldingTable({ grouped = false, children }: { grouped?: boolean; children: ReactNode }) {
+  return (
+    <div className="mt-2 overflow-x-auto">
+      <table className="w-full text-sm tabular-nums">
+        <thead className="text-left text-xs text-muted-foreground">
+          <tr>
+            <th className="px-2 py-1.5 font-normal">Aplicação</th>
+            <th className="px-2 py-1.5 font-normal">Taxa</th>
+            <th className="px-2 py-1.5 text-right font-normal">Aplicado</th>
+            <th className="px-2 py-1.5 text-right font-normal">Líquido</th>
+            <th className="px-2 py-1.5 font-normal">Liquidez</th>
+            <th className="px-2 py-1.5 font-normal">Vence</th>
+            <th className="px-2 py-1.5 text-right font-normal">Motivo</th>
+          </tr>
+        </thead>
+        {grouped ? children : <tbody>{children}</tbody>}
+      </table>
+    </div>
+  );
+}
+
+type Holding = Awaited<ReturnType<typeof listInvestments>>[number];
+
+function HoldingRow({ inv, income, liquidity, funds }: { inv: Holding; income: number; liquidity: string | null; funds: FundOption[] }) {
+  const profit = inv.investedAmount ? inv.balance - inv.investedAmount : null;
+  const where = institutionLabel(inv);
+  return (
+    <tr className="border-t border-divider">
+      <td className="max-w-64 px-2 py-2">
+        <span className="block truncate" title={inv.name}>
+          {shortInvestmentName(inv.name)}
+        </span>
+        {(where || income > 0) && (
+          <span className="block text-xs text-muted-foreground">{[where, income > 0 && `proventos 12m ${formatBRL(income)}`].filter(Boolean).join(" · ")}</span>
+        )}
+      </td>
+      <td className="px-2 py-2 whitespace-nowrap">{rateLabel(inv) ?? dash}</td>
+      <td className="px-2 py-2 text-right whitespace-nowrap">{inv.investedAmount === null ? dash : formatBRL(inv.investedAmount)}</td>
+      <td className="px-2 py-2 text-right whitespace-nowrap">
+        {formatBRL(inv.balance)}
+        {profit !== null && (
+          <span className={`block text-xs ${tone(profit)}`} title="Saldo líquido menos o valor aplicado">
+            {signed(profit)}
+          </span>
+        )}
+      </td>
+      <td className="px-2 py-2">
+        <LiquidityCell id={inv.id} label={liquidity} override={inv.liquidityOverride} />
+      </td>
+      <td className="px-2 py-2 whitespace-nowrap">{inv.dueDate ? formatIsoDate(inv.dueDate) : dash}</td>
+      <td className="px-2 py-2 text-right">
+        <HoldingFundSelect holdingId={inv.id} fundId={inv.fundId} funds={funds} />
+      </td>
+    </tr>
   );
 }

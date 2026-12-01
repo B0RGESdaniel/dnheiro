@@ -1,36 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { allocateFunds, debtsInMonth, monthCapacity, resolveTarget, targetSuggestions } from "./capacity";
+import { debtsInMonth, monthCapacity, resolveTarget, targetSuggestions } from "./capacity";
 
 describe("monthCapacity", () => {
   it("is carry + income − fixed − target, negative when not even the target fits", () => {
     expect(monthCapacity({ carry: 0, income: 386868, fixed: 104726, target: 230000 })).toBe(52142);
     expect(monthCapacity({ carry: -191534, income: 557351, fixed: 132726, target: 257531 })).toBe(-24440);
-  });
-});
-
-describe("allocateFunds", () => {
-  const funds = [
-    { id: "trip", asks: 62465 },
-    { id: "backpack", asks: 124974 },
-    { id: "invest", asks: 0 },
-  ];
-
-  it("fills the funds in order: the first is protected, the last waits", () => {
-    const { byFund, slack } = allocateFunds(100000, funds);
-    expect(Object.fromEntries(byFund)).toEqual({ trip: 62465, backpack: 37535, invest: 0 });
-    expect(slack).toBe(0);
-  });
-
-  it("leaves what no fund asks as slack", () => {
-    const { byFund, slack } = allocateFunds(250000, funds);
-    expect(Object.fromEntries(byFund)).toEqual({ trip: 62465, backpack: 124974, invest: 0 });
-    expect(slack).toBe(62561);
-  });
-
-  it("gives nothing when the capacity is negative", () => {
-    const { byFund, slack } = allocateFunds(-24440, funds);
-    expect([...byFund.values()]).toEqual([0, 0, 0]);
-    expect(slack).toBe(0);
   });
 });
 

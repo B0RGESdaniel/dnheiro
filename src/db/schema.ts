@@ -223,9 +223,6 @@ export const transactions = pgTable(
     recurringPeriod: text("recurring_period"),
     // Own-account transfers detected automatically: the other leg (set on both sides).
     transferPeerId: uuid("transfer_peer_id").references((): AnyPgColumn => transactions.id, { onDelete: "set null" }),
-    // Set by hand: an expense paid with a fund's money (the trip's flight, a repair from the emergency
-    // fund). Still in its category and tag, out of the month's spending and of what was saved.
-    paidByFundId: uuid("paid_by_fund_id").references((): AnyPgColumn => reserves.id, { onDelete: "set null" }),
     source: transactionSourceEnum("source").notNull(),
     // Seen in the Inbox: null = new, waiting to be classified or confirmed. Set by the Inbox and
     // by any manual edit of the category or the transfer flag.
@@ -241,7 +238,6 @@ export const transactions = pgTable(
     index("transactions_project_idx").on(t.projectId),
     index("transactions_bill_idx").on(t.billId),
     index("transactions_payment_for_bill_idx").on(t.paymentForBillId),
-    index("transactions_paid_by_fund_idx").on(t.paidByFundId).where(sql`${t.paidByFundId} IS NOT NULL`),
     // One occurrence per charge and period of a recurring item.
     uniqueIndex("transactions_recurring_period_uq")
       .on(t.recurringChargeId, t.recurringPeriod)
@@ -437,9 +433,10 @@ export const spendingTargets = pgTable(
   ],
 );
 
-// A fund: money with one purpose (Emergência, a trip, Investimentos). What is in it is the balance of
-// the holdings that belong to it. Its monthly amount follows the target: target + deadline = what's
-// missing over the months left; target only = `monthly_amount` until reached; no target = `monthly_amount`.
+// A holding's motivo (the UI has no collective name; the code calls it a fund): why the money is
+// invested — Emergência, a trip, Investimentos. What is in it is the balance of the holdings that
+// belong to it. Only a target with a deadline asks for money each month (what's missing over the
+// months left); a target alone shows progress; no target shows the balance.
 export const reserves = pgTable(
   "reserves",
   {
@@ -450,10 +447,6 @@ export const reserves = pgTable(
     targetAmount: integer("target_amount"),
     // YYYY-MM to reach it by; null = no deadline.
     targetMonth: text("target_month"),
-    // Cents to set aside each month, for a fund without a deadline (a deadline fund calculates its own).
-    monthlyAmount: integer("monthly_amount").notNull().default(0),
-    // Place in line for what the month can set aside: lower first. New funds go last.
-    priority: integer("priority").notNull().default(0),
     // Where new holdings fall until the user decides (one fund only).
     isDefault: boolean("is_default").notNull().default(false),
     createdAt,
@@ -461,7 +454,7 @@ export const reserves = pgTable(
   (t) => [
     check(
       "reserves_values_ck",
-      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0) AND ${t.monthlyAmount} >= 0
+      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0)
         AND (${t.targetMonth} IS NULL OR (${t.targetAmount} IS NOT NULL AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'))`,
     ),
     uniqueIndex("reserves_one_default_uq").on(t.isDefault).where(sql`${t.isDefault}`),

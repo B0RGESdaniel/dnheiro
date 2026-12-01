@@ -17,7 +17,7 @@ export function HoldingFundSelect({ holdingId, fundId, funds }: { holdingId: str
     >
       <span aria-hidden className={`size-2 shrink-0 rounded-full ${color ? "" : "border border-faint"}`} style={color ? { backgroundColor: color } : undefined} />
       <select
-        aria-label="Fundo do ativo"
+        aria-label="Motivo da aplicação"
         value={value}
         disabled={pending}
         onChange={(e) => {

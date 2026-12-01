@@ -27,7 +27,7 @@ Built around one person's real finances and decisions, not a generic budgeting p
 
 ## Capabilities and Constraints
 
-- Areas: Início, Transações, Planejamento (Orçamento, Próximos meses, Recorrentes, Projetos, A receber e a pagar), Patrimônio (fundos and holdings) and Ajustes (contas e cartões, categorias, regras, sincronizar e importar). Plus the Inbox and bill details.
+- Areas: Início, Transações (list, A receber e a pagar), Planejamento (Orçamento, Próximos meses, Recorrentes, Tags), Patrimônio (holdings grouped by motivo) and Ajustes (contas e cartões, categorias, regras, sincronizar e importar). Plus the Inbox and bill details.
 - Money in integer cents; dates are calendar days in America/Sao_Paulo.
 - Categories are neutral; the month's net decides where they show. Bill payments and own-account transfers stay out of income/expenses.
 - Money model: Renda → Fixos (recurring, installments, planned expenses) → Guardar (each fund's R$/mês) → Livre; Restam = Livre − the month's day-to-day spending. Optional caps in R$ inside Livre; no sliders for amounts.

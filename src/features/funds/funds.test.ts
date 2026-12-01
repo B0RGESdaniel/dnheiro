@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fundBalances, fundContributions, fundCounted, fundEarnings, fundMonthly, projectedFundMonthly, unconfirmedHoldings } from "./funds";
+import { arrivalAtPace, fundBalances, fundContributions, fundCounted, fundEarnings, fundMonthly, projectedFundMonthly, unconfirmedHoldings } from "./funds";
 
 describe("fundMonthly", () => {
-  const trip = { targetAmount: 500000, targetMonth: "2027-06", monthlyAmount: 0, balance: 50220, contributed: 0 };
+  const trip = { targetAmount: 500000, targetMonth: "2027-06", balance: 50220, contributed: 0 };
 
   it("splits what's missing over the months left, this one included, rounding up", () => {
     // Nov/2026 → Jun/2027 = 8 months; (5000 − 502,20) ÷ 8.
@@ -15,27 +15,20 @@ describe("fundMonthly", () => {
     expect(after.amount).toBe(before.amount);
   });
 
-  it("a deadline fund ignores a monthly amount: it calculates its own", () => {
-    expect(fundMonthly({ ...trip, monthlyAmount: 30000 }, "2026-11").amount).toBe(56223);
-  });
-
   it("asks nothing once reached, and all that's missing past the deadline", () => {
     expect(fundMonthly({ ...trip, balance: 500000 }, "2026-11")).toMatchObject({ amount: 0, status: "reached" });
     expect(fundMonthly(trip, "2027-07")).toMatchObject({ amount: 449780, status: "overdue", monthsLeft: 0 });
   });
 
-  it("target only: the monthly amount while below the target, nothing once there, back when drawn", () => {
-    const emergency = { targetAmount: 1000000, targetMonth: null, monthlyAmount: 30000, balance: 51578, contributed: 0 };
-    expect(fundMonthly(emergency, "2026-11")).toMatchObject({ rule: "target", amount: 30000, status: "active" });
+  it("target only: asks nothing, reached at the target and active below it", () => {
+    const emergency = { targetAmount: 1000000, targetMonth: null, balance: 51578, contributed: 0 };
+    expect(fundMonthly(emergency, "2026-11")).toEqual({ rule: "target", amount: 0, monthsLeft: null, status: "active" });
     expect(fundMonthly({ ...emergency, balance: 1000000 }, "2026-11")).toMatchObject({ amount: 0, status: "reached" });
-    expect(fundMonthly({ ...emergency, balance: 900000 }, "2026-12").amount).toBe(30000);
-    expect(fundMonthly({ ...emergency, monthlyAmount: 0 }, "2026-11").amount).toBe(0);
   });
 
-  it("no target: the monthly amount", () => {
-    const invest = { targetAmount: null, targetMonth: null, monthlyAmount: 20000, balance: 285354, contributed: 0 };
-    expect(fundMonthly(invest, "2026-11")).toMatchObject({ rule: "open", amount: 20000 });
-    expect(fundMonthly({ ...invest, monthlyAmount: 0 }, "2026-11").amount).toBe(0);
+  it("no target: asks nothing", () => {
+    const invest = { targetAmount: null, targetMonth: null, balance: 285354, contributed: 0 };
+    expect(fundMonthly(invest, "2026-11")).toEqual({ rule: "open", amount: 0, monthsLeft: null, status: "active" });
   });
 });
 
@@ -46,7 +39,7 @@ describe("fundCounted", () => {
     expect(fundCounted({ asked: 100000, deposited: 250000, past: false })).toBe(250000);
   });
 
-  it("counts a deposit into a fund that asks nothing (target reached, open fund without an amount)", () => {
+  it("counts a deposit into a fund that asks nothing (no deadline, target reached)", () => {
     expect(fundCounted({ asked: 0, deposited: 40000, past: false })).toBe(40000);
   });
 
@@ -109,7 +102,7 @@ describe("unconfirmedHoldings", () => {
 });
 
 describe("projectedFundMonthly", () => {
-  const trip = { targetAmount: 500000, targetMonth: "2027-06", monthlyAmount: 0, balance: 50220, contributed: 0 };
+  const trip = { targetAmount: 500000, targetMonth: "2027-06", balance: 50220, contributed: 0 };
 
   it("keeps a deadline fund's pace: the months before are taken as deposited", () => {
     expect(projectedFundMonthly(trip, "2026-11", "2026-11").amount).toBe(56223);
@@ -122,10 +115,42 @@ describe("projectedFundMonthly", () => {
     expect(projectedFundMonthly(ahead, "2026-11", "2026-12").amount).toBe(49969);
   });
 
-  it("a target-only fund stops asking once the deposits get there", () => {
-    const emergency = { targetAmount: 1000000, targetMonth: null, monthlyAmount: 30000, balance: 950000, contributed: 0 };
-    expect(projectedFundMonthly(emergency, "2026-11", "2026-12").amount).toBe(30000);
-    expect(projectedFundMonthly(emergency, "2026-11", "2027-01")).toMatchObject({ amount: 0, status: "reached" });
+  it("a fund without a deadline asks nothing ahead either", () => {
+    const emergency = { targetAmount: 1000000, targetMonth: null, balance: 950000, contributed: 0 };
+    expect(projectedFundMonthly(emergency, "2026-11", "2027-01").amount).toBe(0);
+  });
+});
+
+describe("arrivalAtPace", () => {
+  const trip = { targetAmount: 500000, balance: 50282 };
+
+  it("averages from the first deposit on, so a fund that just started isn't judged by the months before it", () => {
+    // R$ 500 in its only month: (5000 − 502,82) ÷ 500 = 9 months.
+    expect(arrivalAtPace(trip, new Map([["2026-11", 50000]]), "2026-11")).toBe("2027-08");
+  });
+
+  it("counts the months without a deposit after the first one as zero", () => {
+    // R$ 500 in Aug, nothing since: 500 ÷ 4 = 125/month; (10000 − 516,19) ÷ 125 → 76 months.
+    const emergency = { targetAmount: 1000000, balance: 51619 };
+    expect(arrivalAtPace(emergency, new Map([["2026-08", 50000]]), "2026-11")).toBe("2033-03");
+  });
+
+  it("nets withdrawals and looks back 12 months at most", () => {
+    const deposits = new Map([
+      ["2025-10", 900000], // 13 months back: out of the window
+      ["2026-09", 60000],
+      ["2026-10", -20000],
+      ["2026-11", 20000],
+    ]);
+    // (600 − 200 + 200) ÷ 3 = 200/month; 4497,18 ÷ 200 → 23 months.
+    expect(arrivalAtPace(trip, deposits, "2026-11")).toBe("2028-10");
+  });
+
+  it("is the current month once reached, and null without a target or a positive pace", () => {
+    expect(arrivalAtPace({ targetAmount: 500000, balance: 500000 }, new Map(), "2026-11")).toBe("2026-11");
+    expect(arrivalAtPace({ targetAmount: null, balance: 1000 }, new Map([["2026-11", 50000]]), "2026-11")).toBeNull();
+    expect(arrivalAtPace(trip, new Map(), "2026-11")).toBeNull();
+    expect(arrivalAtPace(trip, new Map([["2026-10", 50000], ["2026-11", -50000]]), "2026-11")).toBeNull();
   });
 });
 

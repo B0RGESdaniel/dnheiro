@@ -3,9 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { MonthNav } from "@/components/page-header";
 import { CapEditor, MonthBadge, NewCapEditor, TargetEditor, TargetMonthBadge } from "@/features/budget/components/budget-editor";
 import { Op, PlanStrip } from "@/features/budget/components/plan-editor";
-import { getPlanMonth, getUpcoming, linkCandidates, type Carry, type FundInMonth, type FundOutlook, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
-import { FundDialog } from "@/features/funds/components/fund-dialog";
-import { FundOrder } from "@/features/funds/components/fund-order";
+import { getPlanMonth, linkCandidates, type Carry, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
 import { PAYCHECK_LABEL } from "@/features/income/income";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
 import { listProjectOptions } from "@/features/projects/queries";
@@ -45,12 +43,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
   const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
   const data = await getPlanMonth(month);
   const past = month < currentYearMonth();
-  const [categories, projects, candidates, outlook] = await Promise.all([
-    listCategoryOptions(),
-    listProjectOptions(),
-    linkCandidates(data.planned),
-    past ? Promise.resolve(null) : getUpcoming().then((u) => u.projection),
-  ]);
+  const [categories, projects, candidates] = await Promise.all([listCategoryOptions(), listProjectOptions(), linkCandidates(data.planned)]);
   const options: PlannedOptions = { categories: categories.map(({ id, name }) => ({ id, name })), projects };
   const { plan } = data;
   const label = formatYearMonth(month);
@@ -87,7 +80,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
             <>
               <Op>−</Op>
               <a href="#guardar" className="rounded-lg px-2.5 py-2 hover:bg-muted">
-                <Tile swatch="bg-primary" label="Guardou" value={plan.save} sub="o que entrou nos fundos" />
+                <Tile swatch="bg-primary" label="Guardou" value={plan.save} sub="o que você aplicou" />
               </a>
               <Op>=</Op>
               <a href="#alvo" className="rounded-lg px-2.5 py-2 hover:bg-muted">
@@ -125,7 +118,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <SpendingCard data={data} past={past} />
-        <FundsCard data={data} past={past} outlook={outlook} />
+        <FundsCard data={data} past={past} />
       </div>
     </div>
   );
@@ -146,11 +139,10 @@ function targetSub(data: PlanMonth): string {
   return `média real ${plain(target.average)}${diff > 0 ? ` · −${diff}%` : diff < 0 ? ` · +${-diff}%` : ""}`;
 }
 
-/** Under the capacity tile: what the funds ask, and what is left past them. */
+/** Under the capacity tile: what the deadline goals ask of it. */
 function capacitySub(data: PlanMonth): string {
   if (data.capacity < 0) return "nem o gasto alvo cabe";
-  if (data.slack > 0) return `fundos levam ${plain(data.capacity - data.slack)} · folga ${plain(data.slack)}`;
-  return `os fundos pedem ${plain(data.asked)}`;
+  return data.asked > 0 ? `as metas pedem ${plain(data.asked)}` : "nenhuma meta com prazo";
 }
 
 function Tile({ swatch, label, value, sub }: { swatch: string; label: ReactNode; value: number; sub: ReactNode }) {
@@ -224,7 +216,7 @@ function CarryPanel({ data, carry }: { data: PlanMonth; carry: Carry }) {
       ) : (
         carry.amount > 0 && (
           <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
-            Já está no Livre. Se guardar parte num fundo, o que entrar nele conta no Guardar do mês.
+            Já está no Livre. Se aplicar parte, o que entrar conta no Guardar do mês.
           </p>
         )
       )}
@@ -493,168 +485,94 @@ const plain = (cents: number) => formatBRL(cents).replace("R$", "").trim();
 /** "jul/27". */
 const shortYm = (ym: YearMonth) => `${monthShort(ym)}/${ym.slice(2, 4)}`;
 
-/** Guardar: what the month can set aside, split among the funds in line. */
-function FundsCard({ data, past, outlook }: { data: PlanMonth; past: boolean; outlook: FundOutlook | null }) {
-  const short = !past && data.capacity < data.asked;
+/** Guardar: what the deadline goals ask and what went into each motivo. */
+function FundsCard({ data, past }: { data: PlanMonth; past: boolean }) {
+  const funds = data.funds.filter((f) => f.monthly.amount > 0 || f.deposited > 0 || f.targetAmount !== null);
   return (
     <section aria-labelledby="guardar" className="card">
       <SectionHead id="guardar" title={past ? "Guardou" : "Guardar"} total={data.plan.save} />
       <p className="mt-0.5 text-xs text-muted-foreground">
         {past
-          ? "O que entrou em cada fundo no mês: compras − vendas dos ativos dele."
-          : "O que cabe no mês vai para os fundos nesta ordem: cada um leva o que pede até acabar. Use as setas para mudar a ordem."}
+          ? "O que entrou em cada motivo no mês: aplicações − resgates."
+          : "As metas com prazo pedem o que falta dividido pelos meses até lá; o que você aplicar a mais também conta."}
       </p>
-      {short && (
+      {!past && data.asked > 0 && (
         <p className="mt-2.5 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
           {data.capacity <= 0 ? (
-            <>Nem o gasto alvo cabe este mês, então nada sobra para os fundos.</>
+            <>Nem o gasto alvo cabe este mês: as metas pedem {plain(data.asked)} que não cabem.</>
+          ) : data.capacity < data.asked ? (
+            <>
+              As metas pedem <b className="font-medium tabular-nums">{plain(data.asked)}</b>, mas cabem só{" "}
+              <span className="tabular-nums">{plain(data.capacity)}</span> este mês.
+            </>
           ) : (
             <>
-              Cabem <b className="font-medium tabular-nums">{plain(data.capacity)}</b> dos <span className="tabular-nums">{plain(data.asked)}</span> que os fundos
-              pedem; quem está mais acima na fila recebe primeiro.
+              Cabem <b className="font-medium tabular-nums">{plain(data.capacity)}</b> e as metas pedem <span className="tabular-nums">{plain(data.asked)}</span>: o resto
+              fica no Livre.
             </>
           )}
           {data.plan.carry < 0 && <> {shortMonth(shiftYearMonth(data.month, -1))[0]!.toUpperCase() + shortMonth(shiftYearMonth(data.month, -1)).slice(1)} passou {plain(-data.plan.carry)}, que sai daqui.</>}
         </p>
       )}
-      {data.funds.length === 0 ? (
-        <Empty>Nenhum fundo.</Empty>
+      {funds.length === 0 ? (
+        <Empty>Nada aplicado e nenhuma meta.</Empty>
       ) : (
         <ul className="mt-1 divide-y divide-divider">
-          {data.funds.map((f, i) => (
-            <FundRow key={f.id} fund={f} position={i + 1} last={i === data.funds.length - 1} past={past} outlook={outlook} target={data.target.amount} />
+          {funds.map((f) => (
+            <FundRow key={f.id} fund={f} past={past} />
           ))}
         </ul>
       )}
-      <Link href="/net-worth#fundos" className="mt-2 inline-block text-[13px] text-primary hover:underline">
-        Fundos em Patrimônio →
+      <Link href="/net-worth" className="mt-2 inline-block text-[13px] text-primary hover:underline">
+        Aplicações e metas em Patrimônio →
       </Link>
     </section>
   );
 }
 
-/** A fund in line: what it gets of what it asks, the month's deposits, its target and when it gets there. */
-function FundRow({
-  fund,
-  position,
-  last,
-  past,
-  outlook,
-  target,
-}: {
-  fund: FundInMonth;
-  position: number;
-  last: boolean;
-  past: boolean;
-  outlook: FundOutlook | null;
-  target: number;
-}) {
-  const { monthly } = fund;
+/** A motivo in the month: what it asks, what went in, its target and when it gets there. */
+function FundRow({ fund, past }: { fund: FundInMonth; past: boolean }) {
+  const { monthly, arrival } = fund;
   const reached = monthly.status === "reached";
-  const pct = fund.targetAmount ? Math.min(100, (fund.balance / fund.targetAmount) * 100) : null;
-  const monthPct = fund.suggested > 0 ? Math.min(100, (fund.deposited / fund.suggested) * 100) : fund.deposited > 0 ? 100 : 0;
-  const planArrival = outlook?.plan.arrival.get(fund.id) ?? null;
-  const realArrival = outlook?.real.arrival.get(fund.id) ?? null;
-  const lever = outlook?.levers.get(fund.id);
-  const edit = (text: string) => (
-    <FundDialog
-      fund={fund}
-      trigger={
-        <button type="button" className="text-primary hover:underline">
-          {text}
-        </button>
-      }
-    />
-  );
+  const asks = !past && monthly.amount > 0;
+  const monthPct = asks ? Math.min(100, (fund.deposited / monthly.amount) * 100) : 0;
+  const late = arrival === null || (fund.targetMonth !== null && arrival > fund.targetMonth);
 
   return (
-    <li className="grid grid-cols-[auto_1fr] gap-x-3 py-3.5">
-      <FundOrder id={fund.id} name={fund.name} position={position} last={last} />
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
-          <span className="min-w-0 flex-1 truncate font-medium">{fund.name}</span>
-          {reached ? (
-            <span className="text-sm text-positive">alvo atingido</span>
-          ) : past ? (
-            <span className="tabular-nums">{plain(fund.deposited)}</span>
-          ) : (
-            <span className="tabular-nums">
-              {plain(fund.suggested)} <span className="text-xs text-muted-foreground">de {plain(monthly.amount)}</span>
-            </span>
-          )}
-        </div>
-
-        {!past && !reached && (fund.suggested > 0 || fund.deposited > 0) && (
-          <div className="mt-1.5 grid grid-cols-[1fr_auto] items-center gap-x-3 text-xs tabular-nums">
-            <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-bar-soft">
-              <span className="block h-full rounded-full" style={{ width: `${monthPct}%`, backgroundColor: fund.color }} />
-            </div>
-            {fund.deposited > fund.suggested ? (
-              <span className="text-positive">guardou {plain(fund.deposited)} · além do que cabia</span>
-            ) : (
-              <span className="text-muted-foreground">
-                guardou {plain(fund.deposited)}
-                {fund.suggested > fund.deposited && <> · falta {plain(fund.suggested - fund.deposited)}</>}
-              </span>
-            )}
-          </div>
-        )}
-        {!past && !reached && fund.suggested === 0 && monthly.amount > 0 && position > 1 && (
-          <p className="mt-1 text-xs text-muted-foreground">espera os fundos acima na fila</p>
-        )}
-        {!reached && monthly.rule !== "deadline" && monthly.amount === 0 && (
-          <p className="mt-1 text-xs text-muted-foreground">pede 0/mês · {edit("definir quanto por mês")}</p>
-        )}
-
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <span className="text-muted-foreground tabular-nums">
-            {fund.targetAmount === null
-              ? `${formatBRL(fund.balance)} · sem alvo`
-              : `${formatBRL(fund.balance)} de ${formatBRL(fund.targetAmount)}${fund.targetMonth ? ` · prazo ${shortYm(fund.targetMonth)}` : " · sem prazo"}`}
-          </span>
-          {!past && !reached && fund.targetAmount !== null && (
-            <>
-              <Arrival label="no plano" month={planArrival} deadline={fund.targetMonth} />
-              {realArrival !== planArrival && <Arrival label="no ritmo real" month={realArrival} deadline={fund.targetMonth} real />}
-            </>
-          )}
-          <span className="ml-auto">{edit("Editar")}</span>
-        </div>
-        {pct !== null && (
-          <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-bar-soft">
-            <span className="block h-full rounded-full opacity-45" style={{ width: `${pct}%`, backgroundColor: fund.color }} />
-          </div>
-        )}
-
-        {!past && !reached && fund.targetMonth && lever !== undefined && lever !== 0 && (
-          <p className="mt-2 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs text-warning">
-            {lever === null ? (
-              <>Nenhum corte realista chega em {shortYm(fund.targetMonth)}: {edit("mude o prazo ou o alvo")}.</>
-            ) : (
-              <>
-                Para chegar em {shortYm(fund.targetMonth)}: gasto alvo <b className="font-medium tabular-nums">{plain(lever)}/mês menor</b> ({plain(Math.max(0, target - lever))}) ·{" "}
-                <a href="#alvo" className="underline">
-                  ajustar alvo
-                </a>{" "}
-                ou {edit(planArrival ? `mudar prazo para ${shortYm(planArrival)}` : "mudar o prazo")}
-              </>
-            )}
-          </p>
-        )}
+    <li className="py-3">
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: fund.color }} />
+        <span className="min-w-0 flex-1 truncate font-medium">{fund.name}</span>
+        <span className="tabular-nums">
+          {plain(fund.deposited)}
+          {asks && <span className="text-xs text-muted-foreground"> de {plain(monthly.amount)}</span>}
+        </span>
       </div>
+      {asks && (
+        <div aria-hidden className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-bar-soft">
+          <span className="block h-full rounded-full" style={{ width: `${monthPct}%`, backgroundColor: fund.color }} />
+        </div>
+      )}
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
+        <span>
+          {fund.targetAmount === null
+            ? `${formatBRL(fund.balance)} · sem meta`
+            : `${formatBRL(fund.balance)} de ${formatBRL(fund.targetAmount)}${fund.targetMonth ? ` · prazo ${shortYm(fund.targetMonth)}` : " · sem prazo"}`}
+        </span>
+        {reached ? (
+          <span className="rounded-full bg-positive-soft px-2 text-[11px] text-positive">meta atingida</span>
+        ) : (
+          fund.targetAmount !== null &&
+          !past && (
+            <span
+              className={`rounded-full px-2 text-[11px] ${fund.targetMonth === null || arrival === null ? "bg-sunken" : late ? "bg-warning-soft text-warning" : "bg-positive-soft text-positive"}`}
+            >
+              {arrival ? `no seu ritmo de aportes chega ${shortYm(arrival)}` : "nada aplicado nos últimos 12 meses"}
+            </span>
+          )
+        )}
+      </p>
     </li>
-  );
-}
-
-/** "no plano chega jul/27", warned when past the deadline. */
-function Arrival({ label, month, deadline, real = false }: { label: string; month: YearMonth | null; deadline: YearMonth | null; real?: boolean }) {
-  const late = month === null || (deadline !== null && month > deadline);
-  const tone = !late ? "bg-positive-soft text-positive" : real ? "bg-negative-soft text-negative" : "bg-warning-soft text-warning";
-  return (
-    <span className={`rounded-full px-2 text-[11px] ${tone}`}>
-      {label} {month ? `chega ${shortYm(month)}` : "não chega em 5 anos"}
-    </span>
   );
 }
 
@@ -716,9 +634,8 @@ function SpendingCard({ data, past }: { data: PlanMonth; past: boolean }) {
         <div className="mt-3 space-y-1.5 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
           {data.overSaved > 0 && (
             <p>
-              Você guardou <b className="font-medium tabular-nums">{plain(data.overSaved)}</b> além do que cabia (
-              <span className="tabular-nums">{plain(Math.max(0, data.capacity))}</span>): isso saiu do dinheiro do dia a dia, que ficou em{" "}
-              <span className="tabular-nums">{plain(Math.max(0, plan.free))}</span>.
+              Você aplicou <b className="font-medium tabular-nums">{plain(data.overSaved)}</b> além do que as metas pedem: isso saiu do dinheiro do dia a dia,
+              que ficou em <span className="tabular-nums">{plain(Math.max(0, plan.free))}</span>.
             </p>
           )}
           {data.capacity < 0 ? (
@@ -727,16 +644,15 @@ function SpendingCard({ data, past }: { data: PlanMonth; past: boolean }) {
               para o dia a dia, faltam <span className="tabular-nums">{plain(-data.capacity)}</span> para o alvo.
             </p>
           ) : !target.value ? (
-            <p>Sem alvo definido, o plano usa a sua média real ({plain(target.average)}). Mirar um pouco abaixo dela é o que libera dinheiro para os fundos.</p>
+            <p>Sem alvo definido, o plano usa a sua média real ({plain(target.average)}). Mirar um pouco abaixo dela é o que libera dinheiro para guardar.</p>
           ) : below > 0 ? (
             <p>
               Sua média real é <b className="font-medium tabular-nums">{plain(target.average)}</b>. Mirando {plain(target.amount)}, cabem{" "}
-              <b className="font-medium tabular-nums">{plain(below)} a mais por mês</b> para os fundos.
+              <b className="font-medium tabular-nums">{plain(below)} a mais por mês</b> para guardar.
             </p>
           ) : (
-            <p>Seu alvo está na média real ({plain(target.average)}) ou acima: baixá-lo é o que libera dinheiro para os fundos.</p>
+            <p>Seu alvo está na média real ({plain(target.average)}) ou acima: baixá-lo é o que libera dinheiro para guardar.</p>
           )}
-          {data.slack > 0 && <p>Este mês há uma folga de {plain(data.slack)} além do alvo.</p>}
         </div>
       )}
 
@@ -764,7 +680,7 @@ function SpendingCard({ data, past }: { data: PlanMonth; past: boolean }) {
         </div>
       )}
       <p className="mt-3 text-xs text-muted-foreground">
-        Os tetos detalham o alvo; o de uma categoria inclui as subcategorias. Fixos, parcelas e o que um fundo pagou ficam de fora.
+        Os tetos detalham o alvo; o de uma categoria inclui as subcategorias. Fixos e parcelas ficam de fora.
       </p>
     </section>
   );

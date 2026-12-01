@@ -99,7 +99,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
-        <BalanceHero balances={balances} saved={data.saved} toSave={data.funds.reduce((sum, f) => sum + f.suggested, 0)} />
+        <BalanceHero balances={balances} saved={data.saved} toSave={data.asked} />
         <PlanHero
           data={data}
           title="Restam no mês"
@@ -225,7 +225,7 @@ function BalanceHero({ balances, saved, toSave }: { balances: AccountBalance[]; 
   );
 }
 
-/** The month's net deposits into funds against what the funds ask for. */
+/** The month's net deposits against what the deadline goals ask for. */
 function SavedInMonth({ saved, toSave }: { saved: number; toSave: number }) {
   const pct = toSave > 0 ? Math.min(100, (Math.max(0, saved) / toSave) * 100) : 100;
   return (
@@ -234,7 +234,7 @@ function SavedInMonth({ saved, toSave }: { saved: number; toSave: number }) {
         <span className="text-muted-foreground group-hover:text-primary">Guardado no mês</span>
         <span>
           <span className="font-medium">{formatBRL(saved)}</span>
-          {toSave > 0 && <span className="text-muted-foreground"> de {formatBRL(toSave)} que cabem</span>}
+          {toSave > 0 && <span className="text-muted-foreground"> de {formatBRL(toSave)} que as metas pedem</span>}
         </span>
       </span>
       <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-bar-soft">
@@ -306,12 +306,12 @@ function LeftLine({
   state: LeftState;
   free: number;
   target: number;
-  /** Deposits past what fit: they came out of the day-to-day money. */
+  /** Deposits past what the goals ask: they came out of the day-to-day money. */
   overSaved: number;
   month: YearMonth;
   daysLeft: number;
 }) {
-  const why = overSaved > 0 ? ` (guardou ${formatBRL(overSaved)} além do que cabia)` : "";
+  const why = overSaved > 0 ? ` (aplicou ${formatBRL(overSaved)} além do que as metas pedem)` : "";
   const toBudget = (text: string) => (
     <Link href={budgetHref(month)} className="text-primary hover:underline">
       {text}
@@ -353,9 +353,11 @@ function Flow({ label, value }: { label: string; value: number }) {
 function FundsHero({ data, past }: { data: PlanMonth; past: boolean }) {
   const funds = data.funds.filter((f) => f.monthly.amount > 0 || f.deposited > 0);
   return (
-    <Card title={past ? "Guardado no mês" : "Guardar"} link={{ href: budgetHref(data.month), label: "Fundos" }}>
+    <Card title={past ? "Guardado no mês" : "Guardar"} link={{ href: budgetHref(data.month), label: "Orçamento" }}>
       <Big cents={data.plan.save} />
-      <p className="text-[13px] text-muted-foreground">{past ? "o que entrou nos fundos" : `o que cabe guardar, dos ${formatBRL(data.asked)} que os fundos pedem`}</p>
+      <p className="text-[13px] text-muted-foreground">
+        {past ? "o que você aplicou" : data.asked > 0 ? `o que as metas pedem (${formatBRL(data.asked)}) ou o que você aplicou, se for mais` : "o que você aplicou no mês"}
+      </p>
       {funds.length > 0 && (
         <ul className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-divider pt-3 text-[13px] tabular-nums">
           {funds.map((f) => (

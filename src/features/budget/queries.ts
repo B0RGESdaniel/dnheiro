@@ -31,16 +31,14 @@ export const listSpendingTargets = cache(async (): Promise<TargetLine[]> =>
 );
 
 /**
- * Day-to-day transactions dated in [start, end): what Fixos and the funds already cover is left
- * out — transfers, recurring and installment outflows, expenses paid with a fund's money and the
- * transactions of a planned expense.
+ * Day-to-day transactions dated in [start, end): what Fixos already cover is left out — transfers,
+ * recurring and installment outflows and the transactions of a planned expense.
  */
 export function dayToDay(start: IsoDate, end: IsoDate) {
   return and(
     gte(transactions.date, start),
     lt(transactions.date, end),
     eq(transactions.isTransfer, false),
-    isNull(transactions.paidByFundId),
     or(gt(transactions.amount, 0), and(isNull(transactions.recurringExpenseId), or(isNull(transactions.installmentTotal), lt(transactions.installmentTotal, 2)))),
     sql`not exists (select 1 from ${plannedEntries} where ${plannedEntries.transactionId} = ${transactions.id})`,
   );
