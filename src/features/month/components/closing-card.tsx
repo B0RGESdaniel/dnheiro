@@ -27,7 +27,7 @@ export function ClosingCard({ closed, current }: { closed: PlanMonth; current: P
   const saving = current.capacity > 0 ? <>e ainda cabe guardar <b className="font-medium">{formatBRL(current.capacity)}</b></> : "e não sobra para guardar";
 
   return (
-    <section aria-labelledby="closing-title" className="card">
+    <section aria-labelledby="closing-title" className="card @container">
       <div className="flex items-start gap-3">
         <h2 id="closing-title" className="flex-1 text-[13px] font-medium text-soft">
           {name} fechou
@@ -57,7 +57,8 @@ export function ClosingCard({ closed, current }: { closed: PlanMonth; current: P
         </p>
       )}
 
-      <div className="mt-4 grid border-t border-divider tabular-nums md:grid-cols-[1fr_1.15fr_1fr]">
+      {/* Three columns only when the card is wide enough for the fund names; stacked below that. */}
+      <div className="mt-4 grid border-t border-divider tabular-nums @3xl:grid-cols-[1fr_1.15fr_1fr]">
         <Column title="Dia a dia">
           <Amount value={spent}>de {formatBRL(target)} do alvo</Amount>
           <span aria-hidden className="mt-2 mb-1.5 block h-1.5 overflow-hidden rounded-full bg-bar-soft">
@@ -137,7 +138,7 @@ export function ClosingCard({ closed, current }: { closed: PlanMonth; current: P
 
 function Column({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="border-divider pt-3.5 not-first:border-t md:pr-5 md:not-first:border-t-0 md:not-first:border-l md:not-first:pl-5">
+    <div className="border-divider pt-3.5 pb-1 not-first:mt-2 not-first:border-t @3xl:pr-5 @3xl:not-first:mt-0 @3xl:not-first:border-t-0 @3xl:not-first:border-l @3xl:not-first:pl-5">
       <h3 className="text-xs font-normal text-muted-foreground">{title}</h3>
       {children}
     </div>
@@ -146,8 +147,9 @@ function Column({ title, children }: { title: string; children: ReactNode }) {
 
 function Amount({ value, children }: { value: number; children: ReactNode }) {
   return (
-    <p className="mt-0.5 text-xl font-medium tracking-tight">
-      {formatBRL(value)} <span className="text-[13px] font-normal tracking-normal text-muted-foreground">{children}</span>
+    <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+      <span className="text-xl font-medium tracking-tight">{formatBRL(value)}</span>
+      <span className="text-[13px] text-muted-foreground">{children}</span>
     </p>
   );
 }
