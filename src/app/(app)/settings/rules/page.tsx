@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { ColorDot } from "@/components/color-dot";
 import { listCategories } from "@/features/categories/queries";
 import { labeledTree } from "@/features/categories/tree";
@@ -11,9 +12,12 @@ import { requireSession } from "@/lib/session";
 
 export default function RulesPage({ searchParams }: PageProps<"/settings/rules">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-      <RuleCard searchParams={searchParams} />
-    </Suspense>
+    <div className="space-y-4">
+      <PageHeader title="Regras" />
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+        <RuleCard searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }
 

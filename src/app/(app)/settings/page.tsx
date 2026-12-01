@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { PageHeader } from "@/components/page-header";
 import { AccountDialog } from "@/features/accounts/components/account-form";
 import { CheckingRow } from "@/features/accounts/components/checking-row";
 import { CreditCardTile } from "@/features/accounts/components/credit-card-tile";
@@ -12,6 +13,7 @@ import { requireSession } from "@/lib/session";
 export default function AccountsPage() {
   return (
     <div className="space-y-4">
+      <PageHeader title="Contas e cartões" />
       <Section title="Contas" type="checking" addLabel="+ Nova conta">
         <Suspense fallback={<Loading />}>
           <CheckingList />

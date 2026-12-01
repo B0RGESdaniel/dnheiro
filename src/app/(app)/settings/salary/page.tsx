@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { SalaryCard } from "@/features/income/components/salary-card";
 import { getSalary } from "@/features/income/queries";
 import { listCategoryOptions } from "@/features/transactions/queries";
@@ -7,9 +8,12 @@ import { requireSession } from "@/lib/session";
 
 export default function SalaryPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-      <SalaryView />
-    </Suspense>
+    <div className="space-y-4">
+      <PageHeader title="Salário e férias" />
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+        <SalaryView />
+      </Suspense>
+    </div>
   );
 }
 

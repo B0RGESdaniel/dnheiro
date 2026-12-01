@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { DebtDialog } from "@/features/debts/components/debt-form";
 import { DebtRow } from "@/features/debts/components/debt-row";
 import { listDebts, type DebtListItem } from "@/features/debts/queries";
@@ -9,6 +10,7 @@ import { requireSession } from "@/lib/session";
 export default function DebtsPage() {
   return (
     <div className="space-y-4">
+      <PageHeader title="A receber e a pagar" />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <DebtsView />
       </Suspense>

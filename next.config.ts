@@ -10,8 +10,10 @@ const nextConfig: NextConfig = {
     const moved: [string, string][] = [
       ["/budget", "/planning"],
       ["/recurring", "/planning/recurring"],
-      ["/projects", "/planning/tags"],
-      ["/planning/projects", "/planning/tags"],
+      ["/projects", "/transactions/tags"],
+      ["/planning/projects", "/transactions/tags"],
+      ["/planning/tags", "/transactions/tags"],
+      ["/bills", "/transactions/bills"],
       ["/reserves", "/net-worth"],
       ["/planning/reserves", "/net-worth"],
       ["/debts", "/transactions/debts"],
@@ -23,12 +25,12 @@ const nextConfig: NextConfig = {
       ["/data", "/settings/data"],
       ["/cash-flow", "/"],
       ["/month", "/"],
-      ["/goals", "/planning/tags"],
-      ["/installments", "/bills"],
-      ["/cards", "/bills"],
+      ["/goals", "/transactions/tags"],
+      ["/installments", "/transactions/bills"],
+      ["/cards", "/transactions/bills"],
     ];
     return [
-      { source: "/accounts/:id/bills", destination: "/bills?card=:id", permanent: false },
+      { source: "/accounts/:id/bills", destination: "/transactions/bills?card=:id", permanent: false },
       ...moved.map(([source, destination]) => ({ source, destination, permanent: false })),
     ];
   },

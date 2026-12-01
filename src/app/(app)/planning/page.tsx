@@ -52,7 +52,7 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
-        <MonthNav prev={href(shiftYearMonth(month, -1))} next={href(shiftYearMonth(month, 1))} className="capitalize sm:min-w-52">
+        <MonthNav prev={href(shiftYearMonth(month, -1))} next={href(shiftYearMonth(month, 1))} className="sm:min-w-52">
           {label}
         </MonthNav>
       </header>

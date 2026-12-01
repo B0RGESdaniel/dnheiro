@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { ProjectCard } from "@/features/projects/components/project-card";
 import { ProjectDialog } from "@/features/projects/components/project-form";
 import { listProjects } from "@/features/projects/queries";
@@ -8,6 +9,7 @@ import { requireSession } from "@/lib/session";
 export default function TagsPage() {
   return (
     <div className="space-y-4">
+      <PageHeader title="Tags" />
       <div className="flex flex-wrap items-start gap-3">
         <p className="max-w-prose flex-1 text-sm text-muted-foreground">
           Uma tag junta transações de qualquer categoria (a categoria continua valendo no Orçamento). Serve para ver quanto entrou e saiu

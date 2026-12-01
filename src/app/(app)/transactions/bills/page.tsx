@@ -18,7 +18,7 @@ import { requireSession } from "@/lib/session";
 /** Bills shown ahead, the open one included. */
 const CYCLES = 6;
 
-export default function BillsPage({ searchParams }: PageProps<"/bills">) {
+export default function BillsPage({ searchParams }: PageProps<"/transactions/bills">) {
   return (
     <div className="space-y-8">
       <PageHeader title="Faturas" />
@@ -29,7 +29,7 @@ export default function BillsPage({ searchParams }: PageProps<"/bills">) {
   );
 }
 
-async function CardsView({ searchParams }: Pick<PageProps<"/bills">, "searchParams">) {
+async function CardsView({ searchParams }: Pick<PageProps<"/transactions/bills">, "searchParams">) {
   await requireSession();
   const { card: selected } = await searchParams;
   const cards = await listCardOverviews();
@@ -53,7 +53,7 @@ async function CardsView({ searchParams }: Pick<PageProps<"/bills">, "searchPara
           {cards.map((c) => (
             <Link
               key={c.id}
-              href={`/bills?card=${c.id}`}
+              href={`/transactions/bills?card=${c.id}`}
               aria-current={c.id === card.id ? "page" : undefined}
               className={c.id === card.id ? "btn-primary" : "btn-secondary"}
             >

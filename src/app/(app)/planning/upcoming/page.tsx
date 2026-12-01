@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { PageHeader } from "@/components/page-header";
 import { ColorDot } from "@/components/color-dot";
 import { getPlanMonth, getUpcoming, linkCandidates, type FundInMonth, type UpcomingMonth, type UpcomingPlan } from "@/features/budget/plan-queries";
 import { PAYCHECK_LABEL } from "@/features/income/income";
@@ -14,9 +15,12 @@ const HORIZONS = [6, 12] as const;
 
 export default function UpcomingPage({ searchParams }: PageProps<"/planning/upcoming">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-      <UpcomingView searchParams={searchParams} />
-    </Suspense>
+    <div className="space-y-4">
+      <PageHeader title="Próximos meses" />
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+        <UpcomingView searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }
 

@@ -42,10 +42,10 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="sr-only">Transações</h1>
+        <h1 className="text-2xl font-semibold">Transações</h1>
         {filters.month && !filters.billId && (
           <span className="ml-auto">
-            <MonthNav prev={href(filters, { month: shiftYearMonth(filters.month, -1) })} next={href(filters, { month: shiftYearMonth(filters.month, 1) })} className="text-base capitalize sm:min-w-40">
+            <MonthNav prev={href(filters, { month: shiftYearMonth(filters.month, -1) })} next={href(filters, { month: shiftYearMonth(filters.month, 1) })} as="p" className="text-base sm:min-w-40">
               {formatYearMonth(filters.month)}
             </MonthNav>
           </span>

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { ColorDot } from "@/components/color-dot";
 import { CategoryDialog } from "@/features/categories/components/category-form";
 import { listCategories, type CategoryListItem } from "@/features/categories/queries";
@@ -6,9 +7,12 @@ import { requireSession } from "@/lib/session";
 
 export default function CategoriesPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-      <CategoryCard />
-    </Suspense>
+    <div className="space-y-4">
+      <PageHeader title="Categorias" />
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+        <CategoryCard />
+      </Suspense>
+    </div>
   );
 }
 

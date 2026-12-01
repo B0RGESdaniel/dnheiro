@@ -1,4 +1,4 @@
-import { LogOut, RefreshCw } from "lucide-react";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/auth";
@@ -15,6 +15,7 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { inboxCount } from "@/features/inbox/queries";
+import { SyncButton } from "@/features/sync/components/sync-button";
 import { lastSyncAt } from "@/features/sync/queries";
 import { requireSession } from "@/lib/session";
 
@@ -68,17 +69,7 @@ async function SidebarAccount() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <SidebarMenuButton asChild tooltip="Sincronizar Open Finance">
-          <Link href="/settings/data">
-            <RefreshCw />
-            <span className="flex flex-col leading-tight">
-              <span>Sincronizar</span>
-              <span className="text-xs text-sidebar-foreground/60">
-                {lastSync ? `última: ${syncedAt.format(lastSync)}` : "nunca sincronizado"}
-              </span>
-            </span>
-          </Link>
-        </SidebarMenuButton>
+        <SyncButton lastSync={lastSync ? syncedAt.format(lastSync) : "nunca"} />
       </SidebarMenuItem>
       <SidebarMenuItem>
         <form

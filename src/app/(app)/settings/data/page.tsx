@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { ColorDot } from "@/components/color-dot";
 import { listAccounts } from "@/features/accounts/queries";
 import { ImportForm } from "@/features/import/components/import-form";
@@ -9,21 +10,24 @@ import { requireSession } from "@/lib/session";
 
 export default function DataPage() {
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
-      <SyncPanel>
-        <Suspense fallback={null}>
-          <BankReads />
-        </Suspense>
-      </SyncPanel>
-      <section aria-label="Importar arquivo" className="card">
-        <h2 className="text-[13px] font-medium text-soft">Importar arquivo</h2>
-        <p className="mt-1.5 mb-4 text-[13px] text-muted-foreground">
-          Extratos e faturas do C6 e do Nubank (CSV) ou qualquer OFX. Reimportar o mesmo arquivo não duplica nada.
-        </p>
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-          <ImportFormLoader />
-        </Suspense>
-      </section>
+    <div className="space-y-4">
+      <PageHeader title="Sincronizar e importar" />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <SyncPanel>
+          <Suspense fallback={null}>
+            <BankReads />
+          </Suspense>
+        </SyncPanel>
+        <section aria-label="Importar arquivo" className="card">
+          <h2 className="text-[13px] font-medium text-soft">Importar arquivo</h2>
+          <p className="mt-1.5 mb-4 text-[13px] text-muted-foreground">
+            Extratos e faturas do C6 e do Nubank (CSV) ou qualquer OFX. Reimportar o mesmo arquivo não duplica nada.
+          </p>
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+            <ImportFormLoader />
+          </Suspense>
+        </section>
+      </div>
     </div>
   );
 }

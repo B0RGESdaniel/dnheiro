@@ -47,7 +47,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <MonthNav prev={`/?m=${shiftYearMonth(month, -1)}`} next={`/?m=${shiftYearMonth(month, 1)}`} className="capitalize sm:min-w-52">
+        <MonthNav prev={`/?m=${shiftYearMonth(month, -1)}`} next={`/?m=${shiftYearMonth(month, 1)}`} className="sm:min-w-52">
           {formatYearMonth(month)}
         </MonthNav>
         {month > current && <span className="rounded bg-info-soft px-1.5 py-0.5 text-xs text-info">previsto</span>}
@@ -89,7 +89,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
         // Positive = going out; a paycheck is negative.
         amount: -e.amount,
         bill,
-        href: bill && e.account ? `/bills?card=${e.account.id}` : null,
+        href: bill && e.account ? `/transactions/bills?card=${e.account.id}` : null,
         color: e.account?.color ?? null,
         late: e.late,
       };
@@ -120,7 +120,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
           </Card>
         </div>
         <div className="grid gap-4 max-lg:contents">
-          <Card title="Faturas" link={{ href: "/bills", label: "Detalhes" }} className="max-lg:order-1">
+          <Card title="Faturas" link={{ href: "/transactions/bills", label: "Detalhes" }} className="max-lg:order-1">
             <Bills cards={cards} today={today} />
           </Card>
           <CategoriesCard data={data} className="max-lg:order-5" />
@@ -438,7 +438,7 @@ function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
             : undefined;
         return (
           <li key={card.id} className="py-3">
-            <Link href={`/bills?card=${card.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 hover:[&_b]:underline">
+            <Link href={`/transactions/bills?card=${card.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 hover:[&_b]:underline">
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5">
                   <ColorDot color={card.color} className="size-2" />
