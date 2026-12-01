@@ -37,7 +37,7 @@
       "text-muted": {
         "role": "neutral",
         "displayName": "Text Muted",
-        "canonical": "oklch(0.552 0.016 285.938) · dark oklch(0.705 0.015 286.067)",
+        "canonical": "oklch(0.54 0.016 285.938) · dark oklch(0.705 0.015 286.067)",
         "tonalRamp": [
           "#09090b",
           "#18181b",

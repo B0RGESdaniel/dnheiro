@@ -182,7 +182,7 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
           </thead>
           <tbody className="divide-y divide-divider">
             {preview.rows.map((row) => (
-              <tr key={row.key} className={row.exists ? "text-faint" : undefined}>
+              <tr key={row.key} className={row.exists ? "text-muted-foreground" : undefined}>
                 <td className="py-1.5 pr-3 whitespace-nowrap">{formatIsoDate(row.date)}</td>
                 <td className="py-1.5 pr-3">
                   {row.description}
@@ -192,7 +192,7 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
                   {row.exists && <span className="ml-2 text-xs">(já existe)</span>}
                 </td>
                 <td className="py-1.5 pr-3">{row.installment ?? ""}</td>
-                <td className="py-1.5 pr-3">{row.categoryName ?? <span className="text-faint">Sem categoria</span>}</td>
+                <td className="py-1.5 pr-3">{row.categoryName ?? <span className="text-muted-foreground">Sem categoria</span>}</td>
                 <td className={`py-1.5 text-right whitespace-nowrap tabular-nums ${row.amount < 0 ? "" : "text-positive"}`}>
                   {formatBRL(row.amount)}
                 </td>

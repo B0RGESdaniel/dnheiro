@@ -287,7 +287,7 @@ function IncomePanel({ data }: { data: PlanMonth }) {
       {income.extras.length > 0 && (
         <>
           <h3 className="mt-3 mb-0.5 text-[13px] font-medium text-soft">
-            Outras entradas <span className="font-normal text-faint">· somam quando caem</span>
+            Outras entradas <span className="font-normal text-muted-foreground">· somam quando caem</span>
           </h3>
           <ul className="divide-y divide-divider">
             {income.extras.map((e) => (
@@ -305,7 +305,7 @@ function IncomePanel({ data }: { data: PlanMonth }) {
       {data.debts.receivable.length > 0 && (
         <>
           <h3 className="mt-3 mb-0.5 text-[13px] font-medium text-soft">
-            A receber <span className="font-normal text-faint">· o que falta, com vencimento no mês</span>
+            A receber <span className="font-normal text-muted-foreground">· o que falta, com vencimento no mês</span>
           </h3>
           <DebtList debts={data.debts.receivable} />
         </>

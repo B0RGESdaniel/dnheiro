@@ -18,8 +18,8 @@ export function LiquidityCell({ id, label, override }: { id: string; label: stri
         className="text-left hover:underline"
         title={override ? "Definida por você · clique para mudar" : "Calculada · clique para definir"}
       >
-        {label ?? <span className="text-faint">—</span>}
-        {override && <span className="text-faint">*</span>}
+        {label ?? <span className="text-muted-foreground">—</span>}
+        {override && <span className="text-muted-foreground">*</span>}
       </button>
     );
   }

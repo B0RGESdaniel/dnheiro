@@ -124,7 +124,7 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
                 type="button"
                 disabled={pending}
                 onClick={() => run(() => removeDebtPayment(p.id))}
-                className="text-xs text-faint hover:text-destructive"
+                className="text-xs text-muted-foreground hover:text-destructive"
                 title="Remover este pagamento"
               >
                 ✕

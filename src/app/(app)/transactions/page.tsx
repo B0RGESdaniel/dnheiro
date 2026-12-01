@@ -85,7 +85,7 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
         <span>
           saldo <b className="font-medium text-foreground">{formatBRL(totals.income + totals.expense)}</b>
         </span>
-        <span className="text-faint">sem transferências</span>
+        <span className="text-muted-foreground">sem transferências</span>
       </p>
 
       {rows.length === 0 ? (

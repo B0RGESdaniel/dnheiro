@@ -43,7 +43,7 @@ export default function NetWorthPage({ searchParams }: PageProps<"/net-worth">) 
 
 const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
 const tone = (cents: number) => (cents < 0 ? "text-negative" : cents > 0 ? "text-positive" : "");
-const dash = <span className="text-faint">—</span>;
+const dash = <span className="text-muted-foreground">—</span>;
 
 async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "searchParams">) {
   await requireSession();

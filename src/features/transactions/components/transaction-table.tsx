@@ -251,7 +251,7 @@ function TransactionRow({
         )}
         <span
           className={`col-start-3 row-span-2 row-start-1 text-right tabular-nums md:col-start-auto md:row-span-1 md:row-start-auto ${
-            muted ? "text-faint" : tx.amount > 0 ? "text-positive" : ""
+            muted ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""
           }`}
         >
           {formatBRL(tx.amount)}

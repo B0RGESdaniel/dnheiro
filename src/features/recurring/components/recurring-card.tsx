@@ -149,7 +149,7 @@ export function RecurringCard({
                     </span>
                     <button
                       type="button"
-                      className="text-xs text-faint hover:text-foreground"
+                      className="text-xs text-muted-foreground hover:text-foreground"
                       disabled={pending}
                       onClick={() => run(() => unlinkOccurrence(o.id))}
                       title="Não é deste recorrente (não será reconhecida de novo)"

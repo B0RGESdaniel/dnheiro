@@ -6,7 +6,7 @@ colors:
   surface: "#ffffff"
   ink: "#09090b"
   text-secondary: "#52525b"
-  text-muted: "#71717a"
+  text-muted: "#6e6d78"
   text-faint: "#a1a1aa"
   border: "#e4e4e7"
   border-input: "#d4d4d8"
@@ -110,8 +110,8 @@ Tailwind v4 + shadcn/ui (new-york) with Inter. Every color is a semantic token i
 - **Surface** (#ffffff): cards, sidebar, dialogs.
 - **Ink** (#09090b): strongest text and figures.
 - **Text Secondary** (#52525b, `text-soft`): card titles, supporting values.
-- **Text Muted** (#71717a): labels, captions, metadata. The most used secondary color.
-- **Text Faint** (#a1a1aa): empty-value dashes, icons at rest. Never for information the reader needs.
+- **Text Muted** (#6e6d78): labels, captions, metadata, an empty-value dash. The most used secondary color; at least 4.5:1 on the canvas too.
+- **Text Faint** (#a1a1aa): decoration only: disclosure chevrons, the plan strip's operators, the pencil beside an editable value. Never for information the reader needs, and never for a control's label.
 - **Border** (#e4e4e7) on cards; **Border Input** (#d4d4d8) on inputs and secondary buttons; **Divider** (#f4f4f5) between rows inside a card; **Sunken** (#fafafa) for hover and inset panels.
 
 ### Accent

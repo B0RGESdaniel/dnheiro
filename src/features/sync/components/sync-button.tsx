@@ -57,7 +57,7 @@ export function SyncButton({ lastSync }: { lastSync: string }) {
       <RefreshCw className={running ? "animate-spin motion-reduce:animate-none" : ""} />
       <span className="flex flex-col leading-tight">
         <span>{running ? "Sincronizando…" : "Sincronizar"}</span>
-        <span role="status" className={`text-xs ${status.kind === "error" ? "text-negative" : "text-sidebar-foreground/60"}`}>
+        <span role="status" className={`text-xs ${status.kind === "error" ? "text-negative" : "text-muted-foreground"}`}>
           {running ? "trazendo o que for novo" : note}
         </span>
       </span>
