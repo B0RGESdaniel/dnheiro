@@ -142,14 +142,16 @@ function capacitySub(data: PlanMonth): string {
   return data.asked > 0 ? `as metas pedem ${plain(data.asked)}` : "nenhuma meta com prazo";
 }
 
-function Tile({ swatch, label, value, sub }: { swatch: string; label: ReactNode; value: number; sub: ReactNode }) {
+/** `alarm` false keeps a negative value in the normal color: the carry is a fact of last month, not an alarm. */
+function Tile({ swatch, label, value, sub, alarm = true }: { swatch: string; label: ReactNode; value: number; sub: ReactNode; alarm?: boolean }) {
   return (
     <>
       <span className="flex items-center gap-1.5 text-[13px] text-soft">
         <span aria-hidden className={`size-2 rounded-full ${swatch}`} />
         {label}
       </span>
-      <span className={`mt-1 block text-[22px] font-medium whitespace-nowrap tabular-nums ${value < 0 ? "text-negative" : ""}`}>{formatBRL(value)}</span>
+      {/* Smaller on a phone, where two tiles share a row. */}
+      <span className={`mt-1 block text-lg font-medium whitespace-nowrap tabular-nums sm:text-[22px] ${alarm && value < 0 ? "text-negative" : ""}`}>{formatBRL(value)}</span>
       <span className="block text-xs text-muted-foreground">{sub}</span>
     </>
   );
@@ -161,7 +163,8 @@ const monthShort = (ym: YearMonth) => shortMonth(ym).slice(0, 3);
 function CarryTile({ carry, month }: { carry: Carry; month: YearMonth }) {
   return (
     <Tile
-      swatch={carry.amount < 0 ? "bg-negative-strong" : "bg-soft"}
+      swatch={carry.amount < 0 ? "bg-bar-muted" : "bg-soft"}
+      alarm={false}
       label={`Vindo de ${monthShort(shiftYearMonth(month, -1))}`}
       value={carry.amount}
       sub={carry.source === "actual" ? "contas − cartões na virada" : `o que ${monthShort(shiftYearMonth(month, -1))} deve deixar`}
@@ -205,7 +208,7 @@ function CarryPanel({ data, carry }: { data: PlanMonth; carry: Carry }) {
       )}
       <div className="mt-1 flex justify-between border-t border-border pt-2 font-medium">
         <span>Vindo de {previous}</span>
-        <span className={`tabular-nums ${carry.amount < 0 ? "text-negative" : ""}`}>{formatBRL(carry.amount)}</span>
+        <span className="tabular-nums">{formatBRL(carry.amount)}</span>
       </div>
       {carry.amount < 0 ? (
         <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
@@ -329,7 +332,7 @@ function SplitBar({ data, past }: { data: PlanMonth; past: boolean }) {
   const save = { value: plan.save, className: "bg-primary" };
   const free = { value: Math.max(0, plan.free), className: FREE_SWATCH };
   const parts = [
-    { value: -plan.carry, className: "bg-negative-strong opacity-60" },
+    { value: -plan.carry, className: "bg-bar-muted" },
     { value: plan.fixed, className: "bg-soft" },
     ...(past ? [save, free] : [free, save]),
   ].filter((p) => p.value > 0);

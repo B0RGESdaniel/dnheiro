@@ -86,7 +86,7 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
     <div className="space-y-4">
       <header className="flex flex-wrap items-baseline gap-3">
         <h1 className="text-2xl font-semibold">Patrimônio</h1>
-        <p className="ml-auto text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground sm:ml-auto">
           saldos da última sincronização{updatedAt && ` · ${formatDateTime(updatedAt)}`} ·{" "}
           <Link href="/settings/data" className="hover:text-primary">
             Sincronizar
@@ -166,14 +166,14 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
       <Card
         title="Aplicações"
         aside={
-          <span className="flex flex-wrap items-center gap-2">
-            <nav className="inline-flex rounded-lg border border-border p-0.5 text-xs font-normal" aria-label="Dividir por">
+          <span className="flex flex-wrap items-center gap-2 max-sm:w-full">
+            <nav className="inline-flex rounded-lg border border-border p-0.5 text-xs font-normal max-sm:w-full" aria-label="Dividir por">
               {SPLITS.map((d) => (
                 <Link
                   key={d}
                   href={d === "fund" ? "/net-worth" : `/net-worth?by=${d}`}
                   aria-current={d === split ? "true" : undefined}
-                  className="rounded-md px-2 py-0.5 text-muted-foreground aria-[current=true]:bg-brand-soft aria-[current=true]:text-primary"
+                  className="rounded-md px-2 py-0.5 text-muted-foreground aria-[current=true]:bg-brand-soft aria-[current=true]:text-primary max-sm:flex-1 max-sm:py-2 max-sm:text-center"
                 >
                   {SPLIT_LABELS[d]}
                 </Link>
@@ -181,7 +181,7 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
             </nav>
             <FundDialog
               trigger={
-                <button type="button" className="btn-secondary py-1 text-xs font-normal text-foreground">
+                <button type="button" className="btn-secondary py-1 text-xs font-normal text-foreground max-sm:py-2">
                   + Novo motivo
                 </button>
               }
@@ -216,7 +216,7 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
               <HoldingTable grouped>
                 {groups.map((group) => (
                   <tbody key={group.label}>
-                    <tr className="bg-sunken text-xs font-medium text-soft">
+                    <tr className="bg-sunken text-xs font-medium text-soft max-sm:flex max-sm:justify-between">
                       <td colSpan={6} className="px-2 py-1.5">
                         {group.label}
                       </td>
@@ -237,7 +237,7 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
 function Card({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} className="card">
-      <h2 className="flex items-center justify-between gap-3 text-[13px] font-medium text-soft">
+      <h2 className="flex flex-wrap items-center justify-between gap-3 text-[13px] font-medium text-soft">
         {title}
         {aside}
       </h2>
@@ -303,7 +303,7 @@ function FundGroup({ fund, earnings, children }: { fund: FundInMonth; earnings: 
         <FundDialog
           fund={fund}
           trigger={
-            <button type="button" className="text-xs text-primary hover:underline">
+            <button type="button" className="-my-1 px-1 py-1 text-xs text-primary hover:underline max-sm:-my-2.5 max-sm:py-2.5">
               Editar
             </button>
           }
@@ -358,12 +358,16 @@ function FundGroup({ fund, earnings, children }: { fund: FundInMonth; earnings: 
   );
 }
 
-/** The holdings' table: rows as children, or `tbody` groups when `grouped`. */
+/**
+ * The holdings' table: rows as children, or `tbody` groups when `grouped`. Below `sm` each row
+ * stacks (name and net value, then rate · liquidity · due date, then the motivo) instead of
+ * scrolling sideways.
+ */
 function HoldingTable({ grouped = false, children }: { grouped?: boolean; children: ReactNode }) {
   return (
     <div className="mt-2 overflow-x-auto">
-      <table className="w-full text-sm tabular-nums">
-        <thead className="text-left text-xs text-muted-foreground">
+      <table className="w-full text-sm tabular-nums max-sm:block max-sm:[&_tbody]:block">
+        <thead className="text-left text-xs text-muted-foreground max-sm:hidden">
           <tr>
             <th className="px-2 py-1.5 font-normal">Aplicação</th>
             <th className="px-2 py-1.5 font-normal">Taxa</th>
@@ -385,9 +389,10 @@ type Holding = Awaited<ReturnType<typeof listInvestments>>[number];
 function HoldingRow({ inv, income, liquidity, funds }: { inv: Holding; income: number; liquidity: string | null; funds: FundOption[] }) {
   const profit = inv.investedAmount ? inv.balance - inv.investedAmount : null;
   const where = institutionLabel(inv);
+  const rate = rateLabel(inv);
   return (
-    <tr className="border-t border-divider">
-      <td className="max-w-64 px-2 py-2">
+    <tr className="border-t border-divider max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-1.5 max-sm:py-2.5 max-sm:text-xs max-sm:text-muted-foreground">
+      <td className="max-w-64 px-2 py-2 max-sm:order-1 max-sm:w-[calc(100%-8.375rem)] max-sm:max-w-none max-sm:p-0 max-sm:text-sm max-sm:text-foreground">
         <span className="block truncate" title={inv.name}>
           {shortInvestmentName(inv.name)}
         </span>
@@ -395,9 +400,9 @@ function HoldingRow({ inv, income, liquidity, funds }: { inv: Holding; income: n
           <span className="block text-xs text-muted-foreground">{[where, income > 0 && `proventos 12m ${formatBRL(income)}`].filter(Boolean).join(" · ")}</span>
         )}
       </td>
-      <td className="px-2 py-2 whitespace-nowrap">{rateLabel(inv) ?? dash}</td>
-      <td className="px-2 py-2 text-right whitespace-nowrap">{inv.investedAmount === null ? dash : formatBRL(inv.investedAmount)}</td>
-      <td className="px-2 py-2 text-right whitespace-nowrap">
+      <td className={`px-2 py-2 whitespace-nowrap max-sm:order-3 max-sm:p-0 ${rate ? "" : "max-sm:hidden"}`}>{rate ?? dash}</td>
+      <td className="px-2 py-2 text-right whitespace-nowrap max-sm:hidden">{inv.investedAmount === null ? dash : formatBRL(inv.investedAmount)}</td>
+      <td className="px-2 py-2 text-right whitespace-nowrap max-sm:order-2 max-sm:w-32 max-sm:p-0 max-sm:text-sm max-sm:text-foreground">
         {formatBRL(inv.balance)}
         {profit !== null && (
           <span className={`block text-xs ${tone(profit)}`} title="Saldo líquido menos o valor aplicado">
@@ -405,11 +410,13 @@ function HoldingRow({ inv, income, liquidity, funds }: { inv: Holding; income: n
           </span>
         )}
       </td>
-      <td className="px-2 py-2">
+      <td className={`px-2 py-2 max-sm:order-4 max-sm:p-0 ${rate ? "max-sm:before:content-['·_']" : ""}`}>
         <LiquidityCell id={inv.id} label={liquidity} override={inv.liquidityOverride} />
       </td>
-      <td className="px-2 py-2 whitespace-nowrap">{inv.dueDate ? formatIsoDate(inv.dueDate) : dash}</td>
-      <td className="px-2 py-2 text-right">
+      <td className={`px-2 py-2 whitespace-nowrap max-sm:order-5 max-sm:p-0 max-sm:before:content-['·_vence_'] ${inv.dueDate ? "" : "max-sm:hidden"}`}>
+        {inv.dueDate ? formatIsoDate(inv.dueDate) : dash}
+      </td>
+      <td className="px-2 py-2 text-right max-sm:order-6 max-sm:mt-2 max-sm:w-full max-sm:p-0 max-sm:text-left">
         <HoldingFundSelect holdingId={inv.id} fundId={inv.fundId} funds={funds} />
       </td>
     </tr>

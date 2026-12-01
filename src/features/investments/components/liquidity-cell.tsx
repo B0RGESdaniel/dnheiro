@@ -15,7 +15,7 @@ export function LiquidityCell({ id, label, override }: { id: string; label: stri
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="text-left hover:underline"
+        className="text-left hover:underline max-sm:-my-2 max-sm:py-2"
         title={override ? "Definida por você · clique para mudar" : "Calculada · clique para definir"}
       >
         {label ?? <span className="text-muted-foreground">—</span>}

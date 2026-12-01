@@ -14,7 +14,7 @@ export function HoldingFundSelect({ holdingId, fundId, funds }: { holdingId: str
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-2 ${error ? "border-destructive" : "border-border"} ${pending ? "opacity-60" : ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-2 max-sm:flex max-sm:py-0 max-sm:pr-2.5 max-sm:pl-3 ${error ? "border-destructive" : "border-border"} ${pending ? "opacity-60" : ""}`}
     >
       <ColorDot color={color} className="size-2" />
       <select
@@ -34,7 +34,7 @@ export function HoldingFundSelect({ holdingId, fundId, funds }: { holdingId: str
             }
           });
         }}
-        className="max-w-36 bg-transparent text-xs outline-none"
+        className="max-w-36 bg-transparent text-xs outline-none max-sm:max-w-none max-sm:flex-1 max-sm:py-2.5 max-sm:text-sm"
       >
         {value === "" && <option value="">Sem fundo</option>}
         {funds.map((f) => (

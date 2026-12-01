@@ -185,7 +185,7 @@ export function CapEditor({
           <button
             type="button"
             aria-label={`Teto de ${name}: ${plain(value.amount)}. Editar`}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 tabular-nums hover:border-primary"
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 tabular-nums hover:border-primary max-sm:px-2 max-sm:py-1.5"
           >
             {plain(value.amount)}
             <Pencil aria-hidden className="size-3 text-faint" />
@@ -193,7 +193,7 @@ export function CapEditor({
         ) : (
           <button
             type="button"
-            className="rounded-md border border-dashed border-input px-1.5 text-xs text-primary hover:border-primary"
+            className="rounded-md border border-dashed border-input px-1.5 text-xs text-primary hover:border-primary max-sm:px-2 max-sm:py-2"
             aria-label={`Criar teto para ${name}`}
           >
             + teto
