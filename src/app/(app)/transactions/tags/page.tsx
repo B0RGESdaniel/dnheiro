@@ -1,9 +1,8 @@
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
-import { ProjectCard } from "@/features/projects/components/project-card";
 import { ProjectDialog } from "@/features/projects/components/project-form";
+import { ProjectList } from "@/features/projects/components/project-list";
 import { listProjects } from "@/features/projects/queries";
-import { todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 
 export default function TagsPage() {
@@ -24,34 +23,27 @@ export default function TagsPage() {
         />
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-        <ProjectList />
+        <Tags />
       </Suspense>
     </div>
   );
 }
 
-async function ProjectList() {
+async function Tags() {
   await requireSession();
   const projects = await listProjects();
-  const today = todayInSaoPaulo();
   const active = projects.filter((p) => !p.completedOn);
   const done = projects.filter((p) => p.completedOn);
 
   if (projects.length === 0) return <p className="text-sm text-muted-foreground">Nenhuma tag.</p>;
   return (
     <>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        {active.map((p) => (
-          <ProjectCard key={p.id} project={p} today={today} />
-        ))}
-      </div>
+      {active.length > 0 && <ProjectList projects={active} />}
       {done.length > 0 && (
         <details className="space-y-3">
           <summary className="cursor-pointer text-sm font-medium text-soft">Concluídas ({done.length})</summary>
-          <div className="mt-3 grid items-start gap-4 lg:grid-cols-2">
-            {done.map((p) => (
-              <ProjectCard key={p.id} project={p} today={today} />
-            ))}
+          <div className="mt-3">
+            <ProjectList projects={done} />
           </div>
         </details>
       )}

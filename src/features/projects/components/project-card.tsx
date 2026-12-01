@@ -11,19 +11,11 @@ import type { ProjectFormState } from "../schema";
 import { CompleteButton } from "./complete-button";
 import { ProjectDialog } from "./project-form";
 import { ProjectRuleDialog } from "./project-rule-form";
+import { shortMonth, span } from "../format";
 
 const initialState: ProjectFormState = { ok: false };
 
 const BARS = 6;
-
-const shortMonth = (ym: YearMonth) => formatYearMonth(ym).split(" ")[0]!.slice(0, 3);
-
-/** "out–nov/26", or one month. */
-function span(first: YearMonth | null, last: YearMonth | null): string | null {
-  if (!first || !last) return null;
-  const year = `/${last.slice(2, 4)}`;
-  return first === last ? `${shortMonth(last)}${year}` : `${shortMonth(first)}${first.slice(0, 4) === last.slice(0, 4) ? "" : `/${first.slice(2, 4)}`}–${shortMonth(last)}${year}`;
-}
 
 /** The project's transactions, over the months it has any. */
 function transactionsHref(projectId: string, first: YearMonth | null, last: YearMonth | null): string {
@@ -57,8 +49,8 @@ export function ProjectCard({ project, today }: { project: ProjectListItem; toda
   return (
     <section aria-label={project.name} className={`card ${project.completedOn ? "opacity-75" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <ColorDot color={project.color} className="size-2.5" />
-        <h2 className="text-base font-semibold">{project.name}</h2>
+        <ColorDot color={project.color} className="size-3" />
+        <h1 className="text-xl font-semibold">{project.name}</h1>
         <span className="text-xs text-muted-foreground">
           {project.completedOn ? `concluída em ${formatIsoDate(project.completedOn)}` : span(summary.first, summary.last)}
         </span>

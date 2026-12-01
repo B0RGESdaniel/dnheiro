@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, isNotNull, isNull, not, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, not, sql } from "drizzle-orm";
 import { cache } from "react";
 import type { Direction } from "@/features/recurring/schedule";
 import type { MatchType } from "@/features/rules/engine";
@@ -40,7 +40,17 @@ export const listProjectOptions = cache(async (): Promise<ProjectOption[]> =>
 const RECENT = 3;
 
 /** Every project with its totals; transfers don't count, as everywhere else. */
-export async function listProjects(): Promise<ProjectListItem[]> {
+export function listProjects(): Promise<ProjectListItem[]> {
+  return loadProjects();
+}
+
+/** One project, as in the list; null when it doesn't exist. */
+export async function getProject(id: string): Promise<ProjectListItem | null> {
+  const [project] = await loadProjects(id);
+  return project ?? null;
+}
+
+async function loadProjects(id?: string): Promise<ProjectListItem[]> {
   const month = sql<string>`to_char(${transactions.date}, 'YYYY-MM')`;
   const [rows, monthly, recent, planned] = await Promise.all([
     db
@@ -55,6 +65,7 @@ export async function listProjects(): Promise<ProjectListItem[]> {
         since: projects.matchSince,
       })
       .from(projects)
+      .where(id === undefined ? undefined : eq(projects.id, id))
       .orderBy(sql`${projects.completedOn} is not null`, desc(projects.completedOn), asc(projects.name)),
     db
       .select({
@@ -65,7 +76,7 @@ export async function listProjects(): Promise<ProjectListItem[]> {
         count: count(),
       })
       .from(transactions)
-      .where(and(isNotNull(transactions.projectId), not(transactions.isTransfer)))
+      .where(and(ofProject(id), not(transactions.isTransfer)))
       .groupBy(transactions.projectId, month),
     db
       .select({
@@ -78,7 +89,7 @@ export async function listProjects(): Promise<ProjectListItem[]> {
         rank: sql<number>`row_number() over (partition by ${transactions.projectId} order by ${transactions.date} desc, ${transactions.id})`.mapWith(Number),
       })
       .from(transactions)
-      .where(and(isNotNull(transactions.projectId), not(transactions.isTransfer))),
+      .where(and(ofProject(id), not(transactions.isTransfer))),
     db
       .select({
         projectId: sql<string>`${plannedEntries.projectId}`,
@@ -88,7 +99,12 @@ export async function listProjects(): Promise<ProjectListItem[]> {
         amount: plannedEntries.amount,
       })
       .from(plannedEntries)
-      .where(and(isNotNull(plannedEntries.projectId), isNull(plannedEntries.transactionId)))
+      .where(
+        and(
+          id === undefined ? isNotNull(plannedEntries.projectId) : eq(plannedEntries.projectId, id),
+          isNull(plannedEntries.transactionId),
+        ),
+      )
       .orderBy(asc(plannedEntries.month)),
   ]);
 
@@ -106,3 +122,6 @@ export async function listProjects(): Promise<ProjectListItem[]> {
     planned: planned.filter((e) => e.projectId === p.id).map(({ id, name, month, amount }) => ({ id, name, month, amount })),
   }));
 }
+
+const ofProject = (id: string | undefined) =>
+  id === undefined ? isNotNull(transactions.projectId) : eq(transactions.projectId, id);

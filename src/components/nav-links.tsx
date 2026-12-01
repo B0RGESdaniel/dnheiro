@@ -84,6 +84,13 @@ function inArea(pathname: string | null, href: string): boolean {
 /** Badges next to items, by href (e.g. the Inbox count, streamed from the server). */
 export type NavBadges = Partial<Record<string, ReactNode>>;
 
+/** The page the pathname is in: the longest href it starts with (a tag's page lights Tags, not Lista). */
+function currentPage(pathname: string | null, pages: { href: string }[]): string | undefined {
+  return pages
+    .filter((page) => inArea(pathname, page.href))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+}
+
 /** Without a pathname (the Suspense fallback while prerendering), nothing is highlighted. */
 export function NavLinks({ pathname, badges = {} }: { pathname: string | null; badges?: NavBadges }) {
   const { isMobile, setOpenMobile, state, setOpen: setSidebarOpen } = useSidebar();
@@ -145,11 +152,11 @@ export function NavLinks({ pathname, badges = {} }: { pathname: string | null; b
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <SidebarMenuSub>
-                      {area.pages.map((page) => (
+                      {area.pages.map((page, _, pages) => (
                         <SidebarMenuSubItem key={page.href}>
                           <SidebarMenuSubButton
                             asChild
-                            isActive={pathname === page.href}
+                            isActive={currentPage(pathname, pages) === page.href}
                             className="data-[active=true]:bg-brand-soft data-[active=true]:font-medium data-[active=true]:text-primary"
                           >
                             <Link href={page.href} onClick={close}>
