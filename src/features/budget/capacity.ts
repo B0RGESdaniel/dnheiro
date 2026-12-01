@@ -10,6 +10,17 @@ export function monthCapacity(input: { carry: number; income: number; fixed: num
   return input.carry + input.income - input.fixed - input.target;
 }
 
+/**
+ * What a month in progress should leave for the next one: what it has after the fixed items, less
+ * the day-to-day (the target, capped by what the month has, or what was spent if more) and what
+ * was set aside so far. What fits to set aside and was not deposited carries over.
+ */
+export function expectedClose(input: { carry: number; income: number; fixed: number; target: number; spent: number; saved: number }): number {
+  const available = input.carry + input.income - input.fixed;
+  const dayToDay = Math.max(input.spent, Math.max(0, Math.min(input.target, available)));
+  return available - dayToDay - input.saved;
+}
+
 /** A stored spending target: `month` null is the default, a month's line overrides it for that month. */
 export type TargetLine = { month: YearMonth | null; amount: number };
 

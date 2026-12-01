@@ -88,12 +88,11 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
               <a href="#alvo" className="rounded-lg px-2.5 py-2 hover:bg-muted">
                 <Tile
                   swatch={FREE_SWATCH}
-                  label="Livre"
+                  label="Para o dia a dia"
                   value={plan.free}
                   sub={
                     <>
-                      gasto {formatBRL(plan.spent)} ·{" "}
-                      <span className={plan.left < 0 ? "text-negative" : ""}>{leftText(plan.left, past)}</span>
+                      gastou {formatBRL(plan.spent)} · fechou em <span className={plan.left < 0 ? "text-negative" : ""}>{formatBRL(plan.left)}</span>
                     </>
                   }
                 />
@@ -125,10 +124,6 @@ async function BudgetView({ searchParams }: Pick<PageProps<"/planning">, "search
     </div>
   );
 }
-
-/** "restam R$ X", or "passou R$ X" past what the month had ("sobrou" / "faltou" once it's over). */
-const leftText = (left: number, past: boolean) =>
-  left < 0 ? `${past ? "faltou" : "passou"} ${formatBRL(-left)}` : `${past ? "sobrou" : "restam"} ${formatBRL(left)}`;
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -169,7 +164,7 @@ function CarryTile({ carry, month }: { carry: Carry; month: YearMonth }) {
       swatch={carry.amount < 0 ? "bg-negative-strong" : "bg-soft"}
       label={`Vindo de ${monthShort(shiftYearMonth(month, -1))}`}
       value={carry.amount}
-      sub={carry.source === "actual" ? "contas − cartões na virada" : `o que ${monthShort(shiftYearMonth(month, -1))} tem hoje`}
+      sub={carry.source === "actual" ? "contas − cartões na virada" : `o que ${monthShort(shiftYearMonth(month, -1))} deve deixar`}
     />
   );
 }
@@ -204,7 +199,8 @@ function CarryPanel({ data, carry }: { data: PlanMonth; carry: Carry }) {
         </ul>
       ) : (
         <p className="py-2 text-muted-foreground">
-          O que {previous} tem livre hoje. Muda conforme você gasta e, na virada do mês, dá lugar ao saldo real das contas.
+          O que {previous} deve deixar: o que o mês tem depois dos fixos, menos o gasto alvo (ou o já gasto, se passar dele) e o que
+          já foi aplicado. O que cabe guardar e não for aplicado passa para cá. Na virada do mês, dá lugar ao saldo real das contas.
         </p>
       )}
       <div className="mt-1 flex justify-between border-t border-border pt-2 font-medium">
@@ -213,12 +209,13 @@ function CarryPanel({ data, carry }: { data: PlanMonth; carry: Carry }) {
       </div>
       {carry.amount < 0 ? (
         <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
-          {previous[0]!.toUpperCase() + previous.slice(1)} terminou devendo: a renda deste mês cobre esse valor antes de sobrar para o dia a dia.
+          {previous[0]!.toUpperCase() + previous.slice(1)} {carry.source === "actual" ? "terminou" : "deve terminar"} devendo: a renda deste mês cobre esse
+          valor antes do gasto alvo, e o que cabe guardar diminui.
         </p>
       ) : (
         carry.amount > 0 && (
           <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
-            Já está no Livre. Se aplicar parte, o que entrar conta no Guardar do mês.
+            Entra no que o mês tem e aumenta o que cabe guardar. Se aplicar parte, o que entrar conta no Guardar do mês.
           </p>
         )
       )}
@@ -509,8 +506,8 @@ function FundsCard({ data, past }: { data: PlanMonth; past: boolean }) {
             </>
           ) : (
             <>
-              Cabem <b className="font-medium tabular-nums">{plain(data.capacity)}</b> e as metas pedem <span className="tabular-nums">{plain(data.asked)}</span>: o resto
-              fica no Livre.
+              Cabem <b className="font-medium tabular-nums">{plain(data.capacity)}</b> e as metas pedem <span className="tabular-nums">{plain(data.asked)}</span>: o resto,
+              se não for aplicado, passa para o mês seguinte.
             </>
           )}
           {data.plan.carry < 0 && <> {shortMonth(shiftYearMonth(data.month, -1))[0]!.toUpperCase() + shortMonth(shiftYearMonth(data.month, -1)).slice(1)} passou {plain(-data.plan.carry)}, que sai daqui.</>}

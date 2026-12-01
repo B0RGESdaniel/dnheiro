@@ -14,7 +14,7 @@ import { listBalances, listCardOverviews } from "@/features/month/overview-queri
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { addDays, currentYearMonth, monthRange, shiftYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
 import { resolveCaps, type BudgetValue } from "./budget";
-import { debtsInMonth, monthCapacity, resolveTarget, targetSuggestions } from "./capacity";
+import { debtsInMonth, expectedClose, monthCapacity, resolveTarget, targetSuggestions } from "./capacity";
 import { carrySource, openingCash } from "./carry";
 import {
   capRows,
@@ -123,11 +123,23 @@ const actualCarry = cache(async (month: YearMonth): Promise<Carry | null> => {
   };
 });
 
-/** The carry of `month`: real for the current month and earlier, what the current one has left for the next. */
+/** What the current month should leave for the next (see `expectedClose`). */
+function closeOf(month: PlanMonth): number {
+  return expectedClose({
+    carry: month.plan.carry,
+    income: month.plan.income,
+    fixed: month.plan.fixed,
+    target: month.target.amount,
+    spent: month.plan.spent,
+    saved: month.saved,
+  });
+}
+
+/** The carry of `month`: real for the current month and earlier, what the current one should leave for the next. */
 async function carryOf(month: YearMonth, current: YearMonth): Promise<Carry | null> {
   const source = carrySource(month, current);
   if (source === "actual") return actualCarry(month);
-  if (source === "projected") return { source, amount: (await getPlanMonth(current)).plan.left };
+  if (source === "projected") return { source, amount: closeOf(await getPlanMonth(current)) };
   return null;
 }
 
@@ -536,7 +548,7 @@ export const getUpcoming = cache(async (): Promise<Upcoming> => {
     const plannedHere = planned.filter((p) => p.month === month);
     const paychecks = salary ? paychecksInMonth(salary.gross, month, salary.vacations) : [];
     const monthDebts = debtsInMonth(debts, month, current);
-    const carry = month === months[0] ? now.plan.left : null;
+    const carry = month === months[0] ? closeOf(now) : null;
     const income = paychecks.reduce((sum, p) => sum + p.amount, 0) + monthDebts.receivable.reduce((sum, d) => sum + d.remaining, 0);
     const fixed =
       recurring + installments.amount + plannedHere.reduce((sum, p) => sum + p.amount, 0) + monthDebts.payable.reduce((sum, d) => sum + d.remaining, 0);

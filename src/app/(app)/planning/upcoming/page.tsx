@@ -45,8 +45,8 @@ async function UpcomingView({ searchParams }: Pick<PageProps<"/planning/upcoming
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="max-w-prose flex-1 text-sm text-muted-foreground">
-          O que vem pela frente com o que já está contratado: renda da folha, parcelas, recorrentes, previstos e dívidas. As metas com prazo pedem o que
-          falta até lá; o que sobra depois do gasto alvo fica no Livre.
+          O que vem pela frente com o que já está contratado: renda da folha, parcelas, recorrentes, previstos e dívidas. Depois do gasto alvo, o que sobra
+          cabe guardar; as metas com prazo pedem o que falta até lá, e o que não for aplicado passa para o mês seguinte.
         </p>
         <nav aria-label="Horizonte" className="inline-flex rounded-lg border border-border bg-card p-0.5 text-sm">
           {HORIZONS.map((n) => (
@@ -82,7 +82,6 @@ async function UpcomingView({ searchParams }: Pick<PageProps<"/planning/upcoming
 function Summary({ months, funds, target }: { months: UpcomingMonth[]; funds: Fund[]; target: { amount: number; average: number } }) {
   if (months.length === 0) return null;
   const last = months.at(-1)!;
-  const free = sum(months.map((m) => m.free));
   const tightest = months.reduce((a, b) => (b.capacity < a.capacity ? b : a));
   const firstFree = months.findIndex((m, i) => m.installments.count === 0 && months.slice(i).every((n) => n.installments.count === 0));
   const capacity = sum(months.map((m) => Math.max(0, m.capacity)));
@@ -94,8 +93,8 @@ function Summary({ months, funds, target }: { months: UpcomingMonth[]; funds: Fu
   return (
     <div className="space-y-3">
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Livre médio" value={<>{formatBRL(Math.round(free / months.length))}<span className="text-xs font-normal text-muted-foreground">/mês</span></>}>
-          nos próximos {months.length} meses · o alvo e a sobra · {formatBRL(free)} no total
+        <Kpi label="Cabe guardar" value={<>{formatBRL(fits)}<span className="text-xs font-normal text-muted-foreground">/mês</span></>}>
+          em média nos próximos {months.length} meses · {formatBRL(capacity)} no total
         </Kpi>
         <Kpi label="Mês mais apertado" value={<span className="capitalize">{monthName(tightest.month)}</span>}>
           {tightest.capacity < 0 ? `nem o gasto alvo cabe: faltam ${plain(-tightest.capacity)}` : `cabe guardar só ${plain(tightest.capacity)}`}
@@ -111,8 +110,8 @@ function Summary({ months, funds, target }: { months: UpcomingMonth[]; funds: Fu
         </Kpi>
       </dl>
       <dl className="grid overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-2 lg:grid-cols-4">
-        <Mini label={`Cabe guardar em ${months.length} meses`} value={plain(capacity)}>
-          no ritmo real {plain(realCapacity)}
+        <Mini label="No ritmo real" value={`${plain(Math.round(realCapacity / months.length))}/mês`}>
+          o que cabe guardar se o gasto seguir a média · {plain(realCapacity)} em {months.length} meses
         </Mini>
         <Mini label="Gasto alvo × média real" value={`${plain(target.amount)} × ${plain(target.average)}`}>
           {target.average > 0 && target.amount < target.average
@@ -330,7 +329,7 @@ function MonthDetail({ m, funds }: { m: UpcomingMonth; funds: Fund[] }) {
   ];
   const save: [string, number][] = funds.filter((f) => m.asks.has(f.id)).map((f) => [f.name, m.asks.get(f.id)!]);
   const slack = Math.max(0, m.capacity) - m.save;
-  if (slack > 0) save.push(["Sobra (fica no Livre)", slack]);
+  if (slack > 0) save.push(["Sobra (passa para o mês seguinte)", slack]);
   const total = (m.carry ?? 0) + m.income;
 
   return (
