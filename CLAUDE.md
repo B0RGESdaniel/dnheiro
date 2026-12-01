@@ -81,6 +81,7 @@ Fixos: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), garantido 
 - Lista de transações: agrupada por dia, com painel lateral; **TanStack Table v9** só para a seleção de linhas (com shift) — API diferente da v8, consulte `node_modules/@tanstack/react-table/skills/`. Paginação e filtros são no servidor via URL.
 - Cor (conta, categoria, motivo, tag) = bolinha `ColorDot` (`components/color-dot.tsx`) ao lado do nome, com contorno fino para qualquer cor aparecer nos dois temas; o texto fica na cor normal.
 - Gráficos em SVG à mão, sem biblioteca (ver `features/month/components/spend-chart.tsx`).
+- Confirmação antes de apagar, desvincular ou encerrar: `useConfirm()` (`components/confirm-dialog.tsx`), nunca `window.confirm`. Título é a pergunta com o que é afetado, descrição o efeito no resto, botão com o verbo; `destructive` (vermelho) para o que não se desfaz no mesmo lugar.
 
 ## Ambiente
 
