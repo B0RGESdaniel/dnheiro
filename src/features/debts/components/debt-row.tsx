@@ -2,6 +2,7 @@
 
 import { Ellipsis } from "lucide-react";
 import { useState, useTransition } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AccountName } from "@/features/accounts/components/account-name";
@@ -42,6 +43,7 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
   const [candidates, setCandidates] = useState<DebtCandidate[] | null>(null);
   const [dialog, setDialog] = useState<"payment" | "edit" | null>(null);
   const { pending, error, setError, startTransition, run } = useAction();
+  const confirm = useConfirm();
   const open = debt.status === "open";
   const overdue = isOverdue(debt, today);
   const progress = Math.min(100, Math.round((debt.paid / debt.amount) * 100));
@@ -151,8 +153,8 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
             <DropdownMenuItem onSelect={() => setDialog("edit")}>Editar</DropdownMenuItem>
             {debt.status !== "settled" && (
               <DropdownMenuItem
-                onSelect={() => {
-                  if (open && !window.confirm(`Encerrar "${debt.name}" com ${formatBRL(debt.remaining)} em aberto?`)) return;
+                onSelect={async () => {
+                  if (open && !(await confirm({ title: `Encerrar "${debt.name}" com ${formatBRL(debt.remaining)} em aberto?`, description: "Dá para reabrir depois.", action: "Encerrar" }))) return;
                   run(() => setDebtClosed(debt.id, open));
                 }}
               >
@@ -162,8 +164,14 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
-              onSelect={() => {
-                if (window.confirm(`Excluir "${debt.name}" e os pagamentos registrados? As transações não mudam.`)) run(() => deleteDebt(debt.id));
+              onSelect={async () => {
+                const confirmed = await confirm({
+                  title: `Excluir "${debt.name}"?`,
+                  description: "Os pagamentos registrados saem junto. As transações não mudam.",
+                  action: "Excluir",
+                  destructive: true,
+                });
+                if (confirmed) run(() => deleteDebt(debt.id));
               }}
             >
               Excluir

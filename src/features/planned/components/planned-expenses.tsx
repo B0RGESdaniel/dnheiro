@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { ColorDot } from "@/components/color-dot";
 import { SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,7 @@ function PlannedRow({
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
 
   function run(action: () => Promise<{ ok: boolean; message?: string }>) {
     setError(null);
@@ -107,8 +109,8 @@ function PlannedRow({
           type="button"
           disabled={pending}
           className="text-muted-foreground hover:text-destructive"
-          onClick={() => {
-            if (window.confirm(`Remover "${item.name}"?`)) run(() => deletePlannedExpense(item.id));
+          onClick={async () => {
+            if (await confirm({ title: `Remover "${item.name}"?`, action: "Remover", destructive: true })) run(() => deletePlannedExpense(item.id));
           }}
         >
           Remover

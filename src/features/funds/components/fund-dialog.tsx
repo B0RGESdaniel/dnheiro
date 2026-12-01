@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -54,11 +55,12 @@ function FundForm({ fund, onDone }: { fund?: EditableFund; onDone: () => void })
     onSuccess: onDone,
   });
   const [deleting, startDelete] = useTransition();
+  const confirm = useConfirm();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const rootError = form.formState.errors.root?.message ?? deleteError;
 
-  function remove() {
-    if (!fund || !window.confirm(`Excluir o motivo "${fund.name}"? As aplicações dele passam para o motivo padrão.`)) return;
+  async function remove() {
+    if (!fund || !(await confirm({ title: `Excluir o motivo "${fund.name}"?`, description: "As aplicações dele passam para o motivo padrão.", action: "Excluir", destructive: true }))) return;
     startDelete(async () => {
       const result = await deleteFund(fund.id);
       if (result.ok) onDone();

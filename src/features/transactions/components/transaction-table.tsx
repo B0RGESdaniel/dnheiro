@@ -2,6 +2,7 @@
 
 import { useTable, type RowSelectionState } from "@tanstack/react-table";
 import { useEffect, useState, useTransition } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SplitDialog } from "@/features/debts/components/split-dialog";
@@ -334,6 +335,7 @@ function BulkBar({
   const allTransfers = selectedRows.length > 0 && selectedRows.every((r) => r.isTransfer);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
 
   const change: BulkChange = {
     ...(categoryId !== KEEP ? { categoryId: categoryId || null } : {}),
@@ -355,8 +357,12 @@ function BulkBar({
     setMessage({ text, error: false });
   }
 
-  function save() {
-    if (target.kind === "filters" && !window.confirm(`Aplicar a todas as ${total} transações do filtro, em todas as páginas?`)) return;
+  async function save() {
+    if (
+      target.kind === "filters" &&
+      !(await confirm({ title: `Aplicar a todas as ${total} transações do filtro?`, description: "Inclui as das outras páginas.", action: "Aplicar" }))
+    )
+      return;
     setMessage(null);
     startTransition(async () => {
       const result = await bulkUpdateTransactions(target, change);

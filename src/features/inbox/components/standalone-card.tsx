@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { endBeforePeriod, linkOccurrence, skipPeriod, type ActionResult } from "@/features/recurring/actions";
 import { AccountName } from "@/features/accounts/components/account-name";
@@ -48,6 +49,7 @@ const debtLabel = (direction: "in" | "out") => (direction === "in" ? "a receber"
 function DebtOverdueCard({ item }: { item: Extract<StandaloneItem, { kind: "debt-overdue" }> }) {
   const { pending, error, run } = useAction();
   const [dueDate, setDueDate] = useState("");
+  const confirm = useConfirm();
   const { debt } = item;
   return (
     <InboxCard title="Pendência vencida" note={<span className="text-negative">venceu em {formatIsoDate(debt.dueDate)}</span>} pending={pending}>
@@ -76,8 +78,9 @@ function DebtOverdueCard({ item }: { item: Extract<StandaloneItem, { kind: "debt
           size="sm"
           variant="ghost"
           disabled={pending}
-          onClick={() => {
-            if (window.confirm(`Encerrar "${debt.name}" com ${formatBRL(debt.remaining)} em aberto?`)) run(() => setDebtClosed(debt.id, true));
+          onClick={async () => {
+            const confirmed = await confirm({ title: `Encerrar "${debt.name}" com ${formatBRL(debt.remaining)} em aberto?`, description: "Dá para reabrir depois.", action: "Encerrar" });
+            if (confirmed) run(() => setDebtClosed(debt.id, true));
           }}
         >
           Encerrar
@@ -94,6 +97,7 @@ function DebtOverdueCard({ item }: { item: Extract<StandaloneItem, { kind: "debt
 function MissingCard({ item }: { item: Extract<StandaloneItem, { kind: "missing" }> }) {
   const { pending, error, run } = useAction();
   const [picking, setPicking] = useState(false);
+  const confirm = useConfirm();
   const { expense, period } = item;
   const link = (txId: string) => run(() => linkOccurrence(txId, expense.chargeId, period));
 
@@ -115,8 +119,13 @@ function MissingCard({ item }: { item: Extract<StandaloneItem, { kind: "missing"
           size="sm"
           variant="ghost"
           disabled={pending}
-          onClick={() => {
-            if (window.confirm(`Encerrar "${expense.name}"? Ela deixa de ser esperada a partir de ${periodLabel(period)}.`)) {
+          onClick={async () => {
+            const confirmed = await confirm({
+              title: `Encerrar "${expense.name}"?`,
+              description: `Deixa de ser esperada a partir de ${periodLabel(period)}.`,
+              action: "Encerrar",
+            });
+            if (confirmed) {
               run(() => endBeforePeriod(expense.id, period));
             }
           }}

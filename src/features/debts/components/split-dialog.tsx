@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -76,6 +77,7 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
+  const confirm = useConfirm();
   const needle = searchable(query.trim());
   // Checked ones stay visible while searching.
   const shown = needle
@@ -134,8 +136,14 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
     });
   }
 
-  function remove() {
-    if (!window.confirm("Desfazer a divisão? As entradas vinculadas voltam a contar como receita, sem categoria.")) return;
+  async function remove() {
+    const confirmed = await confirm({
+      title: "Desfazer a divisão?",
+      description: "As entradas vinculadas voltam a contar como receita, sem categoria.",
+      action: "Desfazer",
+      destructive: true,
+    });
+    if (!confirmed) return;
     startTransition(async () => {
       const result = await removeSplit(expense.id);
       if (!result.ok) return setError(result.message);

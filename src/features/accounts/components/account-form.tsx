@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition, type ReactNode } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Controller } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,12 +71,13 @@ function AccountForm({ type, account, onDone }: { type: AccountType; account?: A
     onSuccess: onDone,
   });
   const [deleting, startDelete] = useTransition();
+  const confirm = useConfirm();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const rootError = form.formState.errors.root?.message ?? deleteError;
   const hasTransactions = (account?.transactionCount ?? 0) > 0;
 
-  function remove() {
-    if (!account || !window.confirm(`Excluir "${account.name}"?`)) return;
+  async function remove() {
+    if (!account || !(await confirm({ title: `Excluir "${account.name}"?`, action: "Excluir", destructive: true }))) return;
     startDelete(async () => {
       const result = await deleteAccount(account.id);
       if (result.ok) onDone();

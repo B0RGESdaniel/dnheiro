@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { getPaymentCandidates, linkBillPayment, unlinkBillPayment } from "../actions";
@@ -19,6 +20,8 @@ export function BillCard({ bill }: { bill: BillListItem }) {
   const [pending, startTransition] = useTransition();
   const [candidates, setCandidates] = useState<PaymentCandidate[] | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
   const owed = bill.totalAmount - bill.paidAmount;
 
   function openCandidates() {
@@ -26,17 +29,25 @@ export function BillCard({ bill }: { bill: BillListItem }) {
   }
 
   function link(transactionId: string) {
+    setError(null);
     startTransition(async () => {
-      await linkBillPayment(bill.id, transactionId);
+      if (!(await linkBillPayment(bill.id, transactionId)).ok) return setError("Não deu para vincular. Recarregue a página e tente de novo.");
       setCandidates(null);
       setShowAll(false);
     });
   }
 
-  function unlink(transactionId: string) {
-    if (!confirm("Desvincular este pagamento? Ele volta a contar como saída.")) return;
+  async function unlink(payment: BillListItem["payments"][number]) {
+    const confirmed = await confirm({
+      title: "Desvincular este pagamento?",
+      description: `${payment.description}, de ${formatBRL(-payment.amount)}, deixa de pagar esta fatura e volta a contar como saída.`,
+      action: "Desvincular",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setError(null);
     startTransition(async () => {
-      await unlinkBillPayment(transactionId);
+      if (!(await unlinkBillPayment(payment.id)).ok) setError("Não deu para desvincular. Recarregue a página e tente de novo.");
     });
   }
 
@@ -70,13 +81,15 @@ export function BillCard({ bill }: { bill: BillListItem }) {
                 {p.description} <span className="text-muted-foreground">· {p.accountName}</span>
               </span>
               <span className="tabular-nums">{formatBRL(-p.amount)}</span>
-              <button type="button" onClick={() => unlink(p.id)} disabled={pending} className="text-xs text-muted-foreground underline">
+              <button type="button" onClick={() => unlink(p)} disabled={pending} className="text-xs text-muted-foreground underline">
                 desvincular
               </button>
             </li>
           ))}
         </ul>
       )}
+
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
       {bill.status !== "paid" && candidates === null && (
         <button type="button" onClick={openCandidates} disabled={pending} className="btn-secondary">

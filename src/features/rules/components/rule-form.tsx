@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Controller, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,11 +69,12 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
   const [matchType, pattern] = useWatch({ control: form.control, name: ["matchType", "pattern"] });
   const [test, setTest] = useState<PatternTestResult | null>(null);
   const [deleting, startDelete] = useTransition();
+  const confirm = useConfirm();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const rootError = form.formState.errors.root?.message ?? deleteError;
 
-  function remove() {
-    if (!rule || !window.confirm(`Excluir a regra "${rule.pattern}"?`)) return;
+  async function remove() {
+    if (!rule || !(await confirm({ title: `Excluir a regra "${rule.pattern}"?`, action: "Excluir", destructive: true }))) return;
     startDelete(async () => {
       const result = await deleteRule(rule.id);
       if (result.ok) onDone();

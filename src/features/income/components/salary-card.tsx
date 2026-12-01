@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { useWatch } from "react-hook-form";
 import { SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
@@ -231,6 +232,7 @@ function VacationForm({ gross, vacation, onDone }: { gross: number; vacation?: V
     onSuccess: onDone,
   });
   const [removing, startRemove] = useTransition();
+  const confirm = useConfirm();
   const [start, days, advance] = useWatch({ control: form.control, name: ["start", "days", "thirteenthAdvance"] });
   const rootError = form.formState.errors.root?.message;
   const dayCount = Number(days);
@@ -286,8 +288,8 @@ function VacationForm({ gross, vacation, onDone }: { gross: number; vacation?: V
             type="button"
             variant="ghost"
             disabled={removing}
-            onClick={() => {
-              if (window.confirm("Excluir estas férias?")) startRemove(async () => void ((await deleteVacation(vacation.id)).ok && onDone()));
+            onClick={async () => {
+              if (await confirm({ title: "Excluir estas férias?", action: "Excluir", destructive: true })) startRemove(async () => void ((await deleteVacation(vacation.id)).ok && onDone()));
             }}
           >
             Excluir

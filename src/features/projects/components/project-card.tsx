@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { ColorDot } from "@/components/color-dot";
 import { addDays, formatIsoDate, formatShortDate, formatYearMonth, monthRange, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -34,16 +35,21 @@ const action = "text-xs text-muted-foreground hover:text-foreground";
 /** A tag: what came in and went out with it, month by month, and its latest transactions. */
 export function ProjectCard({ project, today }: { project: ProjectListItem; today: string }) {
   const [, deleteAction, deleting] = useActionState(deleteProject, initialState);
+  const confirm = useConfirm();
   const { summary, rule } = project;
   const bars = summary.months.slice(0, BARS).reverse();
   const max = Math.max(1, ...bars.map((m) => Math.max(m.income, -m.expense)));
 
-  function confirmDelete(event: React.FormEvent) {
+  async function confirmDelete(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
     const effects =
       summary.count > 0
-        ? `\n\n${summary.count} ${summary.count === 1 ? "transação ficará" : "transações ficarão"} sem tag (a categoria não muda).`
-        : "";
-    if (!confirm(`Excluir a tag "${project.name}"?${effects}`)) event.preventDefault();
+        ? `${summary.count} ${summary.count === 1 ? "transação ficará" : "transações ficarão"} sem tag (a categoria não muda).`
+        : undefined;
+    if (await confirm({ title: `Excluir a tag "${project.name}"?`, description: effects, action: "Excluir", destructive: true })) {
+      startTransition(() => deleteAction(data));
+    }
   }
 
   return (

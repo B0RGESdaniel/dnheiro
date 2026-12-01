@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { connectAccount, disconnectAccount, listProviderAccounts, type ProviderAccountOption } from "../actions";
 
 type Props = { accountId: string; accountType: "checking" | "credit"; connected: boolean };
@@ -9,6 +10,7 @@ export function ConnectAccount({ accountId, accountType, connected }: Props) {
   const [pending, startTransition] = useTransition();
   const [options, setOptions] = useState<ProviderAccountOption[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   function open() {
     setError(null);
@@ -27,8 +29,14 @@ export function ConnectAccount({ accountId, accountType, connected }: Props) {
     });
   }
 
-  function disconnect() {
-    if (!confirm("Desconectar do Open Finance? O histórico fica; novos dados viriam de importação de arquivos.")) return;
+  async function disconnect() {
+    const confirmed = await confirm({
+      title: "Desconectar do Open Finance?",
+      description: "O histórico fica; os dados novos passam a vir só de arquivos importados.",
+      action: "Desconectar",
+      destructive: true,
+    });
+    if (!confirmed) return;
     startTransition(async () => {
       await disconnectAccount(accountId);
     });

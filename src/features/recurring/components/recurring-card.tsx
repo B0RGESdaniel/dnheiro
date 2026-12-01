@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatIsoDate } from "@/lib/dates";
@@ -46,6 +47,7 @@ export function RecurringCard({
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
   const schedule =
     item.cadence === "monthly" ? `todo dia ${item.day}` : `todo ano em ${item.day} ${MONTHS[(item.month ?? 1) - 1]}`;
   const chargeAmount = new Map(item.charges.map((c) => [c.id, c.expectedAmount]));
@@ -118,10 +120,14 @@ export function RecurringCard({
                 variant="ghost"
                 className="text-negative"
                 disabled={pending}
-                onClick={() => {
-                  if (window.confirm(`Excluir "${item.name}"? As transações continuam, só deixam de ser ocorrências.`)) {
-                    run(() => deleteRecurring(item.id));
-                  }
+                onClick={async () => {
+                  const confirmed = await confirm({
+                    title: `Excluir "${item.name}"?`,
+                    description: "As transações continuam, só deixam de ser ocorrências.",
+                    action: "Excluir",
+                    destructive: true,
+                  });
+                  if (confirmed) run(() => deleteRecurring(item.id));
                 }}
               >
                 Excluir
@@ -151,7 +157,15 @@ export function RecurringCard({
                       type="button"
                       className="text-xs text-muted-foreground hover:text-foreground"
                       disabled={pending}
-                      onClick={() => run(() => unlinkOccurrence(o.id))}
+                      onClick={async () => {
+                        const confirmed = await confirm({
+                          title: `Desvincular de "${item.name}"?`,
+                          description: `${o.description}, de ${formatIsoDate(o.date)}, deixa de ser ocorrência e não volta a ser reconhecida como "${item.name}".`,
+                          action: "Desvincular",
+                          destructive: true,
+                        });
+                        if (confirmed) run(() => unlinkOccurrence(o.id));
+                      }}
                       title="Não é deste recorrente (não será reconhecida de novo)"
                     >
                       desvincular

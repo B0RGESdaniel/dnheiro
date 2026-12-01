@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Controller } from "react-hook-form";
 import { SelectField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
@@ -76,16 +77,17 @@ function CategoryForm({
     onSuccess: onDone,
   });
   const [deleting, startDelete] = useTransition();
+  const confirm = useConfirm();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const rootError = form.formState.errors.root?.message ?? deleteError;
 
-  function remove() {
+  async function remove() {
     if (!category) return;
     const effects =
       category.transactionCount + category.ruleCount > 0
-        ? `\n\n${plural(category.transactionCount, "transação ficará", "transações ficarão")} sem categoria e ${plural(category.ruleCount, "regra será excluída", "regras serão excluídas")}.`
-        : "";
-    if (!window.confirm(`Excluir a categoria "${category.name}"?${effects}`)) return;
+        ? `${plural(category.transactionCount, "transação ficará", "transações ficarão")} sem categoria e ${plural(category.ruleCount, "regra será excluída", "regras serão excluídas")}.`
+        : undefined;
+    if (!(await confirm({ title: `Excluir a categoria "${category.name}"?`, description: effects, action: "Excluir", destructive: true }))) return;
     startDelete(async () => {
       const result = await deleteCategory(category.id);
       if (result.ok) onDone();
