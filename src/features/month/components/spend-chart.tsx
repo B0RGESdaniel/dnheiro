@@ -4,24 +4,25 @@ const W = 600;
 const H = 160;
 
 /**
- * Day-to-day spending accumulated through the month against an even pace over the free money.
+ * Day-to-day spending accumulated through the month against an even pace over the budget (the
+ * target, or what the month has when that is less; `budgetLabel` names it).
  * `daily` runs to the last day shown (today in the current month); `days` is the month's length.
  */
-export function SpendChart({ daily, days, free }: { daily: number[]; days: number; free: number }) {
+export function SpendChart({ daily, days, budget, budgetLabel }: { daily: number[]; days: number; budget: number; budgetLabel: string }) {
   const spent = daily.at(-1) ?? 0;
-  const max = Math.max(free, spent, 1) * 1.08;
+  const max = Math.max(budget, spent, 1) * 1.08;
   const x = (day: number) => (day / days) * W;
   const y = (v: number) => H - (v / max) * H;
   const line = [`M0,${H}`, ...daily.map((v, i) => `L${x(i + 1).toFixed(1)},${y(v).toFixed(1)}`)].join("");
   const last = daily.length;
-  const pace = free > 0 ? Math.round((free * last) / days) : null;
+  const pace = budget > 0 ? Math.round((budget * last) / days) : null;
 
   return (
     <figure className="mt-3">
       <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-40 w-full overflow-visible" aria-hidden>
-          {free > 0 && (
-            <line x1={0} y1={H} x2={W} y2={y(free)} stroke="var(--faint)" strokeDasharray="4 4" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+          {budget > 0 && (
+            <line x1={0} y1={H} x2={W} y2={y(budget)} stroke="var(--faint)" strokeDasharray="4 4" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
           )}
           <path d={`${line}L${x(last)},${H}Z`} fill="var(--primary)" opacity={0.08} />
           <path d={line} fill="none" stroke="var(--primary)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -42,7 +43,7 @@ export function SpendChart({ daily, days, free }: { daily: number[]; days: numbe
         {pace !== null && (
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="h-0.5 w-3.5 bg-faint" />
-            {last < days ? "ritmo até hoje" : "livre do mês"} <span className="tabular-nums">{formatBRL(pace)}</span>
+            {last < days ? `ritmo do ${budgetLabel} até hoje` : budgetLabel} <span className="tabular-nums">{formatBRL(pace)}</span>
           </span>
         )}
       </figcaption>

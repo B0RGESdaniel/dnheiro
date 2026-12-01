@@ -6,6 +6,7 @@ import { CapEditor, MonthBadge, NewCapEditor, TargetEditor, TargetMonthBadge } f
 import { Op, PlanStrip } from "@/features/budget/components/plan-editor";
 import { getPlanMonth, linkCandidates, type Carry, type FundInMonth, type PlanCap, type PlanMonth } from "@/features/budget/plan-queries";
 import { PAYCHECK_LABEL } from "@/features/income/income";
+import { dayToDay } from "@/features/month/overview";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
 import { listProjectOptions } from "@/features/projects/queries";
 import { listCategoryOptions } from "@/features/transactions/queries";
@@ -153,7 +154,7 @@ function Tile({ swatch, label, value, sub }: { swatch: string; label: ReactNode;
         <span aria-hidden className={`size-2 rounded-full ${swatch}`} />
         {label}
       </span>
-      <span className={`mt-1 block text-[22px] font-medium tabular-nums ${value < 0 ? "text-negative" : ""}`}>{formatBRL(value)}</span>
+      <span className={`mt-1 block text-[22px] font-medium whitespace-nowrap tabular-nums ${value < 0 ? "text-negative" : ""}`}>{formatBRL(value)}</span>
       <span className="block text-xs text-muted-foreground">{sub}</span>
     </>
   );
@@ -481,7 +482,7 @@ function SectionHead({ id, title, total }: { id: string; title: string; total: n
 }
 
 /** "1.234,56" without the currency, for the compact amounts under the bars. */
-const plain = (cents: number) => formatBRL(cents).replace("R$", "").trim();
+const plain = (cents: number) => formatBRL(cents).replace(/R\$\s*/, "");
 
 /** "jul/27". */
 const shortYm = (ym: YearMonth) => `${monthShort(ym)}/${ym.slice(2, 4)}`;
@@ -580,7 +581,20 @@ function FundRow({ fund, past }: { fund: FundInMonth; past: boolean }) {
 /** The day-to-day: the target, what is left of it, and the caps that break it down. */
 function SpendingCard({ data, past }: { data: PlanMonth; past: boolean }) {
   const { plan, target } = data;
-  const used = plan.free > 0 ? Math.min(100, (plan.spent / plan.free) * 100) : plan.spent > 0 ? 100 : 0;
+  // The current month and those ahead count against the target (Cabe guardar stands beside it); a past month shows how it went.
+  const money = dayToDay({
+    salarySet: data.income.configured,
+    received: data.received,
+    carry: plan.carry,
+    income: plan.income,
+    fixed: plan.fixed,
+    target: target.amount,
+    spent: plan.spent,
+    saved: data.saved,
+  });
+  const budget = money.budget;
+  const left = money.budget - plan.spent;
+  const used = budget > 0 ? Math.min(100, (plan.spent / budget) * 100) : plan.spent > 0 ? 100 : 0;
   const days = Number(addDays(monthRange(data.month).end, -1).slice(8, 10));
   const day = data.today ? Number(data.today.slice(8, 10)) : null;
   const max = Math.max(1, ...data.caps.filter((c) => c.parentId === null).map((c) => c.spent));
@@ -602,10 +616,10 @@ function SpendingCard({ data, past }: { data: PlanMonth; past: boolean }) {
       </div>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <span className="text-xs text-muted-foreground">{past ? "Livre no mês" : "Alvo do mês"}</span>
+          <span className="text-xs text-muted-foreground">Alvo do mês</span>
           <div className="mt-0.5 flex flex-wrap items-center gap-2">
             {past ? (
-              <span className="text-[22px] font-medium tabular-nums">{plain(plan.free)}</span>
+              <span className="text-[22px] font-medium tabular-nums">{plain(target.amount)}</span>
             ) : (
               <TargetEditor month={data.month} monthName={monthName} value={target.value} amount={target.amount} average={target.average} />
             )}
@@ -613,33 +627,38 @@ function SpendingCard({ data, past }: { data: PlanMonth; past: boolean }) {
               <TargetMonthBadge month={data.month} monthShort={monthShort(data.month)} defaultAmount={target.value.defaultAmount} />
             )}
           </div>
-          {!past && plan.free < target.amount && (
-            <p className="mt-1 text-xs text-warning tabular-nums">o mês tinha {plain(Math.max(0, plan.free))} para o dia a dia</p>
+          {money.budget < target.amount && (
+            <p className="mt-1 text-xs text-warning tabular-nums">
+              o mês {past ? "tinha" : "tem"} {plain(money.budget)} para o dia a dia
+            </p>
           )}
         </div>
         <div className="text-right">
-          <span className="text-xs text-muted-foreground">{plan.left < 0 ? (past ? "Faltou" : "Passou") : past ? "Sobrou" : "Restam"}</span>
-          <p className={`text-[28px] leading-tight font-medium tabular-nums ${plan.left < 0 ? "text-negative" : ""}`}>{plain(Math.abs(plan.left))}</p>
-          <p className="text-xs text-muted-foreground tabular-nums">de {plain(Math.max(0, plan.free))} do mês</p>
+          <span className="text-xs text-muted-foreground">{left < 0 ? (past ? "Faltou" : "Passou") : past ? "Sobrou" : "Restam"}</span>
+          <p className={`text-[28px] leading-tight font-medium tabular-nums ${left < 0 ? "text-negative" : ""}`}>{plain(Math.abs(left))}</p>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {money.budget < target.amount ? `de ${plain(money.budget)} do mês` : "do alvo"}
+          </p>
         </div>
       </div>
       <div aria-hidden className="mt-2.5 mb-1 h-1.5 overflow-hidden rounded-full bg-bar-soft">
-        <span className={`block h-full rounded-full ${plan.left < 0 ? "bg-negative" : "bg-primary"}`} style={{ width: `${used}%` }} />
+        <span className={`block h-full rounded-full ${left < 0 ? "bg-negative" : "bg-primary"}`} style={{ width: `${used}%` }} />
       </div>
       <p className="flex justify-between text-xs text-muted-foreground tabular-nums">
         <span>gasto {plain(plan.spent)}</span>
         {day && day < days && plan.spent > 0 && <span>no ritmo para ~{plain(Math.round((plan.spent / day) * days))} no mês</span>}
       </p>
 
-      {!past && (
+      {(!past || money.overSaved > 0) && (
         <div className="mt-3 space-y-1.5 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px]">
-          {data.overSaved > 0 && (
-            <p>
-              Você aplicou <b className="font-medium tabular-nums">{plain(data.overSaved)}</b> além do que as metas pedem: isso saiu do dinheiro do dia a dia,
-              que ficou em <span className="tabular-nums">{plain(Math.max(0, plan.free))}</span>.
+          {money.overSaved > 0 && (
+            <p className="tabular-nums">
+              Você aplicou <b className="font-medium">{plain(data.saved)}</b> e cabiam <b className="font-medium">{plain(money.fits)}</b>. Os{" "}
+              {plain(money.overSaved)} a mais saíram do saldo: {past ? "o mês fechou em" : "com o gasto até agora, o mês fecha em"}{" "}
+              <b className={`font-medium ${money.closes < 0 ? "text-negative" : ""}`}>{plain(money.closes)}</b>.
             </p>
           )}
-          {data.capacity < 0 ? (
+          {past ? null : data.capacity < 0 ? (
             <p>
               Nem o gasto alvo cabe este mês: depois dos fixos sobram <b className="font-medium tabular-nums">{plain(Math.max(0, data.capacity + target.amount))}</b>{" "}
               para o dia a dia, faltam <span className="tabular-nums">{plain(-data.capacity)}</span> para o alvo.

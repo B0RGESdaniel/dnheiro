@@ -38,7 +38,8 @@ export function parseMoney(input: string, decimal: DecimalSeparator): number {
 }
 
 export function formatBRL(cents: number): string {
-  return brl.format(cents / 100);
+  // `+ 0` turns -0 (a sum of nothing negated) into 0: never "-R$ 0,00".
+  return brl.format(cents / 100 + 0);
 }
 
 const reais = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });

@@ -155,8 +155,6 @@ export type PlanMonth = {
   target: { amount: number; value: BudgetValue | null; average: number };
   /** Carry + income − fixed − target: what the month can set aside (negative when not even the target fits). */
   capacity: number;
-  /** Deposits past what the funds ask (deposited − asked, per fund): they came out of the day-to-day money. */
-  overSaved: number;
   /** Open debts with a due date that count in the month (current month and ahead). */
   debts: { payable: DebtListItem[]; receivable: DebtListItem[] };
   caps: PlanCap[];
@@ -427,7 +425,6 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     target: target.amount,
   });
 
-  const past = month < current;
   const plan = monthPlan({
     carry: carry?.amount ?? 0,
     income: incomeTotal,
@@ -451,7 +448,6 @@ export const getPlanMonth = cache(async (month: YearMonth): Promise<PlanMonth> =
     asked: funds.reduce((sum, f) => sum + f.monthly.amount, 0),
     target,
     capacity,
-    overSaved: past ? 0 : funds.reduce((sum, f) => sum + Math.max(0, f.deposited - f.monthly.amount), 0),
     debts: { payable, receivable },
     caps: capRows({ categories: categoryRows, nets, caps: capAmounts }).map((row) => ({
       ...row,

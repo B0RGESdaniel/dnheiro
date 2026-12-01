@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryBar, leftState, nextOnDayOfMonth } from "./overview";
+import { categoryBar, dayToDay, nextOnDayOfMonth } from "./overview";
 
 describe("nextOnDayOfMonth", () => {
   it.each([
@@ -13,29 +13,53 @@ describe("nextOnDayOfMonth", () => {
   });
 });
 
-describe("leftState", () => {
+describe("dayToDay", () => {
+  const base = { salarySet: true, received: 0, carry: 0, income: 500000, fixed: 100000, target: 300000, spent: 0, saved: 0 };
+
   it("asks for the salary when none is set and nothing came in", () => {
-    expect(leftState({ salarySet: false, received: 0, free: -250000, left: -250000, target: 0 })).toEqual({ kind: "no-income" });
+    expect(dayToDay({ ...base, salarySet: false, income: 0 }).state).toEqual({ kind: "no-income" });
   });
 
   it("uses what came in when no salary is set", () => {
-    expect(leftState({ salarySet: false, received: 500000, free: 200000, left: 150000, target: 0 })).toEqual({ kind: "within", left: 150000, free: 200000 });
+    expect(dayToDay({ ...base, salarySet: false, received: 500000, spent: 50000 }).state).toEqual({ kind: "within", left: 250000, budget: 300000 });
   });
 
-  it("reports how far past the free amount the month is", () => {
-    expect(leftState({ salarySet: true, received: 0, free: 300000, left: -23000, target: 300000 })).toEqual({ kind: "over", over: 23000, free: 300000 });
+  it("counts the day-to-day against the target, with what fits to set aside beside it", () => {
+    const result = dayToDay({ ...base, spent: 120000 });
+    expect(result.state).toEqual({ kind: "within", left: 180000, budget: 300000 });
+    expect(result.fits).toBe(100000);
+    expect(result.overSaved).toBe(0);
   });
 
-  it("flags fixed items and funds taking more than the income", () => {
-    expect(leftState({ salarySet: true, received: 0, free: -20000, left: -45000, target: 230000 })).toEqual({ kind: "overcommitted", short: 20000 });
+  it("does not turn saving past what fits into spending past the budget (Nov/2026)", () => {
+    // Vindo de 888,14 + renda 2.834,51 − fixos 1.047,26; alvo 2.580; gastou 2.223,14 e aplicou 1.795,67.
+    const result = dayToDay({ ...base, carry: 88814, income: 283451, fixed: 104726, target: 258000, spent: 222314, saved: 179567 });
+    expect(result.state).toEqual({ kind: "within", left: 35686, budget: 258000 });
+    expect(result.fits).toBe(9539);
+    expect(result.overSaved).toBe(170028);
+    expect(result.closes).toBe(-134342);
   });
 
-  it("flags a month with less for the day-to-day than the target", () => {
-    expect(leftState({ salarySet: true, received: 0, free: 62608, left: 21408, target: 232000 })).toEqual({ kind: "short", left: 21408, free: 62608, missing: 169392 });
+  it("caps the budget at what the month has when that is below the target", () => {
+    const result = dayToDay({ ...base, income: 300000, spent: 50000 });
+    expect(result.state).toEqual({ kind: "short", left: 150000, budget: 200000, missing: 100000 });
+    expect(result.fits).toBe(0);
+  });
+
+  it("reports how far past the budget the month is", () => {
+    expect(dayToDay({ ...base, spent: 323000 }).state).toEqual({ kind: "over", over: 23000, budget: 300000 });
+  });
+
+  it("flags fixed items taking more than the month has", () => {
+    expect(dayToDay({ ...base, carry: -50000, income: 120000, fixed: 140000 }).state).toEqual({ kind: "overcommitted", short: 70000 });
   });
 
   it("is within at exactly zero left", () => {
-    expect(leftState({ salarySet: true, received: 0, free: 300000, left: 0, target: 300000 }).kind).toBe("within");
+    expect(dayToDay({ ...base, spent: 300000 }).state.kind).toBe("within");
+  });
+
+  it("a withdrawal adds to what the month closes with", () => {
+    expect(dayToDay({ ...base, saved: -40000 }).closes).toBe(440000);
   });
 });
 

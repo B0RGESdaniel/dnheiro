@@ -26,7 +26,7 @@ const monthName = (ym: YearMonth) => formatYearMonth(ym).split(" ")[0]!;
 const shortLabel = (ym: YearMonth) => `${monthName(ym).slice(0, 3)}/${ym.slice(2, 4)}`;
 
 /** "1.234,56" without the currency. */
-const plain = (cents: number) => formatBRL(cents).replace("R$", "").trim();
+const plain = (cents: number) => formatBRL(cents).replace(/R\$\s*/, "");
 
 const sum = (values: Iterable<number>) => [...values].reduce((s, v) => s + v, 0);
 
