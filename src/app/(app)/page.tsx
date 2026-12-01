@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -6,6 +7,8 @@ import { upcomingCycles } from "@/features/bills/cycles";
 import { datedPlanned, getDailySpent, getPlanMonth, type PlanMonth } from "@/features/budget/plan-queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { inboxCount } from "@/features/inbox/queries";
+import { CLOSING_COOKIE, showClosing } from "@/features/month/closing";
+import { ClosingCard } from "@/features/month/components/closing-card";
 import { SpendChart } from "@/features/month/components/spend-chart";
 import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
 import { categoryBar, dayToDay, type DayToDay } from "@/features/month/overview";
@@ -49,7 +52,9 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   if (typeof m === "string" && isValidYearMonth(m) && m !== month) redirect(budgetHref(m));
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const [data, daily, balances, cards, inbox, flow, planned] = await Promise.all([
+  const previous = shiftYearMonth(month, -1);
+  const closing = showClosing(today, previous, (await cookies()).get(CLOSING_COOKIE)?.value);
+  const [data, daily, balances, cards, inbox, flow, planned, closed] = await Promise.all([
     getPlanMonth(month),
     getDailySpent(month),
     listBalances(),
@@ -57,6 +62,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
     inboxCount(),
     getCashFlow(until),
     datedPlanned(today, until),
+    closing ? getPlanMonth(previous) : null,
   ]);
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));
@@ -95,6 +101,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         <h1 className="text-2xl font-semibold">Hoje</h1>
         <p className="text-sm text-muted-foreground">{longDate.format(new Date(`${today}T12:00:00Z`))}</p>
       </header>
+      {closed && <ClosingCard closed={closed} current={data} />}
       <div className="grid gap-4 md:grid-cols-2">
         <BalanceHero balances={balances} data={data} />
         <LeftHero data={data} money={money} daysLeft={days - day} />
