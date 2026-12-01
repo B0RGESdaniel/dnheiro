@@ -14,8 +14,10 @@ import {
   currentYearMonth,
   formatDateTime,
   formatShortDate,
+  formatYearMonth,
   isValidYearMonth,
   monthRange,
+  shiftYearMonth,
   todayInSaoPaulo,
   type IsoDate,
   type YearMonth,
@@ -185,15 +187,16 @@ function BalanceHero({ balances, data }: { balances: AccountBalance[]; data: Pla
           </ul>
         </>
       )}
-      {(data.saved !== 0 || data.asked > 0) && <SavedInMonth data={data} />}
+      {(data.saved !== 0 || data.asked > 0 || data.capacity > 0) && <SavedInMonth data={data} />}
     </Card>
   );
 }
 
-/** What was really deposited in the month, against what the deadline goals ask, and which goal still lacks. */
+/** What was really deposited in the month, against what fits to set aside; what the deadline goals ask comes under it. */
 function SavedInMonth({ data }: { data: PlanMonth }) {
-  const { saved, asked } = data;
-  const pct = asked > 0 ? Math.min(100, (Math.max(0, saved) / asked) * 100) : 100;
+  const { saved, asked, capacity } = data;
+  const fits = Math.max(0, capacity);
+  const pct = fits > 0 ? Math.min(100, (Math.max(0, saved) / fits) * 100) : saved > 0 ? 100 : 0;
   const lacking = data.funds.map((f) => ({ name: f.name, missing: f.monthly.amount - Math.max(0, f.deposited) })).filter((f) => f.missing > 0);
   const missing = lacking.reduce((sum, f) => sum + f.missing, 0);
   return (
@@ -202,15 +205,17 @@ function SavedInMonth({ data }: { data: PlanMonth }) {
         <span className="text-muted-foreground group-hover:text-primary">Guardado no mês</span>
         <span>
           <span className="font-medium">{formatBRL(saved)}</span>
-          {asked > 0 && <span className="text-muted-foreground"> de {formatBRL(asked)} que as metas pedem</span>}
+          <span className="text-muted-foreground">{fits > 0 ? ` de ${formatBRL(fits)} que cabem` : " · nada cabe guardar"}</span>
         </span>
       </span>
       <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-bar-soft">
         <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
       </span>
-      {lacking.length > 0 && (
+      {asked > 0 && (
         <span className="mt-1.5 block text-xs text-muted-foreground">
-          {lacking.length === 1 ? `falta ${formatBRL(missing)} para ${lacking[0]!.name}` : `faltam ${formatBRL(missing)} para ${lacking.length} metas`}
+          as metas pedem {formatBRL(asked)}
+          {lacking.length > 0 &&
+            (lacking.length === 1 ? ` · falta ${formatBRL(missing)} para ${lacking[0]!.name}` : ` · faltam ${formatBRL(missing)} para ${lacking.length} metas`)}
         </span>
       )}
     </Link>
@@ -275,21 +280,29 @@ function LeftHero({ data, money, daysLeft }: { data: PlanMonth; money: DayToDay;
           mês fecha em <b className={`font-medium ${money.closes < 0 ? "text-negative" : "text-foreground"}`}>{formatBRL(money.closes)}</b>. {toBudget("Ver no Orçamento ›")}
         </p>
       )}
-      <dl className="mt-3.5 grid grid-cols-2 gap-x-2 gap-y-2.5 border-t border-divider pt-3 text-xs text-muted-foreground tabular-nums @sm:grid-cols-4">
-        <Flow label="Renda" value={data.plan.income} />
-        <Flow label="Fixos" value={data.plan.fixed} />
-        <Flow label="Gasto alvo" value={target} />
-        <Flow label="Cabe guardar" value={money.fits} />
+      {/* The same sum as the Orçamento strip, so the line adds up: the carry is part of it. */}
+      <dl className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2.5 border-t border-divider pt-3 text-xs text-muted-foreground tabular-nums">
+        {data.plan.carry !== 0 && <Flow label={`Vindo de ${previousMonth(data.month)}`} value={data.plan.carry} />}
+        <Flow op={data.plan.carry !== 0 ? "+" : undefined} label="Renda" value={data.plan.income} />
+        <Flow op="−" label="Fixos" value={data.plan.fixed} />
+        <Flow op="−" label="Gasto alvo" value={target} />
+        <Flow op="=" label="Cabe guardar" value={data.capacity} />
       </dl>
     </Card>
   );
 }
 
-function Flow({ label, value }: { label: string; value: number }) {
+const previousMonth = (month: YearMonth) => formatYearMonth(shiftYearMonth(month, -1)).slice(0, 3);
+
+function Flow({ op, label, value }: { op?: string; label: string; value: number }) {
   return (
     <div>
-      <dt>{label}</dt>
-      <dd className="mt-0.5 text-sm font-medium text-foreground">{formatBRL(value)}</dd>
+      <dt>
+        {op && <span aria-hidden>{op} </span>}
+        {label}
+      </dt>
+      {/* Only the result turns red: the carry is a fact of last month, not an alarm. */}
+      <dd className={`mt-0.5 text-sm font-medium ${op === "=" && value < 0 ? "text-negative" : "text-foreground"}`}>{formatBRL(value)}</dd>
     </div>
   );
 }
