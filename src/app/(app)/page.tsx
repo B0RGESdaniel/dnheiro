@@ -115,7 +115,7 @@ async function CurrentMonth({ month }: { month: YearMonth }) {
             <SpendChart daily={daily.slice(0, day)} days={days} free={data.plan.free} />
           </Card>
           {inbox > 0 && <PendingCard count={inbox} className="max-lg:order-4" />}
-          <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/planning/recurring", label: "Recorrentes" }} className="max-lg:order-2">
+          <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/planning/commitments", label: "Compromissos" }} className="max-lg:order-2">
             <UpcomingList items={upcoming} until={until} projected={projected} />
           </Card>
         </div>

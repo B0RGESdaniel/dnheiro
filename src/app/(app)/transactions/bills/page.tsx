@@ -6,14 +6,15 @@ import { BillCard } from "@/features/bills/components/bill-card";
 import { listBills } from "@/features/bills/queries";
 import type { BillParts } from "@/features/cash-flow/projection";
 import { getCardForecast } from "@/features/cash-flow/queries";
-import { monthOf, PlanRow } from "@/features/installments/components/plan-row";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listCardOverviews, type CardOverview } from "@/features/month/overview-queries";
 import { OPEN_BILL } from "@/features/transactions/filters";
-import { listCategoryOptions } from "@/features/transactions/queries";
 import { addMonths, formatIsoDate, todayInSaoPaulo } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
+
+const shortMonth = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" });
+const monthOf = (date: string) => shortMonth.format(new Date(`${date}T00:00:00Z`));
 
 /** Bills shown ahead, the open one included. */
 const CYCLES = 6;
@@ -81,11 +82,10 @@ function partsNote(parts: BillParts): string {
 
 async function CardDetail({ card }: { card: CardOverview }) {
   const today = todayInSaoPaulo();
-  const [forecast, bills, plans, categories] = await Promise.all([
+  const [forecast, bills, plans] = await Promise.all([
     getCardForecast(card.id, addMonths(today, CYCLES + 1)),
     listBills(card.id),
     listInstallmentPlans(),
-    listCategoryOptions(),
   ]);
   // Ending soonest first.
   const own = plans
@@ -96,7 +96,6 @@ async function CardDetail({ card }: { card: CardOverview }) {
     const last = p.upcoming.at(-1)!.date;
     return !max || last > max ? last : max;
   }, null);
-  const colorOf = new Map(categories.map((c) => [c.id, c.color]));
 
   return (
     <div className="space-y-10">
@@ -157,26 +156,21 @@ async function CardDetail({ card }: { card: CardOverview }) {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Parcelas ativas</h2>
-        {own.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
-        ) : (
-          <>
-            <p className="text-sm text-soft">
+        <h2 className="text-lg font-semibold">Parcelas</h2>
+        <p className="text-sm text-soft">
+          {own.length === 0 ? (
+            "Nenhuma compra parcelada em andamento."
+          ) : (
+            <>
               {own.length} {own.length === 1 ? "compra" : "compras"} · comprometido nos próximos meses{" "}
               <span className="tabular-nums">{formatBRL(remaining)}</span>
-              {lastDate && <> · a última termina em {monthOf(lastDate)}</>}
-            </p>
-            <ul className="divide-y divide-divider border-y border-border text-sm">
-              {own.map((p) => (
-                <PlanRow key={p.key} plan={p} categoryColor={p.categoryId ? (colorOf.get(p.categoryId) ?? null) : null} />
-              ))}
-            </ul>
-            <p className="text-xs text-muted-foreground">
-              Calculado das parcelas já importadas: as que faltam são previstas no valor da última.
-            </p>
-          </>
-        )}
+              {lastDate && <> · a última termina em {monthOf(lastDate)}</>} ·{" "}
+              <Link href="/planning/commitments#parcelas" className="text-primary hover:underline">
+                ver uma a uma em Compromissos
+              </Link>
+            </>
+          )}
+        </p>
       </section>
 
       <section className="space-y-2">

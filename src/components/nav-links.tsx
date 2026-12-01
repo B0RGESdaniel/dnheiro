@@ -36,7 +36,6 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
           { href: "/transactions", label: "Lista" },
           { href: "/transactions/bills", label: "Faturas" },
           { href: "/transactions/tags", label: "Tags" },
-          { href: "/transactions/debts", label: "A receber e a pagar" },
         ],
       },
       // Decisions the app could not take alone (recurring, transfers, tag and debt suggestions).
@@ -48,7 +47,7 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
         pages: [
           { href: "/planning", label: "Orçamento" },
           { href: "/planning/upcoming", label: "Próximos meses" },
-          { href: "/planning/recurring", label: "Recorrentes" },
+          { href: "/planning/commitments", label: "Compromissos" },
         ],
       },
       { href: "/net-worth", label: "Patrimônio", icon: Landmark },

@@ -72,9 +72,15 @@ export function RecurringCard({
               {item.categoryName && ` · ${item.categoryName}`}
               {item.accountName && ` · ${item.accountName}`}
             </span>
+            {/* On a phone the badge goes under the name, so the name keeps its room. */}
+            <span className="mt-1 block sm:hidden">
+              <StatusBadge status={status} income={item.direction === "in"} />
+            </span>
           </span>
-          <StatusBadge status={status} income={item.direction === "in"} />
-          <span className={`w-28 text-right tabular-nums ${item.direction === "in" ? "text-positive" : ""}`}>
+          <span className="max-sm:hidden">
+            <StatusBadge status={status} income={item.direction === "in"} />
+          </span>
+          <span className={`text-right tabular-nums sm:w-28 ${item.direction === "in" ? "text-positive" : ""}`}>
             {formatBRL(item.direction === "in" ? item.expectedAmount : -item.expectedAmount)}
           </span>
           <span className="text-faint transition-transform group-open:rotate-90">›</span>

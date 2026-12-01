@@ -1,12 +1,8 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { PageHeader } from "@/components/page-header";
-import { ColorDot } from "@/components/color-dot";
-import { getPlanMonth, getUpcoming, linkCandidates, type FundInMonth, type UpcomingMonth, type UpcomingPlan } from "@/features/budget/plan-queries";
+import { getPlanMonth, getUpcoming, type FundInMonth, type UpcomingMonth } from "@/features/budget/plan-queries";
 import { PAYCHECK_LABEL } from "@/features/income/income";
-import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
-import { listProjectOptions } from "@/features/projects/queries";
-import { listCategoryOptions } from "@/features/transactions/queries";
 import { currentYearMonth, formatShortDate, formatYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
@@ -41,9 +37,7 @@ async function UpcomingView({ searchParams }: Pick<PageProps<"/planning/upcoming
   const { h } = await searchParams;
   const horizon = h === "6" ? 6 : 12;
   const current = currentYearMonth();
-  const [upcoming, now, categories, projects] = await Promise.all([getUpcoming(), getPlanMonth(current), listCategoryOptions(), listProjectOptions()]);
-  const candidates = await linkCandidates(upcoming.planned);
-  const options: PlannedOptions = { categories: categories.map(({ id, name }) => ({ id, name })), projects };
+  const [upcoming, now] = await Promise.all([getUpcoming(), getPlanMonth(current)]);
   const months = upcoming.months.slice(0, horizon);
   const funds: Fund[] = now.funds;
 
@@ -73,36 +67,13 @@ async function UpcomingView({ searchParams }: Pick<PageProps<"/planning/upcoming
 
       <MonthList months={months} funds={funds} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <InstallmentsCard plans={upcoming.plans} months={months} />
-        <section aria-labelledby="planned" className="card">
-          <div className="flex items-baseline gap-2">
-            <h2 id="planned" className="flex-1 text-[15px] font-semibold">
-              Gastos previstos
-            </h2>
-            <PlannedExpenseDialog
-              month={shiftYearMonth(current, 1)}
-              options={options}
-              trigger={
-                <button type="button" className="text-sm text-primary hover:underline">
-                  + Gasto previsto
-                </button>
-              }
-            />
-          </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">Gastos pontuais que você já sabe que vêm. Saem daqui quando você vincula a compra.</p>
-          <div className="mt-2 text-sm">
-            <PlannedExpenseList items={upcoming.planned} candidates={Object.fromEntries(candidates)} options={options} showMonth />
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Recorrentes ({formatBRL(months[0]?.recurring ?? 0)}/mês) ficam em{" "}
-            <Link href="/planning/recurring" className="text-primary hover:underline">
-              Recorrentes
-            </Link>
-            .
-          </p>
-        </section>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Recorrentes, parcelas, gastos previstos e dívidas, um por um, estão em{" "}
+        <Link href="/planning/commitments" className="text-primary hover:underline">
+          Compromissos
+        </Link>
+        .
+      </p>
     </div>
   );
 }
@@ -407,77 +378,3 @@ function Block({ title, swatch, total, items, empty }: { title: string; swatch: 
   );
 }
 
-/** Each fund at the end of the horizon, in line, with when it arrives and what gets it there on time. */
-function InstallmentsCard({ plans, months }: { plans: UpcomingPlan[]; months: UpcomingMonth[] }) {
-  const remaining = plans.reduce((s, p) => s + p.remainingAmount, 0);
-  const cards = new Map<string, { name: string; color: string; plans: UpcomingPlan[] }>();
-  for (const p of plans) {
-    const card = cards.get(p.accountId) ?? { ...p.account, plans: [] };
-    card.plans.push(p);
-    cards.set(p.accountId, card);
-  }
-
-  return (
-    <section aria-labelledby="installments" className="card">
-      <h2 id="installments" className="flex items-baseline gap-2 text-[15px] font-semibold">
-        <span className="flex-1">Parcelas que vêm</span>
-        <span className="font-medium tabular-nums">{formatBRL(remaining)}</span>
-      </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">O que falta pagar das compras parceladas, no mês de cada parcela.</p>
-      <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-        {months.map((m) => (
-          <div key={m.month} className="rounded-lg bg-muted px-2 py-1.5 text-xs text-muted-foreground">
-            {monthName(m.month).slice(0, 3)}
-            <span className="block text-[13px] font-medium text-foreground tabular-nums">{formatBRL(m.installments.amount).replace("R$", "").trim()}</span>
-          </div>
-        ))}
-      </div>
-      {plans.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
-      ) : (
-        [...cards.values()].map((card) => (
-          <div key={card.name} className="mt-4">
-            <h3 className="flex items-center gap-2 text-[13px] font-medium">
-              <ColorDot color={card.color} className="size-2" />
-              <span className="flex-1">{card.name}</span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {card.plans.length} {card.plans.length === 1 ? "compra" : "compras"}
-              </span>
-            </h3>
-            <ul className="divide-y divide-divider text-[13px]">
-              {card.plans.map((p) => (
-                <PlanItem key={p.key} plan={p} />
-              ))}
-            </ul>
-          </div>
-        ))
-      )}
-    </section>
-  );
-}
-
-function PlanItem({ plan }: { plan: UpcomingPlan }) {
-  const end = plan.upcoming.at(-1)!.date.slice(0, 7);
-  return (
-    <li className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 py-2">
-      <span className="min-w-0 truncate" title={plan.description}>
-        {plan.description}{" "}
-        <span className="text-xs text-muted-foreground">
-          {plan.lastNumber}/{plan.total} · termina {shortLabel(end)}
-        </span>
-      </span>
-      <span className="text-right tabular-nums">
-        {formatBRL(plan.amount)}
-        <span className="text-xs text-muted-foreground">/mês · falta {formatBRL(plan.remainingAmount)}</span>
-      </span>
-      <div aria-hidden className="col-span-2 flex gap-0.5">
-        {Array.from({ length: plan.total }, (_, i) => (
-          <span
-            key={i}
-            className={`h-1 flex-1 rounded-sm ${i < plan.lastNumber ? "bg-[color-mix(in_oklch,var(--primary)_35%,var(--bar-soft))]" : i === plan.lastNumber ? "bg-primary" : "bg-bar-soft"}`}
-          />
-        ))}
-      </div>
-    </li>
-  );
-}

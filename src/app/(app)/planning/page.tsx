@@ -422,8 +422,8 @@ function FixedPanel({
           <DebtList debts={data.debts.payable} />
         </div>
       )}
-      <Link href="/planning/recurring" className="inline-block text-primary hover:underline">
-        Recorrentes →
+      <Link href="/planning/commitments" className="inline-block text-primary hover:underline">
+        Compromissos →
       </Link>
     </div>
   );
@@ -442,7 +442,7 @@ function DebtList({ debts }: { debts: PlanMonth["debts"]["payable"] }) {
         </li>
       ))}
       <li className="py-1.5 text-xs">
-        <Link href="/transactions/debts" className="text-primary hover:underline">
+        <Link href="/planning/commitments#dividas" className="text-primary hover:underline">
           A receber e a pagar →
         </Link>
       </li>
