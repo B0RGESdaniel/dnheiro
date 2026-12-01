@@ -19,14 +19,22 @@ import { addManualPayment, saveDebt } from "../actions";
 import type { DebtListItem } from "../queries";
 import { debtInputSchema, manualPaymentSchema } from "../schema";
 
-type DebtDialogProps = { debt?: DebtListItem; today: string; trigger: ReactNode };
+/** Opened by its `trigger`, or controlled with `open`/`onOpenChange` (from a menu item, say). */
+type Opening = { trigger?: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void };
+
+type DebtDialogProps = { debt?: DebtListItem; today: string } & Opening;
+
+function useOpening({ open, onOpenChange }: Opening): [boolean, (open: boolean) => void] {
+  const [own, setOwn] = useState(false);
+  return [open ?? own, onOpenChange ?? setOwn];
+}
 
 /** Create (no `debt`) or edit a debt. The form mounts fresh each time it opens. */
-export function DebtDialog({ debt, today, trigger }: DebtDialogProps) {
-  const [open, setOpen] = useState(false);
+export function DebtDialog({ debt, today, ...opening }: DebtDialogProps) {
+  const [open, setOpen] = useOpening(opening);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {opening.trigger && <DialogTrigger asChild>{opening.trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{debt ? "Editar pendência" : "Nova pendência"}</DialogTitle>
@@ -92,14 +100,14 @@ function DebtForm({ debt, today, onDone }: { debt?: DebtListItem; today: string;
   );
 }
 
-type PaymentDialogProps = { debt: DebtListItem; today: string; trigger: ReactNode };
+type PaymentDialogProps = { debt: DebtListItem; today: string } & Opening;
 
 /** A payment without a transaction: cash, or an account outside the app. */
-export function ManualPaymentDialog({ debt, today, trigger }: PaymentDialogProps) {
-  const [open, setOpen] = useState(false);
+export function ManualPaymentDialog({ debt, today, ...opening }: PaymentDialogProps) {
+  const [open, setOpen] = useOpening(opening);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {opening.trigger && <DialogTrigger asChild>{opening.trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Pagamento à mão</DialogTitle>

@@ -1,7 +1,9 @@
 "use client";
 
+import { Ellipsis } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -38,10 +40,13 @@ function useAction() {
 export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [candidates, setCandidates] = useState<DebtCandidate[] | null>(null);
+  const [dialog, setDialog] = useState<"payment" | "edit" | null>(null);
   const { pending, error, setError, startTransition, run } = useAction();
   const open = debt.status === "open";
   const overdue = isOverdue(debt, today);
   const progress = Math.min(100, Math.round((debt.paid / debt.amount) * 100));
+
+  const closePanel = () => setPanel(null);
 
   function openLink() {
     setPanel("link");
@@ -129,56 +134,45 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
         </ul>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {open && (
-          <>
-            <Button size="sm" variant="outline" disabled={pending} onClick={openLink}>
-              Vincular transação
-            </Button>
-            <ManualPaymentDialog
-              debt={debt}
-              today={today}
-              trigger={
-                <Button size="sm" variant="outline" disabled={pending}>
-                  Pagamento à mão
-                </Button>
-              }
-            />
-          </>
-        )}
-        <DebtDialog
-          debt={debt}
-          today={today}
-          trigger={
-            <Button size="sm" variant="ghost" disabled={pending}>
-              Editar
-            </Button>
-          }
-        />
-        {debt.status !== "settled" && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => {
-              if (open && !window.confirm(`Encerrar "${debt.name}" com ${formatBRL(debt.remaining)} em aberto?`)) return;
-              run(() => setDebtClosed(debt.id, open));
-            }}
-          >
-            {open ? "Encerrar" : "Reabrir"}
+          <Button size="sm" variant="outline" disabled={pending} onClick={openLink}>
+            Vincular transação
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={pending}
-          className="text-destructive"
-          onClick={() => {
-            if (window.confirm(`Excluir "${debt.name}" e os pagamentos registrados? As transações não mudam.`)) run(() => deleteDebt(debt.id));
-          }}
-        >
-          Excluir
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="ghost" disabled={pending} aria-label={`Mais ações para ${debt.name}`}>
+              <Ellipsis aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {open && <DropdownMenuItem onSelect={() => setDialog("payment")}>Pagamento à mão</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={() => setDialog("edit")}>Editar</DropdownMenuItem>
+            {debt.status !== "settled" && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  if (open && !window.confirm(`Encerrar "${debt.name}" com ${formatBRL(debt.remaining)} em aberto?`)) return;
+                  run(() => setDebtClosed(debt.id, open));
+                }}
+              >
+                {open ? "Encerrar" : "Reabrir"}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => {
+                if (window.confirm(`Excluir "${debt.name}" e os pagamentos registrados? As transações não mudam.`)) run(() => deleteDebt(debt.id));
+              }}
+            >
+              Excluir
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {/* Opened from the menu: a dialog can't live inside the menu, which unmounts as it closes. */}
+        {open && <ManualPaymentDialog debt={debt} today={today} open={dialog === "payment"} onOpenChange={(next) => setDialog(next ? "payment" : null)} />}
+        <DebtDialog debt={debt} today={today} open={dialog === "edit"} onOpenChange={(next) => setDialog(next ? "edit" : null)} />
       </div>
 
       {panel === "link" && (
@@ -201,14 +195,14 @@ export function DebtRow({ debt, today }: { debt: DebtListItem; today: string }) 
                     <AccountName name={tx.accountName} color={tx.accountColor} className="ml-2 align-middle text-xs text-muted-foreground" />
                   </span>
                   <span className="w-24 text-right tabular-nums">{formatBRL(tx.amount)}</span>
-                  <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => linkDebtPayment(debt.id, tx.id), close)}>
+                  <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => linkDebtPayment(debt.id, tx.id), closePanel)}>
                     É esta
                   </Button>
                 </li>
               ))}
             </ul>
           )}
-          <Button size="sm" variant="ghost" onClick={close}>
+          <Button size="sm" variant="ghost" onClick={closePanel}>
             Fechar
           </Button>
         </div>
