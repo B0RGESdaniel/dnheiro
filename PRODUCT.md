@@ -8,33 +8,75 @@ web
 
 ## Users
 
-One person: the owner (`ALLOWED_EMAIL`), young, living with family, with few fixed expenses. Plans and reviews on desktop; on the phone checks balance, bills and what is left. The first questions on opening the app: how much is in the accounts, how much is left to spend this month, how much is being saved.
+One person: the owner (`ALLOWED_EMAIL`), young, living with family, with few fixed expenses. Plans and reviews on desktop; on the phone checks balances, bills and what is left. The first questions on opening the app: how much is in the accounts, how much is left to spend this month, how much is being saved.
 
 ## Product Purpose
 
-A personal finance app that turns bank data (Open Finance via Meu Pluggy, plus OFX/CSV files) into an accurate picture of the month and the months ahead. Concepts follow YNAB (funds for future spending, saving as a line of the plan); look and mechanics follow Copilot ("restam", tags, goals outside the month's spending, transaction review). Success means the owner trusts the numbers and sees what matters without digging.
+A personal finance app that turns bank data (Open Finance via Meu Pluggy, plus OFX/CSV files) into a clear picture of the month. Structure and interface take Copilot Money as a base (one budget formula, one page pattern, review as a transaction state); what is specific to Brazil stays our own (card bills, installments, split expenses). Success means the owner trusts the numbers and sees what matters without digging.
 
 ## Positioning
 
-Built around one person's real finances and decisions, not a generic budgeting product: accrual view (card purchases count in the month they happen, installments spread), automatic links only when unambiguous, and every user decision stored so it is never asked again.
+Built around one person's real finances, not a generic budgeting product: accrual view for spending (card purchases count in the month they happen, installments spread), automatic links only when unambiguous, and every user decision stored so it is never asked again. Simple on purpose: fewer concepts, each with one place.
+
+## The Money Model
+
+This section is the reference. Any change to it is a product decision, not an implementation detail.
+
+- **Budget = per category.** `budget − spent`, for a category or for a group. **Categories are flat** (no subcategories). A **group** is a separate entity that gathers categories (a category belongs to at most one group); the owner creates and organizes groups. A group's budget = the sum of its categories' budgets + its own optional **unassigned budget** (for when the owner does not want to budget each category, or to cover their overruns). The month's total budget = the sum over groups and ungrouped categories.
+- **Fixed costs are ordinary categories**, budgeted like any other, with their recurring items counting inside. A category may hold several fixed items (Assinaturas) or one (Aluguel); the owner may gather them in a group (e.g. "Fixos"). There is no separate Fixos block, no `max(expected, actual)`.
+- **Spent and income come from each regular category's net in the month** (categories are neutral: a refund in the same category lowers its spending):
+  - net negative → the category **spent** that amount;
+  - net positive → the category goes to the **income** side and spent nothing (the salary category, a refund larger than the spending).
+  - **Spent** = the negative nets + uncategorized outflows. **Income** = the positive nets + uncategorized inflows.
+  - Out of both: transfers between own accounts, bill payments, **excluded categories**, split settlements, and spending **paid by a goal**. Split expenses count only the owner's part.
+- **Every month starts from zero.** No rollover, no carry, no "Vindo de".
+- **Income is cash basis**: what came in during the month. It is shown beside the budget for comparison and never enters the formula. The salary of a month lands early in the next one, so the first days of a month show little income; that is expected.
+- **Accounts' real balance** is information, not part of the formula. It lives in the sidebar (accounts with balance, cards with their current bill).
+- **Installments**: accrual. Installment n counts in purchase month + (n − 1), in the purchase's category. Paying the bill is a transfer.
 
 ## Operating Context
 
-- Data arrives by sync (Pluggy) or file import; new transactions land unreviewed in the Inbox until confirmed or edited. The Inbox is the one place for decisions: questions about a transaction (ambiguous recurring items, transfers, tag and debt suggestions) are asked in its side panel, and the ones with no transaction (a recurring item that didn't show up, an overdue debt, a new holding's fund) are cards on top. Início's Pendências points to it.
-- Monthly rhythm: check Início (today only: balance, what's left, spending pace, bills, next 14 days), clear the Inbox, adjust the Orçamento (which browses past and future months), look at Próximos meses and Compromissos.
-- Income is computed from the payroll (gross salary, INSS, vacations, 13th) set in Ajustes › Salário e férias; salary deposits pay the expected paychecks in date order. Irregular income only counts once it arrives.
+- Data arrives by sync (Pluggy) or file import. Pipeline after both, always in this order: category rules → bill payment link → transfer pairing → recurring match (→ daily snapshots on sync).
+- New transactions arrive unreviewed. Review is a state: a badge on Transações, a marker on the row, and a **Revisão** tab in Transações. Questions the app could not decide alone (is this the recurring X? a transfer to account Y? tag Z? the settlement of split W?) are derived on each render and answered in the side panel; answering marks it reviewed and moves the panel to the next item. Bulk confirm never answers questions.
+- Monthly rhythm: glance at Início, clear Revisão, check Categorias against the budget, look at Recorrentes and Metas.
 - Transactions before Sep/2026 are uncategorized on purpose.
+
+## Screens
+
+Sidebar (flat, no submenus): **Início · Transações · Categorias · Recorrentes · Metas · Contas · Investimentos**; below them the accounts with balance and the cards with their current bill; at the bottom Ajustes and Sincronizar (with the last sync time).
+
+Every screen follows one pattern: a summary card on top, a list below, and a **right detail panel that is always present** (empty state "Selecione para ver detalhes"). On the phone the panel opens over the list.
+
+- **Início** — an index of cards, each linking to its screen: Gasto do mês (`X restam de Y orçados`, cumulative spending against the pace line), Metas (saved this month × missing this month, progress per goal), A revisar (count and first items → Revisão), Top categorias, Próximas 2 semanas (recurring items and bill due dates).
+- **Transações** — tabs Todas and Revisão. Stackable filters: search, account, category, tag, type, recurring, review status, period (este mês, mês passado, últimos 3 meses, este ano, ano passado) and a custom from/to range. Totals of the filtered result: spent, received, net. Multi-select (with shift) to change category, tag or review status. Panel: category, account, tag, linked recurring item, split/refund, goal, questions.
+- **Categorias** — summary: spent this month × total budget, income of the month beside it. List: regular categories with spent, bar and budget, groups expandable with their unassigned budget; excluded categories below. Month navigation. Panel (category or group): history per month against the budget, totals per year, monthly average, the category's rules, the month's transactions. Categories and groups are created and edited here (move a category into a group, remove it from a group, ungroup).
+- **Recorrentes** — summary: a pagar × pago. Lists: este mês (✓ paid), atrasados, futuros; a section **Parcelas** (every active installment purchase, amount per month, when it ends) — the only list of installments. Panel: the matching criteria as chips (pattern, expected amount ± tolerance, day ± window, cadence, account), editable; a timeline with one dot per period; total per year; linked transactions with unlink.
+- **Metas** — summary with a toggle: este mês (saved × missing this month) ↔ desde o início (total saved × missing for active goals). Lists by state: Ativas, Prontas para gastar, Arquivadas. Panel: saved over time against a dashed line to the target, the monthly ask or the expected arrival, allocations, spending paid by the goal.
+- **Contas** — net worth chart (assets × debts; 1M, 3M, YTD, 1A, Tudo; accounts can be left out of it). Sections: Contas (total in the title; balance, sparkline, change, "atualizado há X" per account) and Cartões (total to pay in the title; current bill, due date and status per card). A card's panel holds its bills: current bill with its items (purchases and installments such as "Tênis 3/10"), upcoming bills (projected, with future installments), history, the linked payment.
+- **Investimentos** — total and its history; holdings (one line per holding, institution as subtitle): balance, yield without deposits, liquidity, maturity, goal as subtitle ("Viagem · inteira"). Allocation by liquidity or by type (CDB, Tesouro, LCI, caixinha). Brokerage accounts (e.g. XP's cash account) count here; checking accounts stay in Contas, their caixinhas show here as holdings. A per-account toggle "tratar como investimento" covers the rest.
+- **Ajustes** — one page: Pluggy connection and sync (with preview and cancel), file import, accounts and cards (color, card closing and due days), tags.
 
 ## Capabilities and Constraints
 
-- Areas, with each area's pages listed in the sidebar (no tab rows): Início (today), Inbox, Transações (Lista, Faturas, Tags), Planejamento (Orçamento, Próximos meses, Compromissos: recurring, installments, planned expenses and debts in one place), Patrimônio (holdings grouped by motivo) and Ajustes (contas e cartões, categorias, regras, salário e férias, sincronizar e importar). Sync runs straight from the sidebar.
+- **Rules**: contains or regex, with priority, over the normalized description (upper case, no accents, no installment numbers or bank data). Edited from the category's panel. A manual edit is never overwritten by a rule or an automatic link.
+- **Recurring items**: a schedule (monthly or yearly, day, window) with one or more charges (pattern, expected amount, tolerance). Outflows only: income is never forecast, the salary is just what came in. Each has a category; recurring is a tracking layer over categories, not a budget of its own.
+- **Card bills**: cycles from the card's closing and due days; status aberta, fechada, paga, vencida; the payment is linked automatically when unambiguous. Bill due dates appear in Início's next two weeks.
+- **Split, refund and chargeback ("Dividir")**: one mechanism. An expense records what is expected back; only the owner's part counts as spending, on the expense's date. Inflows linked to it are settlements, never income; candidates are offered from a week before to four months after the expense. A chargeback linked to its purchase counts in the purchase's month. What is still to come back is known per expense.
+- **Goals (Metas)**:
+  - Target amount, optional final date, progress mode: **target date** (the app recommends how much per month) or **monthly contribution** (the owner sets it; the app shows when it arrives). Emergência uses monthly contribution.
+  - States: Ativa → Pronta para gastar (when it reaches the target) → Arquivada. Completing early lowers the target to what is saved and makes it ready to spend. Per goal toggle: back to Ativa when it drops below the target.
+  - The state is derived, never stored as such: archived when archived; ready when saved ≥ target, or when it was once reached and the toggle is off; otherwise active. "Once reached" is recorded the first time saved reaches the target (on sync and in the actions that change allocations or assigned spending).
+  - Money comes from **allocations** of holdings: the whole holding (follows its real balance, yield included) or a fixed part. Parts of one holding never add up to more than its balance. A holding may have no goal.
+  - **Spending paid by a goal**: assigned in the transaction's panel. It leaves the category's budget and shows in the category as "pago pela meta". With a whole-holding allocation the goal shows `guardado · a resgatar · disponível`: assigning creates "a resgatar", a withdrawal from the holding clears it. With a part allocation, assigning lowers the allocated amount at once. Removing the assignment puts the spending back in the budget.
+- **Tags** group transactions of one subject (a job, a trip); name, color, optional pattern that suggests the tag in Revisão. A filter in Transações; managed in Ajustes. No link to budget or goals.
+- **Accounts**: checking, credit card, investments (Pluggy) and brokerage accounts. Daily snapshots of balances feed the charts; history starts at the first sync.
 - Money in integer cents; dates are calendar days in America/Sao_Paulo.
-- Categories are neutral; the month's net decides where they show. Bill payments and own-account transfers stay out of income/expenses.
-- Money model: Renda − Fixos (recurring, installments, planned expenses, debts due) − Gasto alvo (the day-to-day target) = Cabe guardar, shown beside what the deadline goals ask, never split automatically. Restam = the target (capped by what the month has after the fixed items) − the day-to-day spending; saving never comes out before it. Depositing more than fits is a neutral note with what the month really closes with, not "over budget". What fits and is not deposited carries to the next month. Optional caps per category detail the target; no sliders for amounts.
-- Holdings have a motivo (Emergência, a trip, Investimentos = the default): each holding belongs whole to one, saved = its real balance; a motivo may have a target and a deadline, and then asks what is missing per month. Created and edited in Patrimônio; Planejamento only reads. No priority queue, typed R$/mês or "paid by a fund": a trip's spending is normal month spending.
-- Tags group transactions of one subject (a job, a trip), with no link to holdings or the budget.
 - UI copy in pt-BR; code in English.
 - Single user; not deployed yet.
+
+## Non-goals (for now)
+
+Not to be built or reintroduced without a product decision: payroll simulation (INSS, vacations, 13th); forecasting income; projection of future months; rollover or any carry between months; a day-to-day target separate from category budgets; debts module (payable/receivable with due dates); planned expenses; automatic allocation of savings across goals; a separate Inbox screen; manual accounts and loans; CDI benchmark.
 
 ## Brand Commitments
 
@@ -46,11 +88,12 @@ The owner's real bank data in the production database (Neon). No sample or demo 
 
 ## Product Principles
 
-1. Useful information first: what answers "how is the month" sits in the foreground; detail is one step away.
-2. Numbers must be legible and make sense: tabular, aligned, easy to compare, with clear meaning (what each total includes).
-3. Trust over automation: act alone only when unambiguous; everything else becomes a clear decision for the owner.
-4. Never ask twice: stored decisions and manual edits are respected.
-5. Works on both desktop (planning) and phone (quick checks).
+1. One formula, one place: each number answers one question and each list lives on one screen.
+2. Useful information first: the summary answers the question; detail is in the panel, one click away.
+3. Numbers must be legible and make sense: tabular, aligned, with clear meaning (what each total includes).
+4. Trust over automation: act alone only when unambiguous; show why something was linked; everything else becomes a clear decision for the owner.
+5. Never ask twice: stored decisions and manual edits are respected.
+6. Works on both desktop (planning) and phone (quick checks).
 
 ## Accessibility & Inclusion
 
