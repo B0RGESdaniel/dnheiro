@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SplitDialog } from "@/features/debts/components/split-dialog";
+import { SplitDialog } from "@/features/splits/components/split-dialog";
 import { questionLabel, type InboxQuestion, type InboxQuestions } from "@/features/inbox/items";
 import { formatBRL } from "@/lib/money";
 import { bulkUpdateTransactions, markReviewed, type BulkChange, type BulkTarget } from "../actions";
@@ -290,7 +290,7 @@ function Badges({ tx }: { tx: TransactionListItem }) {
         </span>
       )}
       {tx.split && (
-        <span className={`${badge} bg-positive-soft text-positive`} title="Dividida: conta só a sua parte; o resto está em A receber">
+        <span className={`${badge} bg-positive-soft text-positive`} title="Dividida: conta só a sua parte">
           {tx.split.received >= tx.split.expected || tx.split.closed ? "dividida" : `a receber ${formatBRL(tx.split.expected - tx.split.received)}`}
         </span>
       )}
@@ -444,7 +444,7 @@ function BulkBar({
             </MakeRecurring>
           )}
           {target.kind === "ids" && splittable && (
-            <Button size="sm" variant="outline" onClick={() => onSplit(splittable.id)} disabled={pending} title="Rateio ou reembolso: conta só a sua parte e o resto vai para A receber">
+            <Button size="sm" variant="outline" onClick={() => onSplit(splittable.id)} disabled={pending} title="Rateio, reembolso ou estorno: conta só a sua parte">
               {splittable.split ? "Editar divisão" : "Dividir"}
             </Button>
           )}

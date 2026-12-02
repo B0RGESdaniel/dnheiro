@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -8,14 +7,13 @@ import { endBeforePeriod, linkOccurrence, skipPeriod, type ActionResult } from "
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { setDebtClosed, setDebtDueDate } from "@/features/debts/actions";
 import type { InboxTransaction, StandaloneItem } from "../items";
 
 const periodLabel = (period: string) => (period.length === 4 ? period : formatYearMonth(period));
 
 /** A card on top of the Inbox: a decision with no transaction to open. */
 export function StandaloneCard({ item }: { item: StandaloneItem }) {
-  return item.kind === "missing" ? <MissingCard item={item} /> : <DebtOverdueCard item={item} />;
+  return <MissingCard item={item} />;
 }
 
 /** The card frame: title row (with a note on the right), then the content. */
@@ -42,56 +40,6 @@ function useAction() {
     });
   }
   return { pending, error, run };
-}
-
-const debtLabel = (direction: "in" | "out") => (direction === "in" ? "a receber" : "a pagar");
-
-function DebtOverdueCard({ item }: { item: Extract<StandaloneItem, { kind: "debt-overdue" }> }) {
-  const { pending, error, run } = useAction();
-  const [dueDate, setDueDate] = useState("");
-  const confirm = useConfirm();
-  const { debt } = item;
-  return (
-    <InboxCard title="Pendência vencida" note={<span className="text-negative">venceu em {formatIsoDate(debt.dueDate)}</span>} pending={pending}>
-      <p className="text-sm">
-        <span className="font-medium">{debt.name}</span>
-        <span className="text-muted-foreground tabular-nums">
-          {" "}
-          · {debtLabel(debt.direction)} · falta {formatBRL(debt.remaining)}
-        </span>
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="date"
-          aria-label="Novo vencimento"
-          value={dueDate}
-          onChange={(e) => setDueDate(e.target.value)}
-          className="input w-40 py-1"
-        />
-        <Button size="sm" variant="outline" disabled={pending || !dueDate} onClick={() => run(() => setDebtDueDate(debt.id, dueDate))}>
-          Adiar
-        </Button>
-        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => setDebtDueDate(debt.id, ""))}>
-          Tirar a data
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={pending}
-          onClick={async () => {
-            const confirmed = await confirm({ title: `Encerrar "${debt.name}" com ${formatBRL(debt.remaining)} em aberto?`, description: "Dá para reabrir depois.", action: "Encerrar" });
-            if (confirmed) run(() => setDebtClosed(debt.id, true));
-          }}
-        >
-          Encerrar
-        </Button>
-        <Link href="/planning/debts" className="text-sm text-primary hover:underline">
-          Registrar pagamento
-        </Link>
-      </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-    </InboxCard>
-  );
 }
 
 function MissingCard({ item }: { item: Extract<StandaloneItem, { kind: "missing" }> }) {

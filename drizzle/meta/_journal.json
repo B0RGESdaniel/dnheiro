@@ -330,6 +330,20 @@
       "when": 1796220765804,
       "tag": "0046_drop_legacy_budget_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796222499319,
+      "tag": "0047_splits",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796223413419,
+      "tag": "0048_drop_debts",
+      "breakpoints": true
     }
   ]
 }

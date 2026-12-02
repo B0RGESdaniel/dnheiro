@@ -2,10 +2,10 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { accounts, bills, categories, debtPayments, debts, projects, recurringExpenses, transactions } from "@/db/schema";
+import { accounts, bills, categories, projects, recurringExpenses, splitSettlements, splits, transactions } from "@/db/schema";
 import { normalizeDescription } from "@/features/import/normalize";
 import { escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
-import { ownAmount } from "@/features/debts/split-sql";
+import { ownAmount } from "@/features/splits/split-sql";
 
 export type TransactionListItem = {
   id: string;
@@ -37,13 +37,16 @@ export type TransactionListItem = {
 
 const peer = alias(transactions, "peer");
 const peerAccount = alias(accounts, "peer_account");
-const splitDebt = alias(debts, "split_debt");
-const settledDebt = alias(debts, "settled_debt");
-const settledPayment = alias(debtPayments, "settled_payment");
+const ownSplit = alias(splits, "own_split");
+const settledSplit = alias(splits, "settled_split");
+const settledExpense = alias(transactions, "settled_expense");
+const settlement = alias(splitSettlements, "settlement");
 /** One inflow may pay back several splits. */
 // In raw SQL an alias renders as its name only, so the tables are spelled out.
-const settledBy = sql`from ${debtPayments} ${settledPayment} inner join ${debts} ${settledDebt} on ${settledDebt.id} = ${settledPayment.debtId}
-  where ${settledPayment.transactionId} = ${transactions.id} and ${settledDebt.split}`;
+const settledBy = sql`from ${splitSettlements} ${settlement}
+  inner join ${splits} ${settledSplit} on ${settledSplit.id} = ${settlement.splitId}
+  inner join ${transactions} ${settledExpense} on ${settledExpense.id} = ${settledSplit.transactionId}
+  where ${settlement.transactionId} = ${transactions.id}`;
 
 export type TransactionTotals = { income: number; expense: number; count: number };
 
@@ -124,11 +127,11 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
       reviewed: sql<boolean>`${transactions.reviewedAt} is not null`,
       recurringName: recurringExpenses.name,
       peerAccountName: peerAccount.name,
-      splitExpected: splitDebt.amount,
-      splitClosed: sql<boolean>`${splitDebt.closedAt} is not null`,
-      splitReceived: sql<number>`(select coalesce(sum(${debtPayments.amount}), 0) from ${debtPayments} where ${debtPayments.debtId} = ${splitDebt.id})`.mapWith(Number),
-      settlesName: sql<string | null>`(select string_agg(${settledDebt.name}, ' + ' order by ${settledDebt.name}) ${settledBy})`,
-      settlesAmount: sql<number | null>`(select sum(${settledPayment.amount}) ${settledBy})`.mapWith(Number),
+      splitExpected: ownSplit.expectedBack,
+      splitClosed: sql<boolean>`${ownSplit.closedAt} is not null`,
+      splitReceived: sql<number>`(select coalesce(sum(${splitSettlements.amount}), 0) from ${splitSettlements} where ${splitSettlements.splitId} = ${ownSplit.id})`.mapWith(Number),
+      settlesName: sql<string | null>`(select string_agg(${settledExpense.description}, ' + ' order by ${settledExpense.description}) ${settledBy})`,
+      settlesAmount: sql<number | null>`(select sum(${settlement.amount}) ${settledBy})`.mapWith(Number),
     })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
@@ -136,7 +139,7 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
     .leftJoin(projects, eq(projects.id, transactions.projectId))
     .leftJoin(peer, eq(peer.id, transactions.transferPeerId))
     .leftJoin(peerAccount, eq(peerAccount.id, peer.accountId))
-    .leftJoin(splitDebt, eq(splitDebt.sourceTransactionId, transactions.id))
+    .leftJoin(ownSplit, eq(ownSplit.transactionId, transactions.id))
     .where(where)
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
     .offset(offset);

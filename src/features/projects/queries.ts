@@ -7,7 +7,7 @@ import type { IsoDate, YearMonth } from "@/lib/dates";
 import { db } from "@/db";
 import { plannedEntries, projects, transactions } from "@/db/schema";
 import { emptySummary, summarizeProjects, type ProjectMonthRow, type ProjectSummary } from "./summary";
-import { ownAmount } from "@/features/debts/split-sql";
+import { ownAmount } from "@/features/splits/split-sql";
 
 export type ProjectOption = { id: string; name: string; color: string };
 

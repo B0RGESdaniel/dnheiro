@@ -22,7 +22,7 @@ const fixed = (overrides: Partial<ProjectionRecurring>): ProjectionRecurring => 
 });
 
 const project = (overrides: Partial<ProjectionInput>) =>
-  projectCashFlow({ today: "2026-11-24", horizonDays: 30, startBalance: 100000, accounts, cards: [], recurring: [], installments: [], debts: [], paychecks: [], ...overrides });
+  projectCashFlow({ today: "2026-11-24", horizonDays: 30, startBalance: 100000, accounts, cards: [], recurring: [], installments: [], paychecks: [], ...overrides });
 
 const rows = (p: ReturnType<typeof projectCashFlow>) => p.events.map((e) => [e.date, e.label, e.amount, e.balance, e.late]);
 
@@ -175,26 +175,5 @@ describe("forecastCardBills", () => {
       ["2027-01-10", 5590, { open: 0, installments: 0, fixed: 5590 }],
       ["2027-02-10", 0, { open: 0, installments: 0, fixed: 0 }],
     ]);
-  });
-});
-
-describe("projectCashFlow debts", () => {
-  it("projects what I owe on its due date, and reports receivables and undated debts apart", () => {
-    const p = project({
-      debts: [
-        { name: "Pix pro João", direction: "out", dueDate: "2026-12-01", remaining: 30000 },
-        { name: "Conta do bar", direction: "out", dueDate: "2026-11-20", remaining: 5000 }, // late: today
-        { name: "Empréstimo", direction: "out", dueDate: "2027-02-01", remaining: 90000 }, // past the horizon
-        { name: "Sem data", direction: "out", dueDate: null, remaining: 7000 },
-        { name: "Fulano me deve", direction: "in", dueDate: "2026-12-10", remaining: 12000 },
-        { name: "Ciclano me deve", direction: "in", dueDate: null, remaining: 4000 },
-      ],
-    });
-    expect(rows(p)).toEqual([
-      ["2026-11-24", "Conta do bar", -5000, 95000, true],
-      ["2026-12-01", "Pix pro João", -30000, 65000, false],
-    ]);
-    expect(p.events.every((e) => e.kind === "debt")).toBe(true);
-    expect(p).toMatchObject({ committed: 35000, receivable: 12000, undatedPayable: 7000 });
   });
 });

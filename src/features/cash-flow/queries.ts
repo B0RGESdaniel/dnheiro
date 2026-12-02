@@ -1,7 +1,6 @@
 import "server-only";
 import { cache } from "react";
 import { listAccounts } from "@/features/accounts/queries";
-import { listOpenDebts } from "@/features/debts/queries";
 import { listUpcomingPaychecks } from "@/features/income/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
 import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
@@ -25,14 +24,13 @@ const PAYCHECK_LOOKAHEAD_DAYS = 120;
 /** Today's data in the projection's shape. Its queries are shared with the month and cards pages (deduped per request). */
 const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horizonDays"> & { hasBalance: boolean }> => {
   const today = todayInSaoPaulo();
-  const [balances, cards, accounts, recurring, installments, skipped, debts, paychecks] = await Promise.all([
+  const [balances, cards, accounts, recurring, installments, skipped, paychecks] = await Promise.all([
     listBalances(),
     listCardOverviews(),
     listAccounts(),
     listRecurringExpenses(),
     listInstallmentPlans(),
     listRecurringSkips(),
-    listOpenDebts(),
     listUpcomingPaychecks(today, addDays(today, PAYCHECK_LOOKAHEAD_DAYS)),
   ]);
 
@@ -48,7 +46,6 @@ const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horiz
     ),
     recurring: recurring.flatMap((r) => chargeEntries(r, skipped.get(r.id))),
     installments,
-    debts: debts.map(({ name, direction, dueDate, remaining }) => ({ name, direction, dueDate, remaining })),
     paychecks,
   };
 });

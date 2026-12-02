@@ -3,14 +3,14 @@
 import { useState, useTransition } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { AccountName } from "@/features/accounts/components/account-name";
-import { linkDebtPayment, rejectDebtSuggestion } from "@/features/debts/actions";
 import { acceptProjectSuggestion, rejectProjectSuggestion } from "@/features/projects/actions";
 import { linkOccurrence, rejectOccurrences } from "@/features/recurring/actions";
+import { linkSettlement, rejectSettlement } from "@/features/splits/actions";
 import { markReviewed } from "@/features/transactions/actions";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import type { InboxDebt, InboxQuestion } from "../items";
+import type { InboxQuestion, InboxSplit } from "../items";
 
 type Result = { ok: true } | { ok: false; message: string };
 
@@ -179,29 +179,29 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
       );
     }
 
-    case "debt": {
-      const [single] = q.debts.length === 1 ? q.debts : [];
+    case "settlement": {
+      const [single] = q.splits.length === 1 ? q.splits : [];
       return (
         <>
-          <p className="font-medium">{single ? `É pagamento de "${single.name}"?` : "É pagamento de alguma destas pendências?"}</p>
-          {single && <p className="text-xs text-soft tabular-nums">{debtLine(single, amount)}</p>}
+          <p className="font-medium">{single ? `É o acerto de "${single.description}"?` : "É o acerto de alguma destas divisões?"}</p>
+          {single && <p className="text-xs text-soft tabular-nums">{settlementLine(single, amount)}</p>}
           <div className="flex flex-wrap gap-1.5">
-            {q.debts.map((d) => (
+            {q.splits.map((s) => (
               <button
-                key={d.id}
+                key={s.id}
                 type="button"
                 disabled={pending}
-                title={single ? undefined : debtLine(d, amount)}
-                onClick={() => answer(() => linkDebtPayment(d.id, id))}
+                title={single ? undefined : settlementLine(s, amount)}
+                onClick={() => answer(() => linkSettlement(s.id, id))}
                 className={`${single ? "btn-primary" : "btn-secondary"} px-3 py-1 text-xs`}
               >
-                {single ? "Sim, é" : d.name}
+                {single ? "Sim, é" : s.description}
               </button>
             ))}
             <button
               type="button"
               disabled={pending}
-              onClick={() => answer(() => rejectDebtSuggestion(id, q.debts.map((d) => d.id)))}
+              onClick={() => answer(() => rejectSettlement(id, q.splits.map((s) => s.id)))}
               className="btn-secondary bg-card px-3 py-1 text-xs"
             >
               {single ? "Não é" : "Nenhuma"}
@@ -213,9 +213,9 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
   }
 }
 
-/** "a receber · falta R$ 64,00 de R$ 64,00 · quita" */
-function debtLine(debt: InboxDebt, amount: number): string {
+/** "dividida em 27/11 · falta R$ 7,00 de R$ 7,00 · quita" */
+function settlementLine(split: InboxSplit, amount: number): string {
   const paid = Math.abs(amount);
-  const effect = paid >= debt.remaining ? "quita" : `abate ${formatBRL(paid)}, ficam ${formatBRL(debt.remaining - paid)}`;
-  return `${debt.direction === "in" ? "a receber" : "a pagar"} · falta ${formatBRL(debt.remaining)} de ${formatBRL(debt.amount)} · ${effect}`;
+  const effect = paid >= split.remaining ? "quita" : `abate ${formatBRL(paid)}, ficam ${formatBRL(split.remaining - paid)}`;
+  return `dividida em ${formatIsoDate(split.date).slice(0, 5)} · falta ${formatBRL(split.remaining)} de ${formatBRL(split.expected)} · ${effect}`;
 }

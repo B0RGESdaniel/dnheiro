@@ -43,8 +43,6 @@ export type ProjectionInput = {
   recurring: ProjectionRecurring[];
   /** Card purchases still in installments. */
   installments: Pick<InstallmentPlan, "accountId" | "amount" | "lastBilled" | "upcoming">[];
-  /** Open debts (a pagar / a receber) with what's left of them (positive cents). */
-  debts: { name: string; direction: Direction; dueDate: IsoDate | null; remaining: number }[];
   /** Paychecks still to come (positive cents), calculated from the payroll. */
   paychecks: { date: IsoDate; amount: number; label: string }[];
 };
@@ -59,7 +57,7 @@ export type CashFlowEvent = {
   date: IsoDate;
   /** Cents leaving the checking accounts (negative), or a paycheck coming in (positive). */
   amount: number;
-  kind: "bill" | "open-bill" | "future-bill" | "recurring" | "debt" | "income";
+  kind: "bill" | "open-bill" | "future-bill" | "recurring" | "income";
   certainty: Certainty;
   label: string;
   /** Open and future bills: what they're made of. */
@@ -82,10 +80,6 @@ export type Projection = {
   free: number;
   /** First day the balance goes below zero. */
   shortfall: IsoDate | null;
-  /** Owed to me and due by the horizon (overdue included): shown apart, never in the balance. */
-  receivable: number;
-  /** Owed by me without a due date: not projected, only reported. */
-  undatedPayable: number;
 };
 
 const later = (a: IsoDate, b: IsoDate) => (a > b ? a : b);
@@ -149,8 +143,7 @@ export function forecastCardBills(
 /**
  * What is already committed against the checking balance from today to the horizon: bills
  * to pay, the open bill and later ones (purchases so far, remaining installments, fixed
- * items charged on the card), fixed expenses on the checking side and debts I owe with a due
- * date, against the paychecks the payroll still expects. Other income (irregular) is left out.
+ * items charged on the card) and fixed expenses on the checking side, against the paychecks the payroll still expects. Other income (irregular) is left out.
  * Derived; nothing is stored.
  */
 export function projectCashFlow(input: ProjectionInput): Projection {
@@ -209,27 +202,6 @@ export function projectCashFlow(input: ProjectionInput): Projection {
     }
   }
 
-  let receivable = 0;
-  let undatedPayable = 0;
-  for (const debt of input.debts) {
-    if (debt.remaining <= 0) continue;
-    if (debt.direction === "in") {
-      if (debt.dueDate && debt.dueDate <= end) receivable += debt.remaining;
-    } else if (!debt.dueDate) {
-      undatedPayable += debt.remaining;
-    } else if (debt.dueDate <= end) {
-      events.push({
-        date: later(debt.dueDate, today),
-        amount: -debt.remaining,
-        kind: "debt",
-        certainty: "committed",
-        label: debt.name,
-        account: null,
-        late: debt.dueDate < today,
-      });
-    }
-  }
-
   for (const p of input.paychecks) {
     if (p.date > end || p.amount <= 0) continue;
     events.push({ date: p.date, amount: p.amount, kind: "income", certainty: "committed", label: p.label, account: null, late: false });
@@ -260,7 +232,5 @@ export function projectCashFlow(input: ProjectionInput): Projection {
     committed: -events.reduce((sum, e) => sum + Math.min(0, e.amount), 0),
     free: balance,
     shortfall,
-    receivable,
-    undatedPayable,
   };
 }

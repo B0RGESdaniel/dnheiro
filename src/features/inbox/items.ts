@@ -12,7 +12,8 @@ export type InboxTransaction = {
   accountColor: string;
 };
 export type InboxProject = { id: string; name: string; color: string };
-export type InboxDebt = { id: string; name: string; direction: Direction; amount: number; remaining: number };
+/** An open split the inflow may pay back: the expense and what is still to come back. */
+export type InboxSplit = { id: string; description: string; date: IsoDate; expected: number; remaining: number };
 
 export type InboxItem =
   | { key: string; kind: "ambiguous"; expense: InboxExpense; period: Period; transactions: InboxTransaction[] }
@@ -20,11 +21,10 @@ export type InboxItem =
   | { key: string; kind: "missing"; expense: InboxExpense; period: Period; expected: IsoDate; candidates: InboxTransaction[] }
   | { key: string; kind: "transfer"; period: Period; outflow: InboxTransaction; inflows: InboxTransaction[] }
   | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] }
-  | { key: string; kind: "debt"; period: Period; transaction: InboxTransaction; debts: InboxDebt[] }
-  | { key: string; kind: "debt-overdue"; period: Period; debt: InboxDebt & { dueDate: IsoDate } };
+  | { key: string; kind: "settlement"; period: Period; transaction: InboxTransaction; splits: InboxSplit[] };
 
 /** Items with no transaction to open: they get a card of their own on top of the Inbox. */
-export type StandaloneItem = Extract<InboxItem, { kind: "missing" | "debt-overdue" }>;
+export type StandaloneItem = Extract<InboxItem, { kind: "missing" }>;
 
 /** A question about one transaction, asked in its side panel. */
 export type InboxQuestion =
@@ -40,7 +40,7 @@ export type InboxQuestion =
   /** The transaction is the outflow; one of `inflows` may be the other leg. */
   | { key: string; kind: "transfer"; inflows: InboxTransaction[] }
   | { key: string; kind: "project"; projects: InboxProject[] }
-  | { key: string; kind: "debt"; debts: InboxDebt[] };
+  | { key: string; kind: "settlement"; splits: InboxSplit[] };
 
 export type InboxQuestions = Record<string, InboxQuestion[]>;
 
@@ -54,7 +54,6 @@ export function splitInbox(items: InboxItem[]): { questions: InboxQuestions; sta
   for (const item of items) {
     switch (item.kind) {
       case "missing":
-      case "debt-overdue":
         standalone.push(item);
         break;
       case "check":
@@ -79,8 +78,8 @@ export function splitInbox(items: InboxItem[]): { questions: InboxQuestions; sta
       case "project":
         ask(item.transaction.id, { key: item.key, kind: "project", projects: item.projects });
         break;
-      case "debt":
-        ask(item.transaction.id, { key: item.key, kind: "debt", debts: item.debts });
+      case "settlement":
+        ask(item.transaction.id, { key: item.key, kind: "settlement", splits: item.splits });
         break;
     }
   }
@@ -96,7 +95,7 @@ export function questionLabel(question: InboxQuestion): string {
       return "par de transferência?";
     case "project":
       return question.projects.length === 1 ? `tag ${question.projects[0]?.name}?` : "é de uma tag?";
-    case "debt":
-      return "pagamento de pendência?";
+    case "settlement":
+      return "acerto de divisão?";
   }
 }

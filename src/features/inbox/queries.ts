@@ -3,17 +3,15 @@ import { and, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, projects, recurringCharges, recurringExpenses, transactions } from "@/db/schema";
-import { isOverdue } from "@/features/debts/debts";
-import { listOpenDebts } from "@/features/debts/queries";
-import { previewDebtSuggestions } from "@/features/debts/service";
 import { previewProjectSuggestions } from "@/features/projects/service";
 import type { ReviewItem } from "@/features/recurring/match";
 import type { Direction } from "@/features/recurring/schedule";
 import { previewRecurringMatch } from "@/features/recurring/service";
+import { listOpenSplits, previewSettlementSuggestions } from "@/features/splits/service";
 import { previewTransferMatch } from "@/features/transfers/service";
 import { listPendingHoldings } from "@/features/funds/queries";
 import { countInboxTransactions } from "@/features/transactions/queries";
-import { splitInbox, type InboxDebt, type InboxItem, type InboxTransaction } from "./items";
+import { splitInbox, type InboxItem, type InboxTransaction } from "./items";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 
 /** How far from the expected date the "pick the transaction" list looks. */
@@ -112,22 +110,11 @@ async function projectReview(): Promise<InboxItem[]> {
   });
 }
 
-async function debtReview(): Promise<InboxItem[]> {
-  const [open, suggestions] = await Promise.all([listOpenDebts(), previewDebtSuggestions()]);
-  const today = todayInSaoPaulo();
-  const view = ({ id, name, direction, amount, remaining }: (typeof open)[number]): InboxDebt => ({
-    id,
-    name,
-    direction,
-    amount,
-    remaining,
-  });
-  const overdue = open.flatMap((d): InboxItem[] =>
-    d.dueDate && isOverdue(d, today)
-      ? [{ key: `debt-overdue:${d.id}`, kind: "debt-overdue", period: d.dueDate.slice(0, 7), debt: { ...view(d), dueDate: d.dueDate } }]
-      : [],
-  );
-  if (suggestions.length === 0) return overdue;
+/** "Is this inflow the settlement of split W?" */
+async function settlementReview(): Promise<InboxItem[]> {
+  const open = await listOpenSplits();
+  const suggestions = await previewSettlementSuggestions(open);
+  if (suggestions.length === 0) return [];
 
   const txs = await db
     .select(txColumns)
@@ -135,32 +122,31 @@ async function debtReview(): Promise<InboxItem[]> {
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .where(inArray(transactions.id, suggestions.map((s) => s.transactionId)));
   const txById = new Map(txs.map((t) => [t.id, t]));
-  const debtById = new Map(open.map((d) => [d.id, view(d)]));
-  const payments = suggestions.flatMap((s): InboxItem[] => {
+  const splitById = new Map(open.map((s) => [s.id, s]));
+  return suggestions.flatMap((s): InboxItem[] => {
     const transaction = txById.get(s.transactionId);
     if (!transaction) return [];
     return [
       {
-        key: `debt:${s.transactionId}`,
-        kind: "debt",
+        key: `settlement:${s.transactionId}`,
+        kind: "settlement",
         period: transaction.date.slice(0, 7),
         transaction,
-        debts: s.debtIds.flatMap((id) => debtById.get(id) ?? []),
+        splits: s.splitIds.flatMap((id) => splitById.get(id) ?? []),
       },
     ];
   });
-  return [...payments, ...overdue];
 }
 
 /** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. Deduped per request. */
 export const listInboxItems = cache(async (): Promise<InboxItem[]> => {
-  const [{ review }, transfers, projectItems, debtItems] = await Promise.all([
+  const [{ review }, transfers, projectItems, settlementItems] = await Promise.all([
     previewRecurringMatch(),
     transferReview(),
     projectReview(),
-    debtReview(),
+    settlementReview(),
   ]);
-  const others = [...transfers, ...projectItems, ...debtItems];
+  const others = [...transfers, ...projectItems, ...settlementItems];
   if (review.length === 0) return others.sort((a, b) => a.period.localeCompare(b.period));
 
   const txIds = review.flatMap((r) => (r.kind === "ambiguous" ? r.transactionIds : r.kind === "check" ? [r.transactionId] : []));

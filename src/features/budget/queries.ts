@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { budgetLines, categories, categoryGroups, transactions } from "@/db/schema";
-import { ownAmount } from "@/features/debts/split-sql";
+import { ownAmount } from "@/features/splits/split-sql";
 import { addDays, currentYearMonth, monthRange, shiftYearMonth, type IsoDate, type YearMonth } from "@/lib/dates";
 import type { BudgetLine } from "./budget";
 import { averageWindow, budgetMonth, dailySpent, type BudgetCategory, type BudgetGroup, type BudgetMonth } from "./month";

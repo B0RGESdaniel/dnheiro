@@ -3,9 +3,6 @@ import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
-import { DebtDialog } from "@/features/debts/components/debt-form";
-import { DebtRow } from "@/features/debts/components/debt-row";
-import { listDebts, type DebtListItem } from "@/features/debts/queries";
 import { listInstallmentPlansWithCard, type InstallmentPlanWithCard } from "@/features/installments/queries";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
 import { linkCandidates, openPlanned } from "@/features/planned/queries";
@@ -18,7 +15,7 @@ import { currentYearMonth, formatYearMonth, shiftYearMonth, todayInSaoPaulo, typ
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
-/** What is already contracted: recurring, installments, planned expenses and debts. */
+/** What is already contracted: recurring, installments and planned expenses. */
 export default function CommitmentsPage() {
   return (
     <div className="space-y-4">
@@ -47,11 +44,10 @@ async function CommitmentsView() {
   await requireSession();
   const today = todayInSaoPaulo();
   const current = currentYearMonth();
-  const [plans, planned, recurring, debts, accounts, categories, projects] = await Promise.all([
+  const [plans, planned, recurring, accounts, categories, projects] = await Promise.all([
     listInstallmentPlansWithCard(),
     openPlanned(current, shiftYearMonth(current, PLANNED_MONTHS)),
     listRecurringExpenses(),
-    listDebts(),
     listAccounts(),
     listCategoryOptions(),
     listProjectOptions(),
@@ -93,7 +89,6 @@ async function CommitmentsView() {
         </div>
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <InstallmentsSection plans={plans} />
-          <DebtsSection debts={debts} today={today} />
         </div>
       </div>
     </>
@@ -244,58 +239,5 @@ function PlanItem({ plan }: { plan: InstallmentPlanWithCard }) {
         ))}
       </div>
     </li>
-  );
-}
-
-function DebtsSection({ debts, today }: { debts: DebtListItem[]; today: string }) {
-  const open = debts.filter((d) => d.status === "open");
-  const done = debts.filter((d) => d.status !== "open");
-  return (
-    <section id="dividas" aria-labelledby="dividas-title" className="card scroll-mt-6">
-      <SectionHead id="dividas-title" title="A receber e a pagar">
-        <DebtDialog
-          today={today}
-          trigger={
-            <button type="button" className="text-sm text-primary hover:underline">
-              + Nova pendência
-            </button>
-          }
-        />
-      </SectionHead>
-      <p className="mt-0.5 text-xs text-muted-foreground">Quem te deve e o que você deve. Pagamentos que chegam vão para o Inbox.</p>
-      <DebtGroup title="A pagar" debts={open.filter((d) => d.direction === "out")} today={today} />
-      <DebtGroup title="A receber" debts={open.filter((d) => d.direction === "in")} today={today} />
-      {done.length > 0 && (
-        <details className="mt-3">
-          <summary className="cursor-pointer text-[13px] text-muted-foreground">Quitadas e encerradas ({done.length})</summary>
-          <ul className="mt-1 divide-y divide-divider">
-            {done.map((d) => (
-              <DebtRow key={d.id} debt={d} today={today} />
-            ))}
-          </ul>
-        </details>
-      )}
-    </section>
-  );
-}
-
-function DebtGroup({ title, debts, today }: { title: string; debts: DebtListItem[]; today: string }) {
-  const total = debts.reduce((sum, d) => sum + d.remaining, 0);
-  return (
-    <div className="mt-3">
-      <h3 className="flex justify-between text-[13px] font-medium text-soft">
-        {title}
-        {debts.length > 0 && <span className="tabular-nums">{formatBRL(total)}</span>}
-      </h3>
-      {debts.length === 0 ? (
-        <p className="pt-1 text-sm text-muted-foreground">Nada em aberto.</p>
-      ) : (
-        <ul className="divide-y divide-divider">
-          {debts.map((d) => (
-            <DebtRow key={d.id} debt={d} today={today} />
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

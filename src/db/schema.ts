@@ -469,82 +469,63 @@ export const projectRejections = pgTable(
   (t) => [primaryKey({ columns: [t.transactionId, t.projectId] })],
 );
 
-// Money someone owes me (direction "in") or I owe someone ("out"). Paid down by payments; the
-// balance is derived. Matching transactions are asked about in the Inbox, never linked alone.
-export const debts = pgTable(
-  "debts",
+// "Dividir": an expense others pay back (split, refund or chargeback, derived). Only my part counts
+// as spending, on the expense's date; the inflows linked to it are settlements, never income.
+export const splits = pgTable(
+  "splits",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    direction: recurringDirectionEnum("direction").notNull(),
-    name: text("name").notNull(),
-    // Cents, positive.
-    amount: integer("amount").notNull(),
-    // Optional: the person's name in the description (same syntax as category rules). Without
-    // it only transactions of exactly the remaining balance are asked about.
-    matchType: ruleMatchTypeEnum("match_type"),
-    pattern: text("pattern"),
-    dueDate: date("due_date", { mode: "string" }),
-    // Transactions before this date are never asked about.
-    startDate: date("start_date", { mode: "string" }).notNull(),
-    // Closed by hand with a balance left (forgiven, given up).
-    closedAt: date("closed_at", { mode: "string" }),
-    // Split ("Dividir"): an expense others pay back. Its amount is what is expected back; only my
-    // part counts as spending, and its payments are settlements (neither income nor spending).
-    split: boolean("split").notNull().default(false),
-    // The split expense. Kept as a plain receivable if the transaction goes away.
-    sourceTransactionId: uuid("source_transaction_id")
+    transactionId: uuid("transaction_id")
+      .notNull()
       .unique()
-      .references(() => transactions.id, { onDelete: "set null" }),
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    // Cents, positive: what comes back.
+    expectedBack: integer("expected_back").notNull(),
     // How it was split, to reopen the helper; the expected amount stays editable.
     people: integer("people"),
-    includesMe: boolean("includes_me"),
+    includesMe: boolean("includes_me").notNull().default(true),
+    // Closed with a balance left: nothing more comes back, my part is the total minus what came.
+    closedAt: date("closed_at", { mode: "string" }),
     createdAt,
   },
-  (t) => [
-    check(
-      "debts_values_ck",
-      sql`${t.amount} > 0 AND ((${t.matchType} IS NULL) = (${t.pattern} IS NULL))`,
-    ),
-  ],
+  (t) => [check("splits_expected_back_ck", sql`${t.expectedBack} > 0`)],
 );
 
-// A payment toward a debt: a linked transaction, or by hand (cash) when transactionId is null.
-export const debtPayments = pgTable(
-  "debt_payments",
+// An inflow paying back a split, for part of it or all of it (the rest of the inflow is income).
+// One inflow may pay back several splits.
+export const splitSettlements = pgTable(
+  "split_settlements",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    debtId: uuid("debt_id")
+    splitId: uuid("split_id")
       .notNull()
-      .references(() => debts.id, { onDelete: "cascade" }),
-    // A transaction pays a debt once. A plain debt takes it whole; splits may share one inflow,
-    // each taking part of it (the rest of it is income).
-    transactionId: uuid("transaction_id").references(() => transactions.id, { onDelete: "cascade" }),
+      .references(() => splits.id, { onDelete: "cascade" }),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
     // Cents, positive.
     amount: integer("amount").notNull(),
-    date: date("date", { mode: "string" }).notNull(),
     createdAt,
   },
   (t) => [
-    index("debt_payments_debt_idx").on(t.debtId),
-    uniqueIndex("debt_payments_debt_transaction_uq").on(t.debtId, t.transactionId),
-    index("debt_payments_transaction_idx").on(t.transactionId),
-    check("debt_payments_amount_ck", sql`${t.amount} > 0`),
+    primaryKey({ columns: [t.splitId, t.transactionId] }),
+    index("split_settlements_transaction_idx").on(t.transactionId),
+    check("split_settlements_amount_ck", sql`${t.amount} > 0`),
   ],
 );
 
-// "This transaction is not a payment of that debt": the Inbox never asks again.
-export const debtRejections = pgTable(
-  "debt_rejections",
+// "This inflow is not a settlement of that split": the review never asks again.
+export const splitRejections = pgTable(
+  "split_rejections",
   {
     transactionId: uuid("transaction_id")
       .notNull()
       .references(() => transactions.id, { onDelete: "cascade" }),
-    debtId: uuid("debt_id")
+    splitId: uuid("split_id")
       .notNull()
-      .references(() => debts.id, { onDelete: "cascade" }),
+      .references(() => splits.id, { onDelete: "cascade" }),
     createdAt,
   },
-  (t) => [primaryKey({ columns: [t.transactionId, t.debtId] })],
+  (t) => [primaryKey({ columns: [t.transactionId, t.splitId] })],
 );
 
 export type Account = typeof accounts.$inferSelect;

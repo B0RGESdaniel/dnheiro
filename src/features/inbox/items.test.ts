@@ -11,13 +11,13 @@ describe("splitInbox", () => {
       { key: "transfer:b", kind: "transfer", period: "2026-11", outflow: tx("b"), inflows: [tx("in1"), tx("in2")] },
       { key: "project:a", kind: "project", period: "2026-11", transaction: tx("a"), projects: [{ id: "p", name: "Viagem", color: "#fff" }] },
       { key: "missing:c:2026-10", kind: "missing", expense, period: "2026-10", expected: "2026-10-05", candidates: [] },
-      { key: "debt-overdue:d", kind: "debt-overdue", period: "2026-11", debt: { id: "d", name: "Pizza", direction: "in", amount: 64, remaining: 64, dueDate: "2026-11-20" } },
+      { key: "settlement:in1", kind: "settlement", period: "2026-11", transaction: tx("in1"), splits: [{ id: "s", description: "Pizza", date: "2026-11-08", expected: 64, remaining: 64 }] },
     ];
     const { questions, standalone } = splitInbox(items);
     expect(questions.a?.map((q) => q.kind)).toEqual(["recurring", "project"]);
     expect(questions.b).toEqual([{ key: "transfer:b", kind: "transfer", inflows: [tx("in1"), tx("in2")] }]);
-    expect(questions.in1).toBeUndefined();
-    expect(standalone.map((i) => i.kind)).toEqual(["missing", "debt-overdue"]);
+    expect(questions.in1?.map((q) => q.kind)).toEqual(["settlement"]);
+    expect(standalone.map((i) => i.kind)).toEqual(["missing"]);
   });
 
   it("asks each candidate of an ambiguous period, counting the others", () => {

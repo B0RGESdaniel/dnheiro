@@ -8,11 +8,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate } from "@/lib/dates";
 import { formatBRL, parseMoney, toReais } from "@/lib/money";
-import { setDebtClosed } from "../actions";
+import { loadSplit, removeSplit, saveSplit, setSplitClosed, type SplitState } from "../actions";
 import { defaultSettlement, expectedBack, splitKind } from "../split";
-import { loadSplit, removeSplit, saveSplit, type SplitState } from "../split-actions";
 
-const KIND_LABELS = { reimbursement: "reembolso", split: "rateio" } as const;
+const KIND_LABELS = { chargeback: "estorno", reimbursement: "reembolso", split: "rateio" } as const;
 
 /** The "Dividir" helper for one expense; `transactionId` null keeps it closed. */
 export function SplitDialog({ transactionId, onClose }: { transactionId: string | null; onClose: () => void }) {
@@ -48,8 +47,8 @@ function SplitLoader({ transactionId, onClose }: { transactionId: string; onClos
       <DialogHeader>
         <DialogTitle>Dividir despesa</DialogTitle>
         <DialogDescription>
-          A despesa fica na categoria dela, contando só a sua parte. O resto vai para A receber, e as entradas marcadas
-          abatem o valor sem contar como receita.
+          Rateio, reembolso ou estorno. A despesa fica na categoria dela, contando só a sua parte, e as entradas marcadas
+          abatem o que falta receber sem contar como receita.
         </DialogDescription>
       </DialogHeader>
       {error ? (
@@ -89,9 +88,9 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
   const computed = validPeople ? expectedBack(total, peopleCount, includesMe) : 0;
   const expectedValue = expectedText ?? toReais(computed);
   const expectedCents = toCents(expectedValue);
-  const manualPaid = split?.manualPaid ?? 0;
   const amounts = [...allocations].map(([id, text]) => ({ id, amount: toCents(text) }));
-  const received = manualPaid + amounts.reduce((sum, a) => sum + (a.amount ?? 0), 0);
+  const received = amounts.reduce((sum, a) => sum + (a.amount ?? 0), 0);
+  const sameCard = expense.onCard && amounts.some((a) => candidates.find((c) => c.id === a.id)?.accountId === expense.accountId);
   const overInflow = amounts.some((a) => a.amount !== null && a.amount > (candidates.find((c) => c.id === a.id)?.available ?? 0));
   const invalidAmount = amounts.some((a) => a.amount === null || a.amount <= 0) || overInflow;
 
@@ -101,7 +100,7 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
       if (next.has(id)) {
         next.delete(id);
       } else {
-        // What is still owed, after the other inflows and the payments by hand.
+        // What is still owed, after the other inflows.
         const owed = (expectedCents ?? 0) - received;
         next.set(id, toReais(defaultSettlement(inflow, owed) || inflow));
       }
@@ -116,7 +115,7 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
   function setClosed(closed: boolean) {
     if (!split) return;
     startTransition(async () => {
-      const result = await setDebtClosed(split.debtId, closed);
+      const result = await setSplitClosed(split.id, closed);
       if (!result.ok) return setError(result.message);
       onClose();
     });
@@ -202,15 +201,12 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
           <span className="text-soft tabular-nums">
             recebido {formatBRL(received)}
             {expectedCents !== null && ` de ${formatBRL(expectedCents)}`}
-            {received > 0 && ` · ${KIND_LABELS[splitKind(received, total)]}`}
+            {received > 0 && ` · ${KIND_LABELS[splitKind({ received, total, sameCard })]}`}
           </span>
         </div>
-        {manualPaid > 0 && (
-          <p className="text-xs text-muted-foreground">Inclui {formatBRL(manualPaid)} de acertos sem transação, registrados em A receber.</p>
-        )}
         {overInflow && <p className="text-xs text-destructive">Uma entrada não pode abater mais do que tem livre.</p>}
         {candidates.length === 0 ? (
-          <p className="text-muted-foreground">Nenhuma entrada perto da data da despesa. Dá para vincular depois em A receber.</p>
+          <p className="text-muted-foreground">Nenhuma entrada perto da data da despesa. Quando ela chegar, vincule aqui (a Revisão pergunta se o valor for o que falta).</p>
         ) : (
           <>
           <input
