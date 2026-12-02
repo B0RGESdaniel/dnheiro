@@ -14,6 +14,12 @@
         "value": "inter",
         "createdAt": "2026-12-01T13:22:21.805Z",
         "reason": "user confirmed: asked to switch the app font to Inter (2026-12-01)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "geist mono",
+        "createdAt": "2026-12-02T18:19:36.578Z",
+        "reason": "DESIGN.md Typography: 'Geist Mono only for raw patterns (rules)'; used only for the tag pattern"
       }
     ]
   }
