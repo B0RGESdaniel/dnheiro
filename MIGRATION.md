@@ -152,6 +152,7 @@ Para cada item: prévia só de leitura → mostrar ao usuário → aprovação �
 - `accounts.counts_as_investment`.
 - Migrar `features/investments/components/growth-chart.tsx` (SVG à mão) para o `chart` do shadcn; o gráfico de patrimônio e as sparklines já nascem com a lib.
 - `/net-worth` redireciona.
+- *Feito em 2026-12-02:* migrações 0053 (`account_snapshots`, `accounts.counts_as_investment`) e 0054 (drop de `net_worth_snapshots`: o histórico do patrimônio vem das fotos por conta e por aplicação e recomeça no primeiro sync). O sync grava o saldo do cartão do Pluggy (negativo, com parcelas futuras) e ele é a dívida no patrimônio. `/accounts`: patrimônio com período e contas tiradas do gráfico pela URL (`hide`), Contas (sparkline e variação de 30 dias) e Cartões (fatura atual e fechadas não pagas); painel da conta (saldo, "tratar como investimento", últimas transações) e do cartão (itens da fatura atual, próximas faturas, histórico com vincular/desvincular pagamento). `/investments`: total com o gráfico de aportes × rendimento em Recharts, alocação por liquidez ou tipo, aplicações com rendimento (saldo − aplicado, "—" sem valor aplicado) e painel da aplicação. `/net-worth` e `/transactions/bills` redirecionam para `/accounts`.
 
 ### Fase 7 — Transações e revisão
 - Abas Todas e Revisão; badge no sidebar; marcador de revisão e de pergunta na linha.
@@ -171,7 +172,6 @@ Para cada item: prévia só de leitura → mostrar ao usuário → aprovação �
 ## Questões em aberto (investigar com dados reais antes de decidir)
 
 - **Parcela que ainda não chegou no sync**: confirmar com dados reais quando o Pluggy entrega cada parcela, para saber se o gasto da categoria sobe de uma vez no mês.
-- **Saldo devedor do cartão** no gráfico de patrimônio: o saldo que o Pluggy informa inclui as parcelas futuras ou só as faturas? Usar o que vier e documentar.
 
 ## Fora do escopo desta migração
 

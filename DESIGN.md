@@ -165,7 +165,7 @@ Areas with sub-pages (Planejamento, Ajustes) show tabs at the top. Pages are bui
 - **Pill select / chips**: rounded-full, 12px; selected state in Brand Soft with Primary text.
 - **Tabs**: underline tabs under the area (section-tabs), or a segmented control in Brand Soft for in-page toggles.
 - **Dialogs**: create and edit share one dialog; rare actions (delete, connect to Open Finance) go inside it.
-- **Charts**: shadcn `chart` (Recharts) with the theme tokens (`--bar`, `--bar-soft`, `--muted-foreground`); see `features/categories/components/history-chart.tsx`. The two older hand-written SVG charts (`spend-chart.tsx`, `growth-chart.tsx`) move to it in later phases.
+- **Charts**: shadcn `chart` (Recharts) with the theme tokens (`--bar`, `--bar-soft`, `--muted-foreground`); see `features/categories/components/history-chart.tsx`. The last hand-written SVG chart (`spend-chart.tsx`) moves to it in a later phase.
 
 ## Do's and Don'ts
 
