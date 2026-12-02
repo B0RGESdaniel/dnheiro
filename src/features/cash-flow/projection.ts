@@ -82,7 +82,7 @@ const later = (a: IsoDate, b: IsoDate) => (a > b ? a : b);
 
 /**
  * Expected dates of a fixed item's open periods up to `end`: future ones, plus late ones
- * expected this month or still within their window. Older misses are the Inbox's business,
+ * expected this month or still within their window. Older misses are Revisão's business,
  * not a forecast.
  */
 function openOccurrences(item: ProjectionRecurring, today: IsoDate, end: IsoDate): { date: IsoDate; late: boolean }[] {

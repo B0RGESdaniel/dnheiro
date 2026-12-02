@@ -66,7 +66,7 @@ describe("projectCashFlow", () => {
       recurring: [
         fixed({ name: "Encerrada", endedAt: "2026-12-01", settledPeriods: new Set(["2026-11"]) }),
         fixed({ name: "Nova", startDate: "2027-01-15", day: 10 }),
-        // Missed in January: the Inbox asks about it; only next year's is forecast.
+        // Missed in January: Revisão asks about it; only next year's is forecast.
         fixed({ name: "IPVA", cadence: "yearly", month: 1, day: 20, expectedAmount: 150000 }),
       ],
     });

@@ -3,9 +3,9 @@
 import { ColorDot } from "@/components/color-dot";
 import { X } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { TransactionQuestions } from "@/features/inbox/components/transaction-questions";
-import type { InboxQuestion } from "@/features/inbox/items";
+import { useRef, useState, useTransition } from "react";
+import { TransactionQuestions } from "@/features/review/components/transaction-questions";
+import type { ReviewQuestion } from "@/features/review/items";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
 import { RuleForm } from "@/features/rules/components/rule-form";
 import { assignSpending } from "@/features/goals/actions";
@@ -43,14 +43,14 @@ export function TransactionPanel({
   onNext,
   onSplit,
   questions = [],
-  inbox = false,
+  step = null,
 }: {
   tx: TransactionListItem;
   options: PanelOptions;
-  /** The Inbox's open questions about this transaction, asked on top. */
-  questions?: InboxQuestion[];
-  /** Listed in the Inbox: "Próxima" stays once reviewed, to walk the list. */
-  inbox?: boolean;
+  /** Revisão's open questions about this transaction, asked on top. */
+  questions?: ReviewQuestion[];
+  /** Listed in Revisão: where this one is in the list. The panel walks it: skipping, and moving on once decided. */
+  step?: { position: number; total: number } | null;
   onClose: () => void;
   /** After confirming: the next one to review, if any. */
   onNext: () => void;
@@ -62,6 +62,9 @@ export function TransactionPanel({
   const [goalId, setGoalId] = useState(tx.paidByGoalId);
   const [reviewed, setReviewed] = useState(tx.reviewed);
   const [rule, setRule] = useState<Rule>(null);
+  // As opened: answered questions leave the list on refresh.
+  const [questionCount] = useState(questions.length);
+  const answered = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -91,6 +94,14 @@ export function TransactionPanel({
 
   return (
     <div className="space-y-4">
+      {step && (
+        <p className="flex justify-between text-xs text-muted-foreground tabular-nums">
+          {step.position > 0 ? `${step.position} de ${step.total} para revisar` : `${step.total} para revisar`}
+          <button type="button" onClick={onNext} className="text-primary hover:underline">
+            Pular ›
+          </button>
+        </p>
+      )}
       <div className="flex items-start gap-2">
         <p className="flex-1 text-xs text-muted-foreground">
           {dayLabel(tx.date)} · {tx.accountName}
@@ -115,7 +126,16 @@ export function TransactionPanel({
       </div>
 
       {questions.length > 0 && (
-        <TransactionQuestions transactionId={tx.id} amount={tx.amount} questions={questions} onAnswered={() => setReviewed(true)} />
+        <TransactionQuestions
+          transactionId={tx.id}
+          amount={tx.amount}
+          questions={questions}
+          onAnswered={() => {
+            setReviewed(true);
+            // The last open question answered: on to the next one.
+            if (step && ++answered.current >= questionCount) onNext();
+          }}
+        />
       )}
 
       <Field label="Categoria">
@@ -264,7 +284,7 @@ export function TransactionPanel({
         {reviewed ? (
           <>
             <span className="ml-auto text-xs text-muted-foreground">✓ revisada</span>
-            {inbox && (
+            {step && (
               <button type="button" onClick={onNext} className="btn-secondary py-1.5">
                 Próxima ›
               </button>
@@ -279,14 +299,14 @@ export function TransactionPanel({
                 () => {},
                 async () => {
                   const result = await markReviewed([tx.id]);
-                  if (result.ok) onNext();
+                  if (result.ok && step) onNext();
                   return result;
                 },
               )
             }
             className="btn-primary ml-auto py-1.5"
           >
-            Revisada · próxima ›
+            {step ? "Revisada · próxima ›" : "Revisada"}
           </button>
         )}
       </div>

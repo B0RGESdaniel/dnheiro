@@ -27,7 +27,7 @@ export function isReadOnlyBody(body: unknown): boolean {
 
 /**
  * fetch for the Neon driver that resends reads on a network failure. Many queries at once (a page
- * plus the sidebar's Inbox count, refreshed after each action) sometimes get ECONNRESET.
+ * plus the sidebar's review count, refreshed after each action) sometimes get ECONNRESET.
  */
 export async function retryingFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const tries = isReadOnlyBody(init?.body) ? RETRIES + 1 : 1;

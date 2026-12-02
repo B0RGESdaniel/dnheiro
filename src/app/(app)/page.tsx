@@ -6,7 +6,7 @@ import { upcomingCycles } from "@/features/bills/cycles";
 import { categoryAverages, getCategoryMonth, getDailySpent, type CategoryMonthData } from "@/features/budget/queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { getGoalsOverview, type GoalsOverview } from "@/features/goals/queries";
-import { inboxCount } from "@/features/inbox/queries";
+import { reviewCount } from "@/features/review/queries";
 import { SpendChart } from "@/features/month/components/spend-chart";
 import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
 import { categoryBar } from "@/features/month/overview";
@@ -55,7 +55,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
     getDailySpent(month),
     listBalances(),
     listCardOverviews(),
-    inboxCount(),
+    reviewCount(),
     getCashFlow(until),
   ]);
   const days = daysIn(month);
@@ -235,7 +235,7 @@ function LeftHero({ data, daysLeft }: { data: CategoryMonthData; daysLeft: numbe
 }
 
 
-/** Points to the Inbox, where every decision waits. */
+/** Points to Revisão, where every decision waits. */
 function PendingCard({ count, className }: { count: number; className?: string }) {
   return (
     <section aria-label="Pendências" className={`card border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] ${className ?? ""}`}>

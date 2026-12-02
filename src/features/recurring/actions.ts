@@ -199,7 +199,7 @@ export async function unlinkOccurrence(transactionId: string): Promise<ActionRes
 const periodSchema = z.string().regex(/^\d{4}(-\d{2})?$/);
 
 /**
- * Inbox: "this one is the charge's occurrence of that period". With `updateAmount`, the charge's
+ * Revisão: "this one is the charge's occurrence of that period". With `updateAmount`, the charge's
  * expected amount becomes this one's (a price change).
  */
 export async function linkOccurrence(
@@ -256,7 +256,7 @@ export async function linkOccurrence(
   return { ok: true };
 }
 
-/** Inbox: "none of these is the occurrence" (one-offs). Remembered per expense. */
+/** Revisão: "none of these is the occurrence" (one-offs). Remembered per expense. */
 export async function rejectOccurrences(transactionIds: string[], expenseId: string): Promise<ActionResult> {
   await requireSession();
   const input = z.object({ ids: idsSchema, expenseId: z.uuid() }).safeParse({ ids: transactionIds, expenseId });
@@ -270,7 +270,7 @@ export async function rejectOccurrences(transactionIds: string[], expenseId: str
   return { ok: true };
 }
 
-/** Inbox: "no occurrence this period, and that's fine". */
+/** Revisão: "no occurrence this period, and that's fine". */
 export async function skipPeriod(expenseId: string, period: string): Promise<ActionResult> {
   await requireSession();
   const input = z.object({ expenseId: z.uuid(), period: periodSchema }).safeParse({ expenseId, period });
@@ -280,7 +280,7 @@ export async function skipPeriod(expenseId: string, period: string): Promise<Act
   return { ok: true };
 }
 
-/** Inbox: the subscription ended before this period was due. */
+/** Revisão: the subscription ended before this period was due. */
 export async function endBeforePeriod(expenseId: string, period: string): Promise<ActionResult> {
   await requireSession();
   const input = z.object({ expenseId: z.uuid(), period: periodSchema }).safeParse({ expenseId, period });

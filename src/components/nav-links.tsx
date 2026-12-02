@@ -71,7 +71,7 @@ function inArea(pathname: string | null, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Badges next to items, by href (e.g. the Inbox count, streamed from the server). */
+/** Badges next to items, by href (e.g. Revisão count, streamed from the server). */
 export type NavBadges = Partial<Record<string, ReactNode>>;
 
 /** The page the pathname is in: the longest href it starts with (a tag's page lights Tags, not Lista). */

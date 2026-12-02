@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
-import { getInbox } from "@/features/inbox/queries";
+import { getReview } from "@/features/review/queries";
 import { listGoalOptions } from "@/features/goals/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
@@ -22,7 +22,7 @@ export default function InboxPage() {
 
 async function InboxView() {
   await requireSession();
-  const { questions } = await getInbox();
+  const { questions } = await getReview();
   const [{ asked, toReview, waiting }, accounts, categories, projects, goals] = await Promise.all([
     listReviewTransactions(parseFilters({}), Object.keys(questions)),
     listAccounts(),

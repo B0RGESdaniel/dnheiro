@@ -9,7 +9,7 @@ import { pairLegs } from "./service";
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
 
-/** Inbox: "this outflow went to that account". */
+/** Revisão: "this outflow went to that account". */
 export async function pairTransfer(outflowId: string, inflowId: string): Promise<ActionResult> {
   await requireSession();
   const input = z.object({ outflowId: z.uuid(), inflowId: z.uuid() }).safeParse({ outflowId, inflowId });
@@ -21,7 +21,7 @@ export async function pairTransfer(outflowId: string, inflowId: string): Promise
   return { ok: true };
 }
 
-/** Inbox: "not a transfer between my accounts". Remembered for each pair. */
+/** Revisão: "not a transfer between my accounts". Remembered for each pair. */
 export async function rejectTransfer(outflowId: string, inflowIds: string[]): Promise<ActionResult> {
   await requireSession();
   const input = z

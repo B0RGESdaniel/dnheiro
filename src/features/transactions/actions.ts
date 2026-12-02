@@ -17,7 +17,7 @@ export type RuleSuggestion = { pattern: string; categoryId: string };
 
 export type SetCategoryResult = { ok: true; suggestion: RuleSuggestion | null } | { ok: false; message: string };
 
-/** A manual edit is a decision: the transaction leaves the Inbox (the first review time is kept). */
+/** A manual edit is a decision: the transaction leaves Revisão (the first review time is kept). */
 const reviewed = { reviewedAt: sql`coalesce(${transactions.reviewedAt}, now())` };
 
 const setCategorySchema = z.object({ id: z.uuid(), categoryId: z.uuid().nullable() });
@@ -88,6 +88,20 @@ export async function markReviewed(ids: string[]): Promise<{ ok: true; confirmed
     .returning({ id: transactions.id });
   refresh();
   return { ok: true, confirmed: confirmed.length };
+}
+
+/** Back to Revisão, as if new. Answered questions stay answered (their decisions are stored). */
+export async function markUnreviewed(ids: string[]): Promise<{ ok: true; reopened: number } | { ok: false; message: string }> {
+  await requireSession();
+  const input = z.array(z.uuid()).min(1).max(MAX_BULK_IDS).safeParse(ids);
+  if (!input.success) return { ok: false, message: "Dados inválidos" };
+  const reopened = await db
+    .update(transactions)
+    .set({ reviewedAt: null })
+    .where(and(inArray(transactions.id, input.data), isNotNull(transactions.reviewedAt)))
+    .returning({ id: transactions.id });
+  refresh();
+  return { ok: true, reopened: reopened.length };
 }
 
 /** Max rows picked one by one (a page has 100); "all matching" goes through the filters. */

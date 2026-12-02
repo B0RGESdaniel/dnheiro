@@ -14,7 +14,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { inboxCount } from "@/features/inbox/queries";
+import { reviewCount } from "@/features/review/queries";
 import { SyncButton } from "@/features/sync/components/sync-button";
 import { lastSyncAt } from "@/features/sync/queries";
 import { requireSession } from "@/lib/session";
@@ -30,7 +30,7 @@ const syncedAt = new Intl.DateTimeFormat("pt-BR", {
 const badges = {
   "/inbox": (
     <Suspense>
-      <InboxBadge />
+      <ReviewBadge />
     </Suspense>
   ),
 };
@@ -88,8 +88,8 @@ async function SidebarAccount() {
   );
 }
 
-async function InboxBadge() {
+async function ReviewBadge() {
   await requireSession();
-  const count = await inboxCount();
+  const count = await reviewCount();
   return count > 0 ? <span className="tabular-nums">{count}</span> : null;
 }

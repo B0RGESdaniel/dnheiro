@@ -10,14 +10,14 @@ import { markReviewed } from "@/features/transactions/actions";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import type { InboxQuestion, InboxSplit } from "../items";
+import type { ReviewQuestion, ReviewSplit } from "../items";
 
 type Result = { ok: true } | { ok: false; message: string };
 
 const periodLabel = (period: string) => (period.length === 4 ? period : formatYearMonth(period));
 
 /**
- * The Inbox's questions about one transaction, on top of its side panel. Answering one is a
+ * Revisão's questions about one transaction, on top of its side panel. Answering one is a
  * decision about the transaction: it also counts as reviewing it.
  */
 export function TransactionQuestions({
@@ -28,7 +28,7 @@ export function TransactionQuestions({
 }: {
   transactionId: string;
   amount: number;
-  questions: InboxQuestion[];
+  questions: ReviewQuestion[];
   onAnswered: () => void;
 }) {
   const [answered, setAnswered] = useState<string[]>([]);
@@ -61,7 +61,7 @@ export function TransactionQuestions({
 }
 
 type QuestionProps = {
-  question: InboxQuestion;
+  question: ReviewQuestion;
   transactionId: string;
   amount: number;
   pending: boolean;
@@ -214,7 +214,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
 }
 
 /** "dividida em 27/11 · falta R$ 7,00 de R$ 7,00 · quita" */
-function settlementLine(split: InboxSplit, amount: number): string {
+function settlementLine(split: ReviewSplit, amount: number): string {
   const paid = Math.abs(amount);
   const effect = paid >= split.remaining ? "quita" : `abate ${formatBRL(paid)}, ficam ${formatBRL(split.remaining - paid)}`;
   return `dividida em ${formatIsoDate(split.date).slice(0, 5)} · falta ${formatBRL(split.remaining)} de ${formatBRL(split.expected)} · ${effect}`;

@@ -33,7 +33,7 @@ export async function previewTransferMatch(): Promise<{ pairs: number; review: T
 
 /**
  * Marks both legs as a transfer, pointing at each other; skipped if either was taken meanwhile.
- * `reviewed` when the user picked the pair: both legs leave the Inbox's new transactions.
+ * `reviewed` when the user picked the pair: both legs leave Revisão's new transactions.
  */
 export async function pairLegs(outflowId: string, inflowId: string, { reviewed = false } = {}): Promise<boolean> {
   const free = await db

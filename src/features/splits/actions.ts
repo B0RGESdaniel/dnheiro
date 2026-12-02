@@ -55,7 +55,7 @@ function usedElsewhere(splitId: string | null) {
     where ${qualified(splitSettlements, splitSettlements.transactionId)} = ${qualified(transactions, transactions.id)} ${other}), 0)`.mapWith(Number);
 }
 
-/** A manual edit is a decision: the transaction leaves the Inbox (the first review time is kept). */
+/** A manual edit is a decision: the transaction leaves Revisão (the first review time is kept). */
 const reviewed = { reviewedAt: sql`coalesce(${transactions.reviewedAt}, now())` };
 
 async function loadExpense(id: string) {

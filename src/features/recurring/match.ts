@@ -40,7 +40,7 @@ export type MatchTransaction = {
 
 export type RecurringLink = { transactionId: string; expenseId: string; chargeId: string; period: Period };
 
-/** Cases matching can't settle alone; the Inbox asks about them. */
+/** Cases matching can't settle alone; Revisão asks about them. */
 export type ReviewItem =
   | { kind: "ambiguous"; expenseId: string; chargeId: string; period: Period; transactionIds: string[] }
   | { kind: "check"; expenseId: string; chargeId: string; period: Period; transactionId: string; reason: "amount" | "date" }

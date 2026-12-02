@@ -11,7 +11,7 @@ import { ownAmount } from "@/features/splits/split-sql";
 
 export type ProjectOption = { id: string; name: string; color: string };
 
-/** The Inbox rule, when set. */
+/** Revisão rule, when set. */
 export type ProjectRuleView = { matchType: MatchType; pattern: string; direction: Direction | null; since: IsoDate };
 
 /** A project's transaction (my part of a split). */

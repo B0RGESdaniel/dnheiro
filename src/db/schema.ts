@@ -103,9 +103,9 @@ export const projects = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull().unique(),
     color: text("color").notNull(),
-    // Completed ("Concluir"): kept with its transactions, out of the pickers, the forecast and the Inbox.
+    // Completed ("Concluir"): kept with its transactions, out of the pickers, the forecast and Revisão.
     completedOn: date("completed_on", { mode: "string" }),
-    // Optional Inbox rule: transactions without a project that match (same syntax as category
+    // Optional review rule: transactions without a project that match (same syntax as category
     // rules), from matchSince on, are asked about. Never assigned automatically.
     matchType: ruleMatchTypeEnum("match_type"),
     pattern: text("pattern"),
@@ -233,7 +233,7 @@ export const transactions = pgTable(
     // Own-account transfers detected automatically: the other leg (set on both sides).
     transferPeerId: uuid("transfer_peer_id").references((): AnyPgColumn => transactions.id, { onDelete: "set null" }),
     source: transactionSourceEnum("source").notNull(),
-    // Seen in the Inbox: null = new, waiting to be classified or confirmed. Set by the Inbox and
+    // Seen in Revisão: null = new, waiting to be classified or confirmed. Set by Revisão and
     // by any manual edit of the category or the transfer flag.
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt,
@@ -505,7 +505,7 @@ export const goalSpending = pgTable("goal_spending", {
   createdAt,
 });
 
-// "This transaction is not part of that project": its Inbox rule never asks about it again.
+// "This transaction is not part of that project": its review rule never asks about it again.
 export const projectRejections = pgTable(
   "project_rejections",
   {

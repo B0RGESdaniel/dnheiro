@@ -6,9 +6,9 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SplitDialog } from "@/features/splits/components/split-dialog";
-import { questionLabel, type InboxQuestion, type InboxQuestions } from "@/features/inbox/items";
+import { questionLabel, type ReviewQuestion, type ReviewQuestions } from "@/features/review/items";
 import { formatBRL } from "@/lib/money";
-import { bulkUpdateTransactions, markReviewed, type BulkChange, type BulkTarget } from "../actions";
+import { bulkUpdateTransactions, markReviewed, markUnreviewed, type BulkChange, type BulkTarget } from "../actions";
 import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
 import { columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "./transaction-columns";
@@ -21,8 +21,10 @@ type Props = PanelOptions & {
   total: number;
   /** Current filters as a query string, for "select all matching". */
   search: string;
-  /** Listed in the Inbox: the open questions by transaction; rows with one come first, in their own group. */
-  questions?: InboxQuestions;
+  /** Listed in Revisão: the open questions by transaction; rows with one come first, in their own group. */
+  questions?: ReviewQuestions;
+  /** In Revisão: how many wait, beyond the rows listed here. */
+  pendingTotal?: number;
 };
 
 const getRowId = (tx: TransactionListItem) => tx.id;
@@ -32,7 +34,7 @@ const getRowId = (tx: TransactionListItem) => tx.id;
  * transaction; the checkboxes select several for the bar on top. Key it by filters and page: the
  * selection never outlives the rows it was made on.
  */
-export function TransactionTable({ rows, total, search, questions, ...options }: Props) {
+export function TransactionTable({ rows, total, search, questions, pendingTotal, ...options }: Props) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [allMatching, setAllMatching] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -173,7 +175,7 @@ export function TransactionTable({ rows, total, search, questions, ...options }:
               tx={open}
               options={options}
               questions={questions?.[open.id]}
-              inbox={questions !== undefined}
+              step={questions !== undefined ? { position: rows.findIndex((r) => r.id === open.id) + 1, total: pendingTotal ?? rows.length } : null}
               onClose={() => show(null)}
               onNext={next}
               onSplit={setSplitting}
@@ -204,7 +206,7 @@ function TransactionRow({
 }: {
   row: TransactionTableRow;
   categories: CategoryOption[];
-  questions: InboxQuestion[] | undefined;
+  questions: ReviewQuestion[] | undefined;
   open: boolean;
   /** The panel is open: the account column gives way. */
   compact: boolean;
@@ -322,7 +324,7 @@ function BulkBar({
   options: PanelOptions;
   /** Selected rows on this page (empty in "all matching" mode). */
   selectedRows: TransactionListItem[];
-  /** Selected rows with an open Inbox question: confirming them doesn't answer it. */
+  /** Selected rows with an open question: confirming them doesn't answer it. */
   asked: number;
   onDone: () => void;
   onSplit: (transactionId: string) => void;
@@ -346,6 +348,7 @@ function BulkBar({
   const [single] = selectedRows;
   const splittable = selectedRows.length === 1 && single && single.amount < 0 && !single.isTransfer ? single : null;
   const unreviewed = selectedRows.filter((r) => !r.reviewed).map((r) => r.id);
+  const reviewed = selectedRows.filter((r) => r.reviewed).map((r) => r.id);
   const shared = new Set(selectedRows.map((r) => r.categoryId));
   const [onlyCategory] = shared;
 
@@ -377,6 +380,15 @@ function BulkBar({
       const result = await markReviewed(unreviewed);
       if (!result.ok) return setMessage({ text: result.message, error: true });
       done(`${result.confirmed} ${result.confirmed === 1 ? "revisada" : "revisadas"}.`);
+    });
+  }
+
+  function reopen() {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await markUnreviewed(reviewed);
+      if (!result.ok) return setMessage({ text: result.message, error: true });
+      done(`${result.reopened} ${result.reopened === 1 ? "voltou" : "voltaram"} para a Revisão.`);
     });
   }
 
@@ -421,6 +433,11 @@ function BulkBar({
           {unreviewed.length > 0 && (
             <Button size="sm" variant="outline" onClick={review} disabled={pending}>
               Marcar como revisadas
+            </Button>
+          )}
+          {reviewed.length > 0 && (
+            <Button size="sm" variant="outline" onClick={reopen} disabled={pending}>
+              Marcar como não revisadas
             </Button>
           )}
           {asked > 0 && (

@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { projectRejections, projects, transactions } from "@/db/schema";
 import { rejectionKey, suggestProjects, type ProjectRule, type ProjectSuggestion } from "./suggest";
 
-/** Transactions the active projects' Inbox rules ask about. Derived: nothing is stored. */
+/** Transactions the active projects' review rules ask about. Derived: nothing is stored. */
 export async function previewProjectSuggestions(): Promise<ProjectSuggestion[]> {
   const rows = await db
     .select({

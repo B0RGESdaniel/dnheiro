@@ -20,7 +20,7 @@ import { projectRuleSchema } from "../schema";
 
 type Props = { projectId: string; rule: ProjectRuleView | null; today: string; trigger: ReactNode };
 
-/** The Inbox rule: matching transactions without a project are asked about, never assigned. */
+/** Revisão rule: matching transactions without a project are asked about, never assigned. */
 export function ProjectRuleDialog({ projectId, rule, today, trigger }: Props) {
   const [open, setOpen] = useState(false);
   return (
@@ -30,7 +30,7 @@ export function ProjectRuleDialog({ projectId, rule, today, trigger }: Props) {
         <DialogHeader>
           <DialogTitle>Regra da tag</DialogTitle>
           <DialogDescription>
-            Transações sem tag que casarem com o padrão vão para o Inbox para você confirmar. Nada é marcado sozinho.
+            Transações sem tag que casarem com o padrão aparecem na Revisão, em Transações, para você confirmar. Nada é marcado sozinho.
           </DialogDescription>
         </DialogHeader>
         {open && <ProjectRuleForm projectId={projectId} rule={rule} today={today} onDone={() => setOpen(false)} />}

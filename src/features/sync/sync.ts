@@ -140,7 +140,7 @@ async function syncAccount(account: Account, dryRun: boolean): Promise<AccountSy
   const pendingRows = await storedPending(account.id);
   const staleIds = new Set(stalePendingIds(pendingRows, new Set(prepared.map((t) => t.externalId)), window.from));
   // A stale row the bank posted under a new id is carried over (category, project, splits,
-  // recurring link and Inbox review stay); the others were cancelled and go.
+  // recurring link and review stay); the others were cancelled and go.
   const carry = pairPostedWithPending(
     pendingRows.filter((row) => staleIds.has(row.id)),
     fresh,

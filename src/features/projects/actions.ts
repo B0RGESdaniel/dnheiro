@@ -47,7 +47,7 @@ export async function saveProject(values: ProjectFormValues, id?: string): Promi
   return { ok: true };
 }
 
-/** Completed projects keep their transactions but leave the pickers and the Inbox. */
+/** Completed projects keep their transactions but leave the pickers and Revisão. */
 export async function completeProject(id: string): Promise<ActionResult> {
   await requireSession();
   const target = z.uuid().safeParse(id);
@@ -113,7 +113,7 @@ export type ActionResult = { ok: true } | { ok: false; message: string };
 
 const decisionSchema = z.object({ transactionId: z.uuid(), projectIds: z.array(z.uuid()).min(1).max(20) });
 
-/** Inbox: "yes, it's part of this project". Never replaces a project set in the meantime. */
+/** Revisão: "yes, it's part of this project". Never replaces a project set in the meantime. */
 export async function acceptProjectSuggestion(transactionId: string, projectId: string): Promise<ActionResult> {
   await requireSession();
   const input = z.object({ transactionId: z.uuid(), projectId: z.uuid() }).safeParse({ transactionId, projectId });
@@ -127,7 +127,7 @@ export async function acceptProjectSuggestion(transactionId: string, projectId: 
   return updated.length > 0 ? { ok: true } : { ok: false, message: "A transação já tem uma tag" };
 }
 
-/** Inbox: "not part of these projects". Remembered, so the rules don't ask again. */
+/** Revisão: "not part of these projects". Remembered, so the rules don't ask again. */
 export async function rejectProjectSuggestion(transactionId: string, projectIds: string[]): Promise<ActionResult> {
   await requireSession();
   const input = decisionSchema.safeParse({ transactionId, projectIds });

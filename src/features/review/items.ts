@@ -2,8 +2,8 @@ import type { Cadence, Period } from "@/features/recurring/schedule";
 import type { IsoDate } from "@/lib/dates";
 
 /** The recurring item and the one charge the question is about (its expected amount is the charge's). */
-export type InboxExpense = { id: string; chargeId: string; name: string; expectedAmount: number; cadence: Cadence };
-export type InboxTransaction = {
+export type ReviewExpense = { id: string; chargeId: string; name: string; expectedAmount: number; cadence: Cadence };
+export type ReviewTransaction = {
   id: string;
   date: IsoDate;
   amount: number;
@@ -11,39 +11,39 @@ export type InboxTransaction = {
   accountName: string;
   accountColor: string;
 };
-export type InboxProject = { id: string; name: string; color: string };
+export type ReviewProject = { id: string; name: string; color: string };
 /** An open split the inflow may pay back: the expense and what is still to come back. */
-export type InboxSplit = { id: string; description: string; date: IsoDate; expected: number; remaining: number };
+export type ReviewSplit = { id: string; description: string; date: IsoDate; expected: number; remaining: number };
 
-export type InboxItem =
-  | { key: string; kind: "ambiguous"; expense: InboxExpense; period: Period; transactions: InboxTransaction[] }
-  | { key: string; kind: "check"; reason: "amount" | "date"; expense: InboxExpense; period: Period; transaction: InboxTransaction }
-  | { key: string; kind: "transfer"; period: Period; outflow: InboxTransaction; inflows: InboxTransaction[] }
-  | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] }
-  | { key: string; kind: "settlement"; period: Period; transaction: InboxTransaction; splits: InboxSplit[] };
+export type ReviewItem =
+  | { key: string; kind: "ambiguous"; expense: ReviewExpense; period: Period; transactions: ReviewTransaction[] }
+  | { key: string; kind: "check"; reason: "amount" | "date"; expense: ReviewExpense; period: Period; transaction: ReviewTransaction }
+  | { key: string; kind: "transfer"; period: Period; outflow: ReviewTransaction; inflows: ReviewTransaction[] }
+  | { key: string; kind: "project"; period: Period; transaction: ReviewTransaction; projects: ReviewProject[] }
+  | { key: string; kind: "settlement"; period: Period; transaction: ReviewTransaction; splits: ReviewSplit[] };
 
 /** A question about one transaction, asked in its side panel. */
-export type InboxQuestion =
+export type ReviewQuestion =
   | {
       key: string;
       kind: "recurring";
       /** "amount"/"date": matched but off; "ambiguous": `others` more transactions match the same period. */
       reason: "amount" | "date" | "ambiguous";
-      expense: InboxExpense;
+      expense: ReviewExpense;
       period: Period;
       others: number;
     }
   /** The transaction is the outflow; one of `inflows` may be the other leg. */
-  | { key: string; kind: "transfer"; inflows: InboxTransaction[] }
-  | { key: string; kind: "project"; projects: InboxProject[] }
-  | { key: string; kind: "settlement"; splits: InboxSplit[] };
+  | { key: string; kind: "transfer"; inflows: ReviewTransaction[] }
+  | { key: string; kind: "project"; projects: ReviewProject[] }
+  | { key: string; kind: "settlement"; splits: ReviewSplit[] };
 
-export type InboxQuestions = Record<string, InboxQuestion[]>;
+export type ReviewQuestions = Record<string, ReviewQuestion[]>;
 
-/** The Inbox's questions, by transaction id. */
-export function splitInbox(items: InboxItem[]): { questions: InboxQuestions } {
-  const questions: InboxQuestions = {};
-  const ask = (transactionId: string, question: InboxQuestion) => {
+/** Revisão's questions, by transaction id. */
+export function splitReview(items: ReviewItem[]): { questions: ReviewQuestions } {
+  const questions: ReviewQuestions = {};
+  const ask = (transactionId: string, question: ReviewQuestion) => {
     (questions[transactionId] ??= []).push(question);
   };
   for (const item of items) {
@@ -79,7 +79,7 @@ export function splitInbox(items: InboxItem[]): { questions: InboxQuestions } {
 }
 
 /** The short tag beside the description in the list ("é o Aluguel?"). */
-export function questionLabel(question: InboxQuestion): string {
+export function questionLabel(question: ReviewQuestion): string {
   switch (question.kind) {
     case "recurring":
       return `é ${question.expense.name}?`;
