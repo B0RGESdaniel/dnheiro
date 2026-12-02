@@ -136,6 +136,7 @@ Para cada item: prévia só de leitura → mostrar ao usuário → aprovação �
 - Tela `/recurring` (substitui `/planning/commitments`): a pagar × pago, este mês, atrasados, futuros, seção Parcelas. Recorrentes são só de saída: `recurring_expenses.direction` pode sair (nenhum recorrente de entrada no banco).
 - Painel: critérios em chips editáveis (a partir de `recurring_expenses` e `recurring_charges`), linha do tempo, total por ano, transações vinculadas.
 - O card "recorrente que não apareceu" do Inbox vira "Atrasado" aqui.
+- *Feito em 2026-12-02:* migração 0050 (drop de `recurring_expenses.direction` e `kind`, e do enum `recurring_kind`; `recurring_direction` fica para as tags). `/recurring` substitui Compromissos (`/planning/commitments` redireciona). Atrasado = período que o reconhecimento marca como "missing"; as ações (escolher a transação, não teve, foi cancelada) ficam no painel. Os chips editam um campo por vez e salvam o recorrente inteiro. O painel da parcela mostra a compra e as parcelas já lançadas; o link de faturas segue para `/transactions/bills` até a Fase 6.
 
 ### Fase 5 — Metas
 - Schema de `goals`, `goal_allocations`, `goal_spending`; migração dos motivos; drop de `investments.fund_id`.
