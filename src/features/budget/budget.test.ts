@@ -4,17 +4,17 @@ import { resolveCaps, type BudgetLine } from "./budget";
 const line = (overrides: Partial<BudgetLine>): BudgetLine => ({
   id: crypto.randomUUID(),
   month: null,
-  categoryId: "food",
+  ownerId: "food",
   amount: 0,
   ...overrides,
 });
 
 describe("resolveCaps", () => {
   const lines = [
-    line({ categoryId: "food", amount: 150000 }),
-    line({ categoryId: "gifts", amount: 20000 }),
-    line({ month: "2026-12", categoryId: "gifts", amount: 80000 }),
-    line({ month: "2026-12", categoryId: "travel", amount: 50000 }),
+    line({ ownerId: "food", amount: 150000 }),
+    line({ ownerId: "gifts", amount: 20000 }),
+    line({ month: "2026-12", ownerId: "gifts", amount: 80000 }),
+    line({ month: "2026-12", ownerId: "travel", amount: 50000 }),
   ];
 
   it("uses the defaults in a month without adjustments", () => {

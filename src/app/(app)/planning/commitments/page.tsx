@@ -1,30 +1,30 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
-import { getPlanMonth, getUpcoming, linkCandidates, type PlanMonth, type UpcomingPlan } from "@/features/budget/plan-queries";
 import { DebtDialog } from "@/features/debts/components/debt-form";
 import { DebtRow } from "@/features/debts/components/debt-row";
 import { listDebts, type DebtListItem } from "@/features/debts/queries";
+import { listInstallmentPlansWithCard, type InstallmentPlanWithCard } from "@/features/installments/queries";
 import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
+import { linkCandidates, openPlanned } from "@/features/planned/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { RecurringCard } from "@/features/recurring/components/recurring-card";
 import { listRecurringExpenses } from "@/features/recurring/queries";
 import { summarizeRecurring } from "@/features/recurring/summary";
 import { listCategoryOptions } from "@/features/transactions/queries";
-import { currentYearMonth, formatShortDate, formatYearMonth, isValidYearMonth, shiftYearMonth, todayInSaoPaulo, type YearMonth } from "@/lib/dates";
+import { currentYearMonth, formatYearMonth, shiftYearMonth, todayInSaoPaulo, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
-/** What is already contracted and goes into each month's Fixos: recurring, installments, planned expenses and debts. */
-export default function CommitmentsPage({ searchParams }: PageProps<"/planning/commitments">) {
+/** What is already contracted: recurring, installments, planned expenses and debts. */
+export default function CommitmentsPage() {
   return (
     <div className="space-y-4">
-      <PageHeader title="Compromissos" description="O que já está contratado. Tudo aqui entra nos Fixos do mês." />
+      <PageHeader title="Compromissos" description="O que já está contratado." />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-        <CommitmentsView searchParams={searchParams} />
+        <CommitmentsView />
       </Suspense>
     </div>
   );
@@ -40,21 +40,23 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-async function CommitmentsView({ searchParams }: Pick<PageProps<"/planning/commitments">, "searchParams">) {
+/** How far ahead the planned expenses are listed. */
+const PLANNED_MONTHS = 12;
+
+async function CommitmentsView() {
   await requireSession();
-  const { m } = await searchParams;
-  const month = typeof m === "string" && isValidYearMonth(m) ? m : currentYearMonth();
   const today = todayInSaoPaulo();
-  const [data, upcoming, recurring, debts, accounts, categories, projects] = await Promise.all([
-    getPlanMonth(month),
-    getUpcoming(),
+  const current = currentYearMonth();
+  const [plans, planned, recurring, debts, accounts, categories, projects] = await Promise.all([
+    listInstallmentPlansWithCard(),
+    openPlanned(current, shiftYearMonth(current, PLANNED_MONTHS)),
     listRecurringExpenses(),
     listDebts(),
     listAccounts(),
     listCategoryOptions(),
     listProjectOptions(),
   ]);
-  const candidates = await linkCandidates(upcoming.planned);
+  const candidates = await linkCandidates(planned);
   const plannedOptions: PlannedOptions = { categories: categories.map(({ id, name }) => ({ id, name })), projects };
   const recurringOptions = {
     accounts: accounts.map(({ id, name }) => ({ id, name })),
@@ -63,7 +65,6 @@ async function CommitmentsView({ searchParams }: Pick<PageProps<"/planning/commi
 
   return (
     <>
-      <FixedStrip data={data} plans={upcoming.plans} />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <RecurringSection items={recurring} today={today} options={recurringOptions} />
@@ -86,88 +87,16 @@ async function CommitmentsView({ searchParams }: Pick<PageProps<"/planning/commi
               Gastos pontuais que você já sabe que vêm (IPVA, um presente). Saem daqui quando você vincula a compra.
             </p>
             <div className="mt-2 text-sm">
-              <PlannedExpenseList items={upcoming.planned} candidates={Object.fromEntries(candidates)} options={plannedOptions} showMonth />
+              <PlannedExpenseList items={planned} candidates={Object.fromEntries(candidates)} options={plannedOptions} showMonth />
             </div>
           </section>
         </div>
         <div className="grid min-w-0 grid-cols-1 gap-4">
-          <InstallmentsSection plans={upcoming.plans} />
+          <InstallmentsSection plans={plans} />
           <DebtsSection debts={debts} today={today} />
         </div>
       </div>
     </>
-  );
-}
-
-/** The month's Fixos and what makes them up, as the Orçamento counts them. */
-function FixedStrip({ data, plans }: { data: PlanMonth; plans: UpcomingPlan[] }) {
-  const href = (ym: YearMonth) => `/planning/commitments?${new URLSearchParams({ m: ym })}`;
-  const recurring = data.recurring.reduce((s, r) => s + Math.max(r.expected, r.actual), 0);
-  const installments = data.installments.reduce((s, i) => s + i.amount, 0);
-  const planned = data.planned.reduce((s, p) => s + p.amount, 0);
-  const payable = data.debts.payable.reduce((s, d) => s + d.remaining, 0);
-  const lastInstallment = plans.reduce<string | null>((max, p) => {
-    const last = p.upcoming.at(-1)?.date ?? null;
-    return last && (!max || last > max) ? last : max;
-  }, null);
-  const arrow = "btn-secondary inline-flex size-9 shrink-0 items-center justify-center p-0 sm:size-7";
-
-  return (
-    <section aria-label={`Fixos de ${monthName(data.month)}`} className="card">
-      <dl className="grid grid-cols-2 gap-x-5 gap-y-4 tabular-nums lg:grid-cols-[auto_repeat(4,1fr)] lg:divide-x lg:divide-divider [&>div]:lg:px-5 [&>div:first-child]:lg:pl-0">
-        <div className="col-span-2 lg:col-span-1">
-          <dt className="flex items-center gap-2 text-[13px] text-soft">
-            <Link href={href(shiftYearMonth(data.month, -1))} className={arrow} aria-label="Mês anterior">
-              <ChevronLeft className="size-4" aria-hidden />
-            </Link>
-            <Link href={href(shiftYearMonth(data.month, 1))} className={arrow} aria-label="Próximo mês">
-              <ChevronRight className="size-4" aria-hidden />
-            </Link>
-            Fixos de {monthName(data.month)}
-            {data.month.slice(0, 4) !== currentYearMonth().slice(0, 4) && ` de ${data.month.slice(0, 4)}`}
-          </dt>
-          <dd className="mt-1 text-[28px] leading-tight font-medium">{formatBRL(data.plan.fixed)}</dd>
-          <dd className="text-xs text-muted-foreground">
-            <Link href={`/planning?${new URLSearchParams({ m: data.month })}`} className="hover:text-primary">
-              no Orçamento de {monthName(data.month)} ›
-            </Link>
-          </dd>
-        </div>
-        <Part swatch="bg-soft" label="Recorrentes" value={recurring} sub={count(data.recurring.length, "recorrente", "recorrentes")} />
-        <Part
-          swatch="bg-primary"
-          label="Parcelas"
-          value={installments}
-          sub={`${count(data.installments.length, "compra", "compras")}${lastInstallment ? ` · acabam em ${shortLabel(lastInstallment.slice(0, 7))}` : ""}`}
-        />
-        <Part
-          swatch="bg-warning-strong"
-          label="A pagar"
-          value={payable}
-          sub={
-            data.debts.payable.length === 0
-              ? "nada vence no mês"
-              : data.debts.payable.length === 1
-                ? `${data.debts.payable[0]!.name}${data.debts.payable[0]!.dueDate ? ` · vence ${formatShortDate(data.debts.payable[0]!.dueDate)}` : ""}`
-                : count(data.debts.payable.length, "pendência", "pendências")
-          }
-        />
-        <Part swatch="bg-faint" label="Previstos" value={planned} sub={data.planned.length === 0 ? "nenhum gasto previsto" : count(data.planned.length, "gasto", "gastos")} />
-      </dl>
-    </section>
-  );
-}
-
-function Part({ swatch, label, value, sub }: { swatch: string; label: string; value: number; sub: string }) {
-  return (
-    <div>
-      <dt className="flex items-center gap-1.5 text-[13px] text-soft">
-        <span aria-hidden className={`size-2 rounded-full ${swatch}`} />
-        {label}
-      </dt>
-      <dd className="mt-1 text-[22px] font-medium">{formatBRL(value)}</dd>
-      <dd className="text-xs text-muted-foreground">{sub}</dd>
-    </div>
   );
 }
 
@@ -238,10 +167,10 @@ function RecurringSection({
 }
 
 /** Purchases still being paid in installments, by card, ending soonest first. */
-function InstallmentsSection({ plans }: { plans: UpcomingPlan[] }) {
+function InstallmentsSection({ plans }: { plans: InstallmentPlanWithCard[] }) {
   const monthly = plans.reduce((s, p) => s + p.amount, 0);
   const remaining = plans.reduce((s, p) => s + p.remainingAmount, 0);
-  const cards = new Map<string, { id: string; name: string; color: string; plans: UpcomingPlan[] }>();
+  const cards = new Map<string, { id: string; name: string; color: string; plans: InstallmentPlanWithCard[] }>();
   for (const p of [...plans].sort((a, b) => a.upcoming.at(-1)!.date.localeCompare(b.upcoming.at(-1)!.date))) {
     const card = cards.get(p.accountId) ?? { id: p.accountId, ...p.account, plans: [] };
     card.plans.push(p);
@@ -289,7 +218,7 @@ function InstallmentsSection({ plans }: { plans: UpcomingPlan[] }) {
   );
 }
 
-function PlanItem({ plan }: { plan: UpcomingPlan }) {
+function PlanItem({ plan }: { plan: InstallmentPlanWithCard }) {
   const end = plan.upcoming.at(-1)!.date.slice(0, 7);
   return (
     <li className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 py-2">

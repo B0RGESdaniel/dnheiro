@@ -7,7 +7,7 @@ import { SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { FieldError, FieldGroup } from "@/components/ui/field";
-import type { LinkCandidate, PlannedInMonth } from "@/features/budget/plan-queries";
+import type { LinkCandidate, PlannedInMonth } from "@/features/planned/queries";
 import { formatShortDate, formatYearMonth, type YearMonth } from "@/lib/dates";
 import { formatBRL, toReais } from "@/lib/money";
 import { useActionForm } from "@/lib/use-action-form";

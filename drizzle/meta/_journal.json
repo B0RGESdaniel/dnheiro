@@ -316,6 +316,20 @@
       "when": 1796090533849,
       "tag": "0044_drop_fund_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796219136028,
+      "tag": "0045_categories_groups_excluded",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796220765804,
+      "tag": "0046_drop_legacy_budget_columns",
+      "breakpoints": true
     }
   ]
 }

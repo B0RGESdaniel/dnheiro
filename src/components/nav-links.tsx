@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, CalendarRange, ChevronRight, House, Inbox, Landmark, Settings, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarRange, ChevronRight, House, Inbox, Landmark, Settings, Shapes, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -40,16 +40,8 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
       },
       // Decisions the app could not take alone (recurring, transfers, tag and debt suggestions).
       { href: "/inbox", label: "Inbox", icon: Inbox },
-      {
-        href: "/planning",
-        label: "Planejamento",
-        icon: CalendarRange,
-        pages: [
-          { href: "/planning", label: "Orçamento" },
-          { href: "/planning/upcoming", label: "Próximos meses" },
-          { href: "/planning/commitments", label: "Compromissos" },
-        ],
-      },
+      { href: "/categories", label: "Categorias", icon: Shapes },
+      { href: "/planning/commitments", label: "Compromissos", icon: CalendarRange },
       { href: "/net-worth", label: "Patrimônio", icon: Landmark },
     ],
   },
@@ -63,8 +55,6 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
         icon: Settings,
         pages: [
           { href: "/settings", label: "Contas e cartões" },
-          { href: "/settings/categories", label: "Categorias" },
-          { href: "/settings/rules", label: "Regras" },
           { href: "/settings/salary", label: "Salário e férias" },
           { href: "/settings/data", label: "Sincronizar e importar" },
         ],
@@ -74,7 +64,7 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
 ];
 
 // Used often: listed open until closed. Ajustes starts open only while one of its pages is on screen.
-const OPEN_BY_DEFAULT = ["/transactions", "/planning"];
+const OPEN_BY_DEFAULT = ["/transactions"];
 
 function inArea(pathname: string | null, href: string): boolean {
   if (!pathname) return false;

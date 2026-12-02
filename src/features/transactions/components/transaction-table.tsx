@@ -242,7 +242,7 @@ function TransactionRow({
         </span>
         <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-[13px] md:text-foreground">
           <ColorDot color={category?.color ?? null} className="size-2" />
-          <span className="truncate">{tx.isTransfer ? transferLabel(tx) : (category?.shortName ?? category?.name ?? "Sem categoria")}</span>
+          <span className="truncate">{tx.isTransfer ? transferLabel(tx) : (category?.name ?? "Sem categoria")}</span>
         </span>
         {!compact && (
           <span className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:flex">

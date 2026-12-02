@@ -67,20 +67,30 @@ export const accounts = pgTable(
   ],
 );
 
+// A group gathers categories in the Categorias list (a category is in one group at most). It is not a
+// category: no transactions, rules or color. Its budget is the sum of its categories' budgets plus
+// its own unassigned budget (`budget_lines`).
+export const categoryGroups = pgTable("category_groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  position: integer("position").notNull().default(0),
+  createdAt,
+});
+
 export const categories = pgTable(
   "categories",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull().unique(),
     color: text("color").notNull(),
-    // Subcategory of a top-level category (one level only, checked on save). Totals and caps roll
-    // subcategories up into the parent; a parent with subcategories can't be deleted.
-    parentId: uuid("parent_id").references((): AnyPgColumn => categories.id, { onDelete: "restrict" }),
+    // Null = ungrouped. Deleting the group ungroups its categories.
+    groupId: uuid("group_id").references(() => categoryGroups.id, { onDelete: "set null" }),
+    // Out of spending, income and the budget (e.g. money moved to investments by hand).
+    excluded: boolean("excluded").notNull().default(false),
     createdAt,
   },
   (t) => [
-    index("categories_parent_idx").on(t.parentId),
-    check("categories_parent_ck", sql`${t.parentId} <> ${t.id}`),
+    index("categories_group_idx").on(t.groupId),
   ],
 );
 
@@ -400,36 +410,19 @@ export const budgetLines = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // YYYY-MM, or null for the default.
     month: text("month"),
-    // A cap measures the category's day-to-day net in the month (categories are neutral):
-    // installments inside, recurring items out (they're in Fixos).
-    categoryId: uuid("category_id")
-      .notNull()
-      .references(() => categories.id, { onDelete: "cascade" }),
+    // A category's budget (its recurring items and installments inside), or a group's unassigned
+    // budget: exactly one of the two.
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id").references(() => categoryGroups.id, { onDelete: "cascade" }),
     // Cents.
     amount: integer("amount").notNull(),
     createdAt,
   },
   (t) => [
-    unique("budget_lines_key_uq").on(t.month, t.categoryId).nullsNotDistinct(),
+    // With the owner check, one line per (month, category) and per (month, group); the default's null month included.
+    unique("budget_lines_key_uq").on(t.month, t.categoryId, t.groupId).nullsNotDistinct(),
     check("budget_lines_values_ck", sql`${t.amount} >= 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`),
-  ],
-);
-
-// The day-to-day spending target: what the month can set aside is what is left after the fixed
-// items and it. A line with no month is the default; a month's line overrides it in that month.
-export const spendingTargets = pgTable(
-  "spending_targets",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    // YYYY-MM, or null for the default.
-    month: text("month"),
-    // Cents.
-    amount: integer("amount").notNull(),
-    createdAt,
-  },
-  (t) => [
-    unique("spending_targets_month_uq").on(t.month).nullsNotDistinct(),
-    check("spending_targets_values_ck", sql`${t.amount} >= 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`),
+    check("budget_lines_owner_ck", sql`(${t.categoryId} IS NULL) <> (${t.groupId} IS NULL)`),
   ],
 );
 

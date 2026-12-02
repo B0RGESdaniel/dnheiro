@@ -1,26 +1,23 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { upcomingCycles } from "@/features/bills/cycles";
-import { datedPlanned, getDailySpent, getPlanMonth, type PlanMonth } from "@/features/budget/plan-queries";
+import { categoryAverages, getCategoryMonth, getDailySpent, type CategoryMonthData } from "@/features/budget/queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
+import { getFundsMonth } from "@/features/funds/queries";
 import { inboxCount } from "@/features/inbox/queries";
-import { CLOSING_COOKIE, showClosing } from "@/features/month/closing";
-import { ClosingCard } from "@/features/month/components/closing-card";
 import { SpendChart } from "@/features/month/components/spend-chart";
 import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
-import { categoryBar, dayToDay, type DayToDay } from "@/features/month/overview";
+import { categoryBar } from "@/features/month/overview";
+import { datedPlanned } from "@/features/planned/queries";
 import {
   addDays,
   currentYearMonth,
   formatDateTime,
   formatShortDate,
-  formatYearMonth,
   isValidYearMonth,
   monthRange,
-  shiftYearMonth,
   todayInSaoPaulo,
   type IsoDate,
   type YearMonth,
@@ -39,7 +36,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 const UPCOMING_DAYS = 14;
 const TOP_CATEGORIES = 5;
 
-const budgetHref = (month: YearMonth) => `/planning?m=${month}`;
+const budgetHref = (month: YearMonth) => `/categories?m=${month}`;
 
 const longDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -52,30 +49,19 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   if (typeof m === "string" && isValidYearMonth(m) && m !== month) redirect(budgetHref(m));
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const previous = shiftYearMonth(month, -1);
-  const closing = showClosing(today, previous, (await cookies()).get(CLOSING_COOKIE)?.value);
-  const [data, daily, balances, cards, inbox, flow, planned, closed] = await Promise.all([
-    getPlanMonth(month),
+  const [data, funds, averages, daily, balances, cards, inbox, flow, planned] = await Promise.all([
+    getCategoryMonth(month),
+    getFundsMonth(month),
+    categoryAverages(),
     getDailySpent(month),
     listBalances(),
     listCardOverviews(),
     inboxCount(),
     getCashFlow(until),
     datedPlanned(today, until),
-    closing ? getPlanMonth(previous) : null,
   ]);
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));
-  const money = dayToDay({
-    salarySet: data.income.configured,
-    received: data.received,
-    carry: data.plan.carry,
-    income: data.plan.income,
-    fixed: data.plan.fixed,
-    target: data.target.amount,
-    spent: data.plan.spent,
-    saved: data.saved,
-  });
   // The balance after everything listed below, the paychecks included.
   const projected = flow.hasBalance ? flow.free - planned.reduce((sum, p) => sum + p.amount, 0) : null;
   const upcoming: UpcomingItem[] = [
@@ -101,10 +87,9 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         <h1 className="text-2xl font-semibold">Hoje</h1>
         <p className="text-sm text-muted-foreground">{longDate.format(new Date(`${today}T12:00:00Z`))}</p>
       </header>
-      {closed && <ClosingCard closed={closed} current={data} />}
       <div className="grid gap-4 md:grid-cols-2">
-        <BalanceHero balances={balances} data={data} />
-        <LeftHero data={data} money={money} daysLeft={days - day} />
+        <BalanceHero balances={balances} funds={funds} />
+        <LeftHero data={data} daysLeft={days - day} />
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
         {/* Two columns from lg; below it the columns dissolve and the phone order puts bills and the next days first. */}
@@ -113,8 +98,8 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
             <SpendChart
               daily={daily.slice(0, day)}
               days={days}
-              budget={money.budget}
-              budgetLabel={money.budget < data.target.amount ? "o que o mês tem" : "alvo do mês"}
+              budget={data.totals.budget}
+              budgetLabel="orçado"
             />
           </Card>
           {inbox > 0 && <PendingCard count={inbox} className="max-lg:order-4" />}
@@ -126,7 +111,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
           <Card title="Faturas" link={{ href: "/transactions/bills", label: "Detalhes" }} className="max-lg:order-1">
             <Bills cards={cards} today={today} />
           </Card>
-          <CategoriesCard data={data} className="max-lg:order-5" />
+          <CategoriesCard data={data} averages={averages} className="max-lg:order-5" />
         </div>
       </div>
     </div>
@@ -173,7 +158,7 @@ function Big({ cents, negative = cents < 0 }: { cents: number; negative?: boolea
   );
 }
 
-function BalanceHero({ balances, data }: { balances: AccountBalance[]; data: PlanMonth }) {
+function BalanceHero({ balances, funds }: { balances: AccountBalance[]; funds: FundsMonth }) {
   const total = balances.reduce((sum, b) => sum + b.balance, 0);
   const updated = balances.reduce<Date | null>((min, b) => (min === null || b.updatedAt < min ? b.updatedAt : min), null);
   return (
@@ -194,17 +179,18 @@ function BalanceHero({ balances, data }: { balances: AccountBalance[]; data: Pla
           </ul>
         </>
       )}
-      {(data.saved !== 0 || data.asked > 0 || data.capacity > 0) && <SavedInMonth data={data} />}
+      {(funds.saved !== 0 || funds.asked > 0) && <SavedInMonth funds={funds} />}
     </Card>
   );
 }
 
-/** What was really deposited in the month, against what fits to set aside; what the deadline goals ask comes under it. */
-function SavedInMonth({ data }: { data: PlanMonth }) {
-  const { saved, asked, capacity } = data;
-  const fits = Math.max(0, capacity);
-  const pct = fits > 0 ? Math.min(100, (Math.max(0, saved) / fits) * 100) : saved > 0 ? 100 : 0;
-  const lacking = data.funds.map((f) => ({ name: f.name, missing: f.monthly.amount - Math.max(0, f.deposited) })).filter((f) => f.missing > 0);
+type FundsMonth = Awaited<ReturnType<typeof getFundsMonth>>;
+
+/** What was really deposited in the month; what the deadline goals ask comes under it. */
+function SavedInMonth({ funds }: { funds: FundsMonth }) {
+  const { saved, asked } = funds;
+  const pct = asked > 0 ? Math.min(100, (Math.max(0, saved) / asked) * 100) : saved > 0 ? 100 : 0;
+  const lacking = funds.funds.map((f) => ({ name: f.name, missing: f.monthly.amount - Math.max(0, f.deposited) })).filter((f) => f.missing > 0);
   const missing = lacking.reduce((sum, f) => sum + f.missing, 0);
   return (
     <Link href="/net-worth" className="group mt-3 block text-[13px] tabular-nums">
@@ -212,107 +198,50 @@ function SavedInMonth({ data }: { data: PlanMonth }) {
         <span className="text-muted-foreground group-hover:text-primary">Guardado no mês</span>
         <span>
           <span className="font-medium">{formatBRL(saved)}</span>
-          <span className="text-muted-foreground">{fits > 0 ? ` de ${formatBRL(fits)} que cabem` : " · nada cabe guardar"}</span>
+          {asked > 0 && <span className="text-muted-foreground"> de {formatBRL(asked)} que as metas pedem</span>}
         </span>
       </span>
       <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-bar-soft">
         <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
       </span>
-      {asked > 0 && (
+      {lacking.length > 0 && (
         <span className="mt-1.5 block text-xs text-muted-foreground">
-          as metas pedem {formatBRL(asked)}
-          {lacking.length > 0 &&
-            (lacking.length === 1 ? ` · falta ${formatBRL(missing)} para ${lacking[0]!.name}` : ` · faltam ${formatBRL(missing)} para ${lacking.length} metas`)}
+          {lacking.length === 1 ? `falta ${formatBRL(missing)} para ${lacking[0]!.name}` : `faltam ${formatBRL(missing)} para ${lacking.length} metas`}
         </span>
       )}
     </Link>
   );
 }
 
-/** The month's day-to-day money: the target (or what the month has, if less) against what was spent. */
-function LeftHero({ data, money, daysLeft }: { data: PlanMonth; money: DayToDay; daysLeft: number }) {
-  const { state } = money;
-  const target = data.target.amount;
-  const toBudget = (text: string) => (
-    <Link href={budgetHref(data.month)} className="text-primary hover:underline">
-      {text}
-    </Link>
-  );
-  const title =
-    state.kind === "over" ? (state.budget < target ? "Passou do que o mês tem" : "Passou do alvo") : state.kind === "overcommitted" ? "Fixos passam do que o mês tem" : "Restam no mês";
+/** The month's budget against what was spent: every month starts from zero. */
+function LeftHero({ data, daysLeft }: { data: CategoryMonthData; daysLeft: number }) {
+  const { budget, spent, left } = data.totals;
   const days = daysLeft === 0 ? "último dia do mês" : `${daysLeft} ${daysLeft === 1 ? "dia" : "dias"} até o fim do mês`;
+  const link = { href: budgetHref(data.month), label: "Categorias" };
 
-  return (
-    <Card title={title} link={{ href: budgetHref(data.month), label: "Orçamento" }}>
-      {state.kind === "no-income" ? (
-        <>
-          <p className="mt-2.5 mb-1 text-xl leading-tight font-medium">Salário não informado</p>
-          <Link href="/settings/salary" className="text-[13px] text-primary hover:underline">
-            Informe o salário em Ajustes ›
+  if (budget === 0) {
+    return (
+      <Card title="Restam no mês" link={link}>
+        <p className="mt-2.5 mb-1 text-xl leading-tight font-medium">Sem orçamento</p>
+        <p className="text-[13px] text-muted-foreground tabular-nums">
+          gasto {formatBRL(spent)} ·{" "}
+          <Link href={link.href} className="text-primary hover:underline">
+            Defina orçamentos em Categorias ›
           </Link>
-        </>
-      ) : state.kind === "overcommitted" ? (
-        <>
-          <Big cents={state.short} negative />
-          <p className="text-[13px] text-muted-foreground">
-            a mais que a renda e o que veio do mês passado · {toBudget("Ajustar no Orçamento ›")}
-          </p>
-        </>
-      ) : state.kind === "over" ? (
-        <>
-          <Big cents={state.over} negative />
-          <p className="text-[13px] text-muted-foreground tabular-nums">
-            acima dos {formatBRL(state.budget)} {state.budget < target ? "que o mês tem para o dia a dia" : "do alvo"} · gasto {formatBRL(data.plan.spent)}
-          </p>
-        </>
-      ) : (
-        <>
-          <Big cents={state.left} />
-          <p className="text-[13px] text-muted-foreground tabular-nums">
-            {state.kind === "short" ? (
-              <span className="text-warning">
-                o mês tem {formatBRL(state.budget)} para o dia a dia, {formatBRL(state.missing)} abaixo do alvo
-              </span>
-            ) : (
-              `do alvo de ${formatBRL(target)}`
-            )}{" "}
-            · gasto {formatBRL(data.plan.spent)} · {days}
-          </p>
-        </>
-      )}
-      {money.overSaved > 0 && (
-        <p className="mt-3 rounded-lg border border-divider bg-sunken px-3 py-2 text-[13px] text-soft tabular-nums">
-          Você aplicou <b className="font-medium text-foreground">{formatBRL(data.saved)}</b> e cabiam{" "}
-          <b className="font-medium text-foreground">{formatBRL(money.fits)}</b>. Os {formatBRL(money.overSaved)} a mais saíram do saldo: com o gasto até agora, o
-          mês fecha em <b className={`font-medium ${money.closes < 0 ? "text-negative" : "text-foreground"}`}>{formatBRL(money.closes)}</b>. {toBudget("Ver no Orçamento ›")}
         </p>
-      )}
-      {/* The same sum as the Orçamento strip, so the line adds up: the carry is part of it. */}
-      <dl className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2.5 border-t border-divider pt-3 text-xs text-muted-foreground tabular-nums">
-        {data.plan.carry !== 0 && <Flow label={`Vindo de ${previousMonth(data.month)}`} value={data.plan.carry} />}
-        <Flow op={data.plan.carry !== 0 ? "+" : undefined} label="Renda" value={data.plan.income} />
-        <Flow op="−" label="Fixos" value={data.plan.fixed} />
-        <Flow op="−" label="Gasto alvo" value={target} />
-        <Flow op="=" label="Cabe guardar" value={data.capacity} />
-      </dl>
+      </Card>
+    );
+  }
+  return (
+    <Card title={left < 0 ? "Passou do orçado" : "Restam no mês"} link={link}>
+      <Big cents={Math.abs(left)} negative={left < 0} />
+      <p className="text-[13px] text-muted-foreground tabular-nums">
+        {left < 0 ? "acima dos" : "de"} {formatBRL(budget)} orçados · gasto {formatBRL(spent)} · {days}
+      </p>
     </Card>
   );
 }
 
-const previousMonth = (month: YearMonth) => formatYearMonth(shiftYearMonth(month, -1)).slice(0, 3);
-
-function Flow({ op, label, value }: { op?: string; label: string; value: number }) {
-  return (
-    <div>
-      <dt>
-        {op && <span aria-hidden>{op} </span>}
-        {label}
-      </dt>
-      {/* Only the result turns red: the carry is a fact of last month, not an alarm. */}
-      <dd className={`mt-0.5 text-sm font-medium ${op === "=" && value < 0 ? "text-negative" : "text-foreground"}`}>{formatBRL(value)}</dd>
-    </div>
-  );
-}
 
 /** Points to the Inbox, where every decision waits. */
 function PendingCard({ count, className }: { count: number; className?: string }) {
@@ -409,31 +338,34 @@ function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
   );
 }
 
-function CategoriesCard({ data, className }: { data: PlanMonth; className?: string }) {
-  const top = data.caps.filter((c) => c.parentId === null && c.spent > 0).slice(0, TOP_CATEGORIES);
+function CategoriesCard({ data, averages, className }: { data: CategoryMonthData; averages: Map<string | null, number>; className?: string }) {
+  const top = [...data.groups.flatMap((g) => g.categories), ...data.ungrouped]
+    .filter((c) => c.spent > 0)
+    .sort((a, b) => b.spent - a.spent)
+    .slice(0, TOP_CATEGORIES);
   const max = Math.max(1, ...top.map((c) => c.spent));
   return (
     <Card title="Categorias" link={{ href: budgetHref(data.month), label: "Ver todas" }} className={className}>
       {top.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">Nenhum gasto no dia a dia ainda.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Nenhum gasto ainda.</p>
       ) : (
         <ul className="mt-1 divide-y divide-divider text-sm tabular-nums">
           {top.map((c) => {
-            const bar = categoryBar(c, max);
-            // A subcategory with a cap of its own shows up only once it goes past it.
-            const overChildren = data.caps.filter((k) => k.parentId === c.categoryId && k.cap !== null && k.spent > k.cap);
+            const cap = c.budget?.amount ?? null;
+            const average = averages.get(c.id) ?? 0;
+            const bar = categoryBar({ spent: c.spent, cap, average }, max);
             return (
-              <li key={c.categoryId} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 py-2.5">
-                <Link href={`/transactions?${new URLSearchParams({ m: data.month, category: c.categoryId })}`} className="flex min-w-0 items-center gap-1.5 hover:underline">
+              <li key={c.id} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 py-2.5">
+                <Link href={`/transactions?${new URLSearchParams({ m: data.month, category: c.id })}`} className="flex min-w-0 items-center gap-1.5 hover:underline">
                   <ColorDot color={c.color} className="size-2" />
                   <span className="truncate">{c.name}</span>
                 </Link>
                 <span className={bar.over ? "text-negative" : ""}>
                   {formatBRL(c.spent)}
-                  {c.cap !== null ? (
-                    <span className="text-xs text-muted-foreground"> / {formatReais(c.cap)}</span>
+                  {cap !== null ? (
+                    <span className="text-xs text-muted-foreground"> / {formatReais(cap)}</span>
                   ) : (
-                    c.average > 0 && <span className="text-xs text-muted-foreground"> média {formatReais(c.average)}</span>
+                    average > 0 && <span className="text-xs text-muted-foreground"> média {formatReais(average)}</span>
                   )}
                 </span>
                 <div aria-hidden className="relative col-span-2 h-1.5 rounded-full bg-bar-soft">
@@ -442,12 +374,6 @@ function CategoriesCard({ data, className }: { data: PlanMonth; className?: stri
                     <span className="absolute -top-[3px] h-3 w-0.5 -translate-x-1/2 rounded-full bg-foreground/55" style={{ left: `${bar.tick}%` }} />
                   )}
                 </div>
-                {overChildren.map((k) => (
-                  <p key={k.categoryId} className="col-span-2 flex items-center gap-1.5 text-xs text-negative">
-                    <ColorDot color={k.color} className="size-1.5" />
-                    {k.name} passou do teto em {formatBRL(k.spent - (k.cap ?? 0))}
-                  </p>
-                ))}
               </li>
             );
           })}

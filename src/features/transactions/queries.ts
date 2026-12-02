@@ -1,9 +1,8 @@
 import "server-only";
-import { and, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { accounts, bills, categories, debtPayments, debts, projects, recurringExpenses, transactions } from "@/db/schema";
-import { labeledTree } from "@/features/categories/tree";
 import { normalizeDescription } from "@/features/import/normalize";
 import { escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
 import { ownAmount } from "@/features/debts/split-sql";
@@ -62,12 +61,7 @@ export function transactionsWhere(f: TransactionFilters): SQL | undefined {
         : [gte(transactions.date, f.from), lt(transactions.date, f.to)];
   if (f.accountId) conditions.push(eq(transactions.accountId, f.accountId));
   if (f.categoryId === UNCATEGORIZED) conditions.push(isNull(transactions.categoryId));
-  // A top-level category includes its subcategories.
-  else if (f.categoryId) {
-    const children = db.select({ id: categories.id }).from(categories).where(eq(categories.parentId, f.categoryId));
-    const own = or(eq(transactions.categoryId, f.categoryId), inArray(transactions.categoryId, children));
-    if (own) conditions.push(own);
-  }
+  else if (f.categoryId) conditions.push(eq(transactions.categoryId, f.categoryId));
   if (f.projectId) conditions.push(eq(transactions.projectId, f.projectId));
   if (f.kind === "transfer") conditions.push(eq(transactions.isTransfer, true));
   else if (f.kind === "expense") conditions.push(not(transactions.isTransfer), lt(transactions.amount, 0));
@@ -170,10 +164,7 @@ export async function sumTransactions(f: TransactionFilters): Promise<Transactio
   return { income: Number(row?.income ?? 0), expense: Number(row?.expense ?? 0), count: row?.count ?? 0 };
 }
 
-/** For the pickers: tree order, subcategories labeled "Alimentação › Mercado"; `shortName` is the own name. */
+/** For the pickers, by name. */
 export async function listCategoryOptions() {
-  const rows = await db
-    .select({ id: categories.id, name: categories.name, color: categories.color, parentId: categories.parentId })
-    .from(categories);
-  return labeledTree(rows.map((r) => ({ ...r, shortName: r.name })));
+  return db.select({ id: categories.id, name: categories.name, color: categories.color }).from(categories).orderBy(asc(categories.name));
 }

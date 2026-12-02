@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { getPlanMonth, type FundInMonth } from "@/features/budget/plan-queries";
 import { FundDialog } from "@/features/funds/components/fund-dialog";
 import { HoldingFundSelect } from "@/features/funds/components/holding-fund-select";
 import { fundEarnings, type FundEarnings } from "@/features/funds/funds";
-import { listFundOptions, type FundOption } from "@/features/funds/queries";
+import { getFundsMonth, listFundOptions, type FundInMonth, type FundOption } from "@/features/funds/queries";
 import { DistributionBar } from "@/features/investments/components/distribution-bar";
 import { GrowthChart } from "@/features/investments/components/growth-chart";
 import { LiquidityCell } from "@/features/investments/components/liquidity-cell";
@@ -56,7 +55,7 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
     listInvestments(),
     listMovements(),
     listDayTotals(),
-    getPlanMonth(current),
+    getFundsMonth(current),
     listFundOptions(),
   ]);
 

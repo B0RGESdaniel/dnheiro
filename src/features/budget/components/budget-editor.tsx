@@ -5,9 +5,9 @@ import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { parseMoney, toReais } from "@/lib/money";
-import { removeBudgetLine, removeCap, resetMonthTarget, saveCap, saveTarget, type ActionResult } from "../actions";
+import { removeBudgetLine, removeCap, saveCap, type ActionResult } from "../actions";
 import type { BudgetValue } from "../budget";
-import type { CapScope } from "../schema";
+import type { BudgetOwner, CapScope } from "../schema";
 
 /** Rounds up to R$ 10, for suggested caps. */
 const roundUp = (cents: number) => Math.ceil(cents / 1000) * 1000;
@@ -44,7 +44,7 @@ type Shortcut = { label: string; cents: number };
 
 /**
  * An amount in R$ with shortcuts and where it applies (every month or only this one), saved
- * through `onSave`. Shared by the caps and the spending target.
+ * through `onSave`.
  */
 function AmountForm({
   monthName,
@@ -168,15 +168,15 @@ const capShortcuts = (h: Hints | null): Shortcut[] =>
       ]
     : [];
 
-/** The cap's value as a button ("800,00 ✎"), or "+ teto" without one; both open the cap editor. */
+/** The budget as a button ("800,00 ✎"), or "+ orçamento" without one; both open its editor. */
 export function CapEditor({
   month,
   monthName,
-  categoryId,
+  owner,
   name,
   value,
   hints,
-}: MonthOnScreen & { categoryId: string; name: string; value: BudgetValue | null; hints: Hints }) {
+}: MonthOnScreen & { owner: BudgetOwner; name: string; value: BudgetValue | null; hints: Hints }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -184,7 +184,7 @@ export function CapEditor({
         {value ? (
           <button
             type="button"
-            aria-label={`Teto de ${name}: ${plain(value.amount)}. Editar`}
+            aria-label={`Orçamento de ${name}: ${plain(value.amount)}. Editar`}
             className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 tabular-nums hover:border-primary max-sm:px-2 max-sm:py-1.5"
           >
             {plain(value.amount)}
@@ -194,9 +194,9 @@ export function CapEditor({
           <button
             type="button"
             className="rounded-md border border-dashed border-input px-1.5 text-xs text-primary hover:border-primary max-sm:px-2 max-sm:py-2"
-            aria-label={`Criar teto para ${name}`}
+            aria-label={`Criar orçamento para ${name}`}
           >
-            + teto
+            + orçamento
           </button>
         )}
       </PopoverTrigger>
@@ -204,13 +204,13 @@ export function CapEditor({
         {open && (
           <AmountForm
             monthName={monthName}
-            title={`Teto de ${name}`}
+            title={`Orçamento de ${name}`}
             shortcuts={capShortcuts(hints)}
             initial={value?.amount ?? roundUp(hints.average || hints.lastMonth)}
             scope={value?.source === "month" ? "month" : "default"}
-            submitLabel={value ? "Salvar" : "Criar teto"}
-            onSave={(cents, scope) => saveCap({ month, categoryId, scope }, cents)}
-            onRemove={value ? { label: "Remover teto", action: () => removeCap({ month, categoryId }) } : undefined}
+            submitLabel={value ? "Salvar" : "Criar orçamento"}
+            onSave={(cents, scope) => saveCap({ month, owner, scope }, cents)}
+            onRemove={value ? { label: "Remover orçamento", action: () => removeCap({ month, owner }) } : undefined}
             onDone={() => setOpen(false)}
           />
         )}
@@ -219,14 +219,14 @@ export function CapEditor({
   );
 }
 
-/** "+ Teto para outra categoria": the editor with a category to pick first. */
+/** "+ Orçamento para outra categoria": the editor with a category to pick first. */
 export function NewCapEditor({ month, monthName, categories }: MonthOnScreen & { categories: ({ id: string; name: string } & Hints)[] }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" className="rounded-md border border-dashed border-input px-2.5 py-1 text-[13px] text-primary hover:border-primary">
-          + Teto para outra categoria
+          + Orçamento para outra categoria
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 rounded-xl">
@@ -244,7 +244,7 @@ function NewCapForm({ month, monthName, categories, onDone }: MonthOnScreen & { 
       // Remount on a new category so the amount starts from its average.
       key={categoryId}
       monthName={monthName}
-      title="Novo teto"
+      title="Novo orçamento"
       top={
         <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="input w-full" aria-label="Categoria">
           <option value="">Escolha a categoria…</option>
@@ -258,82 +258,11 @@ function NewCapForm({ month, monthName, categories, onDone }: MonthOnScreen & { 
       shortcuts={capShortcuts(chosen)}
       initial={chosen ? roundUp(chosen.average || chosen.lastMonth) : 0}
       scope="default"
-      submitLabel="Criar teto"
+      submitLabel="Criar orçamento"
       canSubmit={chosen !== null}
-      onSave={(cents, scope) => saveCap({ month, categoryId, scope }, cents)}
+      onSave={(cents, scope) => saveCap({ month, owner: { categoryId }, scope }, cents)}
       onDone={onDone}
     />
-  );
-}
-
-/** The day-to-day spending target as a big button; it opens its editor with the average and cuts from it. */
-export function TargetEditor({
-  month,
-  monthName,
-  value,
-  amount,
-  average,
-}: MonthOnScreen & {
-  /** The target stored, or null while the average stands in. */
-  value: BudgetValue | null;
-  amount: number;
-  average: number;
-}) {
-  const [open, setOpen] = useState(false);
-  const tens = (cents: number) => Math.round(cents / 1000) * 1000;
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Gasto alvo: ${plain(amount)}. Editar`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-0.5 text-[22px] font-medium tabular-nums hover:border-primary"
-        >
-          {plain(amount)}
-          <Pencil aria-hidden className="size-3.5 text-faint" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 rounded-xl">
-        {open && (
-          <AmountForm
-            monthName={monthName}
-            title="Gasto alvo do dia a dia"
-            shortcuts={
-              average > 0
-                ? [
-                    { label: "média real", cents: tens(average) },
-                    { label: "−10%", cents: tens(average * 0.9) },
-                    { label: "−20%", cents: tens(average * 0.8) },
-                  ]
-                : []
-            }
-            initial={amount}
-            scope={value?.source === "month" ? "month" : "default"}
-            submitLabel="Salvar"
-            onSave={(cents, scope) => saveTarget({ month, scope }, cents)}
-            onDone={() => setOpen(false)}
-          />
-        )}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/** "só em dez · padrão 2.300,00 · voltar" beside a target the month adjusts. */
-export function TargetMonthBadge({ month, monthShort, defaultAmount }: { month: string; monthShort: string; defaultAmount: number | null }) {
-  const { pending, run } = useRun();
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-1 rounded-full bg-info-soft px-2 text-[11px] text-info">
-      só em {monthShort}
-      {defaultAmount !== null && (
-        <>
-          <span>· padrão {plain(defaultAmount)} ·</span>
-          <button type="button" disabled={pending} className="underline" onClick={() => run(() => resetMonthTarget(month))}>
-            voltar
-          </button>
-        </>
-      )}
-    </span>
   );
 }
 
@@ -349,18 +278,18 @@ function Hint({ onClick, children }: { onClick: () => void; children: ReactNode 
   );
 }
 
-/** "só em nov · padrão 200,00 · voltar" beside a cap the month adjusts. */
+/** "só em nov · padrão 200,00 · voltar" beside a budget the month adjusts. */
 export function MonthBadge({
   month,
   monthShort,
-  categoryId,
+  owner,
   defaultAmount,
 }: {
   month: string;
   /** "nov". */
   monthShort: string;
-  categoryId: string;
-  /** The default it replaces; null when the month has a cap of its own without a default. */
+  owner: BudgetOwner;
+  /** The default it replaces; null when the month has a budget of its own without a default. */
   defaultAmount: number | null;
 }) {
   const { pending, run } = useRun();
@@ -370,7 +299,7 @@ export function MonthBadge({
       {defaultAmount !== null && (
         <>
           <span>· padrão {plain(defaultAmount)} ·</span>
-          <button type="button" disabled={pending} className="underline" onClick={() => run(() => removeBudgetLine({ month, categoryId }))}>
+          <button type="button" disabled={pending} className="underline" onClick={() => run(() => removeBudgetLine({ month, owner }))}>
             voltar
           </button>
         </>

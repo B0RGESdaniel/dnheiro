@@ -3,20 +3,20 @@ import { asc, count, eq, isNull, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { categories, categoryRules, recurringExpenses, transactions } from "@/db/schema";
-import { sortAsTree } from "./tree";
 
 export type CategoryListItem = {
   id: string;
   name: string;
   color: string;
-  parentId: string | null;
+  groupId: string | null;
+  excluded: boolean;
   transactionCount: number;
   ruleCount: number;
   /** Active recurring items whose occurrences get this category. */
   fixedNames: string[];
 };
 
-/** In tree order: each top-level category followed by its subcategories. */
+/** By name, with what depends on each (to warn before deleting). */
 export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
   // Aggregated subqueries joined by category (a correlated subquery would render the
   // outer column unqualified and silently bind to the inner table).
@@ -48,7 +48,8 @@ export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
       id: categories.id,
       name: categories.name,
       color: categories.color,
-      parentId: categories.parentId,
+      groupId: categories.groupId,
+      excluded: categories.excluded,
       transactionCount: sql<number>`coalesce(${txCounts.n}, 0)::int`,
       ruleCount: sql<number>`coalesce(${ruleCounts.n}, 0)::int`,
       fixedNames: sql<string[]>`coalesce(${fixed.names}, '{}')`,
@@ -58,5 +59,5 @@ export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
     .leftJoin(ruleCounts, eq(ruleCounts.categoryId, categories.id))
     .leftJoin(fixed, eq(fixed.categoryId, categories.id))
     .orderBy(asc(categories.name));
-  return sortAsTree(rows);
+  return rows;
 });

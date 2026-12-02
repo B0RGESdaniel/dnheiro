@@ -5,6 +5,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { Controller } from "react-hook-form";
 import { SelectField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -27,15 +28,13 @@ type Option = { id: string; name: string };
 
 type Props = {
   category?: CategoryListItem;
-  /** Top-level categories it can go inside; none when it has subcategories of its own. */
-  parents: Option[];
-  /** Has subcategories: it can't be deleted until they move. */
-  hasChildren?: boolean;
+  /** The groups it can go in. */
+  groups: Option[];
   trigger: ReactNode;
 };
 
 /** Create (no `category`) or edit a category. The form mounts fresh each time it opens. */
-export function CategoryDialog({ category, parents, hasChildren = false, trigger }: Props) {
+export function CategoryDialog({ category, groups, trigger }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -45,7 +44,7 @@ export function CategoryDialog({ category, parents, hasChildren = false, trigger
           <DialogTitle>{category ? "Editar categoria" : "Nova categoria"}</DialogTitle>
           <DialogDescription>A cor aparece como uma bolinha ao lado do nome.</DialogDescription>
         </DialogHeader>
-        {open && <CategoryForm category={category} parents={parents} hasChildren={hasChildren} onDone={() => setOpen(false)} />}
+        {open && <CategoryForm category={category} groups={groups} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   );
@@ -55,23 +54,14 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-function CategoryForm({
-  category,
-  parents,
-  hasChildren,
-  onDone,
-}: {
-  category?: CategoryListItem;
-  parents: Option[];
-  hasChildren: boolean;
-  onDone: () => void;
-}) {
+function CategoryForm({ category, groups, onDone }: { category?: CategoryListItem; groups: Option[]; onDone: () => void }) {
   const { form, submit, pending } = useActionForm({
     schema: categoryInputSchema,
     defaultValues: {
       name: category?.name ?? "",
       color: category?.color ?? DEFAULT_COLOR,
-      parentId: category?.parentId ?? "",
+      groupId: category?.groupId ?? "",
+      excluded: category?.excluded ?? false,
     },
     action: (values) => saveCategory(values, category?.id),
     onSuccess: onDone,
@@ -120,21 +110,28 @@ function CategoryForm({
             </Field>
           )}
         />
-        {parents.length > 0 && (
-          <SelectField
-            control={form.control}
-            name="parentId"
-            label="Dentro de"
-            description="Uma subcategoria soma no total da principal (no mês e no orçamento)."
-          >
-            <option value="">Nenhuma (categoria principal)</option>
-            {parents.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
+        {groups.length > 0 && (
+          <SelectField control={form.control} name="groupId" label="Grupo" description="O grupo soma o gasto e o orçamento das categorias dele.">
+            <option value="">Sem grupo</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
               </option>
             ))}
           </SelectField>
         )}
+        <Controller
+          name="excluded"
+          control={form.control}
+          render={({ field }) => (
+            <Field orientation="horizontal">
+              <Checkbox id={field.name} checked={field.value} onCheckedChange={(v) => field.onChange(v === true)} />
+              <FieldLabel htmlFor={field.name} className="font-normal">
+                Fora do gasto e da renda (ex.: dinheiro que vai para investimentos)
+              </FieldLabel>
+            </Field>
+          )}
+        />
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
       <DialogFooter className="sm:justify-between">
@@ -143,8 +140,7 @@ function CategoryForm({
             type="button"
             variant="ghost"
             onClick={remove}
-            disabled={deleting || pending || hasChildren}
-            title={hasChildren ? "Mova ou exclua as subcategorias antes" : undefined}
+            disabled={deleting || pending}
             className="text-destructive"
           >
             Excluir

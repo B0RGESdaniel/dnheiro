@@ -5,11 +5,8 @@ import type { TransactionListItem } from "../queries";
 
 export type CategoryOption = {
   id: string;
-  /** "Alimentação › Mercado" for a subcategory. */
   name: string;
   color: string;
-  /** The own name ("Mercado"), where there is no room for the full label. */
-  shortName?: string;
 };
 
 // The list is grouped by day, not a grid: the table only keeps the selection (shift+click ranges).

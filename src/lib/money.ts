@@ -49,5 +49,12 @@ export function formatReais(cents: number): string {
   return reais.format(Math.round(cents / 100));
 }
 
+const amount = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** An amount without the symbol ("1.081,50"), for columns of numbers under a heading that says what they are. */
+export function formatAmount(cents: number): string {
+  return amount.format(cents / 100 + 0);
+}
+
 /** Cents as typed in a money field: "1234,50" (no symbol, no thousands separator). */
 export const toReais = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");

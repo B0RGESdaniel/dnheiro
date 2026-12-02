@@ -1,10 +1,13 @@
 import type { YearMonth } from "@/lib/dates";
 
-/** A stored cap: `month` null is the default, a month's line overrides it for that month. */
+/**
+ * A stored budget of a category, or a group's unassigned budget (`ownerId` is the category's or the
+ * group's id): `month` null is the default, a month's line overrides it for that month.
+ */
 export type BudgetLine = {
   id: string;
   month: YearMonth | null;
-  categoryId: string;
+  ownerId: string;
   /** Cents. */
   amount: number;
 };
@@ -18,13 +21,13 @@ export type BudgetValue = {
   defaultAmount: number | null;
 };
 
-/** The caps in force in `month`, by category id: the month's line if there is one, else the default. */
+/** The budgets in force in `month`, by owner id: the month's line if there is one, else the default. */
 export function resolveCaps(lines: readonly BudgetLine[], month: YearMonth): Map<string, BudgetValue> {
   const defaults = new Map<string, BudgetLine>();
   const overrides = new Map<string, BudgetLine>();
   for (const line of lines) {
-    if (line.month === null) defaults.set(line.categoryId, line);
-    else if (line.month === month) overrides.set(line.categoryId, line);
+    if (line.month === null) defaults.set(line.ownerId, line);
+    else if (line.month === month) overrides.set(line.ownerId, line);
   }
   const resolved = new Map<string, BudgetValue>();
   for (const id of new Set([...defaults.keys(), ...overrides.keys()])) {

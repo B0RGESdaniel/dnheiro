@@ -4,11 +4,13 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Pages merged into others, and the routes before the four areas (Início, Transações, Planejamento,
-  // Patrimônio) + Ajustes.
+  // Pages merged into others, and routes from earlier layouts.
   async redirects() {
     const moved: [string, string][] = [
-      ["/budget", "/planning"],
+      ["/budget", "/categories"],
+      ["/planning/upcoming", "/categories"],
+      ["/settings/categories", "/categories"],
+      ["/settings/rules", "/categories"],
       ["/recurring", "/planning/commitments"],
       ["/planning/recurring", "/planning/commitments"],
       ["/transactions/debts", "/planning/commitments"],
@@ -22,8 +24,7 @@ const nextConfig: NextConfig = {
       ["/planning/debts", "/planning/commitments"],
       ["/investments", "/net-worth"],
       ["/accounts", "/settings"],
-      ["/categories", "/settings/categories"],
-      ["/rules", "/settings/rules"],
+      ["/rules", "/categories"],
       ["/data", "/settings/data"],
       ["/cash-flow", "/"],
       ["/month", "/"],
@@ -32,6 +33,8 @@ const nextConfig: NextConfig = {
       ["/cards", "/transactions/bills"],
     ];
     return [
+      // The Orçamento became Categorias; the month (?m=) is carried over on its own.
+      { source: "/planning", destination: "/categories", permanent: false },
       { source: "/accounts/:id/bills", destination: "/transactions/bills?card=:id", permanent: false },
       ...moved.map(([source, destination]) => ({ source, destination, permanent: false })),
     ];
