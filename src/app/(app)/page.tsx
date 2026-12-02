@@ -8,8 +8,8 @@ import { getCashFlow } from "@/features/cash-flow/queries";
 import { getGoalsOverview, type GoalsOverview } from "@/features/goals/queries";
 import { reviewCount } from "@/features/review/queries";
 import { SpendChart } from "@/features/month/components/spend-chart";
-import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
-import { categoryBar } from "@/features/month/overview";
+import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/accounts/overview-queries";
+import { categoryBar } from "@/features/categories/bar";
 import {
   addDays,
   currentYearMonth,

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
-import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
+import { listBalances, listCardOverviews } from "@/features/accounts/overview-queries";
 import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { daysBetween } from "@/features/recurring/schedule";

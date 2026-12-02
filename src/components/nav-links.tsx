@@ -1,61 +1,30 @@
 "use client";
 
-import { ArrowLeftRight, CalendarRange, ChartLine, ChevronRight, Goal, House, Landmark, Settings, Shapes, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarRange, ChartLine, Goal, House, Landmark, Settings, Shapes, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-  useSidebar,
-} from "@/components/ui/sidebar";
+import type { ReactNode } from "react";
+import { ColorDot } from "@/components/color-dot";
+import { SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 
-type NavPage = { href: string; label: string };
-/** An area: with `pages`, the area opens and closes their list in the menu; without, it is a link. */
-type NavArea = { href: string; label: string; icon: LucideIcon; pages?: NavPage[] };
+type NavItem = { href: string; label: string; icon: LucideIcon };
 
-// The areas on top, Ajustes pinned to the bottom of the menu.
-const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
-  {
-    key: "areas",
-    areas: [
-      { href: "/", label: "Início", icon: House },
-      // The badge counts what waits in its Revisão tab.
-      { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
-      { href: "/categories", label: "Categorias", icon: Shapes },
-      { href: "/recurring", label: "Recorrentes", icon: CalendarRange },
-      { href: "/goals", label: "Metas", icon: Goal },
-      { href: "/accounts", label: "Contas", icon: Landmark },
-      { href: "/investments", label: "Investimentos", icon: ChartLine },
-    ],
-  },
-  {
-    key: "settings",
-    className: "mt-auto",
-    areas: [
-      {
-        href: "/settings",
-        label: "Ajustes",
-        icon: Settings,
-        pages: [
-          { href: "/settings", label: "Contas, cartões e tags" },
-          { href: "/settings/data", label: "Sincronizar e importar" },
-        ],
-      },
-    ],
-  },
-];
+// The screens on top; Ajustes sits in the footer, beside Sincronizar.
+const MENUS: Record<"main" | "footer", NavItem[]> = {
+  main: [
+    { href: "/", label: "Início", icon: House },
+    // The badge counts what waits in its Revisão tab.
+    { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
+    { href: "/categories", label: "Categorias", icon: Shapes },
+    { href: "/recurring", label: "Recorrentes", icon: CalendarRange },
+    { href: "/goals", label: "Metas", icon: Goal },
+    { href: "/accounts", label: "Contas", icon: Landmark },
+    { href: "/investments", label: "Investimentos", icon: ChartLine },
+  ],
+  footer: [{ href: "/settings", label: "Ajustes", icon: Settings }],
+};
 
-// Listed open until closed (none now). Ajustes starts open only while one of its pages is on screen.
-const OPEN_BY_DEFAULT: string[] = [];
+export type NavMenu = keyof typeof MENUS;
 
 function inArea(pathname: string | null, href: string): boolean {
   if (!pathname) return false;
@@ -65,100 +34,59 @@ function inArea(pathname: string | null, href: string): boolean {
 /** Badges next to items, by href (e.g. the review count, streamed from the server). */
 export type NavBadges = Partial<Record<string, ReactNode>>;
 
-/** The page the pathname is in: the longest href it starts with (a sub-page lights itself, not its parent). */
-function currentPage(pathname: string | null, pages: { href: string }[]): string | undefined {
-  return pages
-    .filter((page) => inArea(pathname, page.href))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
-}
-
 /** Without a pathname (the Suspense fallback while prerendering), nothing is highlighted. */
-export function NavLinks({ pathname, badges = {} }: { pathname: string | null; badges?: NavBadges }) {
-  const { isMobile, setOpenMobile, state, setOpen: setSidebarOpen } = useSidebar();
-  // What the user opened or closed by hand; the rest follows OPEN_BY_DEFAULT and the area on screen.
-  const [chosen, setChosen] = useState<Partial<Record<string, boolean>>>({});
-  const close = () => isMobile && setOpenMobile(false);
-
-  return GROUPS.map((group) => (
-    <SidebarGroup key={group.key} className={group.className}>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {group.areas.map((area) => {
-            const current = inArea(pathname, area.href);
-            if (!area.pages) {
-              return (
-                <SidebarMenuItem key={area.href}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={current}
-                    tooltip={area.label}
-                    className="data-[active=true]:bg-brand-soft data-[active=true]:text-primary"
-                  >
-                    <Link href={area.href} onClick={close}>
-                      <area.icon />
-                      <span>{area.label}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                  {badges[area.href] && <SidebarMenuBadge>{badges[area.href]}</SidebarMenuBadge>}
-                </SidebarMenuItem>
-              );
-            }
-            const open = chosen[area.href] ?? (OPEN_BY_DEFAULT.includes(area.href) || current);
-            return (
-              <Collapsible
-                key={area.href}
-                asChild
-                open={open}
-                onOpenChange={(next) => setChosen((c) => ({ ...c, [area.href]: next }))}
-                className="group/collapsible"
-              >
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton
-                      tooltip={area.label}
-                      // Collapsed to icons the list can't show: widen the menu with the area open instead.
-                      onClick={(event) => {
-                        if (state === "collapsed" && !isMobile) {
-                          event.preventDefault();
-                          setChosen((c) => ({ ...c, [area.href]: true }));
-                          setSidebarOpen(true);
-                        }
-                      }}
-                      className={current ? "font-medium text-sidebar-accent-foreground" : ""}
-                    >
-                      <area.icon />
-                      <span>{area.label}</span>
-                      <ChevronRight className="ml-auto text-sidebar-foreground/50 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      {area.pages.map((page, _, pages) => (
-                        <SidebarMenuSubItem key={page.href}>
-                          <SidebarMenuSubButton
-                            asChild
-                            isActive={currentPage(pathname, pages) === page.href}
-                            className="data-[active=true]:bg-brand-soft data-[active=true]:font-medium data-[active=true]:text-primary"
-                          >
-                            <Link href={page.href} onClick={close}>
-                              <span>{page.label}</span>
-                            </Link>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      ))}
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
-            );
-          })}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
-  ));
+export function NavLinks({ menu, pathname, badges = {} }: { menu: NavMenu; pathname: string | null; badges?: NavBadges }) {
+  const { isMobile, setOpenMobile } = useSidebar();
+  return (
+    <SidebarMenu>
+      {MENUS[menu].map((item) => (
+        <SidebarMenuItem key={item.href}>
+          <SidebarMenuButton
+            asChild
+            isActive={inArea(pathname, item.href)}
+            tooltip={item.label}
+            className="data-[active=true]:bg-brand-soft data-[active=true]:text-primary"
+          >
+            <Link href={item.href} onClick={() => isMobile && setOpenMobile(false)}>
+              <item.icon />
+              <span>{item.label}</span>
+            </Link>
+          </SidebarMenuButton>
+          {badges[item.href] && <SidebarMenuBadge>{badges[item.href]}</SidebarMenuBadge>}
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
 }
 
 /** Reads the pathname, which suspends on routes with dynamic params (Cache Components). */
-export function ActiveNavLinks({ badges }: { badges?: NavBadges }) {
-  return <NavLinks pathname={usePathname()} badges={badges} />;
+export function ActiveNavLinks({ menu, badges }: { menu: NavMenu; badges?: NavBadges }) {
+  return <NavLinks menu={menu} pathname={usePathname()} badges={badges} />;
+}
+
+export type MoneyLink = { href: string; name: string; color: string; sub?: string; amount: string; negative?: boolean };
+
+/** An account or card under the menu, with its amount; opens its panel in Contas. */
+export function MoneyLinks({ links }: { links: MoneyLink[] }) {
+  const { isMobile, setOpenMobile } = useSidebar();
+  return (
+    <ul className="text-[13px] tabular-nums">
+      {links.map((link) => (
+        <li key={link.href}>
+          <Link
+            href={link.href}
+            onClick={() => isMobile && setOpenMobile(false)}
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sidebar-foreground hover:bg-sidebar-accent"
+          >
+            <ColorDot color={link.color} className="size-2" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{link.name}</span>
+              {link.sub && <span className={`block truncate text-[11px] ${link.negative ? "text-negative" : "text-muted-foreground"}`}>{link.sub}</span>}
+            </span>
+            <span className={link.negative ? "text-negative" : ""}>{link.amount}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
 }

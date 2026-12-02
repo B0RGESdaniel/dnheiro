@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, isNotNull, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { accountSnapshots, accounts, investments, type Investment } from "@/db/schema";
-import { listBalances, listCardOverviews } from "@/features/month/overview-queries";
+import { listBalances, listCardOverviews } from "@/features/accounts/overview-queries";
 import { cardDebtOf, type BalancePoint, type NetWorthParts } from "./net-worth";
 
 export async function listInvestments(): Promise<Investment[]> {

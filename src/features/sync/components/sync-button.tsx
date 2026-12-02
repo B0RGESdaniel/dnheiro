@@ -10,7 +10,7 @@ type Status = { kind: "idle" } | { kind: "running" } | { kind: "done"; added: nu
 
 /**
  * Syncs right from the menu, without the preview (repeating a sync never duplicates). The preview,
- * cancelling and the per-bank details stay in Ajustes › Sincronizar e importar.
+ * cancelling and the per-bank details stay in Ajustes.
  */
 export function SyncButton({ lastSync }: { lastSync: string }) {
   const router = useRouter();

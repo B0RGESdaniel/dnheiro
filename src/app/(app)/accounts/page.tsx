@@ -5,12 +5,12 @@ import { BigAmount, DetailPanel, PanelSection } from "@/components/detail-panel"
 import { InvestmentToggle } from "@/features/accounts/components/investment-toggle";
 import { listAccountOverviews, listRecentTransactions, type AccountOverview } from "@/features/accounts/queries";
 import { BillCard, BillStatusBadge } from "@/features/bills/components/bill-card";
-import { upcomingCycles } from "@/features/bills/cycles";
 import { listBills, listOpenBillItems } from "@/features/bills/queries";
 import type { BillParts } from "@/features/cash-flow/projection";
 import { getCardForecast } from "@/features/cash-flow/queries";
 import { listDayTotals } from "@/features/investments/queries";
-import { listCardOverviews, type CardOverview } from "@/features/month/overview-queries";
+import { cardToPay, openBillDue } from "@/features/accounts/overview";
+import { listCardOverviews, type CardOverview } from "@/features/accounts/overview-queries";
 import { BalanceChart } from "@/features/net-worth/components/balance-chart";
 import { NetWorthChart } from "@/features/net-worth/components/net-worth-chart";
 import {
@@ -101,7 +101,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
   const moved = first && series.length > 1 ? assets - debts - first.netWorth : null;
 
   const cashAccounts = checking.filter((a) => !a.countsAsInvestment);
-  const toPay = cards.reduce((s, c) => s + c.openAmount + c.unpaid.reduce((t, b) => t + b.owed, 0), 0);
+  const toPay = cards.reduce((s, c) => s + cardToPay(c), 0);
   const recentFrom = addDays(today, -RECENT_DAYS);
   const selectedAccount = checking.find((a) => a.id === state.account);
   const selectedCard = cards.find((c) => c.id === state.card);
@@ -308,13 +308,6 @@ function CardRows({ card, today, href, selected }: { card: CardOverview; today: 
       ))}
     </>
   );
-}
-
-/** When the open bill is due: the first cycle from its expected close; null without the card's days. */
-function openBillDue(card: CardOverview, today: IsoDate): IsoDate | null {
-  if (!card.closingDay || !card.dueDay) return null;
-  const [cycle] = upcomingCycles({ closingDay: card.closingDay, dueDay: card.dueDay, expectedClose: card.expectedClose }, today, addMonths(today, 3));
-  return cycle?.due ?? null;
 }
 
 async function AccountDetail({ account, points }: { account: AccountOverview; points: BalancePoint[] }) {

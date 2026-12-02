@@ -2,7 +2,6 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { SidebarMenuButton } from "@/components/ui/sidebar";
 
 /**
  * Follows the system until clicked, then flips between light and dark.
@@ -12,14 +11,15 @@ import { SidebarMenuButton } from "@/components/ui/sidebar";
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   return (
-    <SidebarMenuButton
-      tooltip="Alternar tema"
+    <button
+      type="button"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+      className="btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs"
     >
-      <Moon className="dark:hidden" />
-      <Sun className="hidden dark:block" />
+      <Moon className="size-3.5 dark:hidden" aria-hidden />
+      <Sun className="hidden size-3.5 dark:block" aria-hidden />
       <span className="dark:hidden">Tema escuro</span>
       <span className="hidden dark:inline">Tema claro</span>
-    </SidebarMenuButton>
+    </button>
   );
 }

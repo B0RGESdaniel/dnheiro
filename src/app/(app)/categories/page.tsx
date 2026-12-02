@@ -13,7 +13,7 @@ import { GroupDialog } from "@/features/categories/components/group-form";
 import { HistoryChart } from "@/features/categories/components/history-chart";
 import { AddToGroup, OrganizeCategory } from "@/features/categories/components/organize";
 import { listCategories, type CategoryListItem } from "@/features/categories/queries";
-import { categoryBar } from "@/features/month/overview";
+import { categoryBar } from "@/features/categories/bar";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
 import { RuleDialog } from "@/features/rules/components/rule-form";
 import { listRules, type RuleListItem } from "@/features/rules/queries";
