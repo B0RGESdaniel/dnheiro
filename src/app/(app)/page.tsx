@@ -69,10 +69,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-2xl font-semibold">Início</h1>
-        <p className="text-sm text-muted-foreground">{longDate.format(new Date(`${today}T12:00:00Z`))}</p>
-      </header>
+      <p className="text-sm text-muted-foreground">{longDate.format(new Date(`${today}T12:00:00Z`))}</p>
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
         {/* Two columns from lg; below it the columns dissolve and the phone order puts the month and Revisão first. */}
         <div className="grid gap-4 max-lg:contents">

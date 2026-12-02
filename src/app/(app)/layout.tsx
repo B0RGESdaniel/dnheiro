@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ConfirmProvider } from "@/components/confirm-dialog";
+import { PageTitle } from "@/components/nav-links";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 
 // Static shell; the session is read inside Suspense boundaries (Cache Components).
@@ -9,8 +11,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        <header className="flex h-12 items-center border-b border-border px-3">
+        <header className="flex h-14 items-center gap-4 border-b border-border px-4">
           <SidebarTrigger aria-label="Mostrar ou esconder o menu" />
+          <Suspense>
+            <PageTitle />
+          </Suspense>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
           <ConfirmProvider>{children}</ConfirmProvider>

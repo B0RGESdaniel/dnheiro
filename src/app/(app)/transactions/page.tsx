@@ -44,18 +44,15 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Transações</h1>
-        {!filters.billId && (
-          <span className="ml-auto">
-            {filters.tab === "all" ? (
-              <PeriodPicker filters={filters} current={currentYearMonth()} />
-            ) : (
-              <span className="text-[13px] text-muted-foreground">Todas as pendentes, de qualquer período</span>
-            )}
-          </span>
-        )}
-      </header>
+      {!filters.billId && (
+        <div className="flex justify-end">
+          {filters.tab === "all" ? (
+            <PeriodPicker filters={filters} current={currentYearMonth()} />
+          ) : (
+            <span className="text-[13px] text-muted-foreground">Todas as pendentes, de qualquer período</span>
+          )}
+        </div>
+      )}
 
       {filters.billId ? (
         <p className="flex flex-wrap items-center gap-3 rounded-md bg-sunken px-3 py-2 text-sm">

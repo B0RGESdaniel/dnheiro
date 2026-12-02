@@ -64,10 +64,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-        <h1 className="text-2xl font-semibold">Recorrentes</h1>
-        <p className="text-base text-soft">{formatYearMonth(today.slice(0, 7))}</p>
-      </header>
+      <p className="text-base text-soft">{formatYearMonth(today.slice(0, 7))}</p>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 grid-cols-1 gap-4">

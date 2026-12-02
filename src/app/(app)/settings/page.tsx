@@ -1,7 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { signOut } from "@/auth";
 import { ColorDot } from "@/components/color-dot";
-import { PageHeader } from "@/components/page-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AccountDialog } from "@/features/accounts/components/account-form";
 import { CheckingRow } from "@/features/accounts/components/checking-row";
@@ -21,7 +20,6 @@ import { requireSession } from "@/lib/session";
 export default function SettingsPage() {
   return (
     <div className="space-y-4">
-      <PageHeader title="Ajustes" />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <SyncPanel>
           <Suspense fallback={null}>

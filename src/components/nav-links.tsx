@@ -64,6 +64,15 @@ export function ActiveNavLinks({ menu, badges }: { menu: NavMenu; badges?: NavBa
   return <NavLinks menu={menu} pathname={usePathname()} badges={badges} />;
 }
 
+/** The current screen's name, from the menu; reads the pathname, so keep it inside Suspense. */
+export function PageTitle() {
+  const pathname = usePathname();
+  const item = Object.values(MENUS)
+    .flat()
+    .find((i) => inArea(pathname, i.href));
+  return item ? <h1 className="text-lg font-semibold">{item.label}</h1> : null;
+}
+
 export type MoneyLink = { href: string; name: string; color: string; sub?: string; amount: string; negative?: boolean };
 
 /** An account or card under the menu, with its amount; opens its panel in Contas. */

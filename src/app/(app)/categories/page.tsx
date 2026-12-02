@@ -81,7 +81,6 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-2xl font-semibold">Categorias</h1>
         <MonthNav prev={hrefFor(shiftYearMonth(month, -1), selection)} next={hrefFor(shiftYearMonth(month, 1), selection)} as="p" className="min-w-44 text-base font-normal text-soft">
           {formatYearMonth(month)}
         </MonthNav>

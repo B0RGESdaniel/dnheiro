@@ -109,10 +109,6 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
 
   return (
     <div className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-semibold">Contas</h1>
-      </header>
-
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <section aria-label="Patrimônio" className="card tabular-nums">

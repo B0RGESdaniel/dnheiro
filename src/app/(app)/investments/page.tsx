@@ -97,10 +97,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-baseline gap-3">
-        <h1 className="text-2xl font-semibold">Investimentos</h1>
-        {updatedAt && <p className="text-xs text-muted-foreground sm:ml-auto">saldos de {formatDateTime(updatedAt)}</p>}
-      </header>
+      {updatedAt && <p className="text-xs text-muted-foreground sm:text-right">saldos de {formatDateTime(updatedAt)}</p>}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 grid-cols-1 gap-4">
