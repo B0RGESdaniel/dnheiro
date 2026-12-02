@@ -48,7 +48,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   if (typeof m === "string" && isValidYearMonth(m) && m !== month) redirect(budgetHref(m));
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const [data, goals, averages, daily, balances, cards, inbox, flow] = await Promise.all([
+  const [data, goals, averages, daily, balances, cards, pending, flow] = await Promise.all([
     getCategoryMonth(month),
     getGoalsOverview(),
     categoryAverages(),
@@ -97,7 +97,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
               budgetLabel="orçado"
             />
           </Card>
-          {inbox > 0 && <PendingCard count={inbox} className="max-lg:order-4" />}
+          {pending > 0 && <PendingCard count={pending} className="max-lg:order-4" />}
           <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/recurring", label: "Recorrentes" }} className="max-lg:order-2">
             <UpcomingList items={upcoming} until={until} />
           </Card>
@@ -235,13 +235,13 @@ function LeftHero({ data, daysLeft }: { data: CategoryMonthData; daysLeft: numbe
 }
 
 
-/** Points to Revisão, where every decision waits. */
+/** Points to the Revisão tab, where every decision waits. */
 function PendingCard({ count, className }: { count: number; className?: string }) {
   return (
     <section aria-label="Pendências" className={`card border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] ${className ?? ""}`}>
       <h2 className="text-[13px] font-medium text-soft">Pendências</h2>
-      <Link href="/inbox" className="mt-2 block text-sm text-primary hover:underline">
-        {count === 1 ? "1 item" : `${count} itens`} no Inbox ›
+      <Link href="/transactions?tab=review" className="mt-2 block text-sm text-primary hover:underline">
+        {count} para revisar ›
       </Link>
     </section>
   );

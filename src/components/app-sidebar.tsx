@@ -28,7 +28,7 @@ const syncedAt = new Intl.DateTimeFormat("pt-BR", {
 });
 
 const badges = {
-  "/inbox": (
+  "/transactions": (
     <Suspense>
       <ReviewBadge />
     </Suspense>

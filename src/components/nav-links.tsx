@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, CalendarRange, ChartLine, ChevronRight, Goal, House, Inbox, Landmark, Settings, Shapes, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarRange, ChartLine, ChevronRight, Goal, House, Landmark, Settings, Shapes, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -28,17 +28,8 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
     key: "areas",
     areas: [
       { href: "/", label: "Início", icon: House },
-      {
-        href: "/transactions",
-        label: "Transações",
-        icon: ArrowLeftRight,
-        pages: [
-          { href: "/transactions", label: "Lista" },
-          { href: "/transactions/tags", label: "Tags" },
-        ],
-      },
-      // Decisions the app could not take alone (recurring, transfers, tag and split suggestions).
-      { href: "/inbox", label: "Inbox", icon: Inbox },
+      // The badge counts what waits in its Revisão tab.
+      { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
       { href: "/categories", label: "Categorias", icon: Shapes },
       { href: "/recurring", label: "Recorrentes", icon: CalendarRange },
       { href: "/goals", label: "Metas", icon: Goal },
@@ -55,7 +46,7 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
         label: "Ajustes",
         icon: Settings,
         pages: [
-          { href: "/settings", label: "Contas e cartões" },
+          { href: "/settings", label: "Contas, cartões e tags" },
           { href: "/settings/data", label: "Sincronizar e importar" },
         ],
       },
@@ -63,18 +54,18 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
   },
 ];
 
-// Used often: listed open until closed. Ajustes starts open only while one of its pages is on screen.
-const OPEN_BY_DEFAULT = ["/transactions"];
+// Listed open until closed (none now). Ajustes starts open only while one of its pages is on screen.
+const OPEN_BY_DEFAULT: string[] = [];
 
 function inArea(pathname: string | null, href: string): boolean {
   if (!pathname) return false;
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Badges next to items, by href (e.g. Revisão count, streamed from the server). */
+/** Badges next to items, by href (e.g. the review count, streamed from the server). */
 export type NavBadges = Partial<Record<string, ReactNode>>;
 
-/** The page the pathname is in: the longest href it starts with (a tag's page lights Tags, not Lista). */
+/** The page the pathname is in: the longest href it starts with (a sub-page lights itself, not its parent). */
 function currentPage(pathname: string | null, pages: { href: string }[]): string | undefined {
   return pages
     .filter((page) => inArea(pathname, page.href))
