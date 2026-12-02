@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, max, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { netWorthSnapshots, transactions } from "@/db/schema";
+import { accounts, transactions } from "@/db/schema";
 import type { IsoDate } from "@/lib/dates";
 
 type Origin = "pluggy" | "file";
@@ -20,8 +20,8 @@ export async function latestDate(accountId: string, origin: Origin): Promise<Iso
   return row?.latest ?? null;
 }
 
-/** When the last full sync finished: every non-preview sync records the day's net worth. */
+/** When an account was last synced: every non-preview sync records each account's balance. */
 export async function lastSyncAt(): Promise<Date | null> {
-  const [row] = await db.select({ at: max(netWorthSnapshots.takenAt) }).from(netWorthSnapshots);
+  const [row] = await db.select({ at: max(accounts.balanceUpdatedAt) }).from(accounts);
   return row?.at ?? null;
 }

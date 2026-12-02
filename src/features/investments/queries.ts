@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { investmentMovements, investmentSnapshots } from "@/db/schema";
 import type { DayTotal, Movement } from "./investments";
@@ -26,4 +26,13 @@ export async function listDayTotals(): Promise<DayTotal[]> {
     .orderBy(asc(investmentSnapshots.date));
   // sum() over integers arrives as a string.
   return rows.map((r) => ({ date: r.date, balance: Number(r.balance) }));
+}
+
+/** One holding's recorded balances, oldest first. */
+export async function listHoldingSnapshots(externalId: string): Promise<{ date: string; balance: number }[]> {
+  return db
+    .select({ date: investmentSnapshots.date, balance: investmentSnapshots.balance })
+    .from(investmentSnapshots)
+    .where(eq(investmentSnapshots.investmentExternalId, externalId))
+    .orderBy(asc(investmentSnapshots.date));
 }

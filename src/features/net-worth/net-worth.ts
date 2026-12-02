@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/lib/dates";
+import { addMonths, type IsoDate } from "@/lib/dates";
 
 export type NetWorthParts = { cash: number; investments: number; cardDebt: number };
 
@@ -6,9 +6,76 @@ export function netWorthOf({ cash, investments, cardDebt }: NetWorthParts): numb
   return cash + investments - cardDebt;
 }
 
-/** What is still owed on cards: unpaid bills plus the current, not yet closed one. */
-export function cardDebtOf(cards: { openAmount: number; unpaid: { owed: number }[] }[]): number {
-  return cards.reduce((sum, card) => sum + card.openAmount + card.unpaid.reduce((s, b) => s + b.owed, 0), 0);
+/**
+ * What is owed on cards: the balance the bank reports (negative, future installments included);
+ * without one, the unpaid bills plus the current, not yet closed one.
+ */
+export function cardDebtOf(cards: { balance: number | null; openAmount: number; unpaid: { owed: number }[] }[]): number {
+  return cards.reduce(
+    (sum, card) => sum + (card.balance !== null ? -card.balance : card.openAmount + card.unpaid.reduce((s, b) => s + b.owed, 0)),
+    0,
+  );
+}
+
+/** A balance on a day (cents; cards negative). */
+export type BalancePoint = { date: IsoDate; balance: number };
+
+export type NetWorthPoint = { date: IsoDate; assets: number; debts: number; netWorth: number };
+
+export const RANGES = ["1m", "3m", "ytd", "1y", "all"] as const;
+export type Range = (typeof RANGES)[number];
+export const RANGE_LABELS: Record<Range, string> = { "1m": "1M", "3m": "3M", ytd: "YTD", "1y": "1A", all: "Tudo" };
+
+/** First day shown for a range; null = all the history. */
+export function rangeStart(range: Range, today: IsoDate): IsoDate | null {
+  if (range === "1m") return addMonths(today, -1);
+  if (range === "3m") return addMonths(today, -3);
+  if (range === "1y") return addMonths(today, -12);
+  if (range === "ytd") return `${today.slice(0, 4)}-01-01`;
+  return null;
+}
+
+/** The series' value on a day: its last point up to it (balances only change on sync). */
+function valueOn(points: readonly BalancePoint[], date: IsoDate): number | undefined {
+  let value: number | undefined;
+  for (const p of points) {
+    if (p.date > date) break;
+    value = p.balance;
+  }
+  return value;
+}
+
+/**
+ * Net worth per recorded day from `from` on, summing the given series (accounts, the investments'
+ * total). It starts when every non-empty series has a balance, so a series that only began later
+ * never shows up as a jump; positive values are assets, negative ones debts.
+ */
+export function netWorthSeries(input: readonly (readonly BalancePoint[])[], from: IsoDate | null): NetWorthPoint[] {
+  const series = input.map((s) => [...s].sort((a, b) => a.date.localeCompare(b.date))).filter((s) => s.length > 0);
+  if (series.length === 0) return [];
+  const firstCommon = series.map((s) => s[0]!.date).sort().at(-1)!;
+  const start = from && from > firstCommon ? from : firstCommon;
+  const dates = new Set(series.flatMap((s) => s.map((p) => p.date)).filter((d) => d >= start));
+  dates.add(start);
+  return [...dates].sort().map((date) => {
+    let assets = 0;
+    let debts = 0;
+    for (const s of series) {
+      const value = valueOn(s, date)!;
+      if (value >= 0) assets += value;
+      else debts -= value;
+    }
+    return { date, assets, debts, netWorth: assets - debts };
+  });
+}
+
+/** How much the latest balance moved since `since` (from the first point when it starts later); null with less than two points. */
+export function changeSince(input: readonly BalancePoint[], since: IsoDate): number | null {
+  const points = [...input].sort((a, b) => a.date.localeCompare(b.date));
+  const last = points.at(-1);
+  const base = valueOn(points, since) ?? points.find((p) => p.date > since)?.balance;
+  if (!last || base === undefined || points.length < 2) return null;
+  return last.balance - base;
 }
 
 export type InvestmentLike = {
@@ -23,30 +90,6 @@ export type InvestmentLike = {
   rate: number | null;
   rateType: string | null;
 };
-
-const GROUPS: { label: string; matches: (i: InvestmentLike) => boolean }[] = [
-  { label: "Renda fixa", matches: (i) => i.type === "FIXED_INCOME" },
-  { label: "Fundos imobiliários", matches: (i) => i.type === "EQUITY" && i.subtype === "REAL_ESTATE_FUND" },
-  { label: "Ações", matches: (i) => i.type === "EQUITY" || i.type === "ETF" },
-  { label: "Fundos", matches: (i) => i.type === "MUTUAL_FUND" },
-  { label: "Previdência", matches: (i) => i.type === "SECURITY" },
-  { label: "Outros", matches: () => true },
-];
-
-export type InvestmentGroup<T extends InvestmentLike> = { label: string; total: number; items: T[] };
-
-/** Active holdings by asset class, largest first; fully withdrawn ones are left out. */
-export function groupInvestments<T extends InvestmentLike>(investments: T[]): InvestmentGroup<T>[] {
-  const groups = GROUPS.map((g) => ({ label: g.label, total: 0, items: [] as T[] }));
-  for (const inv of investments) {
-    if (inv.status === "TOTAL_WITHDRAWAL" || inv.balance === 0) continue;
-    const group = groups[GROUPS.findIndex((g) => g.matches(inv))]!;
-    group.items.push(inv);
-    group.total += inv.balance;
-  }
-  for (const g of groups) g.items.sort((a, b) => b.balance - a.balance);
-  return groups.filter((g) => g.items.length > 0).sort((a, b) => b.total - a.total);
-}
 
 /** "CDB - NU FINANCEIRA S.A. - SOCIEDADE DE CREDITO, …" → "CDB - NU FINANCEIRA S.A.". */
 export function shortInvestmentName(name: string): string {

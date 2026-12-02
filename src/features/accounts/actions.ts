@@ -69,3 +69,18 @@ export async function deleteAccount(accountId: string): Promise<ActionResult> {
   refresh();
   return { ok: true };
 }
+
+/** "Tratar como investimento": a checking account's balance counts in Investimentos instead of Contas. */
+export async function setCountsAsInvestment(accountId: string, value: boolean): Promise<ActionResult> {
+  await requireSession();
+  const id = z.uuid().safeParse(accountId);
+  if (!id.success) return { ok: false, message: "Conta inválida" };
+  const updated = await db
+    .update(accounts)
+    .set({ countsAsInvestment: value })
+    .where(and(eq(accounts.id, id.data), eq(accounts.type, "checking")))
+    .returning({ id: accounts.id });
+  if (updated.length === 0) return { ok: false, message: "Conta não encontrada" };
+  refresh();
+  return { ok: true };
+}

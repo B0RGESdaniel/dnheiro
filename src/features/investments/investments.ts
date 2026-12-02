@@ -74,9 +74,9 @@ export function monthlyHistory(input: { months: readonly YearMonth[]; movements:
   });
 }
 
-export type Dimension = "class" | "issuer" | "index";
+export type Dimension = "liquidity" | "type";
 
-export const DIMENSION_LABELS: Record<Dimension, string> = { class: "Classe", issuer: "Emissor", index: "Indexador" };
+export const DIMENSION_LABELS: Record<Dimension, string> = { liquidity: "Liquidez", type: "Tipo" };
 
 export type HoldingLike = InvestmentLike & { issuer: string | null };
 
@@ -107,31 +107,33 @@ export function assetClassLabel(h: Pick<HoldingLike, "type" | "subtype">): strin
   return (h.subtype && CLASS_LABELS[h.subtype]) || TYPE_LABELS[h.type] || "Outros";
 }
 
-function labelOf(h: HoldingLike, by: Dimension): string {
-  if (by === "class") return assetClassLabel(h);
-  if (by === "issuer") return h.issuer ? shortIssuer(h.issuer) : h.type === "EQUITY" ? "Bolsa (B3)" : "Sem emissor";
-  if (!h.rateType) return h.type === "FIXED_INCOME" ? "Prefixado" : "Renda variável";
-  return h.rateType;
+/** The allocation group of a liquidity: "Carência até 03/11/2028" → "Carência"; unknown → "Sem informação". */
+export function liquidityBucket(label: string | null): string {
+  if (!label) return "Sem informação";
+  return label.startsWith("Carência") ? "Carência" : label;
 }
 
-/** `color` when the slice has its own (a motivo); the bar shades the others. */
-export type Slice = { label: string; total: number; share: number; count: number; color?: string };
+export type Slice = { label: string; total: number; share: number; count: number };
 
-/** How the active holdings split by a dimension, biggest first; `share` in 0–1. */
-export function diversification(holdings: readonly HoldingLike[], by: Dimension): Slice[] {
-  const active = holdings.filter((h) => h.balance > 0 && h.status !== "TOTAL_WITHDRAWAL");
-  const total = active.reduce((s, h) => s + h.balance, 0);
+/** How the items with money split by their label, biggest first; `share` in 0–1. */
+export function allocation(items: readonly { label: string; balance: number }[]): Slice[] {
+  const active = items.filter((i) => i.balance > 0);
+  const total = active.reduce((s, i) => s + i.balance, 0);
   const slices = new Map<string, { total: number; count: number }>();
-  for (const h of active) {
-    const label = labelOf(h, by);
-    const slice = slices.get(label) ?? { total: 0, count: 0 };
-    slice.total += h.balance;
+  for (const i of active) {
+    const slice = slices.get(i.label) ?? { total: 0, count: 0 };
+    slice.total += i.balance;
     slice.count += 1;
-    slices.set(label, slice);
+    slices.set(i.label, slice);
   }
   return [...slices]
     .map(([label, s]) => ({ label, ...s, share: total > 0 ? s.total / total : 0 }))
     .sort((a, b) => b.total - a.total);
+}
+
+/** Balance less what was put in, when Pluggy reports what was put in; null otherwise. */
+export function yieldOf(h: Pick<InvestmentLike, "balance" | "investedAmount">): number | null {
+  return h.investedAmount ? h.balance - h.investedAmount : null;
 }
 
 /** Income paid out by each holding since `since` (inclusive), by external id. */

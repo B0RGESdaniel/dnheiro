@@ -56,7 +56,7 @@ export function CreditCardTile({
         {card.institution} · {source}
       </p>
       <div className="relative mt-1.5 flex gap-1.5 text-[11px]">
-        <Link href={`/transactions/bills?card=${card.id}`} className="rounded-full bg-white/18 px-2 py-0.5 hover:bg-white/28">
+        <Link href={`/accounts?card=${card.id}`} className="rounded-full bg-white/18 px-2 py-0.5 hover:bg-white/28">
           Faturas ›
         </Link>
         <AccountDialog

@@ -517,7 +517,7 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
       <section className="mt-4 border-t border-divider pt-4">
         <h3 className="mb-2 flex items-baseline justify-between text-[13px] font-medium text-soft">
           Já lançadas
-          <Link href={`/transactions/bills?card=${plan.accountId}`} className="text-xs font-normal text-primary hover:underline">
+          <Link href={`/accounts?card=${plan.accountId}`} className="text-xs font-normal text-primary hover:underline">
             ver faturas ›
           </Link>
         </h3>

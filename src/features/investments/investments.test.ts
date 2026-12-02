@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  diversification,
+  allocation,
   growthSeries,
   incomeSince,
   institutionLabel,
+  liquidityBucket,
   liquidityOf,
   monthlyHistory,
   movementKind,
-  type HoldingLike,
+  yieldOf,
   type LiquidityInput,
   type Movement,
 } from "./investments";
@@ -76,43 +77,33 @@ describe("monthlyHistory", () => {
   });
 });
 
-const holding = (overrides: Partial<HoldingLike>): HoldingLike => ({
-  id: "x",
-  name: "x",
-  type: "FIXED_INCOME",
-  subtype: "CDB",
-  status: "ACTIVE",
-  issuer: "NU FINANCEIRA S.A. - SOCIEDADE DE CREDITO",
-  balance: 1000,
-  investedAmount: null,
-  dueDate: null,
-  rate: 100,
-  rateType: "CDI",
-  ...overrides,
-});
-
-describe("diversification", () => {
-  const holdings = [
-    holding({ balance: 6000 }),
-    holding({ balance: 2000, type: "EQUITY", subtype: "REAL_ESTATE_FUND", issuer: null, rateType: null, rate: null }),
-    holding({ balance: 2000, type: "EQUITY", subtype: "STOCK", issuer: null, rateType: null, rate: null }),
-    holding({ balance: 0 }),
-  ];
-
-  it("splits by class, leaving out empty holdings", () => {
-    expect(diversification(holdings, "class").map((s) => [s.label, s.share])).toEqual([
-      ["CDB", 0.6],
-      ["FII", 0.2],
-      ["Ações", 0.2],
+describe("allocation", () => {
+  it("splits by label, biggest first, leaving out empty items", () => {
+    const items = [
+      { label: "Diária", balance: 6000 },
+      { label: "D+2", balance: 2000 },
+      { label: "D+2", balance: 2000 },
+      { label: "No vencimento", balance: 0 },
+    ];
+    expect(allocation(items).map((s) => [s.label, s.share, s.count])).toEqual([
+      ["Diária", 0.6, 1],
+      ["D+2", 0.4, 2],
     ]);
   });
+});
 
-  it("splits by issuer and by index", () => {
-    expect(diversification(holdings, "issuer").map((s) => [s.label, s.count])).toEqual([
-      ["NU FINANCEIRA S.A.", 1],
-      ["Bolsa (B3)", 2],
-    ]);
-    expect(diversification(holdings, "index").map((s) => s.label)).toEqual(["CDI", "Renda variável"]);
+describe("liquidityBucket", () => {
+  it("groups grace periods and names the unknown", () => {
+    expect(liquidityBucket("Carência até 03/11/2028")).toBe("Carência");
+    expect(liquidityBucket("D+30")).toBe("D+30");
+    expect(liquidityBucket(null)).toBe("Sem informação");
+  });
+});
+
+describe("yieldOf", () => {
+  it("is the balance less what was put in, when known", () => {
+    expect(yieldOf({ balance: 59920, investedAmount: 59533 })).toBe(387);
+    expect(yieldOf({ balance: 198550, investedAmount: null })).toBeNull();
   });
 });
 

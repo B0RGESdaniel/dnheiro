@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, count, eq } from "drizzle-orm";
+import { asc, count, desc, eq } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, transactions } from "@/db/schema";
@@ -38,3 +38,43 @@ export const listAccounts = cache(async (): Promise<AccountListItem[]> => {
     .groupBy(accounts.id)
     .orderBy(asc(accounts.institution), asc(accounts.name));
 });
+
+export type AccountOverview = {
+  id: string;
+  name: string;
+  type: AccountType;
+  institution: string;
+  color: string;
+  balance: number | null;
+  balanceUpdatedAt: Date | null;
+  countsAsInvestment: boolean;
+};
+
+/** Every account with its stored balance, for Contas. */
+export async function listAccountOverviews(): Promise<AccountOverview[]> {
+  return db
+    .select({
+      id: accounts.id,
+      name: accounts.name,
+      type: accounts.type,
+      institution: accounts.institution,
+      color: accounts.color,
+      balance: accounts.balance,
+      balanceUpdatedAt: accounts.balanceUpdatedAt,
+      countsAsInvestment: accounts.countsAsInvestment,
+    })
+    .from(accounts)
+    .orderBy(asc(accounts.name));
+}
+
+export type RecentTransaction = { id: string; date: string; description: string; amount: number };
+
+/** The account's latest transactions, newest first. */
+export async function listRecentTransactions(accountId: string, limit = 5): Promise<RecentTransaction[]> {
+  return db
+    .select({ id: transactions.id, date: transactions.date, description: transactions.description, amount: transactions.amount })
+    .from(transactions)
+    .where(eq(transactions.accountId, accountId))
+    .orderBy(desc(transactions.date), desc(transactions.createdAt))
+    .limit(limit);
+}

@@ -48,12 +48,15 @@ export const accounts = pgTable(
     // Credit cards only: day of month the bill closes / is due. Used to prefill bills on import.
     closingDay: integer("closing_day"),
     dueDay: integer("due_day"),
-    // Open Finance accounts: balance reported by the bank at the last sync (cents).
+    // Open Finance accounts: balance reported by the bank at the last sync (cents). Cards: what is
+    // owed, negative (the bank's used limit, future installments included).
     balance: integer("balance"),
     balanceUpdatedAt: timestamp("balance_updated_at", { withTimezone: true }),
     // Open Finance accounts: when Meu Pluggy last collected the bank's data (the item's
     // lastUpdatedAt), as of our last sync. Syncing never brings anything newer than this.
     providerUpdatedAt: timestamp("provider_updated_at", { withTimezone: true }),
+    // Brokerage cash and the like: the balance counts in Investimentos instead of Contas.
+    countsAsInvestment: boolean("counts_as_investment").notNull().default(false),
     createdAt,
   },
   (t) => [
@@ -385,17 +388,21 @@ export const investmentMovements = pgTable(
   (t) => [index("investment_movements_investment_idx").on(t.investmentExternalId, t.date)],
 );
 
-// One row per São Paulo day, taken on sync (the last sync of the day wins). Net worth =
-// cash + investments − cardDebt. History starts at the first snapshot; nothing is estimated.
-export const netWorthSnapshots = pgTable("net_worth_snapshots", {
-  date: date("date", { mode: "string" }).primaryKey(),
-  // Cents. Open Finance checking balances.
-  cash: integer("cash").notNull(),
-  investments: integer("investments").notNull(),
-  // Cents, positive: unpaid bills plus the open bill of every card.
-  cardDebt: integer("card_debt").notNull(),
-  takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
-});
+// Each account's balance per São Paulo day, taken on sync (the last sync of the day wins); cards
+// negative. With investment_snapshots it is the net worth history, which starts at the first
+// snapshot: nothing is estimated.
+export const accountSnapshots = pgTable(
+  "account_snapshots",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    // Cents.
+    balance: integer("balance").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.date] })],
+)
 
 // Spending caps per category, inside the Livre. A line with no month is the default, valid every
 // month; a line for a month overrides the default of its category in that month only.
@@ -581,7 +588,7 @@ export type NewTransaction = typeof transactions.$inferInsert;
 export type CategoryRule = typeof categoryRules.$inferSelect;
 export type Investment = typeof investments.$inferSelect;
 export type NewInvestment = typeof investments.$inferInsert;
-export type NetWorthSnapshot = typeof netWorthSnapshots.$inferSelect;
+export type AccountSnapshot = typeof accountSnapshots.$inferSelect;
 export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
 export type RecurringCharge = typeof recurringCharges.$inferSelect;

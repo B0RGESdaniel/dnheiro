@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addMonths,
   currentYearMonth,
+  formatAgo,
   formatIsoDate,
   formatYearMonth,
   monthRange,
@@ -73,5 +74,16 @@ describe("months", () => {
   it("formats labels in Portuguese", () => {
     expect(formatYearMonth("2026-11")).toBe("novembro de 2026");
     expect(formatIsoDate("2026-11-24")).toBe("24/11/2026");
+  });
+});
+
+describe("formatAgo", () => {
+  const now = new Date("2026-12-02T12:00:00Z");
+  it("counts minutes, hours and days", () => {
+    expect(formatAgo(new Date("2026-12-02T11:59:40Z"), now)).toBe("agora");
+    expect(formatAgo(new Date("2026-12-02T11:55:00Z"), now)).toBe("há 5 min");
+    expect(formatAgo(new Date("2026-12-02T09:00:00Z"), now)).toBe("há 3 h");
+    expect(formatAgo(new Date("2026-12-01T10:00:00Z"), now)).toBe("há 1 dia");
+    expect(formatAgo(new Date("2026-11-30T10:00:00Z"), now)).toBe("há 2 dias");
   });
 });

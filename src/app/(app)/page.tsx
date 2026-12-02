@@ -69,7 +69,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         // Positive = going out.
         amount: -e.amount,
         bill,
-        href: bill && e.account ? `/transactions/bills?card=${e.account.id}` : null,
+        href: bill && e.account ? `/accounts?card=${e.account.id}` : null,
         color: e.account?.color ?? null,
         late: e.late,
       };
@@ -103,7 +103,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
           </Card>
         </div>
         <div className="grid gap-4 max-lg:contents">
-          <Card title="Faturas" link={{ href: "/transactions/bills", label: "Detalhes" }} className="max-lg:order-1">
+          <Card title="Faturas" link={{ href: "/accounts", label: "Detalhes" }} className="max-lg:order-1">
             <Bills cards={cards} today={today} />
           </Card>
           <CategoriesCard data={data} averages={averages} className="max-lg:order-5" />
@@ -290,7 +290,7 @@ function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
             : undefined;
         return (
           <li key={card.id} className="py-3">
-            <Link href={`/transactions/bills?card=${card.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 hover:[&_b]:underline">
+            <Link href={`/accounts?card=${card.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 hover:[&_b]:underline">
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5">
                   <ColorDot color={card.color} className="size-2" />

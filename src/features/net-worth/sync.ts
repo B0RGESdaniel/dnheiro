@@ -1,10 +1,9 @@
 import "server-only";
-import { notInArray, sql } from "drizzle-orm";
+import { isNotNull, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { investmentMovements, investmentSnapshots, investments, netWorthSnapshots } from "@/db/schema";
+import { accountSnapshots, accounts, investmentMovements, investmentSnapshots, investments } from "@/db/schema";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { pluggySource } from "@/sources/pluggy/source";
-import { currentNetWorthParts } from "./queries";
 
 export type InvestmentSyncResult = {
   /** Holdings with a balance. */
@@ -94,16 +93,15 @@ async function syncMovements(externalIds: string[]): Promise<number> {
   return movements.length;
 }
 
-/** Records today's net worth and each holding's balance from stored data; later syncs on the same day overwrite them. */
-export async function takeNetWorthSnapshot(): Promise<void> {
-  const [parts, held] = await Promise.all([
-    currentNetWorthParts(),
+/** Records today's balance of each account and holding from stored data; later syncs on the same day overwrite them. */
+export async function takeBalanceSnapshots(): Promise<void> {
+  const [held, balances] = await Promise.all([
     db
       .select({ externalId: investments.externalId, balance: investments.balance, investedAmount: investments.investedAmount })
       .from(investments),
+    db.select({ id: accounts.id, balance: accounts.balance }).from(accounts).where(isNotNull(accounts.balance)),
   ]);
-  const takenAt = new Date();
-  const date = todayInSaoPaulo(takenAt);
+  const date = todayInSaoPaulo();
   const withBalance = held.filter((h) => h.balance !== 0);
   if (withBalance.length > 0) {
     await db
@@ -114,11 +112,10 @@ export async function takeNetWorthSnapshot(): Promise<void> {
         set: { balance: sql`excluded.balance`, investedAmount: sql`excluded.invested_amount` },
       });
   }
-  await db
-    .insert(netWorthSnapshots)
-    .values({ date, ...parts, takenAt })
-    .onConflictDoUpdate({
-      target: netWorthSnapshots.date,
-      set: { cash: parts.cash, investments: parts.investments, cardDebt: parts.cardDebt, takenAt },
-    });
+  if (balances.length > 0) {
+    await db
+      .insert(accountSnapshots)
+      .values(balances.map((a) => ({ accountId: a.id, date, balance: a.balance ?? 0 })))
+      .onConflictDoUpdate({ target: [accountSnapshots.accountId, accountSnapshots.date], set: { balance: sql`excluded.balance` } });
+  }
 }

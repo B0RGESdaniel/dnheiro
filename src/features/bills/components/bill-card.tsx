@@ -9,14 +9,26 @@ import { getPaymentCandidates, linkBillPayment, unlinkBillPayment } from "../act
 import type { BillListItem, PaymentCandidate } from "../queries";
 import { BILL_STATUS_LABELS, type BillStatus } from "../status";
 
-const STATUS_STYLES: Record<BillStatus, string> = {
+const STATUS_STYLES: Record<BillStatus | "overdue", string> = {
   open: "bg-info-soft text-info",
   closed: "bg-warning-soft text-warning",
   partial: "bg-warning-soft text-warning",
   paid: "bg-positive-soft text-positive",
+  overdue: "bg-negative-soft text-negative",
 };
 
-export function BillCard({ bill }: { bill: BillListItem }) {
+/** A bill's status badge; a closed bill past its due date shows as Vencida. */
+export function BillStatusBadge({ status, overdue = false }: { status: BillStatus; overdue?: boolean }) {
+  const late = overdue && status !== "paid";
+  return (
+    <span className={`rounded px-1.5 py-px text-xs font-normal whitespace-nowrap ${STATUS_STYLES[late ? "overdue" : status]}`}>
+      {late ? "Vencida" : BILL_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+/** A past bill in the card's panel: total, status, its items, the linked payments and the link to one. */
+export function BillCard({ bill, today }: { bill: BillListItem; today: string }) {
   const [pending, startTransition] = useTransition();
   const [candidates, setCandidates] = useState<PaymentCandidate[] | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -55,33 +67,28 @@ export function BillCard({ bill }: { bill: BillListItem }) {
   const visible = showAll || exact.length === 0 ? (candidates ?? []) : exact;
 
   return (
-    <li className={`space-y-3 rounded-lg border border-border p-4 ${pending ? "opacity-60" : ""}`}>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h3 className="font-semibold">Vence {formatIsoDate(bill.dueDate)}</h3>
-        <span className="text-sm text-muted-foreground">fechou {formatIsoDate(bill.closeDate)}</span>
-        <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[bill.status]}`}>
-          {BILL_STATUS_LABELS[bill.status]}
-        </span>
-        <span className="ml-auto text-lg tabular-nums">{formatBRL(bill.totalAmount)}</span>
-      </div>
-
-      <p className="text-sm text-soft">
-        <Link href={`/transactions?bill=${bill.id}`} className="underline">
-          {bill.transactionCount} {bill.transactionCount === 1 ? "lançamento" : "lançamentos"}
+    <li className={`space-y-1.5 border-t border-divider py-2.5 text-[13px] first:border-t-0 ${pending ? "opacity-60" : ""}`}>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span>vence {formatIsoDate(bill.dueDate).slice(0, 5)}</span>
+        <BillStatusBadge status={bill.status} overdue={bill.dueDate < today} />
+        <Link href={`/transactions?bill=${bill.id}`} className="ml-auto tabular-nums hover:underline" title="Ver os lançamentos">
+          {formatBRL(bill.totalAmount)}
         </Link>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        fechou {formatIsoDate(bill.closeDate).slice(0, 5)} · {bill.transactionCount} {bill.transactionCount === 1 ? "lançamento" : "lançamentos"}
         {bill.paidAmount > 0 && owed > 0 && <> · falta {formatBRL(owed)}</>}
       </p>
 
       {bill.payments.length > 0 && (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-0.5 text-xs text-muted-foreground">
           {bill.payments.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-3">
-              <span className="text-muted-foreground">Pago em {formatIsoDate(p.date)}</span>
+            <li key={p.id} className="flex items-baseline gap-2">
               <span className="min-w-0 flex-1 truncate">
-                {p.description} <span className="text-muted-foreground">· {p.accountName}</span>
+                pago {formatIsoDate(p.date).slice(0, 5)} · {p.description} · {p.accountName}
+                {bill.payments.length > 1 && <span className="tabular-nums"> · {formatBRL(-p.amount)}</span>}
               </span>
-              <span className="tabular-nums">{formatBRL(-p.amount)}</span>
-              <button type="button" onClick={() => unlink(p)} disabled={pending} className="text-xs text-muted-foreground underline">
+              <button type="button" onClick={() => unlink(p)} disabled={pending} className="hover:text-foreground">
                 desvincular
               </button>
             </li>
@@ -92,13 +99,13 @@ export function BillCard({ bill }: { bill: BillListItem }) {
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {bill.status !== "paid" && candidates === null && (
-        <button type="button" onClick={openCandidates} disabled={pending} className="btn-secondary">
+        <button type="button" onClick={openCandidates} disabled={pending} className="btn-secondary px-2.5 py-1 text-xs">
           Vincular pagamento
         </button>
       )}
 
       {candidates !== null && (
-        <div className="space-y-2 rounded-md bg-sunken p-3 text-sm">
+        <div className="space-y-2 rounded-md bg-sunken p-2.5 text-xs">
           <div className="flex items-center justify-between gap-3">
             <p className="font-medium">
               {exact.length > 0 && !showAll
@@ -114,13 +121,13 @@ export function BillCard({ bill }: { bill: BillListItem }) {
           ) : (
             <ul className="divide-y divide-divider">
               {visible.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center gap-3 py-1.5">
-                  <span className="w-20 text-muted-foreground">{formatIsoDate(c.date)}</span>
+                <li key={c.id} className="flex flex-wrap items-center gap-2 py-1.5">
+                  <span className="text-muted-foreground">{formatIsoDate(c.date).slice(0, 5)}</span>
                   <span className="min-w-0 flex-1 truncate">
                     {c.description} <span className="text-muted-foreground">· {c.accountName}</span>
                   </span>
                   <span className={`tabular-nums ${c.exactAmount ? "font-semibold" : ""}`}>{formatBRL(-c.amount)}</span>
-                  <button type="button" onClick={() => link(c.id)} disabled={pending} className="btn-secondary">
+                  <button type="button" onClick={() => link(c.id)} disabled={pending} className="btn-secondary px-2 py-0.5 text-xs">
                     Vincular
                   </button>
                 </li>

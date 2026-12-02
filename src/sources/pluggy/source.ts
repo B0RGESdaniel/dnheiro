@@ -73,7 +73,8 @@ export const pluggySource: SyncableSource = {
       kind: kind === "credit" ? "bill" : "statement",
       bank: "generic",
       transactions: transactions.map((t) => mapTransaction(t, kind)),
-      balance: kind === "checking" ? toCents(account.balance) : undefined,
+      // A card's balance is its used limit, future installments included.
+      balance: kind === "checking" ? toCents(account.balance) : -toCents(account.balance),
       providerUpdatedAt: item.lastUpdatedAt ? new Date(item.lastUpdatedAt) : null,
     };
   },

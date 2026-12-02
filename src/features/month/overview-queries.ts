@@ -9,7 +9,10 @@ import { nextOnDayOfMonth, type UnpaidBill } from "./overview";
 
 export type AccountBalance = { id: string; name: string; color: string; balance: number; updatedAt: Date };
 
-/** Current balances of Open Finance checking accounts (manual ones have none). Deduped per request. */
+/**
+ * Current balances of Open Finance checking accounts (manual ones have none), except the ones
+ * treated as investments. Deduped per request.
+ */
 export const listBalances = cache(async (): Promise<AccountBalance[]> => {
   const rows = await db
     .select({
@@ -20,7 +23,7 @@ export const listBalances = cache(async (): Promise<AccountBalance[]> => {
       updatedAt: accounts.balanceUpdatedAt,
     })
     .from(accounts)
-    .where(and(eq(accounts.type, "checking"), eq(accounts.source, "pluggy")))
+    .where(and(eq(accounts.type, "checking"), eq(accounts.source, "pluggy"), eq(accounts.countsAsInvestment, false)))
     .orderBy(asc(accounts.name));
   return rows.flatMap((r) => (r.balance !== null && r.updatedAt ? [{ ...r, balance: r.balance, updatedAt: r.updatedAt }] : []));
 });
@@ -31,6 +34,8 @@ export type CardOverview = {
   color: string;
   closingDay: number | null;
   dueDay: number | null;
+  /** What the bank says is owed, negative (future installments included); null before the first sync. */
+  balance: number | null;
   /** Purchases after the last closed bill, not billed yet (positive cents). */
   openAmount: number;
   /** Purchases on the open bill. */
@@ -50,6 +55,7 @@ export const listCardOverviews = cache(async (): Promise<CardOverview[]> => {
       color: accounts.color,
       closingDay: accounts.closingDay,
       dueDay: accounts.dueDay,
+      balance: accounts.balance,
     })
     .from(accounts)
     .where(eq(accounts.type, "credit"))
@@ -93,6 +99,7 @@ export const listCardOverviews = cache(async (): Promise<CardOverview[]> => {
         color: card.color,
         closingDay: card.closingDay,
         dueDay: card.dueDay,
+        balance: card.balance,
         openAmount: -Number(open?.total ?? 0),
         purchaseCount: open?.purchases ?? 0,
         pendingCount: open?.pending ?? 0,

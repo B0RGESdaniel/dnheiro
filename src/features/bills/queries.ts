@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNull, lt, lte, max, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { accounts, bills, transactions } from "@/db/schema";
@@ -106,4 +106,39 @@ export async function listPaymentCandidates(billId: string): Promise<PaymentCand
   return rows
     .map((r) => ({ ...r, exactAmount: -r.amount === bill.totalAmount }))
     .sort((a, b) => Number(b.exactAmount) - Number(a.exactAmount));
+}
+
+export type BillItem = {
+  id: string;
+  date: string;
+  description: string;
+  amount: number;
+  installmentNumber: number | null;
+  installmentTotal: number | null;
+  isPending: boolean;
+};
+
+/** The open bill's items: the card's transactions after its last closed bill, not billed yet, newest first. */
+export async function listOpenBillItems(cardId: string): Promise<BillItem[]> {
+  const [lastClose] = await db.select({ date: max(bills.closeDate) }).from(bills).where(eq(bills.accountId, cardId));
+  return db
+    .select({
+      id: transactions.id,
+      date: transactions.date,
+      description: transactions.description,
+      amount: transactions.amount,
+      installmentNumber: transactions.installmentNumber,
+      installmentTotal: transactions.installmentTotal,
+      isPending: transactions.isPending,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.accountId, cardId),
+        isNull(transactions.billId),
+        eq(transactions.isTransfer, false),
+        lastClose?.date ? gt(transactions.date, lastClose.date) : undefined,
+      ),
+    )
+    .orderBy(desc(transactions.date), desc(transactions.amount));
 }

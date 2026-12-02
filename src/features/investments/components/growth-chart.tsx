@@ -1,41 +1,60 @@
+"use client";
+
+import { Bar, BarChart, Cell, XAxis } from "recharts";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import type { GrowthBar } from "../investments";
 
-const WIDTH = 720;
-const HEIGHT = 180;
-const AXIS = 18;
-const GAP = 6;
+const config = {
+  base: { label: "Aportes líquidos", color: "var(--bar)" },
+  gain: { label: "Rendimento", color: "var(--positive-strong)" },
+  loss: { label: "Perda", color: "var(--negative-strong)" },
+} satisfies ChartConfig;
 
-const shortMonth = (ym: string) => formatYearMonth(ym).slice(0, 3);
+type Point = GrowthBar & { label: string; base: number; gain: number; loss: number };
 
-/** Bars per month: money put in at the bottom, what it earned on top (a loss shows in red inside the bar). */
+/** Bars per month: money put in at the bottom, what it earned on top (a loss shows in red above the balance). */
 export function GrowthChart({ bars }: { bars: GrowthBar[] }) {
-  const max = Math.max(1, ...bars.map((b) => Math.max(b.total, b.contributed)));
-  const plot = HEIGHT - AXIS;
-  const width = WIDTH / bars.length - GAP;
-  const y = (cents: number) => plot - (cents / max) * plot;
-
+  const data: Point[] = bars.map((b) => ({
+    ...b,
+    label: formatYearMonth(b.month).slice(0, 3),
+    base: Math.min(b.contributed, b.total),
+    gain: Math.max(0, b.growth),
+    loss: Math.max(0, -b.growth),
+  }));
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-48 w-full" role="img" aria-label="Aportes e rendimento por mês">
-      {bars.map((b, i) => {
-        const x = i * (width + GAP) + GAP / 2;
-        const base = Math.min(b.contributed, b.total);
-        const title = b.rebuilt
-          ? `${formatYearMonth(b.month)}: ${formatBRL(b.total)} (reconstruído pelas movimentações)`
-          : `${formatYearMonth(b.month)}: ${formatBRL(b.total)} · aportes ${formatBRL(b.contributed)} · rendimento ${formatBRL(b.growth)}`;
-        return (
-          <g key={b.month}>
-            <title>{title}</title>
-            <rect x={x} y={y(base)} width={width} height={plot - y(base)} className={b.rebuilt ? "fill-bar-soft" : "fill-bar"} />
-            {b.growth > 0 && <rect x={x} y={y(b.total)} width={width} height={y(base) - y(b.total)} className="fill-positive-strong" />}
-            {b.growth < 0 && <rect x={x} y={y(b.contributed)} width={width} height={y(b.total) - y(b.contributed)} className="fill-negative-strong/40" />}
-            <text x={x + width / 2} y={HEIGHT - 4} textAnchor="middle" className="fill-muted-foreground text-[11px] capitalize">
-              {shortMonth(b.month)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+    <ChartContainer config={config} className="aspect-auto h-48 w-full" initialDimension={{ width: 640, height: 192 }}>
+      <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>
+        <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} fontSize={11} interval="preserveStartEnd" />
+        <ChartTooltip
+          cursor={{ fill: "var(--sunken)" }}
+          content={({ active, payload }) => {
+            const point = active ? (payload?.[0]?.payload as Point | undefined) : undefined;
+            if (!point) return null;
+            return (
+              <div className="rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs shadow-md tabular-nums">
+                <p className="font-medium capitalize">{formatYearMonth(point.month)}</p>
+                <p>{formatBRL(point.total)}</p>
+                {point.rebuilt ? (
+                  <p className="text-muted-foreground">reconstruído pelas compras e vendas</p>
+                ) : (
+                  <p className="text-muted-foreground">
+                    aportes {formatBRL(point.contributed)} · rendimento {formatBRL(point.growth)}
+                  </p>
+                )}
+              </div>
+            );
+          }}
+        />
+        <Bar dataKey="base" stackId="total" isAnimationActive={false}>
+          {data.map((d) => (
+            <Cell key={d.month} fill={d.rebuilt ? "var(--bar-soft)" : "var(--color-base)"} />
+          ))}
+        </Bar>
+        <Bar dataKey="gain" stackId="total" fill="var(--color-gain)" isAnimationActive={false} />
+        <Bar dataKey="loss" stackId="total" fill="var(--color-loss)" fillOpacity={0.4} isAnimationActive={false} />
+      </BarChart>
+    </ChartContainer>
   );
 }

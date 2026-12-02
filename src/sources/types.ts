@@ -12,7 +12,7 @@ export type SourceResult = {
   bank: Bank;
   /** Not yet normalized, without ids or categories: prepareTransactions() handles that. */
   transactions: RawTransaction[];
-  /** Current balance reported by the provider, in cents (checking accounts). */
+  /** Current balance reported by the provider, in cents; cards negative (what is owed, future installments included). */
   balance?: number;
   /** When the provider last collected this account from the bank, if it tracks that. */
   providerUpdatedAt?: Date | null;

@@ -1,25 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   cardDebtOf,
-  groupInvestments,
+  changeSince,
+  netWorthSeries,
+  rangeStart,
   netWorthOf,
   shortInvestmentName,
-  type InvestmentLike,
 } from "./net-worth";
-
-const inv = (overrides: Partial<InvestmentLike>): InvestmentLike => ({
-  id: "x",
-  name: "X",
-  type: "FIXED_INCOME",
-  subtype: "CDB",
-  status: "ACTIVE",
-  balance: 100,
-  investedAmount: null,
-  dueDate: null,
-  rate: null,
-  rateType: null,
-  ...overrides,
-});
 
 describe("netWorthOf", () => {
   it("subtracts card debt from cash and investments", () => {
@@ -28,29 +15,78 @@ describe("netWorthOf", () => {
 });
 
 describe("cardDebtOf", () => {
-  it("adds the open bill and unpaid bills of every card", () => {
-    expect(cardDebtOf([{ openAmount: 100, unpaid: [{ owed: 50 }, { owed: 25 }] }, { openAmount: 10, unpaid: [] }])).toBe(185);
+  it("uses the bank's balance, else the open bill and unpaid bills", () => {
+    expect(
+      cardDebtOf([
+        { balance: null, openAmount: 100, unpaid: [{ owed: 50 }, { owed: 25 }] },
+        { balance: -400, openAmount: 10, unpaid: [] },
+      ]),
+    ).toBe(575);
   });
 });
 
-describe("groupInvestments", () => {
-  it("groups active holdings by class, largest group and holding first", () => {
-    const groups = groupInvestments([
-      inv({ id: "cdb1", balance: 500 }),
-      inv({ id: "cdb2", balance: 600 }),
-      inv({ id: "vale", type: "EQUITY", subtype: "STOCK", balance: 400 }),
-      inv({ id: "xpml", type: "EQUITY", subtype: "REAL_ESTATE_FUND", balance: 1800 }),
-      inv({ id: "old", status: "TOTAL_WITHDRAWAL", balance: 0 }),
-    ]);
-    expect(groups.map((g) => [g.label, g.total, g.items.map((i) => i.id)])).toEqual([
-      ["Fundos imobiliários", 1800, ["xpml"]],
-      ["Renda fixa", 1100, ["cdb2", "cdb1"]],
-      ["Ações", 400, ["vale"]],
+describe("rangeStart", () => {
+  it("counts back from today", () => {
+    expect(rangeStart("1m", "2026-12-02")).toBe("2026-11-02");
+    expect(rangeStart("3m", "2026-12-02")).toBe("2026-09-02");
+    expect(rangeStart("ytd", "2026-12-02")).toBe("2026-01-01");
+    expect(rangeStart("1y", "2026-12-02")).toBe("2025-12-02");
+    expect(rangeStart("all", "2026-12-02")).toBeNull();
+  });
+});
+
+describe("netWorthSeries", () => {
+  const checking = [
+    { date: "2026-11-10", balance: 1000 },
+    { date: "2026-11-12", balance: 800 },
+  ];
+  const card = [
+    { date: "2026-11-11", balance: -300 },
+    { date: "2026-11-13", balance: -500 },
+  ];
+
+  it("starts when every series has a balance and carries the last one forward", () => {
+    expect(netWorthSeries([checking, card], null)).toEqual([
+      { date: "2026-11-11", assets: 1000, debts: 300, netWorth: 700 },
+      { date: "2026-11-12", assets: 800, debts: 300, netWorth: 500 },
+      { date: "2026-11-13", assets: 800, debts: 500, netWorth: 300 },
     ]);
   });
 
-  it("puts unknown types under Outros", () => {
-    expect(groupInvestments([inv({ type: "COE" })])[0]?.label).toBe("Outros");
+  it("cuts at the range start with the balances of that day", () => {
+    expect(netWorthSeries([checking, card], "2026-11-12").map((p) => [p.date, p.netWorth])).toEqual([
+      ["2026-11-12", 500],
+      ["2026-11-13", 300],
+    ]);
+    expect(netWorthSeries([checking], "2026-11-11").map((p) => [p.date, p.netWorth])).toEqual([
+      ["2026-11-11", 1000],
+      ["2026-11-12", 800],
+    ]);
+  });
+
+  it("ignores empty series and returns nothing without data", () => {
+    expect(netWorthSeries([checking, []], null)).toHaveLength(2);
+    expect(netWorthSeries([], null)).toEqual([]);
+  });
+});
+
+describe("changeSince", () => {
+  const points = [
+    { date: "2026-10-01", balance: 100 },
+    { date: "2026-11-01", balance: 300 },
+    { date: "2026-11-20", balance: 250 },
+  ];
+
+  it("compares the latest balance with the one on the day", () => {
+    expect(changeSince(points, "2026-11-05")).toBe(-50);
+  });
+
+  it("uses the first point when the history starts later", () => {
+    expect(changeSince(points, "2026-09-01")).toBe(150);
+  });
+
+  it("is null with a single point", () => {
+    expect(changeSince([points[0]!], "2026-09-01")).toBeNull();
   });
 });
 

@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { accounts, bills, transactions, type Account } from "@/db/schema";
 import { autoLinkBillPayments, findBillPaymentLinks } from "@/features/bills/auto-link-service";
 import { prepareTransactions, type PreparedTransaction } from "@/features/import/prepare";
-import { syncInvestments, takeNetWorthSnapshot, type InvestmentSyncResult } from "@/features/net-worth/sync";
+import { syncInvestments, takeBalanceSnapshots, type InvestmentSyncResult } from "@/features/net-worth/sync";
 import { recordReached } from "@/features/goals/service";
 import { previewRecurringMatch, runRecurringMatch } from "@/features/recurring/service";
 import { previewTransferMatch, runTransferMatch } from "@/features/transfers/service";
@@ -285,10 +285,10 @@ export type SyncRun = {
 
 /**
  * Syncs every account connected to Open Finance, links bill payments, refreshes
- * investments and records today's net worth. Errors are reported per account.
+ * investments and records today's balances. Errors are reported per account.
  *
  * An aborted `signal` stops between accounts, never in the middle of one. The automatic links
- * still run over what was written; investments and the net-worth snapshot are skipped, since
+ * still run over what was written; investments and the balance snapshots are skipped, since
  * the balances would be partly stale.
  */
 export async function syncConnectedAccounts({
@@ -318,7 +318,7 @@ export async function syncConnectedAccounts({
   if (cancelled) return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments: null, cancelled };
   const investments = await syncInvestments({ dryRun });
   if (!dryRun) {
-    await takeNetWorthSnapshot();
+    await takeBalanceSnapshots();
     await recordReached();
   }
   return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments, cancelled };
