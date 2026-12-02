@@ -43,8 +43,6 @@ export type ProjectionInput = {
   recurring: ProjectionRecurring[];
   /** Card purchases still in installments. */
   installments: Pick<InstallmentPlan, "accountId" | "amount" | "lastBilled" | "upcoming">[];
-  /** Paychecks still to come (positive cents), calculated from the payroll. */
-  paychecks: { date: IsoDate; amount: number; label: string }[];
 };
 
 /** How sure an event is: committed now; estimated (from history) and planned (by the user) come next. */
@@ -55,9 +53,9 @@ export type BillParts = { open: number; installments: number; fixed: number };
 
 export type CashFlowEvent = {
   date: IsoDate;
-  /** Cents leaving the checking accounts (negative), or a paycheck coming in (positive). */
+  /** Cents leaving the checking accounts (negative). */
   amount: number;
-  kind: "bill" | "open-bill" | "future-bill" | "recurring" | "income";
+  kind: "bill" | "open-bill" | "future-bill" | "recurring";
   certainty: Certainty;
   label: string;
   /** Open and future bills: what they're made of. */
@@ -76,7 +74,7 @@ export type Projection = {
   days: { date: IsoDate; balance: number }[];
   /** Everything already committed until the horizon (positive cents). */
   committed: number;
-  /** startBalance − committed + the paychecks: the balance at the horizon. */
+  /** startBalance − committed: the balance at the horizon. */
   free: number;
   /** First day the balance goes below zero. */
   shortfall: IsoDate | null;
@@ -143,7 +141,7 @@ export function forecastCardBills(
 /**
  * What is already committed against the checking balance from today to the horizon: bills
  * to pay, the open bill and later ones (purchases so far, remaining installments, fixed
- * items charged on the card) and fixed expenses on the checking side, against the paychecks the payroll still expects. Other income (irregular) is left out.
+ * items charged on the card) and fixed expenses on the checking side. Income is never forecast.
  * Derived; nothing is stored.
  */
 export function projectCashFlow(input: ProjectionInput): Projection {
@@ -200,11 +198,6 @@ export function projectCashFlow(input: ProjectionInput): Projection {
         late,
       });
     }
-  }
-
-  for (const p of input.paychecks) {
-    if (p.date > end || p.amount <= 0) continue;
-    events.push({ date: p.date, amount: p.amount, kind: "income", certainty: "committed", label: p.label, account: null, late: false });
   }
 
   events.sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);

@@ -22,7 +22,7 @@ const fixed = (overrides: Partial<ProjectionRecurring>): ProjectionRecurring => 
 });
 
 const project = (overrides: Partial<ProjectionInput>) =>
-  projectCashFlow({ today: "2026-11-24", horizonDays: 30, startBalance: 100000, accounts, cards: [], recurring: [], installments: [], paychecks: [], ...overrides });
+  projectCashFlow({ today: "2026-11-24", horizonDays: 30, startBalance: 100000, accounts, cards: [], recurring: [], installments: [], ...overrides });
 
 const rows = (p: ReturnType<typeof projectCashFlow>) => p.events.map((e) => [e.date, e.label, e.amount, e.balance, e.late]);
 
@@ -38,23 +38,7 @@ describe("projectCashFlow", () => {
     expect(p.days.at(-1)).toEqual({ date: "2026-12-24", balance: 100000 });
   });
 
-  it("adds the paychecks still to come, after the same day's outflows", () => {
-    const p = project({
-      startBalance: 100000,
-      recurring: [fixed({ day: 1, settledPeriods: new Set(["2026-11"]) })],
-      paychecks: [
-        { date: "2026-12-01", amount: 373786, label: "Salário" },
-        { date: "2027-01-01", amount: 386868, label: "Salário" },
-      ],
-    });
-    expect(rows(p)).toEqual([
-      ["2026-12-01", "Aluguel", -200000, -100000, false],
-      ["2026-12-01", "Salário", 373786, 273786, false],
-    ]);
-    expect(p).toMatchObject({ committed: 200000, free: 273786, shortfall: "2026-12-01" });
-  });
-
-  it("leaves recurring income out: the payroll gives the paychecks", () => {
+  it("leaves recurring income out: income is never forecast", () => {
     const salary = fixed({ name: "Salário", direction: "in", expectedAmount: 500000, day: 5 });
     const p = project({
       recurring: [salary, { ...salary, accountId: "nu-card" }],

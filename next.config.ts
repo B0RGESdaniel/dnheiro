@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
       ["/planning/upcoming", "/categories"],
       ["/settings/categories", "/categories"],
       ["/settings/rules", "/categories"],
+      ["/settings/salary", "/settings"],
       ["/recurring", "/planning/commitments"],
       ["/planning/recurring", "/planning/commitments"],
       ["/transactions/debts", "/planning/commitments"],

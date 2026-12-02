@@ -4,18 +4,15 @@ import { ColorDot } from "@/components/color-dot";
 import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
 import { listInstallmentPlansWithCard, type InstallmentPlanWithCard } from "@/features/installments/queries";
-import { PlannedExpenseDialog, PlannedExpenseList, type PlannedOptions } from "@/features/planned/components/planned-expenses";
-import { linkCandidates, openPlanned } from "@/features/planned/queries";
-import { listProjectOptions } from "@/features/projects/queries";
 import { RecurringCard } from "@/features/recurring/components/recurring-card";
 import { listRecurringExpenses } from "@/features/recurring/queries";
 import { summarizeRecurring } from "@/features/recurring/summary";
 import { listCategoryOptions } from "@/features/transactions/queries";
-import { currentYearMonth, formatYearMonth, shiftYearMonth, todayInSaoPaulo, type YearMonth } from "@/lib/dates";
+import { formatYearMonth, todayInSaoPaulo, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
-/** What is already contracted: recurring, installments and planned expenses. */
+/** What is already contracted: recurring and installments. */
 export default function CommitmentsPage() {
   return (
     <div className="space-y-4">
@@ -37,23 +34,16 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** How far ahead the planned expenses are listed. */
-const PLANNED_MONTHS = 12;
 
 async function CommitmentsView() {
   await requireSession();
   const today = todayInSaoPaulo();
-  const current = currentYearMonth();
-  const [plans, planned, recurring, accounts, categories, projects] = await Promise.all([
+  const [plans, recurring, accounts, categories] = await Promise.all([
     listInstallmentPlansWithCard(),
-    openPlanned(current, shiftYearMonth(current, PLANNED_MONTHS)),
     listRecurringExpenses(),
     listAccounts(),
     listCategoryOptions(),
-    listProjectOptions(),
   ]);
-  const candidates = await linkCandidates(planned);
-  const plannedOptions: PlannedOptions = { categories: categories.map(({ id, name }) => ({ id, name })), projects };
   const recurringOptions = {
     accounts: accounts.map(({ id, name }) => ({ id, name })),
     categories: categories.map(({ id, name }) => ({ id, name })),
@@ -64,28 +54,6 @@ async function CommitmentsView() {
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <RecurringSection items={recurring} today={today} options={recurringOptions} />
-          <section id="previstos" aria-labelledby="previstos-title" className="card scroll-mt-6">
-            <div className="flex items-baseline gap-2">
-              <h2 id="previstos-title" className="flex-1 text-[15px] font-semibold">
-                Gastos previstos
-              </h2>
-              <PlannedExpenseDialog
-                month={shiftYearMonth(currentYearMonth(), 1)}
-                options={plannedOptions}
-                trigger={
-                  <button type="button" className="text-sm text-primary hover:underline">
-                    + Gasto previsto
-                  </button>
-                }
-              />
-            </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Gastos pontuais que você já sabe que vêm (IPVA, um presente). Saem daqui quando você vincula a compra.
-            </p>
-            <div className="mt-2 text-sm">
-              <PlannedExpenseList items={planned} candidates={Object.fromEntries(candidates)} options={plannedOptions} showMonth />
-            </div>
-          </section>
         </div>
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <InstallmentsSection plans={plans} />

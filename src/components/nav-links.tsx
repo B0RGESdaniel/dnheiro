@@ -55,7 +55,6 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
         icon: Settings,
         pages: [
           { href: "/settings", label: "Contas e cartões" },
-          { href: "/settings/salary", label: "Salário e férias" },
           { href: "/settings/data", label: "Sincronizar e importar" },
         ],
       },

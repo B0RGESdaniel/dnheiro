@@ -3,9 +3,9 @@ import { and, asc, count, desc, eq, isNotNull, isNull, not, sql } from "drizzle-
 import { cache } from "react";
 import type { Direction } from "@/features/recurring/schedule";
 import type { MatchType } from "@/features/rules/engine";
-import type { IsoDate, YearMonth } from "@/lib/dates";
+import type { IsoDate } from "@/lib/dates";
 import { db } from "@/db";
-import { plannedEntries, projects, transactions } from "@/db/schema";
+import { projects, transactions } from "@/db/schema";
 import { emptySummary, summarizeProjects, type ProjectMonthRow, type ProjectSummary } from "./summary";
 import { ownAmount } from "@/features/splits/split-sql";
 
@@ -24,8 +24,6 @@ export type ProjectListItem = ProjectOption & {
   summary: ProjectSummary;
   /** The latest transactions, newest first. */
   recent: ProjectTransaction[];
-  /** Planned expenses with the tag, not linked to a purchase yet. */
-  planned: { id: string; name: string; month: YearMonth; amount: number }[];
 };
 
 /** Active projects, for pickers and filters. */
@@ -52,7 +50,7 @@ export async function getProject(id: string): Promise<ProjectListItem | null> {
 
 async function loadProjects(id?: string): Promise<ProjectListItem[]> {
   const month = sql<string>`to_char(${transactions.date}, 'YYYY-MM')`;
-  const [rows, monthly, recent, planned] = await Promise.all([
+  const [rows, monthly, recent] = await Promise.all([
     db
       .select({
         id: projects.id,
@@ -90,22 +88,6 @@ async function loadProjects(id?: string): Promise<ProjectListItem[]> {
       })
       .from(transactions)
       .where(and(ofProject(id), not(transactions.isTransfer))),
-    db
-      .select({
-        projectId: sql<string>`${plannedEntries.projectId}`,
-        id: plannedEntries.id,
-        name: plannedEntries.name,
-        month: plannedEntries.month,
-        amount: plannedEntries.amount,
-      })
-      .from(plannedEntries)
-      .where(
-        and(
-          id === undefined ? isNotNull(plannedEntries.projectId) : eq(plannedEntries.projectId, id),
-          isNull(plannedEntries.transactionId),
-        ),
-      )
-      .orderBy(asc(plannedEntries.month)),
   ]);
 
   const summaries = summarizeProjects(
@@ -119,7 +101,6 @@ async function loadProjects(id?: string): Promise<ProjectListItem[]> {
       .filter((t) => t.projectId === p.id && t.rank <= RECENT)
       .sort((a, b) => b.date.localeCompare(a.date))
       .map(({ id, date, amount, description }) => ({ id, date, amount, description })),
-    planned: planned.filter((e) => e.projectId === p.id).map(({ id, name, month, amount }) => ({ id, name, month, amount })),
   }));
 }
 

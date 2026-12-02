@@ -31,11 +31,9 @@ export function CompleteButton({ project, className }: { project: ProjectListIte
           className={className}
           disabled={pending}
           onClick={async () => {
-            const planned = project.planned.length;
-            const note = planned > 0 ? ` Os ${planned} gastos previstos com a tag continuam no plano.` : "";
             const confirmed = await confirm({
               title: `Concluir "${project.name}"?`,
-              description: `Sai dos seletores e das sugestões; as transações continuam com a tag.${note}`,
+              description: `Sai dos seletores e das sugestões; as transações continuam com a tag.`,
               action: "Concluir",
             });
             if (confirmed) {

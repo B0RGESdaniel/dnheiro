@@ -151,24 +151,6 @@ export function ProjectCard({ project, today }: { project: ProjectListItem; toda
         </>
       )}
 
-      {project.planned.length > 0 && (
-        <>
-          <h3 className="mt-4 mb-1 flex justify-between text-xs tracking-wide text-muted-foreground uppercase">
-            <span>Gastos previstos</span>
-            <span className="tabular-nums">{formatBRL(project.planned.reduce((s, p) => s + p.amount, 0))}</span>
-          </h3>
-          <ul className="divide-y divide-divider text-sm">
-            {project.planned.map((p) => (
-              <li key={p.id} className="flex items-center gap-2 py-1.5">
-                <span className="min-w-0 flex-1 truncate">
-                  {p.name} <span className="text-xs text-muted-foreground">{shortMonth(p.month)}</span>
-                </span>
-                <span className="tabular-nums">{formatBRL(p.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </section>
   );
 }

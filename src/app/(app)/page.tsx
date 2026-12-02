@@ -10,7 +10,6 @@ import { inboxCount } from "@/features/inbox/queries";
 import { SpendChart } from "@/features/month/components/spend-chart";
 import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
 import { categoryBar } from "@/features/month/overview";
-import { datedPlanned } from "@/features/planned/queries";
 import {
   addDays,
   currentYearMonth,
@@ -49,7 +48,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   if (typeof m === "string" && isValidYearMonth(m) && m !== month) redirect(budgetHref(m));
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const [data, funds, averages, daily, balances, cards, inbox, flow, planned] = await Promise.all([
+  const [data, funds, averages, daily, balances, cards, inbox, flow] = await Promise.all([
     getCategoryMonth(month),
     getFundsMonth(month),
     categoryAverages(),
@@ -58,19 +57,16 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
     listCardOverviews(),
     inboxCount(),
     getCashFlow(until),
-    datedPlanned(today, until),
   ]);
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));
-  // The balance after everything listed below, the paychecks included.
-  const projected = flow.hasBalance ? flow.free - planned.reduce((sum, p) => sum + p.amount, 0) : null;
   const upcoming: UpcomingItem[] = [
     ...flow.events.map((e) => {
       const bill = e.kind === "bill" || e.kind === "open-bill" || e.kind === "future-bill";
       return {
         date: e.date,
         label: e.label,
-        // Positive = going out; a paycheck is negative.
+        // Positive = going out.
         amount: -e.amount,
         bill,
         href: bill && e.account ? `/transactions/bills?card=${e.account.id}` : null,
@@ -78,7 +74,6 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         late: e.late,
       };
     }),
-    ...planned.map((p) => ({ date: p.date!, label: p.name, amount: p.amount, bill: false, href: null, color: null, late: false })),
   ].sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 
   return (
@@ -104,7 +99,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
           </Card>
           {inbox > 0 && <PendingCard count={inbox} className="max-lg:order-4" />}
           <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/planning/commitments", label: "Compromissos" }} className="max-lg:order-2">
-            <UpcomingList items={upcoming} until={until} projected={projected} />
+            <UpcomingList items={upcoming} until={until} />
           </Card>
         </div>
         <div className="grid gap-4 max-lg:contents">
@@ -257,43 +252,33 @@ function PendingCard({ count, className }: { count: number; className?: string }
 
 type UpcomingItem = { date: IsoDate; label: string; amount: number; bill: boolean; href: string | null; color: string | null; late: boolean };
 
-function UpcomingList({ items, until, projected }: { items: UpcomingItem[]; until: IsoDate; projected: number | null }) {
+function UpcomingList({ items, until }: { items: UpcomingItem[]; until: IsoDate }) {
   if (items.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nada vence até {formatShortDate(until)}.</p>;
   return (
-    <>
-      <ul className="mt-2 divide-y divide-divider text-sm tabular-nums">
-        {items.map((item, i) => {
-          const label = (
-            <span className={`flex min-w-0 items-center gap-1.5 ${item.bill ? "font-medium" : ""}`}>
-              {item.color && <ColorDot color={item.color} className="size-2" />}
-              <span className="truncate">{item.label}</span>
-              {item.late && <span className="rounded bg-negative-soft px-1.5 py-0.5 text-xs font-normal text-negative">atrasado</span>}
-            </span>
-          );
-          return (
-            <li key={i} className="grid grid-cols-[3.25rem_1fr_auto] items-center gap-x-2.5 py-2">
-              <span className="text-xs text-muted-foreground">{formatShortDate(item.date)}</span>
-              {item.href ? (
-                <Link href={item.href} className="min-w-0 hover:underline">
-                  {label}
-                </Link>
-              ) : (
-                label
-              )}
-              <span className={item.bill ? "font-medium" : item.amount < 0 ? "text-positive" : ""}>
-                {item.amount < 0 ? `+${formatBRL(-item.amount)}` : formatBRL(item.amount)}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      {projected !== null && (
-        <p className="flex justify-between gap-3 border-t border-divider pt-2.5 text-sm tabular-nums">
-          <span className="text-muted-foreground">Saldo previsto em {formatShortDate(until)}</span>
-          <span className={`font-medium ${projected < 0 ? "text-negative" : ""}`}>{formatBRL(projected)}</span>
-        </p>
-      )}
-    </>
+    <ul className="mt-2 divide-y divide-divider text-sm tabular-nums">
+      {items.map((item, i) => {
+        const label = (
+          <span className={`flex min-w-0 items-center gap-1.5 ${item.bill ? "font-medium" : ""}`}>
+            {item.color && <ColorDot color={item.color} className="size-2" />}
+            <span className="truncate">{item.label}</span>
+            {item.late && <span className="rounded bg-negative-soft px-1.5 py-0.5 text-xs font-normal text-negative">atrasado</span>}
+          </span>
+        );
+        return (
+          <li key={i} className="grid grid-cols-[3.25rem_1fr_auto] items-center gap-x-2.5 py-2">
+            <span className="text-xs text-muted-foreground">{formatShortDate(item.date)}</span>
+            {item.href ? (
+              <Link href={item.href} className="min-w-0 hover:underline">
+                {label}
+              </Link>
+            ) : (
+              label
+            )}
+            <span className={item.bill ? "font-medium" : ""}>{formatBRL(item.amount)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

@@ -344,6 +344,13 @@
       "when": 1796223413419,
       "tag": "0048_drop_debts",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796224158860,
+      "tag": "0049_drop_payroll_planned",
+      "breakpoints": true
     }
   ]
 }
