@@ -15,9 +15,11 @@ const nextConfig: NextConfig = {
       ["/planning/commitments", "/recurring"],
       ["/planning/recurring", "/recurring"],
       ["/transactions/debts", "/recurring"],
-      ["/projects", "/transactions/tags"],
-      ["/planning/projects", "/transactions/tags"],
-      ["/planning/tags", "/transactions/tags"],
+      ["/projects", "/settings"],
+      ["/planning/projects", "/settings"],
+      ["/planning/tags", "/settings"],
+      ["/transactions/tags", "/settings"],
+      ["/transactions/tags/:id", "/settings"],
       ["/bills", "/accounts"],
       ["/transactions/bills", "/accounts"],
       ["/net-worth", "/accounts"],
@@ -35,6 +37,8 @@ const nextConfig: NextConfig = {
     return [
       // The Orçamento became Categorias; the month (?m=) is carried over on its own.
       { source: "/planning", destination: "/categories", permanent: false },
+      // The Inbox became the Revisão tab.
+      { source: "/inbox", destination: "/transactions?tab=review", permanent: false },
       { source: "/accounts/:id/bills", destination: "/accounts?card=:id", permanent: false },
       ...moved.map(([source, destination]) => ({ source, destination, permanent: false })),
     ];

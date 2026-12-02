@@ -1,47 +1,128 @@
-import { ChevronRight } from "lucide-react";
-import Link from "next/link";
-import { ColorDot } from "@/components/color-dot";
-import { formatIsoDate } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
-import type { ProjectListItem } from "../queries";
-import { span } from "../format";
+"use client";
 
-/** The tags as rows; each opens its own page. */
-export function ProjectList({ projects }: { projects: ProjectListItem[] }) {
+import Link from "next/link";
+import { startTransition, useActionState } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
+import { ColorDot } from "@/components/color-dot";
+import { addDays, formatIsoDate, formatShortDate, monthRange, type IsoDate, type YearMonth } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
+import { deleteProject } from "../actions";
+import type { ProjectListItem } from "../queries";
+import type { ProjectFormState } from "../schema";
+import { span } from "../format";
+import { CompleteButton } from "./complete-button";
+import { ProjectDialog } from "./project-form";
+import { ProjectRuleDialog } from "./project-rule-form";
+
+const DIRECTION_LABEL = { in: "só entradas", out: "só saídas" } as const;
+
+const action = "text-xs text-muted-foreground hover:text-foreground";
+
+/** The tag's transactions, over the months it has any. */
+function transactionsHref(projectId: string, first: YearMonth | null, last: YearMonth | null): string {
+  const params = new URLSearchParams({ project: projectId });
+  if (first && last) {
+    params.set("from", `${first}-01`);
+    params.set("to", addDays(monthRange(last).end, -1));
+  }
+  return `/transactions?${params}`;
+}
+
+/** The tags as rows: totals, the pattern that suggests them, and every action on one tag. */
+export function ProjectList({ projects, today }: { projects: ProjectListItem[]; today: IsoDate }) {
   return (
-    <ul className="card divide-y divide-divider p-0">
+    <ul className="divide-y divide-divider">
       {projects.map((p) => (
-        <li key={p.id}>
-          <Link
-            href={`/transactions/tags/${p.id}`}
-            className={`flex items-center gap-3 px-4 py-3 hover:bg-muted/60 ${p.completedOn ? "opacity-75" : ""}`}
-          >
-            <ColorDot color={p.color} className="size-2.5" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{p.name}</span>
-              <span className="block text-xs text-muted-foreground">
-                {[
-                  p.completedOn ? `concluída em ${formatIsoDate(p.completedOn)}` : span(p.summary.first, p.summary.last),
-                  p.summary.count === 0 ? "nenhuma transação" : `${p.summary.count} ${p.summary.count === 1 ? "transação" : "transações"}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </span>
-            {p.summary.count > 0 && (
-              <span className="hidden gap-6 text-right text-sm tabular-nums sm:flex">
-                <Amount label="Entrou" value={p.summary.income} className={p.summary.income > 0 ? "text-positive" : ""} />
-                <Amount label="Saiu" value={-p.summary.expense} />
-              </span>
-            )}
-            {p.summary.count > 0 && (
-              <Amount label="Resultado" value={p.summary.net} className="w-28 text-right text-sm font-medium tabular-nums" signed />
-            )}
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          </Link>
-        </li>
+        <ProjectRow key={p.id} project={p} today={today} />
       ))}
     </ul>
+  );
+}
+
+const initialState: ProjectFormState = { ok: false };
+
+function ProjectRow({ project: p, today }: { project: ProjectListItem; today: IsoDate }) {
+  const [, deleteAction, deleting] = useActionState(deleteProject, initialState);
+  const confirm = useConfirm();
+  const { summary, rule } = p;
+
+  async function confirmDelete(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const effects =
+      summary.count > 0
+        ? `${summary.count} ${summary.count === 1 ? "transação ficará" : "transações ficarão"} sem tag (a categoria não muda).`
+        : undefined;
+    if (await confirm({ title: `Excluir a tag "${p.name}"?`, description: effects, action: "Excluir", destructive: true })) {
+      startTransition(() => deleteAction(data));
+    }
+  }
+
+  return (
+    <li className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-3 ${p.completedOn ? "opacity-75" : ""}`}>
+      <ColorDot color={p.color} className="size-2.5" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{p.name}</p>
+        <p className="text-xs text-muted-foreground">
+          {[
+            p.completedOn ? `concluída em ${formatIsoDate(p.completedOn)}` : span(summary.first, summary.last),
+            summary.count === 0 ? "nenhuma transação" : `${summary.count} ${summary.count === 1 ? "transação" : "transações"}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        {rule && (
+          <p className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-xs text-soft">
+            <span className="shrink-0">sugere quando {rule.matchType === "regex" ? "casa com" : "contém"}</span>
+            <code className="truncate font-mono text-[11.5px]">{rule.pattern}</code>
+            <span className="shrink-0 text-muted-foreground">
+              {rule.direction && `· ${DIRECTION_LABEL[rule.direction]} `}· desde {formatShortDate(rule.since)}
+            </span>
+          </p>
+        )}
+      </div>
+      {summary.count > 0 && (
+        <div className="flex gap-5 text-right text-sm tabular-nums">
+          <Amount label="Entrou" value={summary.income} className={summary.income > 0 ? "text-positive" : ""} />
+          <Amount label="Saiu" value={-summary.expense} />
+          <Amount label="Resultado" value={summary.net} className="w-28 font-medium" signed />
+        </div>
+      )}
+      <div className="flex w-full items-center gap-3 sm:w-auto">
+        {summary.count > 0 && (
+          <Link href={transactionsHref(p.id, summary.first, summary.last)} className="text-xs text-primary hover:underline">
+            Ver transações ›
+          </Link>
+        )}
+        <ProjectDialog
+          project={p}
+          trigger={
+            <button type="button" className={action}>
+              Editar
+            </button>
+          }
+        />
+        {!p.completedOn && (
+          <ProjectRuleDialog
+            projectId={p.id}
+            rule={rule}
+            today={today}
+            trigger={
+              <button type="button" className={action}>
+                {rule ? "Padrão" : "Criar padrão"}
+              </button>
+            }
+          />
+        )}
+        <CompleteButton project={p} className={action} />
+        <form action={deleteAction} onSubmit={confirmDelete}>
+          <input type="hidden" name="id" value={p.id} />
+          <button type="submit" disabled={deleting} className="text-xs text-muted-foreground hover:text-destructive">
+            Excluir
+          </button>
+        </form>
+      </div>
+    </li>
   );
 }
 

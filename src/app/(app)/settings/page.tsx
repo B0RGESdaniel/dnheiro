@@ -7,13 +7,16 @@ import { listAccounts } from "@/features/accounts/queries";
 import type { AccountType } from "@/features/accounts/schema";
 import { upcomingCycles } from "@/features/bills/cycles";
 import { listCardOverviews } from "@/features/month/overview-queries";
+import { ProjectDialog } from "@/features/projects/components/project-form";
+import { ProjectList } from "@/features/projects/components/project-list";
+import { listProjects } from "@/features/projects/queries";
 import { addDays, todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 
 export default function AccountsPage() {
   return (
     <div className="space-y-4">
-      <PageHeader title="Contas e cartões" />
+      <PageHeader title="Contas, cartões e tags" />
       <Section title="Contas" type="checking" addLabel="+ Nova conta">
         <Suspense fallback={<Loading />}>
           <CheckingList />
@@ -24,6 +27,24 @@ export default function AccountsPage() {
           <CardWallet />
         </Suspense>
       </Section>
+      <section aria-label="Tags" className="card">
+        <h2 className="flex items-center justify-between gap-3 text-[13px] font-medium text-soft">
+          Tags
+          <ProjectDialog
+            trigger={
+              <button type="button" className="btn-secondary px-2.5 py-1 text-xs">
+                + Nova tag
+              </button>
+            }
+          />
+        </h2>
+        <p className="mt-1 max-w-prose text-[13px] text-muted-foreground">
+          Juntam transações de um assunto (um trabalho, uma viagem), de qualquer categoria. Não mudam o orçamento.
+        </p>
+        <Suspense fallback={<Loading />}>
+          <Tags />
+        </Suspense>
+      </section>
     </div>
   );
 }
@@ -49,6 +70,26 @@ function Section({ title, type, addLabel, children }: { title: string; type: Acc
 
 function Loading() {
   return <p className="mt-3 text-sm text-muted-foreground">Carregando…</p>;
+}
+
+async function Tags() {
+  await requireSession();
+  const projects = await listProjects();
+  if (projects.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nenhuma tag.</p>;
+  const today = todayInSaoPaulo();
+  const active = projects.filter((p) => !p.completedOn);
+  const done = projects.filter((p) => p.completedOn);
+  return (
+    <div className="mt-2">
+      <ProjectList projects={active} today={today} />
+      {done.length > 0 && (
+        <details className="mt-2 border-t border-divider pt-3">
+          <summary className="cursor-pointer text-[13px] font-medium text-soft">Concluídas ({done.length})</summary>
+          <ProjectList projects={done} today={today} />
+        </details>
+      )}
+    </div>
+  );
 }
 
 async function CheckingList() {

@@ -2,7 +2,6 @@
 
 import { and, eq, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
@@ -74,8 +73,8 @@ export async function deleteProject(_prev: ProjectFormState, formData: FormData)
   if (!id.success) return { ok: false, message: "Tag inválida" };
 
   await db.delete(projects).where(eq(projects.id, id.data));
-  // Deleted from its own page: back to the list.
-  redirect("/transactions/tags");
+  refresh();
+  return { ok: true };
 }
 
 export async function saveProjectRule(
