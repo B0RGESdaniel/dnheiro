@@ -14,6 +14,7 @@ import { MakeRecurring } from "./make-recurring";
 import { columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "./transaction-columns";
 import { TransactionPanel, type PanelOptions } from "./transaction-panel";
 import { ColorDot } from "@/components/color-dot";
+import { PanelEmpty, PanelFrame } from "@/components/detail-panel";
 
 type Props = PanelOptions & {
   rows: TransactionListItem[];
@@ -123,7 +124,7 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
         </p>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-4">
         <div className="card overflow-hidden p-0">
           <div className="flex items-center gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
             <Checkbox
@@ -164,11 +165,8 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
             </div>
           ))}
         </div>
-        {/* Always beside the list from lg, with the empty state; on the phone it opens over the list with a row. */}
-        <aside
-          aria-label="Detalhe da transação"
-          className={`card fixed inset-x-0 bottom-0 z-30 max-h-[85vh] overflow-y-auto rounded-b-none shadow-lg lg:sticky lg:top-4 lg:z-auto lg:max-h-[calc(100vh-2rem)] lg:rounded-b-xl lg:shadow-none ${open ? "" : "max-lg:hidden"}`}
-        >
+        {/* Always on the right edge from lg, with the empty state; on the phone it opens over the list with a row. */}
+        <PanelFrame open={!!open} label="Detalhe da transação">
           {open ? (
             <TransactionPanel
               key={open.id}
@@ -181,14 +179,9 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
               onSplit={setSplitting}
             />
           ) : (
-            <div className="grid min-h-80 place-items-center text-center">
-              <div>
-                <p className="font-medium">Selecione para ver detalhes</p>
-                <p className="mt-1 text-[13px] text-muted-foreground">Clique numa transação para mudar a categoria, a tag, o recorrente, dividir ou responder as perguntas.</p>
-              </div>
-            </div>
+            <PanelEmpty hint="Clique numa transação para mudar a categoria, a tag, o recorrente, dividir ou responder as perguntas." />
           )}
-        </aside>
+        </PanelFrame>
       </div>
 
       <SplitDialog transactionId={splitting} onClose={() => setSplitting(null)} />

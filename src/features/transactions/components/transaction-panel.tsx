@@ -1,6 +1,7 @@
 "use client";
 
 import { ColorDot } from "@/components/color-dot";
+import { closeClass, PanelBody, PanelHeader } from "@/components/detail-panel";
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
@@ -92,225 +93,237 @@ export function TransactionPanel({
   const outflow = tx.amount < 0;
   const category = options.categories.find((c) => c.id === categoryId);
 
-  return (
-    <div className="space-y-4">
-      {step && (
-        <p className="flex justify-between text-xs text-muted-foreground tabular-nums">
-          {step.position > 0 ? `${step.position} de ${step.total} para revisar` : `${step.total} para revisar`}
-          <button type="button" onClick={onNext} className="text-primary hover:underline">
-            Pular ›
-          </button>
-        </p>
-      )}
-      <div className="flex items-start gap-2">
-        <p className="flex-1 text-xs text-muted-foreground">
-          {dayLabel(tx.date)} · {tx.accountName}
-          {tx.installment && ` · parcela ${tx.installment}`}
-        </p>
-        <button type="button" onClick={onClose} aria-label="Fechar" className="-mt-1 -mr-1 rounded p-1 text-muted-foreground hover:bg-muted">
-          <X className="size-4" />
+  const btn = "btn-secondary px-2.5 py-1 text-[13px]";
+  const actions = (
+    <>
+      {outflow && !isTransfer && (
+        <button type="button" onClick={() => onSplit(tx.id)} className={btn}>
+          {tx.split ? "Editar divisão" : "Dividir"}
         </button>
-      </div>
-      <div>
-        <p className={`text-[28px] leading-tight font-medium tracking-tight tabular-nums ${tx.amount > 0 && !isTransfer ? "text-positive" : ""}`}>
-          {formatBRL(tx.amount)}
-        </p>
-        <p className="mt-0.5 font-medium break-words">{tx.description}</p>
-        {tx.isPending && <p className="mt-1 text-xs text-warning">Pendente no banco: pode mudar até a fatura fechar.</p>}
-        {tx.split && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            Dividida: {formatBRL(tx.split.expected)} a receber de volta, {formatBRL(tx.split.received)} já recebido.
-          </p>
-        )}
-        {tx.settles && <p className="mt-1 text-xs text-muted-foreground">Acerto de {tx.settles.name}: essa parte não conta como receita.</p>}
-      </div>
-
-      {questions.length > 0 && (
-        <TransactionQuestions
-          transactionId={tx.id}
-          amount={tx.amount}
-          questions={questions}
-          onAnswered={() => {
-            setReviewed(true);
-            // The last open question answered: on to the next one.
-            if (step && ++answered.current >= questionCount) onNext();
-          }}
-        />
       )}
+      {reviewed ? (
+        <>
+          <span className="text-xs text-muted-foreground">✓ revisada</span>
+          {step && (
+            <button type="button" onClick={onNext} className={btn}>
+              Próxima ›
+            </button>
+          )}
+        </>
+      ) : (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            run(
+              () => {},
+              async () => {
+                const result = await markReviewed([tx.id]);
+                if (result.ok && step) onNext();
+                return result;
+              },
+            )
+          }
+          className="btn-primary px-2.5 py-1 text-[13px]"
+        >
+          {step ? "Revisada · próxima ›" : "Revisada"}
+        </button>
+      )}
+    </>
+  );
 
-      <Field label="Categoria">
-        <span className="flex items-center gap-2">
-          <ColorDot color={category?.color ?? null} />
-          <select
-            aria-label="Categoria"
-            value={categoryId ?? ""}
-            onChange={(e) => changeCategory(e.target.value || null)}
-            className="input min-w-0 py-1.5"
-          >
-            <option value="">Sem categoria</option>
-            {options.categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </span>
-        {rule && (
-          <div className="mt-2 space-y-2 rounded-lg bg-brand-soft p-3 text-sm">
-            {rule.stage === "suggest" ? (
-              <>
-                <div className="flex items-start justify-between gap-2">
-                  <p>
-                    Criar regra para <strong>{options.categories.find((c) => c.id === rule.suggestion.categoryId)?.name}</strong>?
-                  </p>
-                  <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
-                    Agora não
-                  </button>
-                </div>
-                <RuleForm categories={options.categories} defaults={rule.suggestion} onDone={() => setRule({ stage: "apply" })} inline />
-              </>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <span>Regra criada.</span>
-                <ApplyRulesButton />
-                <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
-                  Fechar
-                </button>
+  return (
+    <>
+      <PanelHeader
+        title="Transação"
+        actions={actions}
+        close={
+          <button type="button" onClick={onClose} aria-label="Fechar" className={closeClass}>
+            <X className="size-4" />
+          </button>
+        }
+      />
+      <PanelBody>
+        <div className="space-y-4">
+          {step && (
+            <p className="flex justify-between text-xs text-muted-foreground tabular-nums">
+              {step.position > 0 ? `${step.position} de ${step.total} para revisar` : `${step.total} para revisar`}
+              <button type="button" onClick={onNext} className="text-primary hover:underline">
+                Pular ›
+              </button>
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {dayLabel(tx.date)} · {tx.accountName}
+            {tx.installment && ` · parcela ${tx.installment}`}
+          </p>
+          <div>
+            <p className={`text-[28px] leading-tight font-medium tracking-tight tabular-nums ${tx.amount > 0 && !isTransfer ? "text-positive" : ""}`}>
+              {formatBRL(tx.amount)}
+            </p>
+            <p className="mt-0.5 font-medium break-words">{tx.description}</p>
+            {tx.isPending && <p className="mt-1 text-xs text-warning">Pendente no banco: pode mudar até a fatura fechar.</p>}
+            {tx.split && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Dividida: {formatBRL(tx.split.expected)} a receber de volta, {formatBRL(tx.split.received)} já recebido.
+              </p>
+            )}
+            {tx.settles && <p className="mt-1 text-xs text-muted-foreground">Acerto de {tx.settles.name}: essa parte não conta como receita.</p>}
+          </div>
+
+          {questions.length > 0 && (
+            <TransactionQuestions
+              transactionId={tx.id}
+              amount={tx.amount}
+              questions={questions}
+              onAnswered={() => {
+                setReviewed(true);
+                // The last open question answered: on to the next one.
+                if (step && ++answered.current >= questionCount) onNext();
+              }}
+            />
+          )}
+
+          <Field label="Categoria">
+            <span className="flex items-center gap-2">
+              <ColorDot color={category?.color ?? null} />
+              <select
+                aria-label="Categoria"
+                value={categoryId ?? ""}
+                onChange={(e) => changeCategory(e.target.value || null)}
+                className="input min-w-0 py-1.5"
+              >
+                <option value="">Sem categoria</option>
+                {options.categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </span>
+            {rule && (
+              <div className="mt-2 space-y-2 rounded-lg bg-brand-soft p-3 text-sm">
+                {rule.stage === "suggest" ? (
+                  <>
+                    <div className="flex items-start justify-between gap-2">
+                      <p>
+                        Criar regra para <strong>{options.categories.find((c) => c.id === rule.suggestion.categoryId)?.name}</strong>?
+                      </p>
+                      <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
+                        Agora não
+                      </button>
+                    </div>
+                    <RuleForm categories={options.categories} defaults={rule.suggestion} onDone={() => setRule({ stage: "apply" })} inline />
+                  </>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span>Regra criada.</span>
+                    <ApplyRulesButton />
+                    <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
+                      Fechar
+                    </button>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
-      </Field>
+          </Field>
 
-      <Field label="Tag">
-        <span className="flex items-center gap-2">
-          <ColorDot color={options.projects.find((p) => p.id === projectId)?.color ?? null} />
-          <select
-            aria-label="Tag"
-            value={projectId ?? ""}
-            onChange={(e) => {
-              const next = e.target.value || null;
-              run(() => setProjectId(next), () => setTransactionProject(tx.id, next));
-            }}
-            className="input py-1.5"
-          >
-            <option value="">Nenhuma</option>
-            {options.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </span>
-      </Field>
-
-      {tx.paysBill ? (
-        <p className="text-sm text-muted-foreground">Pagamento de fatura: fica fora de entradas e saídas.</p>
-      ) : (
-        <label className="flex items-start justify-between gap-3 text-sm">
-          <span>
-            Transferência entre minhas contas
-            <span className="block text-xs text-muted-foreground">
-              {tx.peerAccountName ? `Par com ${tx.peerAccountName}. ` : ""}Fica fora de entradas e saídas.
+          <Field label="Tag">
+            <span className="flex items-center gap-2">
+              <ColorDot color={options.projects.find((p) => p.id === projectId)?.color ?? null} />
+              <select
+                aria-label="Tag"
+                value={projectId ?? ""}
+                onChange={(e) => {
+                  const next = e.target.value || null;
+                  run(() => setProjectId(next), () => setTransactionProject(tx.id, next));
+                }}
+                className="input py-1.5"
+              >
+                <option value="">Nenhuma</option>
+                {options.projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
             </span>
-          </span>
-          <input
-            type="checkbox"
-            checked={isTransfer}
-            onChange={(e) => {
-              const next = e.target.checked;
-              run(() => setIsTransfer(next), () => setTransactionTransfer(tx.id, next));
-            }}
-            className="mt-1 size-4 accent-[var(--primary)]"
-          />
-        </label>
-      )}
+          </Field>
 
-      {outflow && !isTransfer && !tx.paysBill && (options.goals.length > 0 || goalId) && (
-        <Field
-          label="Pago por uma meta"
-          hint={
-            goalId
-              ? `Fora do orçamento${category ? ` de ${category.name}` : ""}: aparece como pago pela meta.`
-              : "Conta no orçamento da categoria."
-          }
-        >
-          <span className="flex items-center gap-2">
-            <ColorDot color={options.goals.find((g) => g.id === goalId)?.color ?? null} />
-            <select
-              aria-label="Pago por uma meta"
-              value={goalId ?? ""}
-              onChange={(e) => {
-                const next = e.target.value || null;
-                run(() => setGoalId(next), () => assignSpending(tx.id, next));
-              }}
-              className="input min-w-0 py-1.5"
+          {tx.paysBill ? (
+            <p className="text-sm text-muted-foreground">Pagamento de fatura: fica fora de entradas e saídas.</p>
+          ) : (
+            <label className="flex items-start justify-between gap-3 text-sm">
+              <span>
+                Transferência entre minhas contas
+                <span className="block text-xs text-muted-foreground">
+                  {tx.peerAccountName ? `Par com ${tx.peerAccountName}. ` : ""}Fica fora de entradas e saídas.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={isTransfer}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  run(() => setIsTransfer(next), () => setTransactionTransfer(tx.id, next));
+                }}
+                className="mt-1 size-4 accent-[var(--primary)]"
+              />
+            </label>
+          )}
+
+          {outflow && !isTransfer && !tx.paysBill && (options.goals.length > 0 || goalId) && (
+            <Field
+              label="Pago por uma meta"
+              hint={
+                goalId
+                  ? `Fora do orçamento${category ? ` de ${category.name}` : ""}: aparece como pago pela meta.`
+                  : "Conta no orçamento da categoria."
+              }
             >
-              <option value="">Nenhuma</option>
-              {options.goals.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </span>
-        </Field>
-      )}
+              <span className="flex items-center gap-2">
+                <ColorDot color={options.goals.find((g) => g.id === goalId)?.color ?? null} />
+                <select
+                  aria-label="Pago por uma meta"
+                  value={goalId ?? ""}
+                  onChange={(e) => {
+                    const next = e.target.value || null;
+                    run(() => setGoalId(next), () => assignSpending(tx.id, next));
+                  }}
+                  className="input min-w-0 py-1.5"
+                >
+                  <option value="">Nenhuma</option>
+                  {options.goals.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </Field>
+          )}
 
-      <Field label="Recorrente">
-        {tx.recurringId ? (
-          <Link href={`/recurring?r=${tx.recurringId}`} className="text-sm text-primary hover:underline">
-            {tx.recurringName} ›
-          </Link>
-        ) : (
-          <MakeRecurring ids={[tx.id]} categoryId={categoryId} accounts={options.accounts} categories={options.categories}>
-            {(props) => (
-              <button type="button" className="btn-secondary py-1.5" {...props}>
-                Tornar recorrente
-              </button>
+          <Field label="Recorrente">
+            {tx.recurringId ? (
+              <Link href={`/recurring?r=${tx.recurringId}`} className="text-sm text-primary hover:underline">
+                {tx.recurringName} ›
+              </Link>
+            ) : (
+              <MakeRecurring ids={[tx.id]} categoryId={categoryId} accounts={options.accounts} categories={options.categories}>
+                {(props) => (
+                  <button type="button" className="btn-secondary py-1.5" {...props}>
+                    Tornar recorrente
+                  </button>
+                )}
+              </MakeRecurring>
             )}
-          </MakeRecurring>
-        )}
-      </Field>
+          </Field>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-4">
-        {outflow && !isTransfer && (
-          <button type="button" onClick={() => onSplit(tx.id)} className="btn-secondary py-1.5">
-            {tx.split ? "Editar divisão" : "Dividir"}
-          </button>
-        )}
-        {reviewed ? (
-          <>
-            <span className="ml-auto text-xs text-muted-foreground">✓ revisada</span>
-            {step && (
-              <button type="button" onClick={onNext} className="btn-secondary py-1.5">
-                Próxima ›
-              </button>
-            )}
-          </>
-        ) : (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() =>
-              run(
-                () => {},
-                async () => {
-                  const result = await markReviewed([tx.id]);
-                  if (result.ok && step) onNext();
-                  return result;
-                },
-              )
-            }
-            className="btn-primary ml-auto py-1.5"
-          >
-            {step ? "Revisada · próxima ›" : "Revisada"}
-          </button>
-        )}
-      </div>
-    </div>
+        </div>
+      </PanelBody>
+    </>
   );
 }
 

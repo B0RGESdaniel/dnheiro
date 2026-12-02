@@ -103,13 +103,13 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
         </span>
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <Summary data={data} />
           <CategoryList data={data} ctx={ctx} />
           <TransferRules rules={rules.filter((r) => r.action === "transfer")} options={categories} />
         </div>
-        <DetailPanel closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
+        <DetailPanel title={selection?.kind === "group" ? "Grupo" : "Categoria"} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
           {selection && (
             <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
               {selection.kind === "category" ? (

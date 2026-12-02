@@ -109,7 +109,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
 
   return (
     <div className="space-y-4">
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <section aria-label="Patrimônio" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
@@ -211,7 +211,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
           </section>
         </div>
 
-        <DetailPanel closeHref={hrefFor(closed)} hint="Clique numa conta para ver o saldo ao longo do tempo, ou num cartão para ver as faturas.">
+        <DetailPanel title={selectedCard ? "Cartão" : "Conta"} closeHref={hrefFor(closed)} hint="Clique numa conta para ver o saldo ao longo do tempo, ou num cartão para ver as faturas.">
           {selectedAccount ? (
             <AccountDetail account={selectedAccount} points={history.get(selectedAccount.id) ?? []} />
           ) : selectedCard ? (

@@ -10,7 +10,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="[--detail-panel:26rem] lg:has-data-detail-panel:pr-(--detail-panel) xl:[--detail-panel:32rem] 2xl:[--detail-panel:38rem]">
         <header className="flex h-14 items-center gap-4 border-b border-border px-4">
           <SidebarTrigger aria-label="Mostrar ou esconder o menu" />
           <Suspense>

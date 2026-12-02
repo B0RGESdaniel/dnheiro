@@ -84,7 +84,7 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
         />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <Summary overview={overview} view={view} selection={selection} />
           <section aria-label="Metas" className="card tabular-nums">
@@ -105,7 +105,7 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
             )}
           </section>
         </div>
-        <DetailPanel closeHref={hrefFor(view)} hint="Clique numa meta para ver o caminho até o valor, as aplicações e os gastos pagos por ela.">
+        <DetailPanel title={selection?.kind === "goal" ? "Meta" : "Aplicação"} closeHref={hrefFor(view)} hint="Clique numa meta para ver o caminho até o valor, as aplicações e os gastos pagos por ela.">
           {selection &&
             (selection.kind === "goal" ? (
               <GoalDetail goal={overview.goals.find((goal) => goal.id === selection.id)!} month={overview.month} holdings={holdings} />

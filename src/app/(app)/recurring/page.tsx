@@ -66,13 +66,13 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
     <div className="space-y-4">
       <p className="text-base text-soft">{formatYearMonth(today.slice(0, 7))}</p>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <Summary overview={overview} plans={plans} month={today.slice(0, 7)} />
           <RecurringList overview={overview} perMonth={perMonth} selection={selection} />
           <InstallmentList plans={byEnd} categories={categories} selection={selection} />
         </div>
-        <DetailPanel closeHref={hrefFor()} hint="Clique num recorrente para ver e editar os critérios, a linha do tempo e as transações; numa parcela para ver a compra.">
+        <DetailPanel title={selection?.kind === "plan" ? "Parcela" : "Recorrente"} closeHref={hrefFor()} hint="Clique num recorrente para ver e editar os critérios, a linha do tempo e as transações; numa parcela para ver a compra.">
           {selection && (
             <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
               {selection.kind === "recurring" ? (

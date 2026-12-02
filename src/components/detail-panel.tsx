@@ -3,32 +3,71 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatBRL } from "@/lib/money";
 
+const frame = (open: boolean) =>
+  `flex flex-col bg-card max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[85vh] max-lg:rounded-t-xl max-lg:border max-lg:border-border max-lg:shadow-lg lg:fixed lg:inset-y-0 lg:right-0 lg:z-20 lg:w-(--detail-panel) lg:border-l lg:border-border ${open ? "" : "max-lg:hidden"}`;
+
 /**
- * The right detail panel: sticky beside the list from lg, over the list (from the bottom) below it.
+ * The right detail panel: from lg a full-height column on the window's right edge (the layout sets its width,
+ * `--detail-panel`, and makes room for it),
+ * below lg over the list from the bottom. Its header holds the title, actions and the close button; the body scrolls.
  * Without `children` it shows the empty state, and on the phone it stays hidden.
  */
-export function DetailPanel({ closeHref, hint, children }: { closeHref: string; hint: string; children?: ReactNode }) {
+export function DetailPanel({ title, closeHref, hint, children }: { title?: string; closeHref: string; hint: string; children?: ReactNode }) {
   return (
-    <aside
-      aria-label="Detalhes"
-      className={`card max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[85vh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:shadow-lg lg:sticky lg:top-4 ${children ? "" : "max-lg:hidden"}`}
-    >
+    <PanelFrame open={!!children}>
       {children ? (
         <>
-          <Link href={closeHref} scroll={false} className="float-right -mt-1 -mr-1 rounded-md p-1 text-muted-foreground hover:bg-sunken" aria-label="Fechar">
-            <X className="size-4" aria-hidden />
-          </Link>
-          {children}
+          <PanelHeader
+            title={title}
+            close={
+              <Link href={closeHref} scroll={false} className={closeClass} aria-label="Fechar">
+                <X className="size-4" aria-hidden />
+              </Link>
+            }
+          />
+          <PanelBody>{children}</PanelBody>
         </>
       ) : (
-        <div className="grid min-h-80 place-items-center text-center">
-          <div>
-            <p className="font-medium">Selecione para ver detalhes</p>
-            <p className="mt-1 text-[13px] text-muted-foreground">{hint}</p>
-          </div>
-        </div>
+        <PanelEmpty hint={hint} />
       )}
+    </PanelFrame>
+  );
+}
+
+/** The panel's container; `data-detail-panel` is what the layout looks for to make room. */
+export function PanelFrame({ open, label = "Detalhes", children }: { open: boolean; label?: string; children: ReactNode }) {
+  return (
+    <aside data-detail-panel aria-label={label} className={frame(open)}>
+      {children}
     </aside>
+  );
+}
+
+export const closeClass = "rounded-md p-1 text-muted-foreground hover:bg-sunken";
+
+/** As tall as the top bar, so both lines meet. */
+export function PanelHeader({ title, actions, close }: { title?: ReactNode; actions?: ReactNode; close?: ReactNode }) {
+  return (
+    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-5">
+      <p className="flex-1 truncate font-medium">{title}</p>
+      {actions}
+      {close}
+    </div>
+  );
+}
+
+export function PanelBody({ children }: { children: ReactNode }) {
+  return <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>;
+}
+
+export function PanelEmpty({ hint }: { hint: string }) {
+  return (
+    <div className="grid flex-1 place-items-center px-5 text-center">
+      <div>
+        <p className="font-medium">Selecione para ver detalhes</p>
+        <p className="mt-1 text-[13px] text-muted-foreground">{hint}</p>
+      </div>
+    </div>
   );
 }
 

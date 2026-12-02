@@ -99,7 +99,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
     <div className="space-y-4">
       {updatedAt && <p className="text-xs text-muted-foreground sm:text-right">saldos de {formatDateTime(updatedAt)}</p>}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <section aria-label="Investido" className="card tabular-nums">
             <h2 className="text-[13px] font-medium text-soft">Investido</h2>
@@ -204,7 +204,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           </section>
         </div>
 
-        <DetailPanel closeHref={hrefFor(state, { holding: null })} hint="Clique numa aplicação para ver rendimento, liquidez, meta e movimentações.">
+        <DetailPanel title={"Aplicação"} closeHref={hrefFor(state, { holding: null })} hint="Clique numa aplicação para ver rendimento, liquidez, meta e movimentações.">
           {selected && (
             <HoldingDetail
               holding={selected}

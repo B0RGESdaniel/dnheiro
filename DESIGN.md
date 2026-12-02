@@ -148,13 +148,13 @@ One family, Inter; Geist Mono only for raw patterns (rules).
 
 App shell: shadcn sidebar on the left (white, sheet on mobile) with the seven screens on top (Início, Transações, Categorias, Recorrentes, Metas, Contas, Investimentos), then the accounts with their balance and the cards with their bill, and Ajustes and Sincronizar pinned to the bottom; the content column is capped at 1280px with 24px × 32px padding.
 
-Every list screen follows one mold: a summary card on top, the list below and the detail panel (`DetailPanel`) always on the right, with an empty state; on phones the panel opens over the list from the bottom. Início is an index of cards in a wide + narrow column; Ajustes is one page of cards. Inside a card, lists are rows separated by Divider; a whole row may be a button that opens its editor. On phones grids collapse to one column, tabs scroll sideways and wide rows stack into two lines.
+Every list screen follows one mold: a summary card on top, the list below and the detail panel (`DetailPanel`) always on the right, with an empty state. From lg the panel is a full-height column on the window's right edge (border on the left, no overlay, no shadow): its header, as tall as the top bar, holds the title, the main actions and the close button, and its body scrolls on its own; the layout makes room for it. On phones the panel opens over the list from the bottom. Início is an index of cards in a wide + narrow column; Ajustes is one page of cards. Inside a card, lists are rows separated by Divider; a whole row may be a button that opens its editor. On phones grids collapse to one column, tabs scroll sideways and wide rows stack into two lines.
 
 ## Elevation & Shape
 
 - Cards: 1px Border, 12px radius (`rounded-xl`), no shadow.
 - Buttons and inputs: 8px radius. Chips and badges: fully round pills at 11–12px text.
-- Shadows only on floating layers (dialogs, popovers, the transaction side panel when sticky) and on the drawn credit cards in Ajustes, which are the one skeuomorphic element.
+- Shadows only on floating layers (dialogs, popovers, the detail panel when it opens over the list on phones) and on the drawn credit cards in Ajustes, which are the one skeuomorphic element.
 - Progress bars: 6px tall, round ends, track in `bg-bar-soft`.
 
 ## Components
