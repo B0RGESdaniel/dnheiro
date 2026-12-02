@@ -1,6 +1,8 @@
 import { compilePattern, type MatchType } from "@/features/rules/engine";
-import type { Direction } from "@/features/recurring/schedule";
 import type { IsoDate } from "@/lib/dates";
+
+/** Outflows or inflows. */
+export type Direction = "out" | "in";
 
 export type ProjectRule = {
   projectId: string;

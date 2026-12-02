@@ -351,6 +351,13 @@
       "when": 1796224158860,
       "tag": "0049_drop_payroll_planned",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796225202069,
+      "tag": "0050_drop_recurring_direction_kind",
+      "breakpoints": true
     }
   ]
 }

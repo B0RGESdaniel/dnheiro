@@ -4,7 +4,6 @@ import { matchRecurring, rejectionKey, skipKey, type MatchExpense, type MatchTra
 const pixFriend: MatchExpense = {
   id: "friend",
   accountId: null,
-  direction: "out",
   charges: [{ id: "friend-c", expectedAmount: 1500, tolerancePct: 0, test: (d) => d.includes("FULANO") }],
   cadence: "monthly",
   day: 5,
@@ -123,23 +122,16 @@ describe("matchRecurring", () => {
     expect(review).toEqual([]);
   });
 
-  it("matches inflows only, for a fixed income", () => {
-    const salary: MatchExpense = {
-      ...pixFriend,
-      id: "salary",
-      direction: "in",
-      charges: [{ id: "salary-c", expectedAmount: 1500, tolerancePct: 0, test: (d) => d.includes("RECEBIDA") }],
-    };
-    const paid = tx("2026-11-05", 1500, { normalizedDescription: "TRANSFERENCIA RECEBIDA" });
-    const sent = tx("2026-10-05", -1500, { normalizedDescription: "TRANSFERENCIA RECEBIDA" });
+  it("never takes an inflow as an occurrence", () => {
+    const refund = tx("2026-11-05", 1500);
     const { links, review } = matchRecurring({
-      expenses: [{ ...salary, startDate: "2026-10-05" }],
-      transactions: [paid, sent],
+      expenses: [{ ...pixFriend, startDate: "2026-11-05" }],
+      transactions: [refund],
       rejections: new Set(),
       today: "2026-11-24",
     });
-    expect(links).toEqual([{ transactionId: paid.id, expenseId: "salary", chargeId: "salary-c", period: "2026-11" }]);
-    expect(review).toEqual([{ kind: "missing", expenseId: "salary", chargeId: "salary-c", period: "2026-10", expected: "2026-10-05" }]);
+    expect(links).toEqual([]);
+    expect(review).toEqual([{ kind: "missing", expenseId: "friend", chargeId: "friend-c", period: "2026-11", expected: "2026-11-05" }]);
   });
 });
 

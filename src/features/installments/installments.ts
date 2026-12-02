@@ -21,6 +21,7 @@ export type InstallmentPlan = {
   key: string;
   accountId: string;
   description: string;
+  normalizedDescription: string;
   categoryId: string | null;
   total: number;
   /** Highest installment seen so far. */
@@ -65,6 +66,7 @@ export function activeInstallmentPlans(transactions: InstallmentTransaction[], t
       key,
       accountId: t.accountId,
       description: t.description,
+      normalizedDescription: t.normalizedDescription,
       categoryId: t.categoryId,
       total: t.installmentTotal,
       lastNumber: t.installmentNumber,

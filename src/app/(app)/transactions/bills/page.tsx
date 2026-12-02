@@ -165,8 +165,8 @@ async function CardDetail({ card }: { card: CardOverview }) {
               {own.length} {own.length === 1 ? "compra" : "compras"} · comprometido nos próximos meses{" "}
               <span className="tabular-nums">{formatBRL(remaining)}</span>
               {lastDate && <> · a última termina em {monthOf(lastDate)}</>} ·{" "}
-              <Link href="/planning/commitments#parcelas" className="text-primary hover:underline">
-                ver uma a uma em Compromissos
+              <Link href="/recurring" className="text-primary hover:underline">
+                ver uma a uma em Recorrentes
               </Link>
             </>
           )}

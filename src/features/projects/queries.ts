@@ -1,11 +1,11 @@
 import "server-only";
 import { and, asc, count, desc, eq, isNotNull, isNull, not, sql } from "drizzle-orm";
 import { cache } from "react";
-import type { Direction } from "@/features/recurring/schedule";
 import type { MatchType } from "@/features/rules/engine";
 import type { IsoDate } from "@/lib/dates";
 import { db } from "@/db";
 import { projects, transactions } from "@/db/schema";
+import type { Direction } from "./suggest";
 import { emptySummary, summarizeProjects, type ProjectMonthRow, type ProjectSummary } from "./summary";
 import { ownAmount } from "@/features/splits/split-sql";
 

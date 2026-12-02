@@ -1,21 +1,18 @@
 import "server-only";
-import { and, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, projects, recurringCharges, recurringExpenses, transactions } from "@/db/schema";
 import { previewProjectSuggestions } from "@/features/projects/service";
 import type { ReviewItem } from "@/features/recurring/match";
-import type { Direction } from "@/features/recurring/schedule";
 import { previewRecurringMatch } from "@/features/recurring/service";
 import { listOpenSplits, previewSettlementSuggestions } from "@/features/splits/service";
 import { previewTransferMatch } from "@/features/transfers/service";
 import { listPendingHoldings } from "@/features/funds/queries";
 import { countInboxTransactions } from "@/features/transactions/queries";
-import { splitInbox, type InboxItem, type InboxTransaction } from "./items";
+import { splitInbox, type InboxItem } from "./items";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 
-/** How far from the expected date the "pick the transaction" list looks. */
-const PICKER_DAYS = 15;
 /** Older ambiguous transfers aren't worth asking about (they'd flood the first run). */
 const TRANSFER_REVIEW_DAYS = 60;
 
@@ -35,23 +32,6 @@ const txColumns = {
   accountName: accounts.name,
   accountColor: accounts.color,
 };
-
-/** Unlinked transactions of the right sign near the expected date, to pick a missing period's occurrence by hand. */
-async function pickerCandidates(expected: IsoDate, direction: Direction): Promise<InboxTransaction[]> {
-  return db
-    .select(txColumns)
-    .from(transactions)
-    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-    .where(
-      and(
-        direction === "out" ? lt(transactions.amount, 0) : gt(transactions.amount, 0),
-        isNull(transactions.recurringExpenseId),
-        gte(transactions.date, shiftDays(expected, -PICKER_DAYS)),
-        lte(transactions.date, shiftDays(expected, PICKER_DAYS)),
-      ),
-    )
-    .orderBy(transactions.date);
-}
 
 async function transferReview() {
   const since = shiftDays(todayInSaoPaulo(), -TRANSFER_REVIEW_DAYS);
@@ -147,22 +127,23 @@ export const listInboxItems = cache(async (): Promise<InboxItem[]> => {
     settlementReview(),
   ]);
   const others = [...transfers, ...projectItems, ...settlementItems];
-  if (review.length === 0) return others.sort((a, b) => a.period.localeCompare(b.period));
+  // A missing period is shown in Recorrentes, not asked here.
+  const asked = review.filter((r): r is Exclude<ReviewItem, { kind: "missing" }> => r.kind !== "missing");
+  if (asked.length === 0) return others.sort((a, b) => a.period.localeCompare(b.period));
 
-  const txIds = review.flatMap((r) => (r.kind === "ambiguous" ? r.transactionIds : r.kind === "check" ? [r.transactionId] : []));
+  const txIds = asked.flatMap((r) => (r.kind === "ambiguous" ? r.transactionIds : [r.transactionId]));
   const [charges, txs] = await Promise.all([
     db
       .select({
         id: recurringExpenses.id,
         chargeId: recurringCharges.id,
         name: recurringExpenses.name,
-        direction: recurringExpenses.direction,
         expectedAmount: recurringCharges.expectedAmount,
         cadence: recurringExpenses.cadence,
       })
       .from(recurringCharges)
       .innerJoin(recurringExpenses, eq(recurringExpenses.id, recurringCharges.recurringExpenseId))
-      .where(inArray(recurringCharges.id, [...new Set(review.map((r) => r.chargeId))])),
+      .where(inArray(recurringCharges.id, [...new Set(asked.map((r) => r.chargeId))])),
     txIds.length > 0
       ? db
           .select(txColumns)
@@ -174,29 +155,20 @@ export const listInboxItems = cache(async (): Promise<InboxItem[]> => {
   const chargeById = new Map(charges.map((c) => [c.chargeId, c]));
   const txById = new Map(txs.map((t) => [t.id, t]));
 
-  const items = await Promise.all(
-    review.map(async (r): Promise<InboxItem | null> => {
-      const expense = chargeById.get(r.chargeId);
-      if (!expense) return null;
-      const base = { key: keyOf(r), expense, period: r.period };
-      switch (r.kind) {
-        case "ambiguous":
-          return { ...base, kind: "ambiguous", transactions: r.transactionIds.flatMap((id) => txById.get(id) ?? []) };
-        case "check": {
-          const transaction = txById.get(r.transactionId);
-          return transaction ? { ...base, kind: "check", reason: r.reason, transaction } : null;
-        }
-        case "missing":
-          return { ...base, kind: "missing", expected: r.expected, candidates: await pickerCandidates(r.expected, expense.direction) };
-      }
-    }),
-  );
+  const items = asked.map((r): InboxItem | null => {
+    const expense = chargeById.get(r.chargeId);
+    if (!expense) return null;
+    const base = { key: keyOf(r), expense, period: r.period };
+    if (r.kind === "ambiguous") return { ...base, kind: "ambiguous", transactions: r.transactionIds.flatMap((id) => txById.get(id) ?? []) };
+    const transaction = txById.get(r.transactionId);
+    return transaction ? { ...base, kind: "check", reason: r.reason, transaction } : null;
+  });
   return [...items.filter((i): i is InboxItem => i !== null), ...others].sort((a, b) => a.period.localeCompare(b.period));
 });
 
 /**
- * The Inbox split for the page: questions by transaction (asked in the side panel), items with no
- * transaction, and the holdings whose fund was never confirmed. Deduped per request.
+ * The Inbox split for the page: questions by transaction (asked in the side panel) and the holdings
+ * whose fund was never confirmed. Deduped per request.
  */
 export const getInbox = cache(async () => {
   const [items, holdings] = await Promise.all([listInboxItems(), listPendingHoldings()]);
@@ -205,6 +177,6 @@ export const getInbox = cache(async () => {
 
 /** Everything the Inbox lists: cards on top plus transactions unreviewed or with a question. */
 export async function inboxCount(): Promise<number> {
-  const { questions, standalone, holdings } = await getInbox();
-  return standalone.length + holdings.holdings.length + (await countInboxTransactions(Object.keys(questions)));
+  const { questions, holdings } = await getInbox();
+  return holdings.holdings.length + (await countInboxTransactions(Object.keys(questions)));
 }

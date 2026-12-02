@@ -3,9 +3,7 @@ import { recurringFormSchema, toRecurringFormValues, type RecurringInput } from 
 
 const input: RecurringInput = {
   name: "Netflix",
-  kind: "subscription",
   accountId: null,
-  direction: "out",
   charges: [{ id: null, matchType: "contains", pattern: "NETFLIX", expectedAmount: 5590, tolerancePct: 0 }],
   cadence: "monthly",
   day: 10,

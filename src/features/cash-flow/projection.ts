@@ -5,7 +5,6 @@ import {
   expectedDate,
   periodOf,
   shiftPeriod,
-  type Direction,
   type Period,
   type Schedule,
 } from "@/features/recurring/schedule";
@@ -26,7 +25,6 @@ export type ProjectionCard = {
 
 export type ProjectionRecurring = Schedule & {
   name: string;
-  direction: Direction;
   expectedAmount: number;
   accountId: string | null;
   /** Periods that already have an occurrence, or that the user skipped. */
@@ -125,7 +123,7 @@ export function forecastCardBills(
     installments: installments[i]!,
     fixed: 0,
   }));
-  for (const item of input.recurring.filter((r) => r.direction === "out" && r.accountId === card.id)) {
+  for (const item of input.recurring.filter((r) => r.accountId === card.id)) {
     for (const { date } of openOccurrences(item, input.today, until)) {
       const i = cycles.findIndex((c) => date <= c.close);
       if (i >= 0) parts[i]!.fixed += item.expectedAmount;
@@ -146,7 +144,7 @@ export function forecastCardBills(
  */
 export function projectCashFlow(input: ProjectionInput): Projection {
   const { today, startBalance } = input;
-  const recurring = input.recurring.filter((r) => r.direction === "out");
+  const { recurring } = input;
   const end = addDays(today, input.horizonDays);
   const accountById = new Map(input.accounts.map((a) => [a.id, a]));
   const tag = (id: string | null) => {

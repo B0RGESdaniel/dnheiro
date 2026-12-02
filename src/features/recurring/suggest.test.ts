@@ -19,7 +19,6 @@ describe("draftFromOccurrences", () => {
     ).toEqual({
       name: "NETFLIX.COM",
       accountId: "nubank",
-      direction: "out",
       charges: [{ matchType: "contains", pattern: "NETFLIX.COM", expectedAmount: 5590, tolerancePct: 0 }],
       cadence: "monthly",
       day: 8,
@@ -39,11 +38,6 @@ describe("draftFromOccurrences", () => {
   it("detects yearly expenses", () => {
     expect(draftFromOccurrences([occ("2025-03-10", -19900, "AMAZON PRIME"), occ("2026-03-11", -19900, "AMAZON PRIME")]))
       .toMatchObject({ cadence: "yearly", month: 3 });
-  });
-
-  it("drafts a fixed income from inflows", () => {
-    expect(draftFromOccurrences([occ("2026-10-05", 500000, "SALARIO"), occ("2026-11-05", 500000, "SALARIO")]))
-      .toMatchObject({ direction: "in", charges: [{ expectedAmount: 500000 }] });
   });
 
   it("drafts one charge per occurrence of the month, biggest first", () => {

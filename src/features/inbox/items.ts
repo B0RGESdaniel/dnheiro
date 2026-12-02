@@ -1,8 +1,8 @@
-import type { Cadence, Direction, Period } from "@/features/recurring/schedule";
+import type { Cadence, Period } from "@/features/recurring/schedule";
 import type { IsoDate } from "@/lib/dates";
 
 /** The recurring item and the one charge the question is about (its expected amount is the charge's). */
-export type InboxExpense = { id: string; chargeId: string; name: string; direction: Direction; expectedAmount: number; cadence: Cadence };
+export type InboxExpense = { id: string; chargeId: string; name: string; expectedAmount: number; cadence: Cadence };
 export type InboxTransaction = {
   id: string;
   date: IsoDate;
@@ -18,13 +18,9 @@ export type InboxSplit = { id: string; description: string; date: IsoDate; expec
 export type InboxItem =
   | { key: string; kind: "ambiguous"; expense: InboxExpense; period: Period; transactions: InboxTransaction[] }
   | { key: string; kind: "check"; reason: "amount" | "date"; expense: InboxExpense; period: Period; transaction: InboxTransaction }
-  | { key: string; kind: "missing"; expense: InboxExpense; period: Period; expected: IsoDate; candidates: InboxTransaction[] }
   | { key: string; kind: "transfer"; period: Period; outflow: InboxTransaction; inflows: InboxTransaction[] }
   | { key: string; kind: "project"; period: Period; transaction: InboxTransaction; projects: InboxProject[] }
   | { key: string; kind: "settlement"; period: Period; transaction: InboxTransaction; splits: InboxSplit[] };
-
-/** Items with no transaction to open: they get a card of their own on top of the Inbox. */
-export type StandaloneItem = Extract<InboxItem, { kind: "missing" }>;
 
 /** A question about one transaction, asked in its side panel. */
 export type InboxQuestion =
@@ -44,18 +40,14 @@ export type InboxQuestion =
 
 export type InboxQuestions = Record<string, InboxQuestion[]>;
 
-/** Splits the Inbox into questions by transaction id and the items with no transaction. */
-export function splitInbox(items: InboxItem[]): { questions: InboxQuestions; standalone: StandaloneItem[] } {
+/** The Inbox's questions, by transaction id. */
+export function splitInbox(items: InboxItem[]): { questions: InboxQuestions } {
   const questions: InboxQuestions = {};
-  const standalone: StandaloneItem[] = [];
   const ask = (transactionId: string, question: InboxQuestion) => {
     (questions[transactionId] ??= []).push(question);
   };
   for (const item of items) {
     switch (item.kind) {
-      case "missing":
-        standalone.push(item);
-        break;
       case "check":
         ask(item.transaction.id, { key: item.key, kind: "recurring", reason: item.reason, expense: item.expense, period: item.period, others: 0 });
         break;
@@ -83,7 +75,7 @@ export function splitInbox(items: InboxItem[]): { questions: InboxQuestions; sta
         break;
     }
   }
-  return { questions, standalone };
+  return { questions };
 }
 
 /** The short tag beside the description in the list ("é o Aluguel?"). */

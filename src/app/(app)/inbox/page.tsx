@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
 import { HoldingFundChips } from "@/features/funds/components/holding-fund-chips";
-import { InboxCard, StandaloneCard } from "@/features/inbox/components/standalone-card";
+import { InboxCard } from "@/features/inbox/components/standalone-card";
 import { getInbox } from "@/features/inbox/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
@@ -22,7 +22,7 @@ export default function InboxPage() {
 
 async function InboxView() {
   await requireSession();
-  const { questions, standalone, holdings } = await getInbox();
+  const { questions, holdings } = await getInbox();
   const [{ asked, toReview, waiting }, accounts, categories, projects] = await Promise.all([
     listInboxTransactions(Object.keys(questions)),
     listAccounts(),
@@ -31,21 +31,18 @@ async function InboxView() {
   ]);
   const rows = [...asked, ...toReview];
 
-  if (standalone.length === 0 && holdings.holdings.length === 0 && rows.length === 0) {
+  if (holdings.holdings.length === 0 && rows.length === 0) {
     return <p className="text-sm text-soft">Nada pendente: todas as transações estão revisadas e não há nada para decidir.</p>;
   }
 
   return (
     <>
-      {(standalone.length > 0 || holdings.holdings.length > 0) && (
+      {holdings.holdings.length > 0 && (
         <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
           {holdings.holdings.map((h) => (
             <InboxCard key={h.id} title="Qual o motivo desta aplicação?" note="nova">
               <HoldingFundChips holding={h} funds={holdings.funds} />
             </InboxCard>
-          ))}
-          {standalone.map((item) => (
-            <StandaloneCard key={item.key} item={item} />
           ))}
         </div>
       )}

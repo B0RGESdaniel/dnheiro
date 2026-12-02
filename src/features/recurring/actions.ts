@@ -10,7 +10,7 @@ import { todayInSaoPaulo } from "@/lib/dates";
 import { zodFailure, type ActionResult as FormResult } from "@/lib/action-result";
 import { requireSession } from "@/lib/session";
 import { assignToCharges } from "./charges";
-import { expectedDate, hasDirection, nearestPeriod } from "./schedule";
+import { expectedDate, nearestPeriod } from "./schedule";
 import { recurringInputSchema, type RecurringInput } from "./schema";
 import { runRecurringMatch } from "./service";
 import { draftFromOccurrences, type RecurringDraft } from "./suggest";
@@ -36,9 +36,8 @@ async function loadOccurrences(ids: string[]) {
 
 function occurrencesProblem(rows: { amount: number; recurringExpenseId: string | null }[], expected: number): string | null {
   if (rows.length !== expected) return "Transação não encontrada";
-  if (!rows.every((r) => r.amount < 0) && !rows.every((r) => r.amount > 0)) {
-    return "Selecione só saídas ou só entradas";
-  }
+  // Recurring items are outflows only: income is never forecast.
+  if (!rows.every((r) => r.amount < 0)) return "Selecione só saídas";
   if (rows.some((r) => r.recurringExpenseId)) return "Alguma das transações já é de outro recorrente";
   return null;
 }
@@ -79,9 +78,6 @@ export async function createRecurring(input: RecurringInput, transactionIds: str
   const rows = ids.data.length > 0 ? await loadOccurrences(ids.data) : [];
   const problem = ids.data.length > 0 ? occurrencesProblem(rows, ids.data.length) : null;
   if (problem) return { ok: false, message: problem };
-  if (rows.some((r) => !hasDirection(r.amount, parsed.data.direction))) {
-    return { ok: false, message: parsed.data.direction === "in" ? "As transações são saídas" : "As transações são entradas" };
-  }
   const { charges, ...expense } = parsed.data;
   const assigned = assignToCharges(
     rows.map((r) => ({ id: r.id, period: nearestPeriod(expense, r.date), amount: r.amount })),
@@ -222,14 +218,12 @@ export async function linkOccurrence(
     .from(transactions)
     .where(eq(transactions.id, input.data.transactionId));
   const [expense] = await db
-    .select({ id: recurringExpenses.id, categoryId: recurringExpenses.categoryId, direction: recurringExpenses.direction })
+    .select({ id: recurringExpenses.id, categoryId: recurringExpenses.categoryId })
     .from(recurringCharges)
     .innerJoin(recurringExpenses, eq(recurringExpenses.id, recurringCharges.recurringExpenseId))
     .where(eq(recurringCharges.id, input.data.chargeId));
   if (!tx || !expense) return { ok: false, message: "Não encontrado" };
-  if (!hasDirection(tx.amount, expense.direction)) {
-    return { ok: false, message: expense.direction === "in" ? "Esse recorrente é de entrada" : "Esse recorrente é de saída" };
-  }
+  if (tx.amount >= 0) return { ok: false, message: "Recorrentes são só saídas" };
   if (tx.recurringExpenseId) return { ok: false, message: "Essa transação já é de um recorrente" };
 
   const link = db

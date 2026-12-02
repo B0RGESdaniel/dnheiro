@@ -38,10 +38,10 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
           { href: "/transactions/tags", label: "Tags" },
         ],
       },
-      // Decisions the app could not take alone (recurring, transfers, tag and debt suggestions).
+      // Decisions the app could not take alone (recurring, transfers, tag and split suggestions).
       { href: "/inbox", label: "Inbox", icon: Inbox },
       { href: "/categories", label: "Categorias", icon: Shapes },
-      { href: "/planning/commitments", label: "Compromissos", icon: CalendarRange },
+      { href: "/recurring", label: "Recorrentes", icon: CalendarRange },
       { href: "/net-worth", label: "Patrimônio", icon: Landmark },
     ],
   },

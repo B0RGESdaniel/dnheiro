@@ -1,8 +1,9 @@
 import "server-only";
-import { asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, categories, recurringCharges, recurringExpenses, recurringSkips, transactions, type RecurringCharge } from "@/db/schema";
+import { addDays, type IsoDate } from "@/lib/dates";
 import { totalExpected } from "./charges";
 
 export type Occurrence = { id: string; date: string; amount: number; description: string; period: string; chargeId: string | null };
@@ -71,3 +72,39 @@ export const listRecurringSkips = cache(async (): Promise<Map<string, string[]>>
   for (const s of rows) skipped.set(s.expenseId, [...(skipped.get(s.expenseId) ?? []), s.period]);
   return skipped;
 });
+
+/** How far from the expected date the "pick the transaction" list looks. */
+const PICKER_DAYS = 15;
+
+export type OccurrenceCandidate = {
+  id: string;
+  date: IsoDate;
+  amount: number;
+  description: string;
+  accountName: string;
+  accountColor: string;
+};
+
+/** Unlinked outflows near the expected date, to pick a late period's occurrence by hand. */
+export async function listOccurrenceCandidates(expected: IsoDate): Promise<OccurrenceCandidate[]> {
+  return db
+    .select({
+      id: transactions.id,
+      date: transactions.date,
+      amount: transactions.amount,
+      description: transactions.description,
+      accountName: accounts.name,
+      accountColor: accounts.color,
+    })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        lt(transactions.amount, 0),
+        isNull(transactions.recurringExpenseId),
+        gte(transactions.date, addDays(expected, -PICKER_DAYS)),
+        lte(transactions.date, addDays(expected, PICKER_DAYS)),
+      ),
+    )
+    .orderBy(transactions.date);
+}

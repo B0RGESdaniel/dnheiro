@@ -25,7 +25,8 @@ export type TransactionListItem = {
   /** Paid with a fund's money: out of the month's spending. */
   /** Seen by the user (null `reviewed_at` = new from a sync or import). */
   reviewed: boolean;
-  /** Name of the fixed expense this transaction is an occurrence of. */
+  /** The recurring item this transaction is an occurrence of. */
+  recurringId: string | null;
   recurringName: string | null;
   /** Detected own-account transfer: the account of the other leg. */
   peerAccountName: string | null;
@@ -125,6 +126,7 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
       projectName: projects.name,
       projectColor: projects.color,
       reviewed: sql<boolean>`${transactions.reviewedAt} is not null`,
+      recurringId: recurringExpenses.id,
       recurringName: recurringExpenses.name,
       peerAccountName: peerAccount.name,
       splitExpected: ownSplit.expectedBack,

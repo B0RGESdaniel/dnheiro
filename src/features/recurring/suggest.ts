@@ -1,7 +1,7 @@
 import { normalizeDescription } from "@/features/import/normalize";
 import { suggestPattern } from "@/features/rules/suggest-pattern";
 import type { IsoDate } from "@/lib/dates";
-import type { Cadence, Direction } from "./schedule";
+import type { Cadence } from "./schedule";
 
 export type OccurrenceLike = { date: IsoDate; amount: number; normalizedDescription: string; accountId: string };
 
@@ -10,7 +10,6 @@ export type DraftCharge = { matchType: "contains"; pattern: string; expectedAmou
 export type RecurringDraft = {
   name: string;
   accountId: string | null;
-  direction: Direction;
   /** One per occurrence a month (or year) usually has, biggest first. */
   charges: DraftCharge[];
   cadence: Cadence;
@@ -82,7 +81,6 @@ export function draftFromOccurrences(occurrences: OccurrenceLike[]): RecurringDr
   return {
     name: charges[0]!.pattern,
     accountId: accounts.size === 1 ? latest.accountId : null,
-    direction: latest.amount > 0 ? "in" : "out",
     charges,
     cadence,
     day: median(sorted.map((o) => Number(o.date.slice(8, 10)))),

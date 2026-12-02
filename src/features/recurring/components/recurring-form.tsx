@@ -6,14 +6,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/action-result";
 import { useActionForm } from "@/lib/use-action-form";
-import {
-  KIND_LABELS,
-  MAX_CHARGES,
-  RECURRING_KINDS,
-  recurringFormSchema,
-  toRecurringFormValues,
-  type RecurringInput,
-} from "../schema";
+import { MAX_CHARGES, recurringFormSchema, toRecurringFormValues, type RecurringInput } from "../schema";
 
 type Option = { id: string; name: string };
 
@@ -41,7 +34,6 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
   });
   const control = form.control;
   const cadence = useWatch({ control, name: "cadence" });
-  const direction = useWatch({ control, name: "direction" });
   const charges = useFieldArray({ control, name: "charges" });
   const rootError = form.formState.errors.root?.message;
   const chargesError = form.formState.errors.charges?.root?.message ?? form.formState.errors.charges?.message;
@@ -57,22 +49,7 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
       {note && <p className="text-sm text-soft">{note}</p>}
 
       <FieldGroup className="gap-4">
-        <div className="grid grid-cols-[1fr_7rem_9rem] gap-3">
-          <TextField control={control} name="name" label="Nome" />
-          <SelectField control={control} name="direction" label="Direção">
-            <option value="out">Saída</option>
-            <option value="in">Entrada</option>
-          </SelectField>
-          {direction === "out" && (
-            <SelectField control={control} name="kind" label="Tipo">
-              {RECURRING_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {KIND_LABELS[k]}
-                </option>
-              ))}
-            </SelectField>
-          )}
-        </div>
+        <TextField control={control} name="name" label="Nome" />
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Cobranças por período</legend>

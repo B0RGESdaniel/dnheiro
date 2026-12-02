@@ -2,14 +2,6 @@ import type { IsoDate } from "@/lib/dates";
 
 export type Cadence = "monthly" | "yearly";
 
-/** Outflow (expense) or inflow (income). */
-export type Direction = "out" | "in";
-
-/** Whether a transaction of this amount can be an occurrence of a fixed of this direction. */
-export function hasDirection(amount: number, direction: Direction): boolean {
-  return direction === "out" ? amount < 0 : amount > 0;
-}
-
 /** "2026-11" for monthly expenses, "2026" for yearly ones. */
 export type Period = string;
 

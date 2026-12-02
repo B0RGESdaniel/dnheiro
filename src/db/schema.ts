@@ -29,8 +29,6 @@ export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]
 export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer"]);
 export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yearly"]);
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
-// What kind of commitment a recurring item is (a bill, a subscription, a membership), to group the Fixos.
-export const recurringKindEnum = pgEnum("recurring_kind", ["bill", "subscription", "membership", "other"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -147,11 +145,8 @@ export const recurringExpenses = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
-    kind: recurringKindEnum("kind").notNull().default("other"),
     // Only this account's transactions count, when set.
     accountId: uuid("account_id").references(() => accounts.id, { onDelete: "cascade" }),
-    // Outflow (expense) or inflow (income): which sign of transaction can be an occurrence.
-    direction: recurringDirectionEnum("direction").notNull().default("out"),
     cadence: recurringCadenceEnum("cadence").notNull(),
     // Expected day; clamped to the month's length (31 → 30/28).
     day: integer("day").notNull(),
@@ -186,7 +181,7 @@ export const recurringCharges = pgTable(
       .references(() => recurringExpenses.id, { onDelete: "cascade" }),
     matchType: ruleMatchTypeEnum("match_type").notNull(),
     pattern: text("pattern").notNull(),
-    // Cents, positive whatever the direction.
+    // Cents, positive (occurrences are outflows).
     expectedAmount: integer("expected_amount").notNull(),
     // Accepted deviation from expectedAmount, in percent (0 = exact).
     tolerancePct: integer("tolerance_pct").notNull().default(0),

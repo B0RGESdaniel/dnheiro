@@ -3,16 +3,6 @@ import { validatePattern } from "@/features/rules/engine";
 import { isValidIsoDate } from "@/lib/dates";
 import { parseMoney, toReais } from "@/lib/money";
 
-export const RECURRING_KINDS = ["bill", "subscription", "membership", "other"] as const;
-export type RecurringKind = (typeof RECURRING_KINDS)[number];
-
-export const KIND_LABELS: Record<RecurringKind, string> = {
-  bill: "Conta",
-  subscription: "Assinatura",
-  membership: "Mensalidade",
-  other: "Outro",
-};
-
 /** Charges a recurring item can expect per period (e.g. a price and its tax, billed apart). */
 export const MAX_CHARGES = 5;
 
@@ -36,9 +26,7 @@ export type ChargeInput = z.input<typeof chargeInputSchema>;
 export const recurringInputSchema = z
   .object({
     name: z.string().trim().min(1, "Dê um nome").max(80),
-    kind: z.enum(RECURRING_KINDS),
     accountId: z.uuid().nullable(),
-    direction: z.enum(["out", "in"]),
     charges: z.array(chargeInputSchema).min(1, "Adicione uma cobrança").max(MAX_CHARGES, `Até ${MAX_CHARGES} cobranças`),
     cadence: z.enum(["monthly", "yearly"]),
     day: z.number().int().min(1, "Dia entre 1 e 31").max(31, "Dia entre 1 e 31"),
@@ -78,9 +66,7 @@ const chargeFormSchema = z.object({
 export const recurringFormSchema = z
   .object({
     name: z.string(),
-    kind: z.enum(RECURRING_KINDS),
     accountId: z.string(),
-    direction: z.enum(["out", "in"]),
     charges: z.array(chargeFormSchema),
     cadence: z.enum(["monthly", "yearly"]),
     day: intText("Dia entre 1 e 31"),

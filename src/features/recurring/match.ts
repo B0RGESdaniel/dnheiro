@@ -4,8 +4,6 @@ import {
   daysBetween,
   duePeriods,
   expectedDate,
-  hasDirection,
-  type Direction,
   type Period,
   type Schedule,
 } from "./schedule";
@@ -25,7 +23,6 @@ export type MatchCharge = {
 export type MatchExpense = Schedule & {
   id: string;
   accountId: string | null;
-  direction: Direction;
   /** Oldest first. Each is expected once per period. */
   charges: MatchCharge[];
 };
@@ -82,7 +79,8 @@ export function matchRecurring({ expenses, transactions, rejections, skips = new
     const periods = duePeriods(expense, today).filter((p) => !skips.has(skipKey(expense.id, p)));
     const candidates = transactions.filter(
       (t) =>
-        hasDirection(t.amount, expense.direction) &&
+        // Recurring items are outflows only.
+        t.amount < 0 &&
         !t.recurringChargeId &&
         (!expense.accountId || t.accountId === expense.accountId) &&
         !rejections.has(rejectionKey(t.id, expense.id)),

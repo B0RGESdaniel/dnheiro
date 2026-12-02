@@ -203,8 +203,8 @@ export function TransactionPanel({
       )}
 
       <Field label="Recorrente">
-        {tx.recurringName ? (
-          <Link href="/planning/commitments#recorrentes" className="text-sm text-primary hover:underline">
+        {tx.recurringId ? (
+          <Link href={`/recurring?r=${tx.recurringId}`} className="text-sm text-primary hover:underline">
             {tx.recurringName} ›
           </Link>
         ) : (

@@ -8,7 +8,6 @@ const accounts: ProjectionInput["accounts"] = [
 
 const fixed = (overrides: Partial<ProjectionRecurring>): ProjectionRecurring => ({
   name: "Aluguel",
-  direction: "out",
   expectedAmount: 200000,
   accountId: "c6",
   cadence: "monthly",
@@ -36,15 +35,6 @@ describe("projectCashFlow", () => {
     expect(p.days).toHaveLength(31);
     expect(p.days.find((d) => d.date === "2026-12-09")!.balance).toBe(300000);
     expect(p.days.at(-1)).toEqual({ date: "2026-12-24", balance: 100000 });
-  });
-
-  it("leaves recurring income out: income is never forecast", () => {
-    const salary = fixed({ name: "Salário", direction: "in", expectedAmount: 500000, day: 5 });
-    const p = project({
-      recurring: [salary, { ...salary, accountId: "nu-card" }],
-      cards: [{ id: "nu-card", closingDay: 3, dueDay: 10, openAmount: 1000, expectedClose: "2026-12-03", unpaid: [] }],
-    });
-    expect(p.events.map((e) => [e.kind, e.amount])).toEqual([["open-bill", -1000]]);
   });
 
   it("puts a late current period on today and finds when the balance runs out", () => {
@@ -140,7 +130,7 @@ describe("projectCashFlow", () => {
 });
 
 describe("forecastCardBills", () => {
-  it("lists every cycle until the date, empty ones included, leaving fixed income out", () => {
+  it("lists every cycle until the date, empty ones included", () => {
     const card = { id: "nu-card", closingDay: 3, dueDay: 10, openAmount: 50000, expectedClose: "2026-12-03" };
     const bills = forecastCardBills(
       card,
@@ -148,7 +138,6 @@ describe("forecastCardBills", () => {
         today: "2026-11-24",
         recurring: [
           fixed({ name: "Netflix", accountId: "nu-card", day: 8, expectedAmount: 5590, settledPeriods: new Set(["2026-11"]), endedAt: "2026-12-31" }),
-          fixed({ name: "Estorno", direction: "in", accountId: "nu-card", day: 8, expectedAmount: 999 }),
         ],
         installments: [{ accountId: "nu-card", amount: 1000, lastBilled: true, upcoming: [{ number: 2, date: "" }] }],
       },

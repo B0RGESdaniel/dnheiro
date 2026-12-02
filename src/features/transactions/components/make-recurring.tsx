@@ -33,7 +33,7 @@ export function MakeRecurring({
     startTransition(async () => {
       const result = await draftRecurring(ids);
       if (!result.ok) return setError(result.message);
-      setDraft({ ...result.draft, kind: "other", charges: result.draft.charges.map((c) => ({ ...c, id: null })), windowDays: 2, categoryId });
+      setDraft({ ...result.draft, charges: result.draft.charges.map((c) => ({ ...c, id: null })), windowDays: 2, categoryId });
     });
   }
 
