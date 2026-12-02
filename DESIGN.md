@@ -165,7 +165,7 @@ Areas with sub-pages (Planejamento, Ajustes) show tabs at the top. Pages are bui
 - **Pill select / chips**: rounded-full, 12px; selected state in Brand Soft with Primary text.
 - **Tabs**: underline tabs under the area (section-tabs), or a segmented control in Brand Soft for in-page toggles.
 - **Dialogs**: create and edit share one dialog; rare actions (delete, connect to Open Finance) go inside it.
-- **Charts**: hand-written SVG, no library (see `features/month/components/spend-chart.tsx`, `features/investments/components/growth-chart.tsx`).
+- **Charts**: shadcn `chart` (Recharts) with the theme tokens (`--bar`, `--bar-soft`, `--muted-foreground`); see `features/categories/components/history-chart.tsx`. The two older hand-written SVG charts (`spend-chart.tsx`, `growth-chart.tsx`) move to it in later phases.
 
 ## Do's and Don'ts
 
@@ -179,5 +179,5 @@ Areas with sub-pages (Planejamento, Ajustes) show tabs at the top. Pages are bui
 - Color ordinary values red or green in lists.
 - Use raw palette classes or `dark:` color overrides.
 - Add shadows to in-page cards.
-- Use sliders for money, or a charting library.
+- Use sliders for money, or a charting library other than the shadcn `chart`.
 - Color the category name itself.

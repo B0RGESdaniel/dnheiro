@@ -66,8 +66,8 @@ O sidebar perde as áreas com submenu e passa a ter 7 itens planos, a lista de c
 ## Mudanças de schema
 
 - **`categories`**: `excluded boolean not null default false`; `group_id` (FK para `category_groups`, `ON DELETE SET NULL`, nulo = sem grupo); drop `parent_id` depois de achatar (ver migração de dados).
-- **`category_groups`** (nova): `name`, `color`, ordem. Uma categoria pertence a no máximo um grupo. Excluir o grupo desagrupa as categorias.
-- **Orçamento não atribuído do grupo**: mesma regra de valor padrão/por mês das `budget_lines`, por grupo (estender `budget_lines` para aceitar grupo, ou tabela irmã; decidir na Fase 1). Total do grupo = soma das categorias + não atribuído.
+- **`category_groups`** (nova): `name`, ordem (`position`). **Sem cor:** o grupo não é categoria (não recebe transações, não tem regras nem bolinha). Uma categoria pertence a no máximo um grupo. Excluir o grupo desagrupa as categorias.
+- **Orçamento não atribuído do grupo**: mesma regra de valor padrão/por mês das `budget_lines`. *Decidido na Fase 1:* `budget_lines` ganhou `group_id` (exatamente um de `category_id`/`group_id`, unicidade por mês + dono). Total do grupo = soma das categorias + não atribuído.
 - **`budget_lines`**: muda o significado (orçamento da categoria, recorrentes dentro).
 - **`spending_targets`**: drop.
 - **`splits`** (nova) e **`split_settlements`** (nova), substituindo `debts` com `split = true` e os `debt_payments` deles:
@@ -115,6 +115,7 @@ Para cada item: prévia só de leitura → mostrar ao usuário → aprovação �
 - Início, mudança mínima: o bloco do Restam que existe hoje passa a mostrar "X restam de Y orçados" com o modelo novo. O card completo (com o gráfico do ritmo) é da Fase 8.
 - Instalar o `chart` do shadcn (`pnpm dlx shadcn@latest add chart`) e mapear as cores do gráfico para os tokens do `DESIGN.md` (claro e escuro). Os gráficos de Categorias já nascem com a lib.
 - **Pronto quando:** nenhum código usa Vindo de, verba, alvo ou `max(previsto, realizado)`; `/planning` e `/settings/categories` e `/settings/rules` redirecionam.
+- *Feito em 2026-12-02:* migrações 0045 (grupos, `excluded`, achatamento) e 0046 (drop de `parent_id`, `spending_targets`, cor do grupo). `/planning/upcoming` e o fechamento do mês saíram junto (dependiam do carry). Compromissos perdeu o bloco Fixos e virou item próprio no sidebar até a Fase 4. As regras de transferência (sem categoria) ficam num card abaixo da lista de Categorias.
 
 ### Fase 2 — Rateio, reembolso e estorno
 - Tabelas `splits` e `split_settlements`, migração dos rateios, `ownAmount` apontando para elas.
