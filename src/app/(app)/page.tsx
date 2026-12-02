@@ -2,25 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { upcomingCycles } from "@/features/bills/cycles";
+import { BigAmount } from "@/components/detail-panel";
+import { SpendChart } from "@/features/budget/components/spend-chart";
 import { categoryAverages, getCategoryMonth, getDailySpent, type CategoryMonthData } from "@/features/budget/queries";
+import { categoryBar } from "@/features/categories/bar";
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { getGoalsOverview, type GoalsOverview } from "@/features/goals/queries";
-import { reviewCount } from "@/features/review/queries";
-import { SpendChart } from "@/features/month/components/spend-chart";
-import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/accounts/overview-queries";
-import { categoryBar } from "@/features/categories/bar";
-import {
-  addDays,
-  currentYearMonth,
-  formatDateTime,
-  formatShortDate,
-  isValidYearMonth,
-  monthRange,
-  todayInSaoPaulo,
-  type IsoDate,
-  type YearMonth,
-} from "@/lib/dates";
+import { getReview } from "@/features/review/queries";
+import { countReviewTransactions, listReviewPreview, type TransactionListItem } from "@/features/transactions/queries";
+import { addDays, currentYearMonth, isValidYearMonth, monthRange, todayInSaoPaulo, formatShortDate, type IsoDate, type YearMonth } from "@/lib/dates";
 import { formatBRL, formatReais } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
@@ -34,12 +24,13 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 
 const UPCOMING_DAYS = 14;
 const TOP_CATEGORIES = 5;
+const REVIEW_PREVIEW = 3;
 
 const budgetHref = (month: YearMonth) => `/categories?m=${month}`;
 
 const longDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-/** Today only: other months, past and ahead, live in the Orçamento. */
+/** An index of cards, each linking to its screen. Today only: other months live in Categorias. */
 async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await requireSession();
   const { m } = await searchParams;
@@ -48,20 +39,20 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   if (typeof m === "string" && isValidYearMonth(m) && m !== month) redirect(budgetHref(m));
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const [data, goals, averages, daily, balances, cards, pending, flow] = await Promise.all([
+  const [data, goals, averages, daily, { questions }, flow] = await Promise.all([
     getCategoryMonth(month),
     getGoalsOverview(),
     categoryAverages(),
     getDailySpent(month),
-    listBalances(),
-    listCardOverviews(),
-    reviewCount(),
+    getReview(),
     getCashFlow(until),
   ]);
+  const questionIds = Object.keys(questions);
+  const [pending, preview] = await Promise.all([countReviewTransactions(questionIds), listReviewPreview(questionIds, REVIEW_PREVIEW)]);
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));
-  const upcoming: UpcomingItem[] = [
-    ...flow.events.map((e) => {
+  const upcoming: UpcomingItem[] = flow.events
+    .map((e) => {
       const bill = e.kind === "bill" || e.kind === "open-bill" || e.kind === "future-bill";
       return {
         date: e.date,
@@ -73,40 +64,27 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         color: e.account?.color ?? null,
         late: e.late,
       };
-    }),
-  ].sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-2xl font-semibold">Hoje</h1>
+        <h1 className="text-2xl font-semibold">Início</h1>
         <p className="text-sm text-muted-foreground">{longDate.format(new Date(`${today}T12:00:00Z`))}</p>
       </header>
-      <div className="grid gap-4 md:grid-cols-2">
-        <BalanceHero balances={balances} goals={goals} />
-        <LeftHero data={data} daysLeft={days - day} />
-      </div>
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
-        {/* Two columns from lg; below it the columns dissolve and the phone order puts bills and the next days first. */}
+        {/* Two columns from lg; below it the columns dissolve and the phone order puts the month and Revisão first. */}
         <div className="grid gap-4 max-lg:contents">
-          <Card title="Gasto do mês" link={{ href: `/transactions?m=${month}`, label: "Transações" }} className="max-lg:order-3">
-            <SpendChart
-              daily={daily.slice(0, day)}
-              days={days}
-              budget={data.totals.budget}
-              budgetLabel="orçado"
-            />
-          </Card>
-          {pending > 0 && <PendingCard count={pending} className="max-lg:order-4" />}
-          <Card title={`Próximos ${UPCOMING_DAYS} dias`} link={{ href: "/recurring", label: "Recorrentes" }} className="max-lg:order-2">
-            <UpcomingList items={upcoming} until={until} />
-          </Card>
+          <SpentCard data={data} daily={daily.slice(0, day)} days={days} daysLeft={days - day} className="max-lg:order-1" />
+          {pending > 0 && <ReviewCard count={pending} rows={preview} questions={questions} className="max-lg:order-2" />}
         </div>
         <div className="grid gap-4 max-lg:contents">
-          <Card title="Faturas" link={{ href: "/accounts", label: "Detalhes" }} className="max-lg:order-1">
-            <Bills cards={cards} today={today} />
-          </Card>
+          <GoalsCard goals={goals} className="max-lg:order-4" />
           <CategoriesCard data={data} averages={averages} className="max-lg:order-5" />
+          <Card title="Próximas 2 semanas" link={{ href: "/recurring", label: "Recorrentes" }} className="max-lg:order-3">
+            <UpcomingList items={upcoming} until={until} />
+          </Card>
         </div>
       </div>
     </div>
@@ -141,108 +119,139 @@ function Card({
   );
 }
 
-/** "R$ 851,71" with the cents smaller. */
-function Big({ cents, negative = cents < 0 }: { cents: number; negative?: boolean }) {
-  const text = formatBRL(cents);
-  const comma = text.lastIndexOf(",");
+/** `X restam de Y orçados` and the spending accumulated against the pace: every month starts from zero. */
+function SpentCard({
+  data,
+  daily,
+  days,
+  daysLeft,
+  className,
+}: {
+  data: CategoryMonthData;
+  daily: number[];
+  days: number;
+  daysLeft: number;
+  className?: string;
+}) {
+  const { budget, spent, left } = data.totals;
+  const remaining = daysLeft === 0 ? "último dia do mês" : `${daysLeft} ${daysLeft === 1 ? "dia" : "dias"} até o fim do mês`;
+  const link = { href: budgetHref(data.month), label: "Categorias" };
   return (
-    <p className={`mt-2.5 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums ${negative ? "text-negative" : ""}`}>
-      {text.slice(0, comma)}
-      <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
-    </p>
+    <Card title="Gasto do mês" link={link} className={className}>
+      {budget === 0 ? (
+        <>
+          <BigAmount cents={spent} />
+          <p className="text-[13px] text-muted-foreground tabular-nums">
+            gasto no mês ·{" "}
+            <Link href={link.href} className="text-primary hover:underline">
+              Defina orçamentos em Categorias ›
+            </Link>
+          </p>
+        </>
+      ) : (
+        <>
+          <BigAmount cents={Math.abs(left)} className={left < 0 ? "text-negative" : ""} />
+          <p className="text-[13px] text-muted-foreground tabular-nums">
+            {left < 0 ? "acima dos" : "restam de"} {formatBRL(budget)} orçados · gasto {formatBRL(spent)} · {remaining}
+          </p>
+        </>
+      )}
+      <SpendChart daily={daily} days={days} budget={budget} />
+    </Card>
   );
 }
 
-function BalanceHero({ balances, goals }: { balances: AccountBalance[]; goals: GoalsOverview }) {
-  const total = balances.reduce((sum, b) => sum + b.balance, 0);
-  const updated = balances.reduce<Date | null>((min, b) => (min === null || b.updatedAt < min ? b.updatedAt : min), null);
+/** Saved this month against what the goals ask, and each goal's way to its target. */
+function GoalsCard({ goals, className }: { goals: GoalsOverview; className?: string }) {
+  const { savedThisMonth, missingThisMonth } = goals.totals;
+  const shown = goals.goals.filter((g) => g.state !== "archived");
   return (
-    <Card title="Saldo nas contas">
-      {balances.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">Sem saldo do banco.</p>
+    <Card title="Metas" link={{ href: "/goals", label: "Metas" }} className={className}>
+      {shown.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">Nenhuma meta.</p>
       ) : (
         <>
-          <Big cents={total} />
-          <p className="text-[13px] text-muted-foreground">só contas correntes{updated && ` · atualizado ${formatDateTime(updated)}`}</p>
-          <ul className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-divider pt-3 text-[13px] tabular-nums">
-            {balances.map((b) => (
-              <li key={b.id} className="flex items-center gap-1.5">
-                <ColorDot color={b.color} className="size-2" />
-                {b.name} {formatBRL(b.balance)}
+          <dl className="mt-3 grid grid-cols-2 gap-3 tabular-nums">
+            <div>
+              <dt className="text-xs text-muted-foreground">guardado no mês</dt>
+              <dd className="text-lg font-medium">{formatBRL(savedThisMonth)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">falta no mês</dt>
+              <dd className="text-lg font-medium">{formatBRL(missingThisMonth)}</dd>
+            </div>
+          </dl>
+          <ul className="mt-2 divide-y divide-divider text-sm tabular-nums">
+            {shown.map((goal) => (
+              <li key={goal.id} className="py-2.5">
+                <Link href={`/goals?g=${goal.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 hover:[&_.name]:underline">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <ColorDot color={goal.color} className="size-2" />
+                    <span className="name truncate">{goal.name}</span>
+                    {goal.state === "ready" && <span className="rounded-full bg-positive-soft px-1.5 text-[11px] text-positive">pronta</span>}
+                  </span>
+                  <span>
+                    R$ {formatReais(goal.saved)}
+                    <span className="text-xs text-muted-foreground"> / {formatReais(goal.targetAmount)}</span>
+                  </span>
+                  <span aria-hidden className="col-span-2 block h-1.5 overflow-hidden rounded-full bg-bar-soft">
+                    <span
+                      className="block h-full rounded-full bg-primary"
+                      style={{ width: `${goal.targetAmount > 0 ? Math.min(100, (goal.saved / goal.targetAmount) * 100) : 0}%` }}
+                    />
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
         </>
       )}
-      {(goals.totals.savedThisMonth > 0 || goals.totals.askedThisMonth > 0) && <SavedInMonth goals={goals} />}
     </Card>
   );
 }
 
-/** What the active goals got this month against what they ask. */
-function SavedInMonth({ goals }: { goals: GoalsOverview }) {
-  const { savedThisMonth: saved, askedThisMonth: asked, missingThisMonth: missing } = goals.totals;
-  const pct = asked > 0 ? Math.min(100, (saved / asked) * 100) : saved > 0 ? 100 : 0;
-  const lacking = goals.goals.filter((g) => g.state === "active" && g.pace.ask > Math.max(0, g.savedThisMonth));
+/** How many wait in Revisão and the first of them; questions come first. */
+function ReviewCard({
+  count,
+  rows,
+  questions,
+  className,
+}: {
+  count: number;
+  rows: TransactionListItem[];
+  questions: Record<string, unknown[]>;
+  className?: string;
+}) {
+  const asked = Object.keys(questions).length;
   return (
-    <Link href="/goals" className="group mt-3 block text-[13px] tabular-nums">
-      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="text-muted-foreground group-hover:text-primary">Guardado no mês</span>
-        <span>
-          <span className="font-medium">{formatBRL(saved)}</span>
-          {asked > 0 && <span className="text-muted-foreground"> de {formatBRL(asked)} que as metas pedem</span>}
+    <section aria-label="A revisar" className={`card border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] ${className ?? ""}`}>
+      <h2 className="flex items-baseline justify-between gap-2 text-[13px] font-medium text-soft">
+        A revisar
+        <Link href="/transactions?tab=review" className="text-xs font-normal text-muted-foreground hover:text-primary">
+          Revisão ›
+        </Link>
+      </h2>
+      <p className="mt-2 text-[22px] font-medium tabular-nums">
+        {count}{" "}
+        <span className="text-[13px] font-normal text-muted-foreground">
+          {count === 1 ? "transação" : "transações"}
+          {asked > 0 && ` · ${asked} com pergunta`}
         </span>
-      </span>
-      <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-bar-soft">
-        <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-      </span>
-      {lacking.length > 0 && (
-        <span className="mt-1.5 block text-xs text-muted-foreground">
-          {lacking.length === 1 ? `falta ${formatBRL(missing)} para ${lacking[0]!.name}` : `faltam ${formatBRL(missing)} para ${lacking.length} metas`}
-        </span>
-      )}
-    </Link>
-  );
-}
-
-/** The month's budget against what was spent: every month starts from zero. */
-function LeftHero({ data, daysLeft }: { data: CategoryMonthData; daysLeft: number }) {
-  const { budget, spent, left } = data.totals;
-  const days = daysLeft === 0 ? "último dia do mês" : `${daysLeft} ${daysLeft === 1 ? "dia" : "dias"} até o fim do mês`;
-  const link = { href: budgetHref(data.month), label: "Categorias" };
-
-  if (budget === 0) {
-    return (
-      <Card title="Restam no mês" link={link}>
-        <p className="mt-2.5 mb-1 text-xl leading-tight font-medium">Sem orçamento</p>
-        <p className="text-[13px] text-muted-foreground tabular-nums">
-          gasto {formatBRL(spent)} ·{" "}
-          <Link href={link.href} className="text-primary hover:underline">
-            Defina orçamentos em Categorias ›
-          </Link>
-        </p>
-      </Card>
-    );
-  }
-  return (
-    <Card title={left < 0 ? "Passou do orçado" : "Restam no mês"} link={link}>
-      <Big cents={Math.abs(left)} negative={left < 0} />
-      <p className="text-[13px] text-muted-foreground tabular-nums">
-        {left < 0 ? "acima dos" : "de"} {formatBRL(budget)} orçados · gasto {formatBRL(spent)} · {days}
       </p>
-    </Card>
-  );
-}
-
-
-/** Points to the Revisão tab, where every decision waits. */
-function PendingCard({ count, className }: { count: number; className?: string }) {
-  return (
-    <section aria-label="Pendências" className={`card border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] ${className ?? ""}`}>
-      <h2 className="text-[13px] font-medium text-soft">Pendências</h2>
-      <Link href="/transactions?tab=review" className="mt-2 block text-sm text-primary hover:underline">
-        {count} para revisar ›
-      </Link>
+      <ul className="mt-1 divide-y divide-divider text-sm tabular-nums">
+        {rows.map((tx) => (
+          <li key={tx.id}>
+            <Link href="/transactions?tab=review" className="grid grid-cols-[3.25rem_1fr_auto] items-center gap-x-2.5 py-2 hover:[&_.name]:underline">
+              <span className="text-xs text-muted-foreground">{formatShortDate(tx.date)}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="name truncate">{tx.description}</span>
+                {questions[tx.id] && <span className="shrink-0 rounded-full bg-brand-soft px-1.5 text-[11px] text-primary">pergunta</span>}
+              </span>
+              <span className={tx.amount > 0 ? "text-positive" : ""}>{formatBRL(tx.amount)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -279,47 +288,6 @@ function UpcomingList({ items, until }: { items: UpcomingItem[]; until: IsoDate 
   );
 }
 
-function Bills({ cards, today }: { cards: CardOverview[]; today: IsoDate }) {
-  if (cards.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nenhum cartão.</p>;
-  return (
-    <ul className="mt-1 divide-y divide-divider">
-      {cards.map((card) => {
-        const cycle =
-          card.closingDay && card.dueDay
-            ? upcomingCycles({ closingDay: card.closingDay, dueDay: card.dueDay, expectedClose: card.expectedClose }, today, addDays(today, 70))[0]
-            : undefined;
-        return (
-          <li key={card.id} className="py-3">
-            <Link href={`/accounts?card=${card.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 hover:[&_b]:underline">
-              <span className="min-w-0">
-                <span className="flex items-center gap-1.5">
-                  <ColorDot color={card.color} className="size-2" />
-                  <b className="font-medium">{card.name}</b>
-                  <span className="rounded-full bg-brand-soft px-2 text-xs text-primary sm:text-[11px]">aberta</span>
-                </span>
-                {cycle && (
-                  <span className="block text-xs text-muted-foreground tabular-nums">
-                    fecha {formatShortDate(cycle.close)} · vence {formatShortDate(cycle.due)}
-                  </span>
-                )}
-              </span>
-              <span className="text-lg font-medium tabular-nums">{formatBRL(card.openAmount)}</span>
-            </Link>
-            {card.unpaid.map((bill) => (
-              <p key={bill.id} className={`mt-1.5 flex justify-between text-xs tabular-nums ${bill.overdue ? "text-negative" : "text-muted-foreground"}`}>
-                <span>
-                  fechada · {bill.overdue ? "venceu" : "vence"} {formatShortDate(bill.dueDate)}
-                </span>
-                <span>{formatBRL(bill.owed)}</span>
-              </p>
-            ))}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function CategoriesCard({ data, averages, className }: { data: CategoryMonthData; averages: Map<string | null, number>; className?: string }) {
   const top = [...data.groups.flatMap((g) => g.categories), ...data.ungrouped]
     .filter((c) => c.spent > 0)
@@ -327,7 +295,7 @@ function CategoriesCard({ data, averages, className }: { data: CategoryMonthData
     .slice(0, TOP_CATEGORIES);
   const max = Math.max(1, ...top.map((c) => c.spent));
   return (
-    <Card title="Categorias" link={{ href: budgetHref(data.month), label: "Ver todas" }} className={className}>
+    <Card title="Top categorias" link={{ href: budgetHref(data.month), label: "Categorias" }} className={className}>
       {top.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">Nenhum gasto ainda.</p>
       ) : (

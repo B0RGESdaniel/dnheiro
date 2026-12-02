@@ -115,6 +115,13 @@ export async function listReviewTransactions(
   return { asked, toReview, waiting: waiting?.count ?? 0 };
 }
 
+/** The first rows of Revisão without filters, for the Início: questions first, then the newest waiting. */
+export async function listReviewPreview(questionIds: string[], limit: number): Promise<TransactionListItem[]> {
+  const asked = questionIds.length > 0 ? await selectTransactions(inArray(transactions.id, questionIds), limit) : [];
+  if (asked.length >= limit) return asked;
+  return [...asked, ...(await selectTransactions(unreviewed(questionIds), limit - asked.length))];
+}
+
 /** How many transactions the Revisão tab lists without filters: unreviewed or with a question. */
 export async function countReviewTransactions(questionIds: string[]): Promise<number> {
   const [row] = await db
