@@ -130,6 +130,7 @@ Para cada item: prévia só de leitura → mostrar ao usuário → aprovação �
 - Remover `features/planned` e `planned_incomes`.
 - Renda = o que entrou no mês.
 - **Pronto quando:** nenhum código referencia folha, contracheque previsto ou gasto previsto.
+- *Feito em 2026-12-02:* migração 0049 (drop de `planned_incomes`, `salary_settings`, `vacations`). `features/income`, `features/planned` e `/settings/salary` saíram (redireciona para `/settings`). A projeção do caixa não tem mais contracheques, e o "Saldo previsto" saiu do "Próximos 14 dias" do Início (sem o salário ele ficava negativo; o `PRODUCT.md` define o card como recorrentes e vencimentos de fatura).
 
 ### Fase 4 — Recorrentes
 - Tela `/recurring` (substitui `/planning/commitments`): a pagar × pago, este mês, atrasados, futuros, seção Parcelas. Recorrentes são só de saída: `recurring_expenses.direction` pode sair (nenhum recorrente de entrada no banco).
