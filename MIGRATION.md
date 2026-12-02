@@ -159,6 +159,7 @@ Para cada item: prévia só de leitura → mostrar ao usuário → aprovação �
 - Perguntas no painel; responder avança para o próximo item.
 - Filtros de período e intervalo; totais gasto, recebido e líquido.
 - Remover `/inbox` e `/transactions/tags`; tags gerenciadas em Ajustes.
+- *Feito em 2026-12-02:* sem mudança de schema. `features/inbox` virou `features/review` (tipos `Review*`, `getReview`, `reviewCount`). Filtros na URL: `tab=review`, `period` (últimos 3 meses, este ano, ano passado; este mês e mês passado seguem como `m`), `recurring` (`any` ou id) e `review` (só na aba Todas; o antigo `review=1` abre a Revisão). O período virou um seletor ao lado do título; a aba Revisão ignora o período e aplica os outros filtros. Card de resumo gasto · recebido · líquido. No painel da Revisão, "N de M · Pular ›", e responder a última pergunta avança; na aba Todas, "Revisada" não avança. Lote ganhou "Marcar como não revisadas" (`markUnreviewed`). `/inbox` → `/transactions?tab=review`; páginas de tag saíram (o resumo por mês e as últimas transações da tag também), tags numa seção de `/settings`. Sidebar: Transações plano com o badge da Revisão; card Pendências do Início aponta para a aba.
 
 ### Fase 8 — Shell, Início e Ajustes
 - Sidebar final (7 itens + contas e cartões + Ajustes e Sincronizar).

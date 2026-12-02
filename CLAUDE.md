@@ -6,7 +6,7 @@ App pessoal de finanças, de um usuário só (`ALLOWED_EMAIL`). Next.js 16 (App 
 
 **O produto e o modelo do dinheiro estão no `PRODUCT.md`. Ele é a referência; este arquivo só diz como trabalhar no código.**
 
-> **Migração em andamento.** O app está sendo simplificado conforme o `MIGRATION.md`. Até a última fase, o código ainda tem partes do modelo antigo (motivos, a tela Inbox). Não as estenda nem as use como exemplo: siga o `PRODUCT.md` e a fase atual do `MIGRATION.md`.
+> **Migração em andamento.** O app está sendo simplificado conforme o `MIGRATION.md`. Até a última fase, o código ainda tem partes do modelo antigo (o sidebar com submenus, o Início de blocos, Ajustes em subpáginas). Não as estenda nem as use como exemplo: siga o `PRODUCT.md` e a fase atual do `MIGRATION.md`.
 
 ## Antes de mudar o modelo
 
