@@ -46,7 +46,7 @@ Rode `typecheck`, `lint` e `test` depois de mudanças; `build` quando mexer em p
 - **Competência para gastos:** compra no cartão conta no mês da compra; parcela em data da compra + (n−1) meses, na categoria da compra. Pagamento de fatura e transferência entre contas são `isTransfer` e ficam fora do gasto e da renda.
 - **Renda é caixa:** o que entrou no mês. Nunca prevista.
 - **Categorias são neutras** (sem tipo receita/despesa): o líquido do mês decide onde aparecem; um reembolso na mesma categoria abate o gasto. Categoria excluída (`excluded`) fica fora do gasto e do orçamento.
-- **Rateio:** só a parte do usuário conta como gasto (`ownAmount`); as entradas vinculadas são acertos, nunca renda.
+- **Rateio, reembolso e estorno** ("Dividir", `features/splits`): só a parte do usuário conta como gasto (`ownAmount` em `splits/split-sql.ts`); as entradas vinculadas são acertos, nunca renda.
 - **Descrição normalizada** (`normalizeDescription`: maiúsculas, sem acento, sem parcelas/dados bancários) é o que regras e recorrentes testam.
 - Código, comentários e identificadores em inglês; textos de UI em pt-BR. Na UI, `projects` é sempre "tag" e `goals` é "meta".
 - Named exports, sem `any`, TypeScript strict.
@@ -70,7 +70,7 @@ Sempre nesta ordem: regras de categoria → `autoLinkBillPayments` → `runTrans
 
 ### Vínculos automáticos e revisão
 
-Padrão comum a faturas, transferências e recorrentes: só vincula sozinho quando o caso é **inequívoco**; o resto vira pergunta. Transação que chega entra com `reviewed_at` nulo. As perguntas são **derivadas** (recalculadas a cada render, sem tabela de pendências) e respondidas no painel lateral da aba Revisão; responder marca como revisada. Confirmar em lote nunca responde pergunta. Toda decisão é **gravada para não ser perguntada de novo** (`recurring_rejections`, `recurring_skips`, `transfer_rejections`, `project_rejections`). Edições manuais (categoria, transferência) nunca são sobrescritas por regras ou vínculos.
+Padrão comum a faturas, transferências e recorrentes: só vincula sozinho quando o caso é **inequívoco**; o resto vira pergunta. Transação que chega entra com `reviewed_at` nulo. As perguntas são **derivadas** (recalculadas a cada render, sem tabela de pendências) e respondidas no painel lateral da aba Revisão; responder marca como revisada. Confirmar em lote nunca responde pergunta. Toda decisão é **gravada para não ser perguntada de novo** (`recurring_rejections`, `recurring_skips`, `transfer_rejections`, `project_rejections`, `split_rejections`). Edições manuais (categoria, transferência) nunca são sobrescritas por regras ou vínculos.
 
 Recorrentes: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), garantido pelo índice único `transactions_recurring_period_uq`.
 

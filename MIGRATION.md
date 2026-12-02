@@ -73,7 +73,7 @@ O sidebar perde as áreas com submenu e passa a ter 7 itens planos, a lista de c
 - **`splits`** (nova) e **`split_settlements`** (nova), substituindo `debts` com `split = true` e os `debt_payments` deles:
   - `splits`: `transaction_id` (despesa, único), `expected_back`, `people`, `includes_me`, `closed_at`, `kind` derivável (rateio, reembolso, estorno).
   - `split_settlements`: `split_id`, `transaction_id` (entrada), `amount`. Uma entrada pode acertar vários rateios.
-  - `ownAmount` (`debts/split-sql.ts`) passa a ler essas tabelas.
+  - `ownAmount` (`splits/split-sql.ts`) lê essas tabelas.
 - **`debts`, `debt_payments`, `debt_rejections`**: drop (depois de migrar os rateios).
 - **`planned_incomes`**: drop.
 - **`salary_settings`, `vacations`**: drop.
@@ -123,6 +123,7 @@ Para cada item: prévia só de leitura → mostrar ao usuário → aprovação �
 - Reescrever a pergunta "é o acerto do rateio W?" sobre `splits` (mesma janela de candidatos e mesma ordem de hoje, `rankSettlementCandidates`), com as rejeições gravadas numa tabela própria no lugar de `debt_rejections`.
 - Remover `features/debts`, as demais perguntas de dívida em `inbox` e as tabelas de dívida.
 - **Pronto quando:** os totais por categoria dos últimos meses são iguais antes e depois (para rateios).
+- *Feito em 2026-12-02:* migrações 0047 (`splits`, `split_settlements`, `split_rejections` + cópia do rateio) e 0048 (drop de `debts`, `debt_payments`, `debt_rejections`); totais por categoria de 2026 e `ownAmount` idênticos antes e depois. Sem acerto "à mão" (nenhum no dado real): todo acerto é uma entrada. O tipo é derivado: estorno quando a entrada volta no mesmo cartão de crédito da compra; reembolso quando voltou tudo; rateio no resto. A pergunta da Revisão vale para a entrada com o valor exato do que falta, dentro da janela −7/+120 dias da despesa. A projeção do Início perdeu as dívidas.
 
 ### Fase 3 — Renda e previstos
 - Remover `features/income`, `salary_settings`, `vacations`, `/settings/salary`.
