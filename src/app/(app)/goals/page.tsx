@@ -1,7 +1,7 @@
-import { X } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { DetailPanel } from "@/components/detail-panel";
 import { GoalChart } from "@/features/goals/components/goal-chart";
 import {
   AllocateHolding,
@@ -106,30 +106,14 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
             )}
           </section>
         </div>
-        <aside
-          aria-label="Detalhes"
-          className={`card max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[85vh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:shadow-lg lg:sticky lg:top-4 ${selection ? "" : "max-lg:hidden"}`}
-        >
-          {selection ? (
-            <>
-              <Link href={hrefFor(view)} scroll={false} className="float-right -mt-1 -mr-1 rounded-md p-1 text-muted-foreground hover:bg-sunken" aria-label="Fechar">
-                <X className="size-4" aria-hidden />
-              </Link>
-              {selection.kind === "goal" ? (
-                <GoalDetail goal={overview.goals.find((goal) => goal.id === selection.id)!} month={overview.month} holdings={holdings} />
-              ) : (
-                <HoldingDetail holding={newHoldings.find((holding) => holding.id === selection.id)!} goals={goalOptions} />
-              )}
-            </>
-          ) : (
-            <div className="grid min-h-80 place-items-center text-center">
-              <div>
-                <p className="font-medium">Selecione para ver detalhes</p>
-                <p className="mt-1 text-[13px] text-muted-foreground">Clique numa meta para ver o caminho até o valor, as aplicações e os gastos pagos por ela.</p>
-              </div>
-            </div>
-          )}
-        </aside>
+        <DetailPanel closeHref={hrefFor(view)} hint="Clique numa meta para ver o caminho até o valor, as aplicações e os gastos pagos por ela.">
+          {selection &&
+            (selection.kind === "goal" ? (
+              <GoalDetail goal={overview.goals.find((goal) => goal.id === selection.id)!} month={overview.month} holdings={holdings} />
+            ) : (
+              <HoldingDetail holding={newHoldings.find((holding) => holding.id === selection.id)!} goals={goalOptions} />
+            ))}
+        </DetailPanel>
       </div>
     </div>
   );

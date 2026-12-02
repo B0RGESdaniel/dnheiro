@@ -1,7 +1,7 @@
-import { X } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { DetailPanel } from "@/components/detail-panel";
 import { MonthNav } from "@/components/page-header";
 import type { BudgetValue } from "@/features/budget/budget";
 import { CapEditor, MonthBadge } from "@/features/budget/components/budget-editor";
@@ -110,48 +110,33 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
           <CategoryList data={data} ctx={ctx} />
           <TransferRules rules={rules.filter((r) => r.action === "transfer")} options={categories} />
         </div>
-        <aside
-          aria-label="Detalhes"
-          className={`card max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[85vh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:shadow-lg lg:sticky lg:top-4 ${selection ? "" : "max-lg:hidden"}`}
-        >
-          {selection ? (
-            <>
-              <Link href={hrefFor(month)} className="float-right -mt-1 -mr-1 rounded-md p-1 text-muted-foreground hover:bg-sunken" aria-label="Fechar">
-                <X className="size-4" aria-hidden />
-              </Link>
-              <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-                {selection.kind === "category" ? (
-                  <CategoryPanel
-                    month={month}
-                    current={current}
-                    data={data}
-                    category={categories.find((k) => k.id === selection.id)!}
-                    points={pointsOf({ categoryId: selection.id })}
-                    rules={rules.filter((r) => r.categoryId === selection.id && r.action !== "transfer")}
-                    categories={categories}
-                    groups={groupOptions}
-                  />
-                ) : (
-                  <GroupPanel
-                    month={month}
-                    current={current}
-                    group={data.groups.find((gr) => gr.id === selection.id)!}
-                    points={pointsOf({ groupId: selection.id })}
-                    ungrouped={data.ungrouped}
-                    categories={categories}
-                  />
-                )}
-              </Suspense>
-            </>
-          ) : (
-            <div className="grid min-h-80 place-items-center text-center">
-              <div>
-                <p className="font-medium">Selecione para ver detalhes</p>
-                <p className="mt-1 text-[13px] text-muted-foreground">Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.</p>
-              </div>
-            </div>
+        <DetailPanel closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
+          {selection && (
+            <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+              {selection.kind === "category" ? (
+                <CategoryPanel
+                  month={month}
+                  current={current}
+                  data={data}
+                  category={categories.find((k) => k.id === selection.id)!}
+                  points={pointsOf({ categoryId: selection.id })}
+                  rules={rules.filter((r) => r.categoryId === selection.id && r.action !== "transfer")}
+                  categories={categories}
+                  groups={groupOptions}
+                />
+              ) : (
+                <GroupPanel
+                  month={month}
+                  current={current}
+                  group={data.groups.find((gr) => gr.id === selection.id)!}
+                  points={pointsOf({ groupId: selection.id })}
+                  ungrouped={data.ungrouped}
+                  categories={categories}
+                />
+              )}
+            </Suspense>
           )}
-        </aside>
+        </DetailPanel>
       </div>
     </div>
   );

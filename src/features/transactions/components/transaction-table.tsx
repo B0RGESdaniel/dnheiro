@@ -123,7 +123,7 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
         </p>
       )}
 
-      <div className={`grid items-start gap-4 ${open ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="card overflow-hidden p-0">
           <div className="flex items-center gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
             <Checkbox
@@ -155,7 +155,6 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
                         categories={options.categories}
                         questions={questions?.[row.id]}
                         open={row.id === openId}
-                        compact={open !== null}
                         onOpen={() => show(row.id === openId ? null : row.original)}
                       />
                     ))}
@@ -165,11 +164,12 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
             </div>
           ))}
         </div>
-        {open && (
-          <aside
-            aria-label="Detalhe da transação"
-            className="card fixed inset-x-0 bottom-0 z-30 max-h-[85vh] overflow-y-auto rounded-b-none shadow-lg lg:sticky lg:top-4 lg:z-auto lg:max-h-[calc(100vh-2rem)] lg:rounded-b-xl lg:shadow-none"
-          >
+        {/* Always beside the list from lg, with the empty state; on the phone it opens over the list with a row. */}
+        <aside
+          aria-label="Detalhe da transação"
+          className={`card fixed inset-x-0 bottom-0 z-30 max-h-[85vh] overflow-y-auto rounded-b-none shadow-lg lg:sticky lg:top-4 lg:z-auto lg:max-h-[calc(100vh-2rem)] lg:rounded-b-xl lg:shadow-none ${open ? "" : "max-lg:hidden"}`}
+        >
+          {open ? (
             <TransactionPanel
               key={open.id}
               tx={open}
@@ -180,8 +180,15 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
               onNext={next}
               onSplit={setSplitting}
             />
-          </aside>
-        )}
+          ) : (
+            <div className="grid min-h-80 place-items-center text-center">
+              <div>
+                <p className="font-medium">Selecione para ver detalhes</p>
+                <p className="mt-1 text-[13px] text-muted-foreground">Clique numa transação para mudar a categoria, a tag, o recorrente, dividir ou responder as perguntas.</p>
+              </div>
+            </div>
+          )}
+        </aside>
       </div>
 
       <SplitDialog transactionId={splitting} onClose={() => setSplitting(null)} />
@@ -201,15 +208,12 @@ function TransactionRow({
   categories,
   questions,
   open,
-  compact,
   onOpen,
 }: {
   row: TransactionTableRow;
   categories: CategoryOption[];
   questions: ReviewQuestion[] | undefined;
   open: boolean;
-  /** The panel is open: the account column gives way. */
-  compact: boolean;
   onOpen: () => void;
 }) {
   const tx = row.original;
@@ -227,9 +231,8 @@ function TransactionRow({
         type="button"
         onClick={onOpen}
         aria-expanded={open}
-        className={`grid min-w-0 flex-1 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2.5 text-left text-sm ${
-          compact ? "md:grid-cols-[0.5rem_minmax(0,1fr)_9rem_7rem]" : "md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem]"
-        }`}
+        // Beside the panel (from lg) the account column gives way.
+        className="grid min-w-0 flex-1 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2.5 text-left text-sm md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem] lg:grid-cols-[0.5rem_minmax(0,1fr)_9rem_7rem]"
       >
         <span aria-label={tx.reviewed ? undefined : "A revisar"} className={`size-2 rounded-full ${tx.reviewed ? "" : "bg-primary"}`} />
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
@@ -246,12 +249,10 @@ function TransactionRow({
           <ColorDot color={category?.color ?? null} className="size-2" />
           <span className="truncate">{tx.isTransfer ? transferLabel(tx) : (category?.name ?? "Sem categoria")}</span>
         </span>
-        {!compact && (
-          <span className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:flex">
-            <ColorDot color={tx.accountColor} className="size-1.5" />
-            <span className="truncate">{tx.accountName}</span>
-          </span>
-        )}
+        <span className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:max-lg:flex">
+          <ColorDot color={tx.accountColor} className="size-1.5" />
+          <span className="truncate">{tx.accountName}</span>
+        </span>
         <span
           className={`col-start-3 row-span-2 row-start-1 text-right tabular-nums md:col-start-auto md:row-span-1 md:row-start-auto ${
             muted ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""

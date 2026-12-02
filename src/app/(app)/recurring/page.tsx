@@ -1,7 +1,7 @@
-import { X } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { DetailPanel } from "@/components/detail-panel";
 import { listAccounts } from "@/features/accounts/queries";
 import { listInstallmentPlansWithCard, listPlanInstallments, type InstallmentPlanWithCard } from "@/features/installments/queries";
 import { RecurringPanel } from "@/features/recurring/components/recurring-panel";
@@ -75,42 +75,25 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
           <RecurringList overview={overview} perMonth={perMonth} selection={selection} />
           <InstallmentList plans={byEnd} categories={categories} selection={selection} />
         </div>
-        <aside
-          aria-label="Detalhes"
-          className={`card max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[85vh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:shadow-lg lg:sticky lg:top-4 ${selection ? "" : "max-lg:hidden"}`}
-        >
-          {selection ? (
-            <>
-              <Link href={hrefFor()} className="float-right -mt-1 -mr-1 rounded-md p-1 text-muted-foreground hover:bg-sunken" aria-label="Fechar">
-                <X className="size-4" aria-hidden />
-              </Link>
-              <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-                {selection.kind === "recurring" ? (
-                  <RecurringDetail
-                    item={items.find((i) => i.id === selection.id)!}
-                    late={overview.late.filter((l) => l.item.id === selection.id)}
-                    status={statusOf.get(selection.id) ?? null}
-                    skipped={skipped.get(selection.id) ?? []}
-                    today={today}
-                    accounts={accounts.map(({ id, name }) => ({ id, name }))}
-                    categories={categories}
-                  />
-                ) : (
-                  <PlanDetail plan={plans.find((plan) => plan.key === selection.key)!} categories={categories} today={today} />
-                )}
-              </Suspense>
-            </>
-          ) : (
-            <div className="grid min-h-80 place-items-center text-center">
-              <div>
-                <p className="font-medium">Selecione para ver detalhes</p>
-                <p className="mt-1 text-[13px] text-muted-foreground">
-                  Clique num recorrente para ver e editar os critérios, a linha do tempo e as transações; numa parcela para ver a compra.
-                </p>
-              </div>
-            </div>
+        <DetailPanel closeHref={hrefFor()} hint="Clique num recorrente para ver e editar os critérios, a linha do tempo e as transações; numa parcela para ver a compra.">
+          {selection && (
+            <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+              {selection.kind === "recurring" ? (
+                <RecurringDetail
+                  item={items.find((i) => i.id === selection.id)!}
+                  late={overview.late.filter((l) => l.item.id === selection.id)}
+                  status={statusOf.get(selection.id) ?? null}
+                  skipped={skipped.get(selection.id) ?? []}
+                  today={today}
+                  accounts={accounts.map(({ id, name }) => ({ id, name }))}
+                  categories={categories}
+                />
+              ) : (
+                <PlanDetail plan={plans.find((plan) => plan.key === selection.key)!} categories={categories} today={today} />
+              )}
+            </Suspense>
           )}
-        </aside>
+        </DetailPanel>
       </div>
     </div>
   );
