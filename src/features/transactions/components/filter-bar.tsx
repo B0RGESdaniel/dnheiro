@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { formatIsoDate, formatYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { ANY_RECURRING, filtersToSearch, hasActiveFilters, UNCATEGORIZED, type PeriodPreset, type TransactionFilters } from "../filters";
@@ -102,7 +102,7 @@ function periodLabel(filters: TransactionFilters, inclusiveTo: string): string {
   return `${formatIsoDate(filters.from)} – ${formatIsoDate(inclusiveTo)}`;
 }
 
-/** Beside the title: arrows through months, and a menu with longer periods and a custom range. */
+/** A menu with this/last month, longer periods and a custom range. */
 export function PeriodPicker({ filters, current }: { filters: TransactionFilters; current: YearMonth }) {
   const inclusiveTo = new Date(`${filters.to}T00:00:00Z`);
   inclusiveTo.setUTCDate(inclusiveTo.getUTCDate() - 1);
@@ -114,57 +114,44 @@ export function PeriodPicker({ filters, current }: { filters: TransactionFilters
     { key: "last-month", label: "Mês passado", href: href({ month: shiftYearMonth(current, -1) }), on: filters.month === shiftYearMonth(current, -1) },
     ...PRESETS.map((p) => ({ key: p.value, label: p.label, href: href({ period: p.value }), on: filters.period === p.value })),
   ];
-  const arrow = "btn-secondary inline-flex size-11 shrink-0 items-center justify-center p-0 sm:size-9";
 
   return (
-    <div className="flex items-center gap-2">
-      {filters.month && (
-        <Link href={href({ month: shiftYearMonth(filters.month, -1) })} className={arrow} aria-label="Mês anterior">
-          <ChevronLeft className="size-4" aria-hidden />
-        </Link>
-      )}
-      <details className="relative">
-        <summary className="flex cursor-pointer list-none items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-base font-medium first-letter:uppercase hover:bg-muted sm:min-w-44">
-          <span className="first-letter:uppercase">{periodLabel(filters, to)}</span>
-          <ChevronDown className="size-3.5 text-faint" aria-hidden />
-        </summary>
-        <div className="absolute right-0 z-30 mt-1 w-72 rounded-xl border border-border bg-popover p-2 text-sm shadow-lg">
-          {options.map((o) => (
-            <Link
-              key={o.key}
-              href={o.href}
-              aria-current={o.on ? "true" : undefined}
-              className={`flex justify-between rounded-lg px-2.5 py-1.5 hover:bg-muted ${o.on ? "bg-brand-soft font-medium text-primary hover:bg-brand-soft" : ""}`}
-            >
-              {o.label}
-              {o.on && <span aria-hidden>✓</span>}
-            </Link>
-          ))}
-          <form action="/transactions" className="mt-1.5 border-t border-divider pt-2">
-            <Hidden filters={filters} omit={PERIOD_PARAMS} />
-            <div className="flex items-center gap-2 px-1 text-xs">
-              <label className="flex flex-1 flex-col gap-1">
-                <span className="text-muted-foreground">De</span>
-                <input name="from" type="date" required defaultValue={filters.month || filters.period ? "" : filters.from} className="input w-full py-1 text-xs" />
-              </label>
-              <label className="flex flex-1 flex-col gap-1">
-                <span className="text-muted-foreground">Até</span>
-                <input name="to" type="date" required defaultValue={filters.month || filters.period ? "" : to} className="input w-full py-1 text-xs" />
-              </label>
-            </div>
-            <div className="flex justify-end px-1 pt-2">
-              <button type="submit" className="btn-primary px-3 py-1 text-xs">
-                Aplicar
-              </button>
-            </div>
-          </form>
-        </div>
-      </details>
-      {filters.month && (
-        <Link href={href({ month: shiftYearMonth(filters.month, 1) })} className={arrow} aria-label="Próximo mês">
-          <ChevronRight className="size-4" aria-hidden />
-        </Link>
-      )}
-    </div>
+    <details className="relative">
+      <summary className="flex cursor-pointer list-none items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-base font-medium first-letter:uppercase hover:bg-muted sm:min-w-44">
+        <span className="first-letter:uppercase">{periodLabel(filters, to)}</span>
+        <ChevronDown className="size-3.5 text-faint" aria-hidden />
+      </summary>
+      <div className="absolute right-0 z-30 mt-1 w-72 rounded-xl border border-border bg-popover p-2 text-sm shadow-lg">
+        {options.map((o) => (
+          <Link
+            key={o.key}
+            href={o.href}
+            aria-current={o.on ? "true" : undefined}
+            className={`flex justify-between rounded-lg px-2.5 py-1.5 hover:bg-muted ${o.on ? "bg-brand-soft font-medium text-primary hover:bg-brand-soft" : ""}`}
+          >
+            {o.label}
+            {o.on && <span aria-hidden>✓</span>}
+          </Link>
+        ))}
+        <form action="/transactions" className="mt-1.5 border-t border-divider pt-2">
+          <Hidden filters={filters} omit={PERIOD_PARAMS} />
+          <div className="flex items-center gap-2 px-1 text-xs">
+            <label className="flex flex-1 flex-col gap-1">
+              <span className="text-muted-foreground">De</span>
+              <input name="from" type="date" required defaultValue={filters.month || filters.period ? "" : filters.from} className="input w-full py-1 text-xs" />
+            </label>
+            <label className="flex flex-1 flex-col gap-1">
+              <span className="text-muted-foreground">Até</span>
+              <input name="to" type="date" required defaultValue={filters.month || filters.period ? "" : to} className="input w-full py-1 text-xs" />
+            </label>
+          </div>
+          <div className="flex justify-end px-1 pt-2">
+            <button type="submit" className="btn-primary px-3 py-1 text-xs">
+              Aplicar
+            </button>
+          </div>
+        </form>
+      </div>
+    </details>
   );
 }
