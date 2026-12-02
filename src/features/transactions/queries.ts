@@ -1,10 +1,10 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { accounts, bills, categories, goalSpending, projects, recurringExpenses, splitSettlements, splits, transactions } from "@/db/schema";
 import { normalizeDescription } from "@/features/import/normalize";
-import { escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
+import { ANY_RECURRING, escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
 import { ownAmount } from "@/features/splits/split-sql";
 
 export type TransactionListItem = {
@@ -54,7 +54,7 @@ export type TransactionTotals = { income: number; expense: number; count: number
 
 /** Everything matching the filters, on every page. Only touches `transactions` columns. */
 export function transactionsWhere(f: TransactionFilters): SQL | undefined {
-  const conditions: SQL[] =
+  const period =
     f.billId === OPEN_BILL
       ? [
           isNull(transactions.billId),
@@ -64,6 +64,12 @@ export function transactionsWhere(f: TransactionFilters): SQL | undefined {
       : f.billId
         ? [eq(transactions.billId, f.billId)]
         : [gte(transactions.date, f.from), lt(transactions.date, f.to)];
+  return and(...period, ...narrowing(f));
+}
+
+/** The filters besides the period (and the bill). */
+function narrowing(f: TransactionFilters): SQL[] {
+  const conditions: SQL[] = [];
   if (f.accountId) conditions.push(eq(transactions.accountId, f.accountId));
   if (f.categoryId === UNCATEGORIZED) conditions.push(isNull(transactions.categoryId));
   else if (f.categoryId) conditions.push(eq(transactions.categoryId, f.categoryId));
@@ -71,10 +77,14 @@ export function transactionsWhere(f: TransactionFilters): SQL | undefined {
   if (f.kind === "transfer") conditions.push(eq(transactions.isTransfer, true));
   else if (f.kind === "expense") conditions.push(not(transactions.isTransfer), lt(transactions.amount, 0));
   else if (f.kind === "income") conditions.push(not(transactions.isTransfer), gt(transactions.amount, 0));
+  if (f.recurring === ANY_RECURRING) conditions.push(isNotNull(transactions.recurringExpenseId));
+  else if (f.recurring) conditions.push(eq(transactions.recurringExpenseId, f.recurring));
+  if (f.review === "pending") conditions.push(isNull(transactions.reviewedAt));
+  else if (f.review === "reviewed") conditions.push(isNotNull(transactions.reviewedAt));
   const q = normalizeDescription(f.q);
   // Searching the normalized column: accents and case don't matter.
   if (q) conditions.push(ilike(transactions.normalizedDescription, `%${escapeLike(q)}%`));
-  return and(...conditions);
+  return conditions;
 }
 
 export async function listTransactions(f: TransactionFilters): Promise<TransactionListItem[]> {
@@ -87,20 +97,26 @@ function unreviewed(exclude: string[]): SQL | undefined {
 }
 
 /**
- * The Inbox's transactions: the ones with a question (all of them, a handful), then the first
- * page of the ones only waiting for review. `waiting` counts the latter on every page.
+ * The Revisão tab, from any period, narrowed by the other filters: the transactions with a question
+ * (all of them, a handful), then the first page of the ones only waiting for review. `waiting`
+ * counts the latter on every page.
  */
-export async function listInboxTransactions(questionIds: string[]): Promise<{ asked: TransactionListItem[]; toReview: TransactionListItem[]; waiting: number }> {
+export async function listReviewTransactions(
+  f: TransactionFilters,
+  questionIds: string[],
+): Promise<{ asked: TransactionListItem[]; toReview: TransactionListItem[]; waiting: number }> {
+  const narrow = narrowing({ ...f, review: null });
+  const pending = and(unreviewed(questionIds), ...narrow);
   const [asked, toReview, [waiting]] = await Promise.all([
-    questionIds.length > 0 ? selectTransactions(inArray(transactions.id, questionIds)) : Promise.resolve([]),
-    selectTransactions(unreviewed(questionIds), PAGE_SIZE),
-    db.select({ count: count() }).from(transactions).where(unreviewed(questionIds)),
+    questionIds.length > 0 ? selectTransactions(and(inArray(transactions.id, questionIds), ...narrow)) : Promise.resolve([]),
+    selectTransactions(pending, PAGE_SIZE),
+    db.select({ count: count() }).from(transactions).where(pending),
   ]);
   return { asked, toReview, waiting: waiting?.count ?? 0 };
 }
 
-/** How many transactions the Inbox lists: unreviewed or with a question. */
-export async function countInboxTransactions(questionIds: string[]): Promise<number> {
+/** How many transactions the Revisão tab lists without filters: unreviewed or with a question. */
+export async function countReviewTransactions(questionIds: string[]): Promise<number> {
   const [row] = await db
     .select({ count: count() })
     .from(transactions)

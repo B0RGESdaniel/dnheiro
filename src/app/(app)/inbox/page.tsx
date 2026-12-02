@@ -5,7 +5,8 @@ import { getInbox } from "@/features/inbox/queries";
 import { listGoalOptions } from "@/features/goals/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
-import { listCategoryOptions, listInboxTransactions } from "@/features/transactions/queries";
+import { parseFilters } from "@/features/transactions/filters";
+import { listCategoryOptions, listReviewTransactions } from "@/features/transactions/queries";
 import { requireSession } from "@/lib/session";
 
 export default function InboxPage() {
@@ -23,7 +24,7 @@ async function InboxView() {
   await requireSession();
   const { questions } = await getInbox();
   const [{ asked, toReview, waiting }, accounts, categories, projects, goals] = await Promise.all([
-    listInboxTransactions(Object.keys(questions)),
+    listReviewTransactions(parseFilters({}), Object.keys(questions)),
     listAccounts(),
     listCategoryOptions(),
     listProjectOptions(),

@@ -8,7 +8,7 @@ import type { ReviewItem } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
 import { listOpenSplits, previewSettlementSuggestions } from "@/features/splits/service";
 import { previewTransferMatch } from "@/features/transfers/service";
-import { countInboxTransactions } from "@/features/transactions/queries";
+import { countReviewTransactions } from "@/features/transactions/queries";
 import { splitInbox, type InboxItem } from "./items";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 
@@ -171,5 +171,5 @@ export const getInbox = cache(async () => splitInbox(await listInboxItems()));
 /** Everything the Inbox lists: transactions unreviewed or with a question. */
 export async function inboxCount(): Promise<number> {
   const { questions } = await getInbox();
-  return countInboxTransactions(Object.keys(questions));
+  return countReviewTransactions(Object.keys(questions));
 }
