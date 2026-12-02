@@ -66,7 +66,7 @@ Telas (detalhe no `PRODUCT.md`): Início `/`, Transações `/transactions` (abas
 
 ### Depois de sync e importação
 
-Sempre nesta ordem: regras de categoria → `autoLinkBillPayments` → `runTransferMatch` → `runRecurringMatch` (→ fotos diárias no sync). Ao adicionar um novo vínculo automático, encaixe aqui nos dois lugares (`features/sync/sync.ts` e `features/import/actions.ts`) e no preview (`dryRun`) do sync.
+Sempre nesta ordem: regras de categoria → `autoLinkBillPayments` → `runTransferMatch` → `runRecurringMatch` (→ fotos diárias e `recordReached` das metas no sync). Ao adicionar um novo vínculo automático, encaixe aqui nos dois lugares (`features/sync/sync.ts` e `features/import/actions.ts`) e no preview (`dryRun`) do sync.
 
 ### Vínculos automáticos e revisão
 

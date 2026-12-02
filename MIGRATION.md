@@ -144,6 +144,7 @@ Para cada item: prévia só de leitura → mostrar ao usuário → aprovação �
 - Atribuir gasto à meta pelo painel da transação; gasto pago pela meta sai do orçamento da categoria.
 - "A resgatar" para alocação inteira; redução direta para alocação parcial.
 - Some a pergunta "qual o motivo desta aplicação?".
+- *Feito em 2026-12-02:* migrações 0051 (`goals`, `goal_allocations`, `goal_spending`, `investments.goal_reviewed_at` + cópia dos motivos: 3 metas, 4 alocações inteiras; Investimentos não virou meta) e 0052 (drop de `reserves`, `investments.fund_id` e `fund_confirmed_at`). `/goals` com resumo este mês ↔ desde o início, Ativas/Prontas/Arquivadas, painel com gráfico (caminho tracejado até o valor), alocações, gastos pagos, "voltar a Ativa" e "Concluir agora". O "a resgatar" é abatido pelos SELL das aplicações inteiras da meta com data ≥ a do gasto, com "Já resgatei" manual (o Pluggy não mandou os SELL de 04/11). Meta só de partes: o gasto reduz uma parte na hora (até zero; `goal_allocations.amount >= 0`) e é devolvido ao remover. Aplicação nova aparece em Metas ("N aplicações novas sem meta") até ser alocada ou deixada sem meta. "Pago por uma meta" no painel da transação; a categoria mostra "pago por metas" fora do orçamento. `/net-worth` perdeu o agrupamento por motivo (a meta virou coluna) e a Inbox perdeu a pergunta da aplicação.
 
 ### Fase 6 — Contas e Investimentos
 - Tela `/accounts`: gráfico de patrimônio com seleção de contas, seções Contas e Cartões; painel do cartão com faturas (substitui `/transactions/bills`).
@@ -169,7 +170,6 @@ Para cada item: prévia só de leitura → mostrar ao usuário → aprovação �
 
 ## Questões em aberto (investigar com dados reais antes de decidir)
 
-- **Detectar o resgate** para o "a resgatar" das metas: `investment_movements` (SELL), queda de saldo entre fotos, ou transferência pareada para a conta corrente? Fazer uma sondagem só de leitura e trazer a opção ao usuário.
 - **Parcela que ainda não chegou no sync**: confirmar com dados reais quando o Pluggy entrega cada parcela, para saber se o gasto da categoria sobe de uma vez no mês.
 - **Saldo devedor do cartão** no gráfico de patrimônio: o saldo que o Pluggy informa inclui as parcelas futuras ou só as faturas? Usar o que vier e documentar.
 
