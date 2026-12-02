@@ -1,10 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { ColorDot } from "@/components/color-dot";
-import { FundDialog } from "@/features/funds/components/fund-dialog";
-import { HoldingFundSelect } from "@/features/funds/components/holding-fund-select";
-import { fundEarnings, type FundEarnings } from "@/features/funds/funds";
-import { getFundsMonth, listFundOptions, type FundInMonth, type FundOption } from "@/features/funds/queries";
+import { listHoldingGoalLabels } from "@/features/goals/queries";
 import { DistributionBar } from "@/features/investments/components/distribution-bar";
 import { GrowthChart } from "@/features/investments/components/growth-chart";
 import { LiquidityCell } from "@/features/investments/components/liquidity-cell";
@@ -27,10 +23,8 @@ import { requireSession } from "@/lib/session";
 
 /** Months in the growth chart. */
 const CHART_MONTHS = 12;
-/** How the holdings are split: by motivo (the default) or by one of the portfolio's dimensions. */
-type Split = "fund" | Dimension;
-const SPLITS: Split[] = ["fund", ...(Object.keys(DIMENSION_LABELS) as Dimension[])];
-const SPLIT_LABELS: Record<Split, string> = { fund: "Motivo", ...DIMENSION_LABELS };
+/** How the holdings are split: one of the portfolio's dimensions, class by default. */
+const SPLITS = Object.keys(DIMENSION_LABELS) as Dimension[];
 
 export default function NetWorthPage({ searchParams }: PageProps<"/net-worth">) {
   return (
@@ -47,37 +41,28 @@ const dash = <span className="text-muted-foreground">—</span>;
 async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "searchParams">) {
   await requireSession();
   const { by } = await searchParams;
-  const split: Split = SPLITS.includes(by as Split) ? (by as Split) : "fund";
+  const split: Dimension = SPLITS.includes(by as Dimension) ? (by as Dimension) : "class";
   const current = currentYearMonth();
   const today = todayInSaoPaulo();
-  const [parts, holdings, movements, days, plan, fundOptions] = await Promise.all([
+  const [parts, holdings, movements, days, goalLabels] = await Promise.all([
     currentNetWorthParts(),
     listInvestments(),
     listMovements(),
     listDayTotals(),
-    getFundsMonth(current),
-    listFundOptions(),
+    listHoldingGoalLabels(),
   ]);
 
   const months = Array.from({ length: CHART_MONTHS }, (_, i) => shiftYearMonth(current, -i));
   const bars = growthSeries({ months, movements, days });
   const [now, ...before] = monthlyHistory({ months: [current, shiftYearMonth(current, -1), shiftYearMonth(current, -2)], movements, days });
   const income12 = incomeSince(movements, addMonths(today, -12));
-  const earnings = fundEarnings(holdings, income12);
   const deposits3 = [now, ...before].reduce((s, m) => s + (m ? m.buys - m.sells : 0), 0);
   const active = holdings.filter((h) => h.balance > 0 && h.status !== "TOTAL_WITHDRAWAL").sort((a, b) => b.balance - a.balance);
   const income12Total = [...income12.values()].reduce((s, v) => s + v, 0);
   const groups = groupInvestments(holdings);
-  const unassigned = active.filter((h) => h.fundId === null);
-  const slices =
-    split === "fund"
-      ? plan.funds
-          .filter((f) => f.balance > 0)
-          .map((f) => ({ label: f.name, total: f.balance, count: 0, color: f.color, share: parts.investments > 0 ? f.balance / parts.investments : 0 }))
-          .sort((a, b) => b.total - a.total)
-      : diversification(holdings, split);
+  const slices = diversification(holdings, split);
   const row = (inv: (typeof holdings)[number]) => (
-    <HoldingRow key={inv.id} inv={inv} income={income12.get(inv.externalId) ?? 0} liquidity={liquidityOf(inv, today)} funds={fundOptions} />
+    <HoldingRow key={inv.id} inv={inv} income={income12.get(inv.externalId) ?? 0} liquidity={liquidityOf(inv, today)} goal={goalLabels.get(inv.id) ?? null} />
   );
   const updatedAt = holdings.reduce<Date | null>((d, i) => (!d || i.updatedAt > d ? i.updatedAt : d), null);
 
@@ -170,25 +155,18 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
               {SPLITS.map((d) => (
                 <Link
                   key={d}
-                  href={d === "fund" ? "/net-worth" : `/net-worth?by=${d}`}
+                  href={d === "class" ? "/net-worth" : `/net-worth?by=${d}`}
                   aria-current={d === split ? "true" : undefined}
                   className="rounded-md px-2 py-0.5 text-muted-foreground aria-[current=true]:bg-brand-soft aria-[current=true]:text-primary max-sm:flex-1 max-sm:py-2 max-sm:text-center"
                 >
-                  {SPLIT_LABELS[d]}
+                  {DIMENSION_LABELS[d]}
                 </Link>
               ))}
             </nav>
-            <FundDialog
-              trigger={
-                <button type="button" className="btn-secondary py-1 text-xs font-normal text-foreground max-sm:py-2">
-                  + Novo motivo
-                </button>
-              }
-            />
           </span>
         }
       >
-        {active.length === 0 && plan.funds.length === 0 ? (
+        {active.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">Nenhuma aplicação com saldo.</p>
         ) : (
           <>
@@ -197,35 +175,19 @@ async function NetWorthView({ searchParams }: Pick<PageProps<"/net-worth">, "sea
                 <DistributionBar slices={slices} />
               </div>
             )}
-            {split === "fund" ? (
-              <div className="mt-2 divide-y divide-divider">
-                {plan.funds.map((f) => (
-                  <FundGroup key={f.id} fund={f} earnings={earnings.get(f.id) ?? null}>
-                    {active.filter((h) => h.fundId === f.id).map(row)}
-                  </FundGroup>
-                ))}
-                {unassigned.length > 0 && (
-                  <section aria-label="Sem motivo" className="py-4">
-                    <h3 className="text-[15px] font-semibold">Sem motivo</h3>
-                    <HoldingTable>{unassigned.map(row)}</HoldingTable>
-                  </section>
-                )}
-              </div>
-            ) : (
-              <HoldingTable grouped>
-                {groups.map((group) => (
-                  <tbody key={group.label}>
-                    <tr className="bg-sunken text-xs font-medium text-soft max-sm:flex max-sm:justify-between">
-                      <td colSpan={6} className="px-2 py-1.5">
-                        {group.label}
-                      </td>
-                      <td className="px-2 py-1.5 text-right">{formatBRL(group.total)}</td>
-                    </tr>
-                    {group.items.map(row)}
-                  </tbody>
-                ))}
-              </HoldingTable>
-            )}
+            <HoldingTable grouped>
+              {groups.map((group) => (
+                <tbody key={group.label}>
+                  <tr className="bg-sunken text-xs font-medium text-soft max-sm:flex max-sm:justify-between">
+                    <td colSpan={6} className="px-2 py-1.5">
+                      {group.label}
+                    </td>
+                    <td className="px-2 py-1.5 text-right">{formatBRL(group.total)}</td>
+                  </tr>
+                  {group.items.map(row)}
+                </tbody>
+              ))}
+            </HoldingTable>
           </>
         )}
       </Card>
@@ -270,96 +232,9 @@ function Parts({ items }: { items: [string, ReactNode][] }) {
   );
 }
 
-const deadline = (ym: string) => {
-  const [name] = formatYearMonth(ym).split(" ");
-  return `${name!.slice(0, 3)}/${ym.slice(2, 4)}`;
-};
-
-const PILL = { warning: "bg-warning-soft text-warning", positive: "bg-positive-soft text-positive", none: "bg-sunken text-muted-foreground" } as const;
-
-function Pill({ tone: t, children }: { tone: keyof typeof PILL; children: ReactNode }) {
-  return <span className={`rounded-full px-2 text-[11.5px] ${PILL[t]}`}>{children}</span>;
-}
-
-/** A motivo with its progress and its holdings. */
-function FundGroup({ fund, earnings, children }: { fund: FundInMonth; earnings: FundEarnings | null; children: ReactNode[] }) {
-  const { targetAmount: target, targetMonth, monthly, arrival } = fund;
-  const pct = target ? Math.min(100, (fund.balance / target) * 100) : null;
-  const pace =
-    monthly.status === "reached" ? (
-      <Pill tone="positive">meta atingida</Pill>
-    ) : target === null ? null : arrival === null ? (
-      <Pill tone="none">nada aplicado nos últimos 12 meses</Pill>
-    ) : (
-      <Pill tone={targetMonth === null ? "none" : arrival > targetMonth ? "warning" : "positive"}>no seu ritmo de aportes chega {deadline(arrival)}</Pill>
-    );
-
-  return (
-    <section aria-label={fund.name} className="py-4">
-      <div className="flex items-center gap-2.5">
-        <ColorDot color={fund.color} className="size-2.5" />
-        <h3 className="truncate text-[15px] font-semibold">{fund.name}</h3>
-        <FundDialog
-          fund={fund}
-          trigger={
-            <button type="button" className="-my-1 px-1 py-1 text-xs text-primary hover:underline max-sm:-my-2.5 max-sm:py-2.5">
-              Editar
-            </button>
-          }
-        />
-        <span className="ml-auto text-[15px] font-medium tabular-nums">{formatBRL(fund.balance)}</span>
-      </div>
-      {pct !== null && (
-        <span aria-hidden className="mt-2.5 block h-2 overflow-hidden rounded-full bg-bar-soft">
-          <span className="block h-full rounded-full" style={{ width: `${Math.max(pct, 1.5)}%`, backgroundColor: fund.color }} />
-        </span>
-      )}
-      <p className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12.5px] text-muted-foreground tabular-nums">
-        {target === null ? (
-          <span>sem meta</span>
-        ) : (
-          <span>
-            <b className="font-medium text-foreground">{Math.floor(pct ?? 0)}%</b> de {formatBRL(target)}
-            {targetMonth ? ` até ${deadline(targetMonth)}` : " · sem prazo"}
-          </span>
-        )}
-        {monthly.amount > 0 && (
-          <span>
-            {monthly.status === "overdue" ? "prazo passou, faltam " : "faltam "}
-            <b className="font-medium text-foreground">
-              {formatBRL(monthly.amount)}
-              {monthly.status === "overdue" ? "" : "/mês"}
-            </b>
-          </span>
-        )}
-        {pace}
-        {earnings && (earnings.earned !== null ? earnings.earned !== 0 : earnings.income > 0) && (
-          <span>
-            {earnings.earned !== null ? (
-              <>
-                rendeu <span className={tone(earnings.earned)}>{signed(earnings.earned)}</span>
-              </>
-            ) : (
-              <>
-                proventos 12m <b className="font-medium text-foreground">{formatBRL(earnings.income)}</b>
-              </>
-            )}
-          </span>
-        )}
-        {fund.isDefault && <span>aplicação nova cai aqui até você escolher outro motivo</span>}
-      </p>
-      {children.length > 0 ? (
-        <HoldingTable>{children}</HoldingTable>
-      ) : (
-        <p className="mt-2 text-xs text-muted-foreground">Nenhuma aplicação. Escolha este motivo no seletor de uma aplicação.</p>
-      )}
-    </section>
-  );
-}
-
 /**
  * The holdings' table: rows as children, or `tbody` groups when `grouped`. Below `sm` each row
- * stacks (name and net value, then rate · liquidity · due date, then the motivo) instead of
+ * stacks (name and net value, then rate · liquidity · due date, then the goal) instead of
  * scrolling sideways.
  */
 function HoldingTable({ grouped = false, children }: { grouped?: boolean; children: ReactNode }) {
@@ -374,7 +249,7 @@ function HoldingTable({ grouped = false, children }: { grouped?: boolean; childr
             <th className="px-2 py-1.5 text-right font-normal">Líquido</th>
             <th className="px-2 py-1.5 font-normal">Liquidez</th>
             <th className="px-2 py-1.5 font-normal">Vence</th>
-            <th className="px-2 py-1.5 text-right font-normal">Motivo</th>
+            <th className="px-2 py-1.5 text-right font-normal">Meta</th>
           </tr>
         </thead>
         {grouped ? children : <tbody>{children}</tbody>}
@@ -385,7 +260,7 @@ function HoldingTable({ grouped = false, children }: { grouped?: boolean; childr
 
 type Holding = Awaited<ReturnType<typeof listInvestments>>[number];
 
-function HoldingRow({ inv, income, liquidity, funds }: { inv: Holding; income: number; liquidity: string | null; funds: FundOption[] }) {
+function HoldingRow({ inv, income, liquidity, goal }: { inv: Holding; income: number; liquidity: string | null; goal: string | null }) {
   const profit = inv.investedAmount ? inv.balance - inv.investedAmount : null;
   const where = institutionLabel(inv);
   const rate = rateLabel(inv);
@@ -416,7 +291,13 @@ function HoldingRow({ inv, income, liquidity, funds }: { inv: Holding; income: n
         {inv.dueDate ? formatIsoDate(inv.dueDate) : dash}
       </td>
       <td className="px-2 py-2 text-right max-sm:order-6 max-sm:mt-2 max-sm:w-full max-sm:p-0 max-sm:text-left">
-        <HoldingFundSelect holdingId={inv.id} fundId={inv.fundId} funds={funds} />
+        {goal ? (
+          <Link href="/goals" className="text-xs text-muted-foreground hover:text-primary">
+            {goal}
+          </Link>
+        ) : (
+          dash
+        )}
       </td>
     </tr>
   );

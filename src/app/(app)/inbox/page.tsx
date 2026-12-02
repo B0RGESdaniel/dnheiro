@@ -1,9 +1,8 @@
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
-import { HoldingFundChips } from "@/features/funds/components/holding-fund-chips";
-import { InboxCard } from "@/features/inbox/components/standalone-card";
 import { getInbox } from "@/features/inbox/queries";
+import { listGoalOptions } from "@/features/goals/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
 import { listCategoryOptions, listInboxTransactions } from "@/features/transactions/queries";
@@ -22,31 +21,22 @@ export default function InboxPage() {
 
 async function InboxView() {
   await requireSession();
-  const { questions, holdings } = await getInbox();
-  const [{ asked, toReview, waiting }, accounts, categories, projects] = await Promise.all([
+  const { questions } = await getInbox();
+  const [{ asked, toReview, waiting }, accounts, categories, projects, goals] = await Promise.all([
     listInboxTransactions(Object.keys(questions)),
     listAccounts(),
     listCategoryOptions(),
     listProjectOptions(),
+    listGoalOptions(),
   ]);
   const rows = [...asked, ...toReview];
 
-  if (holdings.holdings.length === 0 && rows.length === 0) {
+  if (rows.length === 0) {
     return <p className="text-sm text-soft">Nada pendente: todas as transações estão revisadas e não há nada para decidir.</p>;
   }
 
   return (
     <>
-      {holdings.holdings.length > 0 && (
-        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {holdings.holdings.map((h) => (
-            <InboxCard key={h.id} title="Qual o motivo desta aplicação?" note="nova">
-              <HoldingFundChips holding={h} funds={holdings.funds} />
-            </InboxCard>
-          ))}
-        </div>
-      )}
-
       {rows.length > 0 && (
         <TransactionTable
           rows={rows}
@@ -56,6 +46,7 @@ async function InboxView() {
           questions={questions}
           categories={categories}
           projects={projects}
+          goals={goals}
           accounts={accounts.map(({ id, name }) => ({ id, name }))}
         />
       )}

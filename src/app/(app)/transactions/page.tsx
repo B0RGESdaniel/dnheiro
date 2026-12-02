@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { MonthNav } from "@/components/page-header";
 import { listAccounts } from "@/features/accounts/queries";
+import { listGoalOptions } from "@/features/goals/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { FilterBar } from "@/features/transactions/components/filter-bar";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
@@ -28,10 +29,11 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
   // The old "A revisar" tab: transactions to review live in the Inbox now.
   if (params.review === "1") redirect("/inbox");
   const filters = parseFilters(params);
-  const [accounts, categories, projects, rows, totals] = await Promise.all([
+  const [accounts, categories, projects, goals, rows, totals] = await Promise.all([
     listAccounts(),
     listCategoryOptions(),
     listProjectOptions(),
+    listGoalOptions(),
     listTransactions(filters),
     sumTransactions(filters),
   ]);
@@ -96,6 +98,7 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
           rows={rows}
           categories={categories}
           projects={projects}
+          goals={goals}
           accounts={accountOptions}
           total={totals.count}
           search={filtersToSearch(filters, { page: 1 })}

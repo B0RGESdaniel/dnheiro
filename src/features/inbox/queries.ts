@@ -8,7 +8,6 @@ import type { ReviewItem } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
 import { listOpenSplits, previewSettlementSuggestions } from "@/features/splits/service";
 import { previewTransferMatch } from "@/features/transfers/service";
-import { listPendingHoldings } from "@/features/funds/queries";
 import { countInboxTransactions } from "@/features/transactions/queries";
 import { splitInbox, type InboxItem } from "./items";
 import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
@@ -166,17 +165,11 @@ export const listInboxItems = cache(async (): Promise<InboxItem[]> => {
   return [...items.filter((i): i is InboxItem => i !== null), ...others].sort((a, b) => a.period.localeCompare(b.period));
 });
 
-/**
- * The Inbox split for the page: questions by transaction (asked in the side panel) and the holdings
- * whose fund was never confirmed. Deduped per request.
- */
-export const getInbox = cache(async () => {
-  const [items, holdings] = await Promise.all([listInboxItems(), listPendingHoldings()]);
-  return { ...splitInbox(items), holdings };
-});
+/** The Inbox split for the page: questions by transaction, asked in the side panel. Deduped per request. */
+export const getInbox = cache(async () => splitInbox(await listInboxItems()));
 
-/** Everything the Inbox lists: cards on top plus transactions unreviewed or with a question. */
+/** Everything the Inbox lists: transactions unreviewed or with a question. */
 export async function inboxCount(): Promise<number> {
-  const { questions, holdings } = await getInbox();
-  return holdings.holdings.length + (await countInboxTransactions(Object.keys(questions)));
+  const { questions } = await getInbox();
+  return countInboxTransactions(Object.keys(questions));
 }

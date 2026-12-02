@@ -554,7 +554,7 @@ async function CategoryPanel({
   groups: { id: string; name: string }[];
 }) {
   const row = [...data.groups.flatMap((g) => g.categories), ...data.ungrouped, ...data.excluded].find((k) => k.id === category.id);
-  const { items, total } = await listCategoryTransactions(category.id, month, PANEL_TRANSACTIONS);
+  const { items, total, paidByGoals } = await listCategoryTransactions(category.id, month, PANEL_TRANSACTIONS);
   const groupName = data.groups.find((g) => g.id === category.groupId)?.name;
   return (
     <div className="tabular-nums">
@@ -596,6 +596,9 @@ async function CategoryPanel({
             value={row?.budget ?? null}
             hints={hintsOf(points, month, current)}
           />
+        )}
+        {paidByGoals > 0 && (
+          <p className="mt-1.5 text-xs text-muted-foreground">+ {formatBRL(paidByGoals)} pago por metas em {monthName(month)}, fora do orçamento.</p>
         )}
       </div>
 
@@ -644,8 +647,15 @@ async function CategoryPanel({
             {items.map((t) => (
               <li key={t.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2 py-1.5">
                 <span className="text-muted-foreground">{formatShortDate(t.date)}</span>
-                <span className="truncate" title={t.description}>
-                  {t.description}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate" title={t.description}>
+                    {t.description}
+                  </span>
+                  {t.paidByGoal && (
+                    <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] text-soft" title={`Pago pela meta ${t.paidByGoal}`}>
+                      pago pela meta
+                    </span>
+                  )}
                 </span>
                 <span className={t.amount > 0 ? "text-positive" : ""}>{t.amount > 0 ? `+${formatAmount(t.amount)}` : formatAmount(-t.amount)}</span>
               </li>

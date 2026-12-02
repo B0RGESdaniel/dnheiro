@@ -8,6 +8,7 @@ import { TransactionQuestions } from "@/features/inbox/components/transaction-qu
 import type { InboxQuestion } from "@/features/inbox/items";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
 import { RuleForm } from "@/features/rules/components/rule-form";
+import { assignSpending } from "@/features/goals/actions";
 import { formatBRL } from "@/lib/money";
 import {
   markReviewed,
@@ -24,6 +25,8 @@ export type PanelOptions = {
   categories: CategoryOption[];
   projects: CategoryOption[];
   accounts: { id: string; name: string }[];
+  /** Goals that can pay an expense. */
+  goals: CategoryOption[];
 };
 
 type Rule = { stage: "suggest"; suggestion: RuleSuggestion } | { stage: "apply" } | null;
@@ -56,6 +59,7 @@ export function TransactionPanel({
   const [categoryId, setCategoryId] = useState(tx.categoryId);
   const [projectId, setProjectId] = useState(tx.project?.id ?? null);
   const [isTransfer, setIsTransfer] = useState(tx.isTransfer);
+  const [goalId, setGoalId] = useState(tx.paidByGoalId);
   const [reviewed, setReviewed] = useState(tx.reviewed);
   const [rule, setRule] = useState<Rule>(null);
   const [error, setError] = useState<string | null>(null);
@@ -200,6 +204,37 @@ export function TransactionPanel({
             className="mt-1 size-4 accent-[var(--primary)]"
           />
         </label>
+      )}
+
+      {outflow && !isTransfer && !tx.paysBill && (options.goals.length > 0 || goalId) && (
+        <Field
+          label="Pago por uma meta"
+          hint={
+            goalId
+              ? `Fora do orçamento${category ? ` de ${category.name}` : ""}: aparece como pago pela meta.`
+              : "Conta no orçamento da categoria."
+          }
+        >
+          <span className="flex items-center gap-2">
+            <ColorDot color={options.goals.find((g) => g.id === goalId)?.color ?? null} />
+            <select
+              aria-label="Pago por uma meta"
+              value={goalId ?? ""}
+              onChange={(e) => {
+                const next = e.target.value || null;
+                run(() => setGoalId(next), () => assignSpending(tx.id, next));
+              }}
+              className="input min-w-0 py-1.5"
+            >
+              <option value="">Nenhuma</option>
+              {options.goals.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </span>
+        </Field>
       )}
 
       <Field label="Recorrente">

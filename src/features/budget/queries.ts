@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lt, notExists, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { budgetLines, categories, categoryGroups, transactions } from "@/db/schema";
+import { budgetLines, categories, categoryGroups, goalSpending, goals, transactions } from "@/db/schema";
 import { ownAmount } from "@/features/splits/split-sql";
 import { addDays, currentYearMonth, monthRange, shiftYearMonth, type IsoDate, type YearMonth } from "@/lib/dates";
 import type { BudgetLine } from "./budget";
@@ -44,13 +44,21 @@ export const listCategoryGroups = cache(
       .orderBy(asc(categoryGroups.position), asc(categoryGroups.name)),
 );
 
+/** Transactions dated in [start, end) that aren't transfers between own accounts or bill payments. */
+function movedIn(start: IsoDate, end: IsoDate) {
+  return and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.isTransfer, false));
+}
+
 /**
  * Transactions dated in [start, end) that are spending or income: everything but transfers
- * between own accounts and bill payments. Excluded categories are left out by the callers, which
- * still show them apart.
+ * between own accounts, bill payments and spending paid by a goal. Excluded categories are left
+ * out by the callers, which still show them apart.
  */
 export function spendingIn(start: IsoDate, end: IsoDate) {
-  return and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.isTransfer, false));
+  return and(
+    movedIn(start, end),
+    notExists(db.select({ one: sql`1` }).from(goalSpending).where(eq(goalSpending.transactionId, transactions.id))),
+  );
 }
 
 /** The month's money by category (signed cents, the owner's part), and the uncategorized inflows and outflows. */
@@ -157,24 +165,49 @@ export const getBudgetHistory = cache(async (): Promise<CategoryMonthData[]> => 
   return Promise.all(months.map((m) => getCategoryMonth(m)));
 });
 
-export type CategoryTransaction = { id: string; date: IsoDate; description: string; amount: number };
+export type CategoryTransaction = {
+  id: string;
+  date: IsoDate;
+  description: string;
+  amount: number;
+  /** The goal that paid it (out of the budget), if any. */
+  paidByGoal: string | null;
+};
 
-/** The category's transactions in the month (the owner's part), newest first, and how many there are. */
+/**
+ * The category's transactions in the month (the owner's part), newest first, those paid by a goal
+ * included; how many there are, and what goals paid (positive cents, out of the budget).
+ */
 export async function listCategoryTransactions(
   categoryId: string,
   month: YearMonth,
   limit: number,
-): Promise<{ items: CategoryTransaction[]; total: number }> {
+): Promise<{ items: CategoryTransaction[]; total: number; paidByGoals: number }> {
   const { start, end } = monthRange(month);
-  const where = and(spendingIn(start, end), eq(transactions.categoryId, categoryId));
+  const where = and(movedIn(start, end), eq(transactions.categoryId, categoryId));
   const [items, [counted]] = await Promise.all([
     db
-      .select({ id: transactions.id, date: transactions.date, description: transactions.description, amount: sql<number>`${ownAmount}`.mapWith(Number) })
+      .select({
+        id: transactions.id,
+        date: transactions.date,
+        description: transactions.description,
+        amount: sql<number>`${ownAmount}`.mapWith(Number),
+        paidByGoal: goals.name,
+      })
       .from(transactions)
+      .leftJoin(goalSpending, eq(goalSpending.transactionId, transactions.id))
+      .leftJoin(goals, eq(goals.id, goalSpending.goalId))
       .where(where)
       .orderBy(desc(transactions.date), desc(transactions.createdAt))
       .limit(limit),
-    db.select({ n: count() }).from(transactions).where(where),
+    db
+      .select({
+        n: count(),
+        paid: sql<string>`coalesce(-sum(${ownAmount}) filter (where ${goalSpending.transactionId} is not null), 0)`,
+      })
+      .from(transactions)
+      .leftJoin(goalSpending, eq(goalSpending.transactionId, transactions.id))
+      .where(where),
   ]);
-  return { items, total: counted?.n ?? 0 };
+  return { items, total: counted?.n ?? 0, paidByGoals: Number(counted?.paid ?? 0) };
 }

@@ -5,7 +5,7 @@ import { ColorDot } from "@/components/color-dot";
 import { upcomingCycles } from "@/features/bills/cycles";
 import { categoryAverages, getCategoryMonth, getDailySpent, type CategoryMonthData } from "@/features/budget/queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
-import { getFundsMonth } from "@/features/funds/queries";
+import { getGoalsOverview, type GoalsOverview } from "@/features/goals/queries";
 import { inboxCount } from "@/features/inbox/queries";
 import { SpendChart } from "@/features/month/components/spend-chart";
 import { listBalances, listCardOverviews, type AccountBalance, type CardOverview } from "@/features/month/overview-queries";
@@ -48,9 +48,9 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   if (typeof m === "string" && isValidYearMonth(m) && m !== month) redirect(budgetHref(m));
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const [data, funds, averages, daily, balances, cards, inbox, flow] = await Promise.all([
+  const [data, goals, averages, daily, balances, cards, inbox, flow] = await Promise.all([
     getCategoryMonth(month),
-    getFundsMonth(month),
+    getGoalsOverview(),
     categoryAverages(),
     getDailySpent(month),
     listBalances(),
@@ -83,7 +83,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         <p className="text-sm text-muted-foreground">{longDate.format(new Date(`${today}T12:00:00Z`))}</p>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
-        <BalanceHero balances={balances} funds={funds} />
+        <BalanceHero balances={balances} goals={goals} />
         <LeftHero data={data} daysLeft={days - day} />
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
@@ -153,7 +153,7 @@ function Big({ cents, negative = cents < 0 }: { cents: number; negative?: boolea
   );
 }
 
-function BalanceHero({ balances, funds }: { balances: AccountBalance[]; funds: FundsMonth }) {
+function BalanceHero({ balances, goals }: { balances: AccountBalance[]; goals: GoalsOverview }) {
   const total = balances.reduce((sum, b) => sum + b.balance, 0);
   const updated = balances.reduce<Date | null>((min, b) => (min === null || b.updatedAt < min ? b.updatedAt : min), null);
   return (
@@ -174,21 +174,18 @@ function BalanceHero({ balances, funds }: { balances: AccountBalance[]; funds: F
           </ul>
         </>
       )}
-      {(funds.saved !== 0 || funds.asked > 0) && <SavedInMonth funds={funds} />}
+      {(goals.totals.savedThisMonth > 0 || goals.totals.askedThisMonth > 0) && <SavedInMonth goals={goals} />}
     </Card>
   );
 }
 
-type FundsMonth = Awaited<ReturnType<typeof getFundsMonth>>;
-
-/** What was really deposited in the month; what the deadline goals ask comes under it. */
-function SavedInMonth({ funds }: { funds: FundsMonth }) {
-  const { saved, asked } = funds;
-  const pct = asked > 0 ? Math.min(100, (Math.max(0, saved) / asked) * 100) : saved > 0 ? 100 : 0;
-  const lacking = funds.funds.map((f) => ({ name: f.name, missing: f.monthly.amount - Math.max(0, f.deposited) })).filter((f) => f.missing > 0);
-  const missing = lacking.reduce((sum, f) => sum + f.missing, 0);
+/** What the active goals got this month against what they ask. */
+function SavedInMonth({ goals }: { goals: GoalsOverview }) {
+  const { savedThisMonth: saved, askedThisMonth: asked, missingThisMonth: missing } = goals.totals;
+  const pct = asked > 0 ? Math.min(100, (saved / asked) * 100) : saved > 0 ? 100 : 0;
+  const lacking = goals.goals.filter((g) => g.state === "active" && g.pace.ask > Math.max(0, g.savedThisMonth));
   return (
-    <Link href="/net-worth" className="group mt-3 block text-[13px] tabular-nums">
+    <Link href="/goals" className="group mt-3 block text-[13px] tabular-nums">
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-muted-foreground group-hover:text-primary">Guardado no mês</span>
         <span>

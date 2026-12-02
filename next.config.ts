@@ -29,7 +29,6 @@ const nextConfig: NextConfig = {
       ["/data", "/settings/data"],
       ["/cash-flow", "/"],
       ["/month", "/"],
-      ["/goals", "/transactions/tags"],
       ["/installments", "/transactions/bills"],
       ["/cards", "/transactions/bills"],
     ];

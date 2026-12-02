@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, CalendarRange, ChevronRight, House, Inbox, Landmark, Settings, Shapes, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarRange, ChevronRight, Goal, House, Inbox, Landmark, Settings, Shapes, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -42,6 +42,7 @@ const GROUPS: { key: string; className?: string; areas: NavArea[] }[] = [
       { href: "/inbox", label: "Inbox", icon: Inbox },
       { href: "/categories", label: "Categorias", icon: Shapes },
       { href: "/recurring", label: "Recorrentes", icon: CalendarRange },
+      { href: "/goals", label: "Metas", icon: Goal },
       { href: "/net-worth", label: "Patrimônio", icon: Landmark },
     ],
   },

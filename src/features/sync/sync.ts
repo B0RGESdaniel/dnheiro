@@ -5,6 +5,7 @@ import { accounts, bills, transactions, type Account } from "@/db/schema";
 import { autoLinkBillPayments, findBillPaymentLinks } from "@/features/bills/auto-link-service";
 import { prepareTransactions, type PreparedTransaction } from "@/features/import/prepare";
 import { syncInvestments, takeNetWorthSnapshot, type InvestmentSyncResult } from "@/features/net-worth/sync";
+import { recordReached } from "@/features/goals/service";
 import { previewRecurringMatch, runRecurringMatch } from "@/features/recurring/service";
 import { previewTransferMatch, runTransferMatch } from "@/features/transfers/service";
 import { loadCompiledRules } from "@/features/rules/queries";
@@ -316,6 +317,9 @@ export async function syncConnectedAccounts({
   const linkedRecurring = dryRun ? (await previewRecurringMatch()).links : await runRecurringMatch();
   if (cancelled) return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments: null, cancelled };
   const investments = await syncInvestments({ dryRun });
-  if (!dryRun) await takeNetWorthSnapshot();
+  if (!dryRun) {
+    await takeNetWorthSnapshot();
+    await recordReached();
+  }
   return { accounts: results, linkedPayments, pairedTransfers, linkedRecurring, investments, cancelled };
 }

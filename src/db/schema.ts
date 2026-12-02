@@ -29,6 +29,7 @@ export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]
 export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer"]);
 export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yearly"]);
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
+export const goalProgressModeEnum = pgEnum("goal_progress_mode", ["target_date", "monthly"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -344,10 +345,9 @@ export const investments = pgTable("investments", {
   // e.g. 115 with rateType CDI = 115% do CDI.
   rate: doublePrecision("rate"),
   rateType: text("rate_type"),
-  // The fund the whole holding belongs to. New holdings fall into the default fund (Investimentos)
-  // with fundConfirmedAt null, and are asked about until the user confirms or moves them.
-  fundId: uuid("fund_id").references((): AnyPgColumn => reserves.id, { onDelete: "set null" }),
-  fundConfirmedAt: timestamp("fund_confirmed_at", { withTimezone: true }),
+  // Set once the user allocated it to a goal or chose to leave it without one; until then a holding
+  // with money shows as new in Metas.
+  goalReviewedAt: timestamp("goal_reviewed_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   createdAt,
 });
@@ -421,33 +421,82 @@ export const budgetLines = pgTable(
   ],
 );
 
-// A holding's motivo (the UI has no collective name; the code calls it a fund): why the money is
-// invested — Emergência, a trip, Investimentos. What is in it is the balance of the holdings that
-// belong to it. Only a target with a deadline asks for money each month (what's missing over the
-// months left); a target alone shows progress; no target shows the balance.
-export const reserves = pgTable(
-  "reserves",
+// A goal (meta): money set aside for something, with a target amount. Its state is derived: archived
+// when archived; ready to spend when saved >= target, or when it was once reached and
+// reactivateOnDip is off; otherwise active.
+export const goals = pgTable(
+  "goals",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull().unique(),
     color: text("color").notNull(),
-    // Cents: the final target; null = no target (Investimentos).
-    targetAmount: integer("target_amount"),
-    // YYYY-MM to reach it by; null = no deadline.
+    // Cents.
+    targetAmount: integer("target_amount").notNull(),
+    // YYYY-MM to reach it by: required with target_date, optional with monthly.
     targetMonth: text("target_month"),
-    // Where new holdings fall until the user decides (one fund only).
-    isDefault: boolean("is_default").notNull().default(false),
+    // target_date: the app says how much per month; monthly: the owner sets it, the app says when it arrives.
+    progressMode: goalProgressModeEnum("progress_mode").notNull(),
+    // Cents per month, with monthly.
+    monthlyAmount: integer("monthly_amount"),
+    // Back to active when saved drops below the target after it was reached.
+    reactivateOnDip: boolean("reactivate_on_dip").notNull().default(false),
+    // The first time saved reached the target (on sync and in the actions that change it).
+    reachedAt: timestamp("reached_at", { withTimezone: true }),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt,
   },
   (t) => [
     check(
-      "reserves_values_ck",
-      sql`(${t.targetAmount} IS NULL OR ${t.targetAmount} > 0)
-        AND (${t.targetMonth} IS NULL OR (${t.targetAmount} IS NOT NULL AND ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'))`,
+      "goals_values_ck",
+      sql`${t.targetAmount} > 0
+        AND (${t.targetMonth} IS NULL OR ${t.targetMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')
+        AND (${t.progressMode} <> 'target_date' OR ${t.targetMonth} IS NOT NULL)
+        AND (${t.progressMode} <> 'monthly' OR ${t.monthlyAmount} > 0)`,
     ),
-    uniqueIndex("reserves_one_default_uq").on(t.isDefault).where(sql`${t.isDefault}`),
   ],
 );
+
+// Where a goal's money is: a whole holding (follows its real balance, yield included) or a fixed part
+// of one. A whole holding belongs to one goal only; the parts of a holding never add up to more than
+// its balance (checked in the action).
+export const goalAllocations = pgTable(
+  "goal_allocations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    investmentId: uuid("investment_id")
+      .notNull()
+      .references(() => investments.id, { onDelete: "cascade" }),
+    // Cents; null = the whole holding.
+    amount: integer("amount"),
+    createdAt,
+  },
+  (t) => [
+    unique("goal_allocations_goal_investment_uq").on(t.goalId, t.investmentId),
+    uniqueIndex("goal_allocations_whole_uq").on(t.investmentId).where(sql`${t.amount} IS NULL`),
+    check("goal_allocations_amount_ck", sql`${t.amount} IS NULL OR ${t.amount} >= 0`),
+  ],
+);
+
+// Spending paid by a goal: out of the category's budget. With a whole holding it is "a resgatar"
+// until sells of the goal's holdings (or "Já resgatei") cover it; with parts only, it lowered one
+// part at once (recorded here to give it back when the assignment is removed).
+export const goalSpending = pgTable("goal_spending", {
+  transactionId: uuid("transaction_id")
+    .primaryKey()
+    .references(() => transactions.id, { onDelete: "cascade" }),
+  goalId: uuid("goal_id")
+    .notNull()
+    .references(() => goals.id, { onDelete: "cascade" }),
+  // Cents marked as withdrawn by hand ("Já resgatei"), for withdrawals Pluggy never reported.
+  withdrawn: integer("withdrawn").notNull().default(0),
+  reducedAllocationId: uuid("reduced_allocation_id").references(() => goalAllocations.id, { onDelete: "set null" }),
+  // Cents taken from that part.
+  reducedAmount: integer("reduced_amount"),
+  createdAt,
+});
 
 // "This transaction is not part of that project": its Inbox rule never asks about it again.
 export const projectRejections = pgTable(
@@ -537,4 +586,4 @@ export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 export type NewRecurringExpense = typeof recurringExpenses.$inferInsert;
 export type RecurringCharge = typeof recurringCharges.$inferSelect;
 export type BudgetLineRow = typeof budgetLines.$inferSelect;
-export type Reserve = typeof reserves.$inferSelect;
+export type Goal = typeof goals.$inferSelect;

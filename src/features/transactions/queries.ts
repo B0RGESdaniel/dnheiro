@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { accounts, bills, categories, projects, recurringExpenses, splitSettlements, splits, transactions } from "@/db/schema";
+import { accounts, bills, categories, goalSpending, projects, recurringExpenses, splitSettlements, splits, transactions } from "@/db/schema";
 import { normalizeDescription } from "@/features/import/normalize";
 import { escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
 import { ownAmount } from "@/features/splits/split-sql";
@@ -22,7 +22,8 @@ export type TransactionListItem = {
   accountColor: string;
   categoryId: string | null;
   project: { id: string; name: string; color: string } | null;
-  /** Paid with a fund's money: out of the month's spending. */
+  /** The goal that paid it: out of the month's spending. */
+  paidByGoalId: string | null;
   /** Seen by the user (null `reviewed_at` = new from a sync or import). */
   reviewed: boolean;
   /** The recurring item this transaction is an occurrence of. */
@@ -126,6 +127,7 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
       projectName: projects.name,
       projectColor: projects.color,
       reviewed: sql<boolean>`${transactions.reviewedAt} is not null`,
+      paidByGoalId: sql<string | null>`(select ${goalSpending.goalId} from ${goalSpending} where ${goalSpending.transactionId} = ${transactions.id})`,
       recurringId: recurringExpenses.id,
       recurringName: recurringExpenses.name,
       peerAccountName: peerAccount.name,
