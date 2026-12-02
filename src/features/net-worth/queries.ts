@@ -1,9 +1,8 @@
 import "server-only";
-import { and, asc, eq, isNotNull, sum } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { accountSnapshots, accounts, investments, type Investment } from "@/db/schema";
-import { listBalances, listCardOverviews } from "@/features/accounts/overview-queries";
-import { cardDebtOf, type BalancePoint, type NetWorthParts } from "./net-worth";
+import type { BalancePoint } from "./net-worth";
 
 export async function listInvestments(): Promise<Investment[]> {
   return db.select().from(investments).orderBy(asc(investments.name));
@@ -26,22 +25,6 @@ export async function listInvestmentAccounts(): Promise<InvestmentAccount[]> {
     .where(and(eq(accounts.countsAsInvestment, true), isNotNull(accounts.balance)))
     .orderBy(asc(accounts.name));
   return rows.map((r) => ({ ...r, balance: r.balance ?? 0 }));
-}
-
-/** Net worth from what is stored right now (as of each account's last sync). */
-export async function currentNetWorthParts(): Promise<NetWorthParts> {
-  const [balances, cards, brokerage, [invested]] = await Promise.all([
-    listBalances(),
-    listCardOverviews(),
-    listInvestmentAccounts(),
-    db.select({ total: sum(investments.balance) }).from(investments),
-  ]);
-  return {
-    cash: balances.reduce((s, b) => s + b.balance, 0),
-    // sum() over integers is bigint in Postgres and arrives as a string.
-    investments: Number(invested?.total ?? 0) + brokerage.reduce((s, a) => s + a.balance, 0),
-    cardDebt: cardDebtOf(cards),
-  };
 }
 
 /** Every account's recorded balances, oldest first, by account id. */

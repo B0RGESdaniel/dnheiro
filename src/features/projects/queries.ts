@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, isNotNull, isNull, not, sql } from "drizzle-orm";
+import { and, asc, count, desc, isNotNull, isNull, not, sql } from "drizzle-orm";
 import { cache } from "react";
 import type { MatchType } from "@/features/rules/engine";
 import type { IsoDate } from "@/lib/dates";
@@ -14,16 +14,11 @@ export type ProjectOption = { id: string; name: string; color: string };
 /** Revisão rule, when set. */
 export type ProjectRuleView = { matchType: MatchType; pattern: string; direction: Direction | null; since: IsoDate };
 
-/** A project's transaction (my part of a split). */
-export type ProjectTransaction = { id: string; date: IsoDate; amount: number; description: string };
-
 export type ProjectListItem = ProjectOption & {
   /** Set by "Concluir": out of the pickers and the suggestions. */
   completedOn: IsoDate | null;
   rule: ProjectRuleView | null;
   summary: ProjectSummary;
-  /** The latest transactions, newest first. */
-  recent: ProjectTransaction[];
 };
 
 /** Active projects, for pickers and filters. */
@@ -35,22 +30,10 @@ export const listProjectOptions = cache(async (): Promise<ProjectOption[]> =>
     .orderBy(asc(projects.name)),
 );
 
-const RECENT = 3;
-
 /** Every project with its totals; transfers don't count, as everywhere else. */
-export function listProjects(): Promise<ProjectListItem[]> {
-  return loadProjects();
-}
-
-/** One project, as in the list; null when it doesn't exist. */
-export async function getProject(id: string): Promise<ProjectListItem | null> {
-  const [project] = await loadProjects(id);
-  return project ?? null;
-}
-
-async function loadProjects(id?: string): Promise<ProjectListItem[]> {
+export async function listProjects(): Promise<ProjectListItem[]> {
   const month = sql<string>`to_char(${transactions.date}, 'YYYY-MM')`;
-  const [rows, monthly, recent] = await Promise.all([
+  const [rows, monthly] = await Promise.all([
     db
       .select({
         id: projects.id,
@@ -63,7 +46,6 @@ async function loadProjects(id?: string): Promise<ProjectListItem[]> {
         since: projects.matchSince,
       })
       .from(projects)
-      .where(id === undefined ? undefined : eq(projects.id, id))
       .orderBy(sql`${projects.completedOn} is not null`, desc(projects.completedOn), asc(projects.name)),
     db
       .select({
@@ -74,20 +56,8 @@ async function loadProjects(id?: string): Promise<ProjectListItem[]> {
         count: count(),
       })
       .from(transactions)
-      .where(and(ofProject(id), not(transactions.isTransfer)))
+      .where(and(isNotNull(transactions.projectId), not(transactions.isTransfer)))
       .groupBy(transactions.projectId, month),
-    db
-      .select({
-        projectId: sql<string>`${transactions.projectId}`,
-        id: transactions.id,
-        date: transactions.date,
-        // My part of a split: the project counts what it cost me.
-        amount: sql<number>`${ownAmount}`.mapWith(Number),
-        description: transactions.description,
-        rank: sql<number>`row_number() over (partition by ${transactions.projectId} order by ${transactions.date} desc, ${transactions.id})`.mapWith(Number),
-      })
-      .from(transactions)
-      .where(and(ofProject(id), not(transactions.isTransfer))),
   ]);
 
   const summaries = summarizeProjects(
@@ -97,12 +67,5 @@ async function loadProjects(id?: string): Promise<ProjectListItem[]> {
     ...p,
     rule: matchType && pattern && since ? { matchType, pattern, direction, since } : null,
     summary: summaries.get(p.id) ?? emptySummary(),
-    recent: recent
-      .filter((t) => t.projectId === p.id && t.rank <= RECENT)
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .map(({ id, date, amount, description }) => ({ id, date, amount, description })),
   }));
 }
-
-const ofProject = (id: string | undefined) =>
-  id === undefined ? isNotNull(transactions.projectId) : eq(transactions.projectId, id);

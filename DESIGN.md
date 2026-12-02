@@ -95,7 +95,7 @@ components:
 
 The look follows Copilot: a light-gray canvas, white cards with a thin border, big tabular figures, one accent color (blue). Color is withheld from ordinary values and spent only where a number needs attention. Light and dark themes are both first-class.
 
-Tailwind v4 + shadcn/ui (new-york) with Inter. Every color is a semantic token in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in the frontmatter are the light theme.
+Tailwind v4 + shadcn/ui (new-york) with Inter. Every color is a semantic token in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a toggle in Ajustes overrides it. The hex values in the frontmatter are the light theme.
 
 **Key characteristics**
 - Pages are stacks and grids of cards (`.card`) on the canvas (`bg-canvas`).
@@ -146,9 +146,9 @@ One family, Inter; Geist Mono only for raw patterns (rules).
 
 ## Layout
 
-App shell: shadcn sidebar on the left (white, sheet on mobile) with the four areas on top (Início, Transações, Planejamento, Patrimônio, plus Inbox) and Ajustes pinned to the bottom; the content column is capped at 1280px with 24px × 32px padding.
+App shell: shadcn sidebar on the left (white, sheet on mobile) with the seven screens on top (Início, Transações, Categorias, Recorrentes, Metas, Contas, Investimentos), then the accounts with their balance and the cards with their bill, and Ajustes and Sincronizar pinned to the bottom; the content column is capped at 1280px with 24px × 32px padding.
 
-Areas with sub-pages (Planejamento, Ajustes) show tabs at the top. Pages are built from cards: two equal heroes side by side, then grids of cards (`md:grid-cols-2` or a wide + narrow column). Inside a card, lists are rows separated by Divider; a whole row may be a button that opens its editor. On phones grids collapse to one column, tabs scroll sideways and wide rows stack into two lines.
+Every list screen follows one mold: a summary card on top, the list below and the detail panel (`DetailPanel`) always on the right, with an empty state; on phones the panel opens over the list from the bottom. Início is an index of cards in a wide + narrow column; Ajustes is one page of cards. Inside a card, lists are rows separated by Divider; a whole row may be a button that opens its editor. On phones grids collapse to one column, tabs scroll sideways and wide rows stack into two lines.
 
 ## Elevation & Shape
 
@@ -165,7 +165,7 @@ Areas with sub-pages (Planejamento, Ajustes) show tabs at the top. Pages are bui
 - **Pill select / chips**: rounded-full, 12px; selected state in Brand Soft with Primary text.
 - **Tabs**: underline tabs under the area (section-tabs), or a segmented control in Brand Soft for in-page toggles.
 - **Dialogs**: create and edit share one dialog; rare actions (delete, connect to Open Finance) go inside it.
-- **Charts**: shadcn `chart` (Recharts) with the theme tokens (`--bar`, `--bar-soft`, `--muted-foreground`); see `features/categories/components/history-chart.tsx`. The last hand-written SVG chart (`spend-chart.tsx`) moves to it in a later phase.
+- **Charts**: shadcn `chart` (Recharts) with the theme tokens (`--bar`, `--bar-soft`, `--muted-foreground`); see `features/categories/components/history-chart.tsx`.
 
 ## Do's and Don'ts
 

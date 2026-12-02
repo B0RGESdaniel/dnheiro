@@ -6,8 +6,6 @@ App pessoal de finanças, de um usuário só (`ALLOWED_EMAIL`). Next.js 16 (App 
 
 **O produto e o modelo do dinheiro estão no `PRODUCT.md`. Ele é a referência; este arquivo só diz como trabalhar no código.**
 
-> **Migração em andamento.** O app está sendo simplificado conforme o `MIGRATION.md`. Até a última fase, o código ainda tem partes do modelo antigo (o sidebar com submenus, o Início de blocos, Ajustes em subpáginas). Não as estenda nem as use como exemplo: siga o `PRODUCT.md` e a fase atual do `MIGRATION.md`.
-
 ## Antes de mudar o modelo
 
 Antes de alterar o schema, uma fórmula de dinheiro, ou criar uma tela, feature ou conceito novo:
@@ -87,11 +85,11 @@ Recorrentes: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), gara
 
 - shadcn/ui (Radix) em `src/components/ui/`, adicionados com `pnpm dlx shadcn@latest add <comp>`. O código gerado às vezes viola o lint do projeto (ex.: `setState` em effect, `Math.random` no render): corrija na fonte, não desligue a regra.
 - Visual em `DESIGN.md`: cards brancos (`.card`) sobre fundo cinza claro (`bg-canvas`), um acento azul (`primary`, `brand-soft`), paleta neutra `zinc`, tema escuro derivado dos tokens. Classes próprias em `globals.css`: `.card`, `.input`, `.btn-primary`, `.btn-secondary`.
-- **Molde de toda tela:** card de resumo no topo, lista embaixo, painel de detalhe à direita sempre presente (estado vazio "Selecione para ver detalhes"); no celular o painel abre por cima.
-- Sidebar plano, sem submenus, com contas e cartões e seus saldos embaixo dos itens.
+- **Molde de toda tela:** card de resumo no topo, lista embaixo, painel de detalhe à direita sempre presente (`DetailPanel` em `components/detail-panel.tsx`, estado vazio "Selecione para ver detalhes"); no celular o painel abre por cima. Exceções: o Início (índice de cards, cada um leva à sua tela) e Ajustes (página única de configuração).
+- Sidebar plano, sem submenus, com contas (saldo) e cartões (fatura) embaixo dos itens, levando ao painel em Contas; no rodapé só Ajustes e Sincronizar. Tema e Sair ficam no fim de Ajustes.
 - Lista de transações: agrupada por dia, com painel lateral; **TanStack Table v9** só para a seleção de linhas (com shift) — API diferente da v8, consulte `node_modules/@tanstack/react-table/skills/`. Paginação e filtros são no servidor via URL.
 - Cor (conta, categoria, meta, tag) = bolinha `ColorDot` (`components/color-dot.tsx`) ao lado do nome, com contorno fino para qualquer cor aparecer nos dois temas; o texto fica na cor normal.
-- Gráficos com o componente `chart` do shadcn (Recharts), cores pelos tokens do tema. Não adicionar outra lib de gráfico sem decisão do usuário. Os gráficos antigos em SVG à mão (`spend-chart.tsx`, `growth-chart.tsx`) são migrados conforme o `MIGRATION.md`.
+- Gráficos com o componente `chart` do shadcn (Recharts), cores pelos tokens do tema. Não adicionar outra lib de gráfico sem decisão do usuário.
 - Confirmação antes de apagar, desvincular ou encerrar: `useConfirm()` (`components/confirm-dialog.tsx`), nunca `window.confirm`. Título é a pergunta com o que é afetado, descrição o efeito no resto, botão com o verbo; `destructive` (vermelho) para o que não se desfaz no mesmo lugar.
 
 ## Ambiente

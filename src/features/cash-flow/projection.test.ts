@@ -21,29 +21,24 @@ const fixed = (overrides: Partial<ProjectionRecurring>): ProjectionRecurring => 
 });
 
 const project = (overrides: Partial<ProjectionInput>) =>
-  projectCashFlow({ today: "2026-11-24", horizonDays: 30, startBalance: 100000, accounts, cards: [], recurring: [], installments: [], ...overrides });
+  projectCashFlow({ today: "2026-11-24", horizonDays: 30, accounts, cards: [], recurring: [], installments: [], ...overrides });
 
-const rows = (p: ReturnType<typeof projectCashFlow>) => p.events.map((e) => [e.date, e.label, e.amount, e.balance, e.late]);
+const rows = (p: ReturnType<typeof projectCashFlow>) => p.events.map((e) => [e.date, e.label, e.amount, e.late]);
 
 describe("projectCashFlow", () => {
-  it("projects the open periods of checking-side fixed expenses, with the running balance", () => {
-    const p = project({ startBalance: 300000, recurring: [fixed({ settledPeriods: new Set(["2026-11"]) })] });
+  it("projects the open periods of checking-side fixed expenses", () => {
+    const p = project({ recurring: [fixed({ settledPeriods: new Set(["2026-11"]) })] });
     expect(p.end).toBe("2026-12-24");
-    expect(rows(p)).toEqual([["2026-12-10", "Aluguel", -200000, 100000, false]]);
+    expect(rows(p)).toEqual([["2026-12-10", "Aluguel", -200000, false]]);
     expect(p.events[0]!.account).toEqual({ id: "c6", name: "C6 corrente", color: "#111111" });
-    expect(p).toMatchObject({ committed: 200000, free: 100000, shortfall: null });
-    expect(p.days).toHaveLength(31);
-    expect(p.days.find((d) => d.date === "2026-12-09")!.balance).toBe(300000);
-    expect(p.days.at(-1)).toEqual({ date: "2026-12-24", balance: 100000 });
   });
 
-  it("puts a late current period on today and finds when the balance runs out", () => {
+  it("puts a late current period on today", () => {
     const p = project({ recurring: [fixed({})] });
     expect(rows(p)).toEqual([
-      ["2026-11-24", "Aluguel", -200000, -100000, true],
-      ["2026-12-10", "Aluguel", -200000, -300000, false],
+      ["2026-11-24", "Aluguel", -200000, true],
+      ["2026-12-10", "Aluguel", -200000, false],
     ]);
-    expect(p).toMatchObject({ committed: 400000, free: -300000, shortfall: "2026-11-24" });
   });
 
   it("takes the biggest outflow first on the same day", () => {
@@ -53,7 +48,7 @@ describe("projectCashFlow", () => {
 
   it("keeps last month's period while still in its window, and skips older misses", () => {
     const p = project({ today: "2026-12-01", recurring: [fixed({ day: 30 }), fixed({ name: "Velha", day: 3 })] });
-    expect(rows(p).map(([date, label, , , late]) => [date, label, late])).toEqual([
+    expect(rows(p).map(([date, label, , late]) => [date, label, late])).toEqual([
       ["2026-12-01", "Aluguel", true],
       ["2026-12-03", "Velha", false],
       ["2026-12-30", "Aluguel", false],

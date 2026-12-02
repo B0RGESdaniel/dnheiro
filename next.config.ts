@@ -4,10 +4,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Pages merged into others, and routes from earlier layouts.
+  // Routes from the layout before the simplification, merged into the current screens.
   async redirects() {
     const moved: [string, string][] = [
-      ["/budget", "/categories"],
       ["/planning/upcoming", "/categories"],
       ["/settings/categories", "/categories"],
       ["/settings/rules", "/categories"],
@@ -15,25 +14,15 @@ const nextConfig: NextConfig = {
       ["/planning/commitments", "/recurring"],
       ["/planning/recurring", "/recurring"],
       ["/transactions/debts", "/recurring"],
-      ["/projects", "/settings"],
       ["/planning/projects", "/settings"],
       ["/planning/tags", "/settings"],
       ["/transactions/tags", "/settings"],
       ["/transactions/tags/:id", "/settings"],
-      ["/bills", "/accounts"],
       ["/transactions/bills", "/accounts"],
       ["/net-worth", "/accounts"],
-      ["/reserves", "/goals"],
       ["/planning/reserves", "/goals"],
-      ["/debts", "/recurring"],
       ["/planning/debts", "/recurring"],
-      ["/rules", "/categories"],
-      ["/data", "/settings"],
       ["/settings/data", "/settings"],
-      ["/cash-flow", "/"],
-      ["/month", "/"],
-      ["/installments", "/recurring"],
-      ["/cards", "/accounts"],
     ];
     return [
       // The Orçamento became Categorias; the month (?m=) is carried over on its own.

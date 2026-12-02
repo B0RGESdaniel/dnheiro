@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { listInstallmentPlans } from "@/features/installments/queries";
-import { listBalances, listCardOverviews } from "@/features/accounts/overview-queries";
+import { listCardOverviews } from "@/features/accounts/overview-queries";
 import { chargeEntries } from "@/features/recurring/charges";
 import { listRecurringExpenses, listRecurringSkips } from "@/features/recurring/queries";
 import { daysBetween } from "@/features/recurring/schedule";
@@ -15,13 +15,10 @@ import {
   type ProjectionInput,
 } from "./projection";
 
-export type CashFlow = Projection & { hasBalance: boolean };
-
-/** Today's data in the projection's shape. Its queries are shared with the month and cards pages (deduped per request). */
-const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horizonDays"> & { hasBalance: boolean }> => {
+/** Today's data in the projection's shape. Its queries are shared with the sidebar and Contas (deduped per request). */
+const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horizonDays">> => {
   const today = todayInSaoPaulo();
-  const [balances, cards, accounts, recurring, installments, skipped] = await Promise.all([
-    listBalances(),
+  const [cards, accounts, recurring, installments, skipped] = await Promise.all([
     listCardOverviews(),
     listAccounts(),
     listRecurringExpenses(),
@@ -31,8 +28,6 @@ const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horiz
 
   return {
     today,
-    startBalance: balances.reduce((sum, b) => sum + b.balance, 0),
-    hasBalance: balances.length > 0,
     accounts: accounts.map(({ id, name, color, type }) => ({ id, name, color, type })),
     cards: cards.flatMap((c) =>
       c.closingDay && c.dueDay
@@ -44,11 +39,11 @@ const loadProjectionInput = cache(async (): Promise<Omit<ProjectionInput, "horiz
   };
 });
 
-/** What is committed against the checking balance from today until `until` (inclusive). */
-export async function getCashFlow(until: IsoDate): Promise<CashFlow> {
-  const { hasBalance, ...input } = await loadProjectionInput();
+/** What is committed from today until `until` (inclusive). */
+export async function getCashFlow(until: IsoDate): Promise<Projection> {
+  const input = await loadProjectionInput();
   const horizonDays = Math.max(0, daysBetween(input.today, until));
-  return { ...projectCashFlow({ ...input, horizonDays }), hasBalance };
+  return projectCashFlow({ ...input, horizonDays });
 }
 
 /** Upcoming bills of a card until `until`, or null when its closing and due days aren't set. */

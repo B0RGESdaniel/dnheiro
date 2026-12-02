@@ -219,53 +219,6 @@ export function CapEditor({
   );
 }
 
-/** "+ Orçamento para outra categoria": the editor with a category to pick first. */
-export function NewCapEditor({ month, monthName, categories }: MonthOnScreen & { categories: ({ id: string; name: string } & Hints)[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button type="button" className="rounded-md border border-dashed border-input px-2.5 py-1 text-[13px] text-primary hover:border-primary">
-          + Orçamento para outra categoria
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 rounded-xl">
-        {open && <NewCapForm month={month} monthName={monthName} categories={categories} onDone={() => setOpen(false)} />}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function NewCapForm({ month, monthName, categories, onDone }: MonthOnScreen & { categories: ({ id: string; name: string } & Hints)[]; onDone: () => void }) {
-  const [categoryId, setCategoryId] = useState("");
-  const chosen = categories.find((c) => c.id === categoryId) ?? null;
-  return (
-    <AmountForm
-      // Remount on a new category so the amount starts from its average.
-      key={categoryId}
-      monthName={monthName}
-      title="Novo orçamento"
-      top={
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="input w-full" aria-label="Categoria">
-          <option value="">Escolha a categoria…</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      }
-      shortcuts={capShortcuts(chosen)}
-      initial={chosen ? roundUp(chosen.average || chosen.lastMonth) : 0}
-      scope="default"
-      submitLabel="Criar orçamento"
-      canSubmit={chosen !== null}
-      onSave={(cents, scope) => saveCap({ month, owner: { categoryId }, scope }, cents)}
-      onDone={onDone}
-    />
-  );
-}
-
 function Hint({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button

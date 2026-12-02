@@ -43,9 +43,9 @@ This section is the reference. Any change to it is a product decision, not an im
 
 ## Screens
 
-Sidebar (flat, no submenus): **Início · Transações · Categorias · Recorrentes · Metas · Contas · Investimentos**; below them the accounts with balance and the cards with their current bill; at the bottom Ajustes and Sincronizar (with the last sync time).
+Sidebar (flat, no submenus): **Início · Transações · Categorias · Recorrentes · Metas · Contas · Investimentos**; below them the accounts with balance and the cards with their current bill; at the bottom Ajustes and Sincronizar (with the last sync time). Theme and sign-out live at the end of Ajustes.
 
-Every screen follows one pattern: a summary card on top, a list below, and a **right detail panel that is always present** (empty state "Selecione para ver detalhes"). On the phone the panel opens over the list.
+Every list screen follows one pattern: a summary card on top, a list below, and a **right detail panel that is always present** (empty state "Selecione para ver detalhes"). On the phone the panel opens over the list. Início (an index of cards) and Ajustes (one settings page) have no panel.
 
 - **Início** — an index of cards, each linking to its screen: Gasto do mês (`X restam de Y orçados`, cumulative spending against the pace line), Metas (saved this month × missing this month, progress per goal), A revisar (count and first items → Revisão), Top categorias, Próximas 2 semanas (recurring items and bill due dates).
 - **Transações** — tabs Todas and Revisão. Stackable filters: search, account, category, tag, type, recurring, review status, period (este mês, mês passado, últimos 3 meses, este ano, ano passado) and a custom from/to range. Totals of the filtered result: spent, received, net. Multi-select (with shift) to change category, tag or review status. Panel: category, account, tag, linked recurring item, split/refund, goal, questions.

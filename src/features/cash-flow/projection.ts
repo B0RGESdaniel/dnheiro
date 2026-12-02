@@ -34,17 +34,12 @@ export type ProjectionRecurring = Schedule & {
 export type ProjectionInput = {
   today: IsoDate;
   horizonDays: number;
-  /** Sum of the checking balances reported by the banks. */
-  startBalance: number;
   accounts: ProjectionAccount[];
   cards: ProjectionCard[];
   recurring: ProjectionRecurring[];
   /** Card purchases still in installments. */
   installments: Pick<InstallmentPlan, "accountId" | "amount" | "lastBilled" | "upcoming">[];
 };
-
-/** How sure an event is: committed now; estimated (from history) and planned (by the user) come next. */
-export type Certainty = "committed";
 
 /** What a bill is made of (positive cents). */
 export type BillParts = { open: number; installments: number; fixed: number };
@@ -54,7 +49,6 @@ export type CashFlowEvent = {
   /** Cents leaving the checking accounts (negative). */
   amount: number;
   kind: "bill" | "open-bill" | "future-bill" | "recurring";
-  certainty: Certainty;
   label: string;
   /** Open and future bills: what they're made of. */
   parts?: BillParts;
@@ -64,18 +58,9 @@ export type CashFlowEvent = {
 };
 
 export type Projection = {
-  startBalance: number;
   end: IsoDate;
   /** Oldest first, biggest first on the same day. */
-  events: (CashFlowEvent & { balance: number })[];
-  /** End-of-day balance from today to the horizon. */
-  days: { date: IsoDate; balance: number }[];
-  /** Everything already committed until the horizon (positive cents). */
-  committed: number;
-  /** startBalance − committed: the balance at the horizon. */
-  free: number;
-  /** First day the balance goes below zero. */
-  shortfall: IsoDate | null;
+  events: CashFlowEvent[];
 };
 
 const later = (a: IsoDate, b: IsoDate) => (a > b ? a : b);
@@ -137,14 +122,13 @@ export function forecastCardBills(
 }
 
 /**
- * What is already committed against the checking balance from today to the horizon: bills
+ * What is already committed from today to the horizon (Início's next two weeks): bills
  * to pay, the open bill and later ones (purchases so far, remaining installments, fixed
  * items charged on the card) and fixed expenses on the checking side. Income is never forecast.
  * Derived; nothing is stored.
  */
 export function projectCashFlow(input: ProjectionInput): Projection {
-  const { today, startBalance } = input;
-  const { recurring } = input;
+  const { today, recurring } = input;
   const end = addDays(today, input.horizonDays);
   const accountById = new Map(input.accounts.map((a) => [a.id, a]));
   const tag = (id: string | null) => {
@@ -161,7 +145,6 @@ export function projectCashFlow(input: ProjectionInput): Projection {
         date: later(bill.dueDate, today),
         amount: -bill.owed,
         kind: "bill",
-        certainty: "committed",
         label: `Fatura ${name}`,
         account: tag(card.id),
         late: bill.dueDate < today,
@@ -174,7 +157,6 @@ export function projectCashFlow(input: ProjectionInput): Projection {
         date: cycle.due,
         amount: -total,
         kind: i === 0 ? "open-bill" : "future-bill",
-        certainty: "committed",
         label: `Fatura ${name}`,
         parts,
         account: tag(card.id),
@@ -190,7 +172,6 @@ export function projectCashFlow(input: ProjectionInput): Projection {
         date,
         amount: -item.expectedAmount,
         kind: "recurring",
-        certainty: "committed",
         label: item.name,
         account: tag(item.accountId),
         late,
@@ -199,29 +180,5 @@ export function projectCashFlow(input: ProjectionInput): Projection {
   }
 
   events.sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);
-  let balance = startBalance;
-  let shortfall: IsoDate | null = startBalance < 0 ? today : null;
-  const withBalance = events.map((e) => {
-    balance += e.amount;
-    if (balance < 0 && !shortfall) shortfall = e.date;
-    return { ...e, balance };
-  });
-
-  const days: Projection["days"] = [];
-  let i = 0;
-  let running = startBalance;
-  for (let date = today; date <= end; date = addDays(date, 1)) {
-    while (i < withBalance.length && withBalance[i]!.date === date) running = withBalance[i++]!.balance;
-    days.push({ date, balance: running });
-  }
-
-  return {
-    startBalance,
-    end,
-    events: withBalance,
-    days,
-    committed: -events.reduce((sum, e) => sum + Math.min(0, e.amount), 0),
-    free: balance,
-    shortfall,
-  };
+  return { end, events };
 }

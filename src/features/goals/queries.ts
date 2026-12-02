@@ -247,12 +247,6 @@ export async function listNewHoldings(): Promise<NewHolding[]> {
     .orderBy(asc(investments.createdAt));
 }
 
-/** The goal that paid a transaction, for the transaction's panel. */
-export async function getTransactionGoal(transactionId: string): Promise<string | null> {
-  const [row] = await db.select({ goalId: goalSpending.goalId }).from(goalSpending).where(eq(goalSpending.transactionId, transactionId));
-  return row?.goalId ?? null;
-}
-
 /** Each holding's goals, as its subtitle in the holdings list: "Mochilão · inteira". */
 export async function listHoldingGoalLabels(): Promise<Map<string, string>> {
   const rows = await db
