@@ -34,7 +34,6 @@ const MAX_PENDING_IDS = 1000;
 
 const budgetHref = (month: YearMonth) => `/categories?m=${month}`;
 
-const longDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 /** An index of cards, each linking to its screen. Today only: other months live in Categorias. */
 async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
@@ -89,7 +88,6 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
 
   return (
     <div data-full-width className="space-y-4">
-      <p className="text-sm text-muted-foreground">{longDate.format(new Date(`${today}T12:00:00Z`))}</p>
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
         {/* Two columns from lg; below it the columns dissolve and the phone order puts the month and A revisar first. */}
         <div className="grid gap-4 max-lg:contents">

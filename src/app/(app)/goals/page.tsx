@@ -175,14 +175,6 @@ function Summary({ overview, view, selection }: { overview: GoalsOverview; view:
             <div className="md:border-l md:border-border md:pl-5 max-md:border-t max-md:border-border max-md:pt-4">
               <h3 className="text-[13px] text-soft">Falta este mês</h3>
               <Big cents={totals.missingThisMonth} />
-              <p className="mt-2.5 text-[13px] text-muted-foreground">
-                {active.length === 0
-                  ? "Nenhuma meta ativa."
-                  : active
-                      .filter((g) => g.pace.ask > Math.max(0, g.savedThisMonth))
-                      .map((g) => `${g.name} ${formatBRL(g.pace.ask - Math.max(0, g.savedThisMonth))}`)
-                      .join(" · ") || "Tudo guardado este mês."}
-              </p>
             </div>
           </>
         ) : (
@@ -198,7 +190,6 @@ function Summary({ overview, view, selection }: { overview: GoalsOverview; view:
             <div className="md:border-l md:border-border md:pl-5 max-md:border-t max-md:border-border max-md:pt-4">
               <h3 className="text-[13px] text-soft">Falta</h3>
               <Big cents={totals.missing} />
-              <p className="mt-2.5 text-[13px] text-muted-foreground">rendimento incluído no guardado</p>
             </div>
           </>
         )}
@@ -322,7 +313,6 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
   const badge = STATE_BADGE[goal.state];
   const end = goal.progressMode === "monthly" ? goal.pace.arrival : goal.targetMonth;
   const series = chartSeries(goal.history, month, goal.state === "active" ? end : null, goal.targetAmount).map((p) => ({ ...p, label: shortMonth(p.month) }));
-  const fromSnapshots = goal.allocations.some((a) => a.amount === null);
   return (
     <div className="tabular-nums">
       <h2 className="flex flex-wrap items-center gap-2 pr-7 text-lg font-semibold">
@@ -375,19 +365,11 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
 
       <PanelSection title="Guardado por mês">
         <GoalChart data={series} target={goal.targetAmount} color={goal.color} />
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          {fromSnapshots ? "Pelas fotos diárias desde que existem; antes, pelos aportes. " : ""}
-          {series.some((p) => p.plan !== null && p.saved === null)
-            ? goal.progressMode === "monthly"
-              ? `Tracejado: o ritmo de ${formatBRL(goal.monthlyAmount ?? 0)}/mês até o valor.`
-              : "Tracejado: o caminho até o valor na data final."
-            : ""}
-        </p>
       </PanelSection>
 
       <PanelSection title="Alocações" action={<AllocateHolding goalId={goal.id} holdings={holdings} />}>
         {goal.allocations.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma aplicação. Aloque uma inteira (segue o saldo) ou uma parte dela.</p>
+          <p className="text-[13px] text-muted-foreground">Nenhuma aplicação.</p>
         ) : (
           <ul className="divide-y divide-divider text-[13px]">
             {goal.allocations.map((a) => (
@@ -407,7 +389,6 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
             ))}
           </ul>
         )}
-        <p className="mt-1.5 text-xs text-muted-foreground">Inteira: segue o saldo real da aplicação, rendimento incluído. Parte: um valor fixo.</p>
       </PanelSection>
 
       <PanelSection title="Pago pela meta">

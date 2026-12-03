@@ -176,10 +176,7 @@ export function ReactivateToggle({ goalId, value }: { goalId: string; value: boo
         }}
         className="mt-0.5 size-4 accent-[var(--primary)]"
       />
-      <span>
-        Voltar a Ativa se o guardado cair abaixo do valor
-        <span className="block text-xs text-muted-foreground">Desligado, uma meta que chegou ao valor continua pronta para gastar.</span>
-      </span>
+      <span>Voltar a Ativa se o guardado cair abaixo do valor</span>
     </label>
   );
 }
