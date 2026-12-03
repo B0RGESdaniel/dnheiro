@@ -59,7 +59,6 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
         ? { kind: "plan", key: p }
         : null;
   // What the active monthly items add up to, late ones included.
-  const perMonth = items.filter((i) => i.cadence === "monthly" && !overview.ended.includes(i)).reduce((sum, i) => sum + i.expectedAmount, 0);
   const statusOf = new Map<string, MonthStatus>(overview.thisMonth.map((e) => [e.item.id, e.status]));
 
   return (
@@ -69,7 +68,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
       <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <Summary overview={overview} plans={plans} month={today.slice(0, 7)} />
-          <RecurringList overview={overview} perMonth={perMonth} selection={selection} />
+          <RecurringList overview={overview} selection={selection} />
           <InstallmentList plans={byEnd} categories={categories} selection={selection} />
         </div>
         <DetailPanel title={selection?.kind === "plan" ? "Parcela" : "Recorrente"} closeHref={hrefFor()} hint="Clique num recorrente para ver e editar os critérios, a linha do tempo e as transações; numa parcela para ver a compra.">
@@ -163,7 +162,7 @@ function Summary({ overview, plans, month }: { overview: ReturnType<typeof recur
 
 function ListHead({ title, note, tone }: { title: string; note?: ReactNode; tone?: "negative" }) {
   return (
-    <h3 className={`mt-4 mb-1 flex gap-2 text-xs font-medium tracking-wide uppercase ${tone === "negative" ? "text-negative" : "text-muted-foreground"}`}>
+    <h3 className={`mt-4 mb-1 flex first:mt-0 gap-2 text-xs font-medium tracking-wide uppercase ${tone === "negative" ? "text-negative" : "text-muted-foreground"}`}>
       {title}
       {note !== undefined && <span className="ml-auto tracking-normal normal-case tabular-nums">{note}</span>}
     </h3>
@@ -249,29 +248,16 @@ function RecurringRow({
 
 function RecurringList({
   overview,
-  perMonth,
   selection,
 }: {
   overview: ReturnType<typeof recurringOverview<RecurringListItem>>;
-  perMonth: number;
   selection: Selection;
 }) {
   const { late, thisMonth, future, ended } = overview;
   const paidCount = thisMonth.filter((e) => e.status.kind === "paid").length;
   const empty = late.length + thisMonth.length + future.length + ended.length === 0;
   return (
-    <section aria-labelledby="recorrentes-title" className="card">
-      <h2 id="recorrentes-title" className="flex items-baseline gap-2 text-[15px] font-semibold">
-        Recorrentes
-        {perMonth > 0 && <span className="ml-auto text-[13px] font-normal text-muted-foreground tabular-nums">{formatBRL(perMonth)}/mês</span>}
-      </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Nascem em{" "}
-        <Link href="/transactions" className="text-primary hover:underline">
-          Transações
-        </Link>
-        : selecione algumas ocorrências e clique em <strong className="font-medium">Tornar recorrente</strong>.
-      </p>
+    <section aria-label="Recorrentes" className="card">
 
       {empty ? (
         <p className="pt-3 text-sm text-muted-foreground">Nenhum recorrente ainda.</p>
@@ -305,9 +291,9 @@ function RecurringList({
             </ul>
           )}
 
-          <ListHead title="Futuros" />
+          <ListHead title="Anuais" />
           {future.length === 0 ? (
-            <p className="py-1 text-[13px] text-muted-foreground">Nenhum. Aqui entram os anuais que não vencem este mês, por data.</p>
+            <p className="py-1 text-[13px] text-muted-foreground">Nenhum.</p>
           ) : (
             <ul>
               {future.map(({ item, next }) => (
@@ -353,9 +339,6 @@ function InstallmentList({
         Parcelas
         {plans.length > 0 && <span className="ml-auto text-[13px] font-normal text-muted-foreground tabular-nums">{formatBRL(monthly)}/mês</span>}
       </h2>
-      <p className="mt-0.5 mb-2 text-xs text-muted-foreground">
-        Compras parceladas no cartão aparecem aqui sozinhas. Cada parcela conta no mês da compra + (n − 1), na categoria da compra.
-      </p>
       {plans.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
       ) : (
