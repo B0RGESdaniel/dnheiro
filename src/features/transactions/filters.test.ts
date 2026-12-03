@@ -7,7 +7,6 @@ const ACCOUNT = "6abe3250-2c87-4186-af6b-aefa0bba2a68";
 describe("parseFilters", () => {
   it("defaults to the current month in São Paulo", () => {
     expect(parseFilters({}, now)).toEqual({
-      tab: "all",
       month: "2026-11",
       period: null,
       from: "2026-11-01",
@@ -70,15 +69,9 @@ describe("parseFilters", () => {
     expect(parseFilters({ period: "last-week" }, now)).toMatchObject({ period: null, month: "2026-11" });
   });
 
-  it("reads the review tab, also from the old review=1", () => {
-    expect(parseFilters({ tab: "review" }, now).tab).toBe("review");
-    expect(parseFilters({ review: "1" }, now)).toMatchObject({ tab: "review", review: null });
-    expect(parseFilters({ tab: "other" }, now).tab).toBe("all");
-  });
-
-  it("reads the review status only in the all tab", () => {
+  it("reads the review status", () => {
     expect(parseFilters({ review: "pending" }, now).review).toBe("pending");
-    expect(parseFilters({ review: "reviewed", tab: "review" }, now).review).toBeNull();
+    expect(parseFilters({ review: "reviewed" }, now).review).toBe("reviewed");
     expect(parseFilters({ review: "maybe" }, now).review).toBeNull();
   });
 
@@ -104,7 +97,6 @@ describe("filtersToSearch", () => {
       { m: "2026-10", project: ACCOUNT },
       { period: "last-3-months", recurring: ANY_RECURRING },
       { m: "2026-10", review: "reviewed", recurring: ACCOUNT },
-      { tab: "review", account: ACCOUNT },
     ]) {
       const filters = parseFilters(params, now);
       const again = parseFilters(Object.fromEntries(new URLSearchParams(filtersToSearch(filters))), now);

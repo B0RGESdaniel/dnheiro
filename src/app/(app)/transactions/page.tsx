@@ -1,15 +1,15 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { listGoalOptions } from "@/features/goals/queries";
 import { listProjectOptions } from "@/features/projects/queries";
 import { listRecurringExpenses } from "@/features/recurring/queries";
-import { getReview, reviewCount } from "@/features/review/queries";
 import { FilterBar, PeriodPicker } from "@/features/transactions/components/filter-bar";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
 import type { PanelOptions } from "@/features/transactions/components/transaction-panel";
 import { filtersToSearch, OPEN_BILL, PAGE_SIZE, parseFilters, type TransactionFilters } from "@/features/transactions/filters";
-import { listCategoryOptions, listReviewTransactions, listTransactions, sumTransactions } from "@/features/transactions/queries";
+import { listCategoryOptions, listTransactions, sumTransactions } from "@/features/transactions/queries";
 import { currentYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
@@ -22,35 +22,28 @@ export default function TransactionsPage({ searchParams }: PageProps<"/transacti
   );
 }
 
-const href = (filters: TransactionFilters, overrides: Partial<TransactionFilters> = {}) => `/transactions${filtersToSearch(filters, { page: 1, ...overrides })}`;
-
 async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions">, "searchParams">) {
   await requireSession();
-  const filters = parseFilters(await searchParams);
-  const [accounts, categories, projects, goals, recurring, pending] = await Promise.all([
+  const params = await searchParams;
+  // The old Revisão tab: review lives on Início now.
+  if (params.tab === "review" || params.review === "1") redirect("/");
+  const filters = parseFilters(params);
+  const [accounts, categories, projects, goals, recurring] = await Promise.all([
     listAccounts(),
     listCategoryOptions(),
     listProjectOptions(),
     listGoalOptions(),
     listRecurringExpenses(),
-    reviewCount(),
   ]);
   const accountOptions = accounts.map(({ id, name }) => ({ id, name }));
   const openCard = filters.billId === OPEN_BILL ? accounts.find((a) => a.id === filters.accountId) : undefined;
   const options: PanelOptions = { categories, projects, goals, accounts: accountOptions };
-  const tab = "-mb-px inline-flex items-center gap-1.5 border-b-2 pt-2 pb-2.5 text-sm";
-  const tabOn = "border-primary font-medium";
-  const tabOff = "border-transparent text-muted-foreground hover:text-foreground";
 
   return (
     <div className="space-y-4">
       {!filters.billId && (
         <div className="flex justify-end">
-          {filters.tab === "all" ? (
-            <PeriodPicker filters={filters} current={currentYearMonth()} />
-          ) : (
-            <span className="text-[13px] text-muted-foreground">Todas as pendentes, de qualquer período</span>
-          )}
+          <PeriodPicker filters={filters} current={currentYearMonth()} />
         </div>
       )}
 
@@ -64,33 +57,18 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
           </Link>
         </p>
       ) : (
-        <>
-          <nav aria-label="Abas" className="flex gap-5 border-b border-border">
-            <Link href={href(filters, { tab: "all" })} aria-current={filters.tab === "all" ? "page" : undefined} className={`${tab} ${filters.tab === "all" ? tabOn : tabOff}`}>
-              Todas
-            </Link>
-            <Link
-              href={href(filters, { tab: "review", review: null })}
-              aria-current={filters.tab === "review" ? "page" : undefined}
-              className={`${tab} ${filters.tab === "review" ? tabOn : tabOff}`}
-            >
-              Revisão
-              {pending > 0 && <span className="rounded-full bg-brand-soft px-1.5 text-[11px] leading-[18px] font-medium text-primary tabular-nums">{pending}</span>}
-            </Link>
-          </nav>
-          <FilterBar
-            // Uncontrolled inputs: remount so defaultValue follows the URL when the page is reused.
-            key={`filters${filtersToSearch(filters, { page: 1 })}`}
-            filters={filters}
-            accounts={accountOptions}
-            categories={categories.map(({ id, name }) => ({ id, name }))}
-            projects={projects.map(({ id, name }) => ({ id, name }))}
-            recurring={recurring.map(({ id, name }) => ({ id, name }))}
-          />
-        </>
+        <FilterBar
+          // Uncontrolled inputs: remount so defaultValue follows the URL when the page is reused.
+          key={`filters${filtersToSearch(filters, { page: 1 })}`}
+          filters={filters}
+          accounts={accountOptions}
+          categories={categories.map(({ id, name }) => ({ id, name }))}
+          projects={projects.map(({ id, name }) => ({ id, name }))}
+          recurring={recurring.map(({ id, name }) => ({ id, name }))}
+        />
       )}
 
-      {filters.tab === "review" && !filters.billId ? <ReviewList filters={filters} options={options} /> : <AllList filters={filters} options={options} />}
+      <AllList filters={filters} options={options} />
     </div>
   );
 }
@@ -136,36 +114,6 @@ async function AllList({ filters, options }: ListProps) {
             </Link>
           )}
         </nav>
-      )}
-    </>
-  );
-}
-
-/** Questions first, then the ones only waiting for review; answering walks the list. */
-async function ReviewList({ filters, options }: ListProps) {
-  const { questions } = await getReview();
-  const { asked, toReview, waiting } = await listReviewTransactions(filters, Object.keys(questions));
-  const rows = [...asked, ...toReview];
-
-  if (rows.length === 0) {
-    return <p className="text-sm text-soft">Nada pendente: todas as transações estão revisadas e não há nada para decidir.</p>;
-  }
-  return (
-    <>
-      <TransactionTable
-        key={`review${filtersToSearch(filters)}`}
-        rows={rows}
-        // Nothing beyond these rows to select: "select all matching" never shows here.
-        total={rows.length}
-        search=""
-        questions={questions}
-        pendingTotal={asked.length + waiting}
-        {...options}
-      />
-      {waiting > toReview.length && (
-        <p className="text-sm text-muted-foreground">
-          Mostrando {toReview.length} de {waiting} para revisar. As próximas aparecem conforme estas saem da lista.
-        </p>
       )}
     </>
   );

@@ -6,7 +6,6 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SplitDialog } from "@/features/splits/components/split-dialog";
-import { questionLabel, type ReviewQuestion, type ReviewQuestions } from "@/features/review/items";
 import { formatBRL } from "@/lib/money";
 import { bulkUpdateTransactions, markReviewed, markUnreviewed, type BulkChange, type BulkTarget } from "../actions";
 import type { TransactionListItem } from "../queries";
@@ -22,10 +21,6 @@ type Props = PanelOptions & {
   total: number;
   /** Current filters as a query string, for "select all matching". */
   search: string;
-  /** Listed in Revisão: the open questions by transaction; rows with one come first, in their own group. */
-  questions?: ReviewQuestions;
-  /** In Revisão: how many wait, beyond the rows listed here. */
-  pendingTotal?: number;
 };
 
 const getRowId = (tx: TransactionListItem) => tx.id;
@@ -35,11 +30,11 @@ const getRowId = (tx: TransactionListItem) => tx.id;
  * transaction; the checkboxes select several for the bar on top. Key it by filters and page: the
  * selection never outlives the rows it was made on.
  */
-export function TransactionTable({ rows, total, search, questions, pendingTotal, ...options }: Props) {
+export function TransactionTable({ rows, total, search, ...options }: Props) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [allMatching, setAllMatching] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  // The row as it was when opened: in "A revisar" it leaves the list once decided, the panel stays.
+  // The row as it was when opened: if a filter drops it once decided, the panel stays.
   const [opened, setOpened] = useState<TransactionListItem | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
   const table = useTable({
@@ -69,13 +64,6 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
     setOpened(tx);
   }
 
-  /** The next row still to review after the open one (wrapping around), else closes. */
-  function next() {
-    const from = rows.findIndex((r) => r.id === openId);
-    const ordered = [...rows.slice(from + 1), ...rows.slice(0, Math.max(0, from))];
-    show(ordered.find((r) => (!r.reviewed || questions?.[r.id]) && r.id !== openId) ?? null);
-  }
-
   const selectedIds = table.getSelectedRowIds();
   const pageSelected = table.getIsAllRowsSelected();
   function clear() {
@@ -83,13 +71,6 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
     setRowSelection({});
   }
 
-  const all = table.getRowModel().rows;
-  const groups: { title: string | null; rows: TransactionTableRow[] }[] = questions
-    ? [
-        { title: "Com pergunta", rows: all.filter((r) => questions[r.id]) },
-        { title: "Para revisar", rows: all.filter((r) => !questions[r.id]) },
-      ].filter((g) => g.rows.length > 0)
-    : [{ title: null, rows: all }];
 
   return (
     <div className="space-y-2">
@@ -99,7 +80,6 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
         total={total}
         options={options}
         selectedRows={rows.filter((r) => rowSelection[r.id])}
-        asked={questions ? rows.filter((r) => rowSelection[r.id] && questions[r.id]).length : 0}
         onDone={clear}
         onSplit={setSplitting}
       />
@@ -134,35 +114,24 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
             />
             Selecionar a página · Shift+clique seleciona um intervalo
           </div>
-          {groups.map((group) => (
-            <div key={group.title ?? "all"}>
-              {group.title && (
-                <h3 className="flex justify-between border-b border-divider bg-sunken px-4 py-2 text-xs text-muted-foreground tabular-nums">
-                  <span className="font-medium text-soft">{group.title}</span>
-                  <span>{group.rows.length}</span>
-                </h3>
-              )}
-              {[...byDay(group.rows)].map(([date, dayRows]) => (
-                <section key={date} aria-label={dayLabel(date)}>
-                  <h4 className="flex justify-between bg-sunken px-4 py-1.5 text-xs text-muted-foreground tabular-nums">
-                    <span className="first-letter:uppercase">{dayLabel(date)}</span>
-                    {!group.title && <span>{formatBRL(dayRows.reduce((sum, r) => (r.original.isTransfer ? sum : sum + r.original.amount), 0))}</span>}
-                  </h4>
-                  <ul className="divide-y divide-divider">
-                    {dayRows.map((row) => (
-                      <TransactionRow
-                        key={row.id}
-                        row={row}
-                        categories={options.categories}
-                        questions={questions?.[row.id]}
-                        open={row.id === openId}
-                        onOpen={() => show(row.id === openId ? null : row.original)}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
+          {[...byDay(table.getRowModel().rows)].map(([date, dayRows]) => (
+            <section key={date} aria-label={dayLabel(date)}>
+              <h4 className="flex justify-between bg-sunken px-4 py-1.5 text-xs text-muted-foreground tabular-nums">
+                <span className="first-letter:uppercase">{dayLabel(date)}</span>
+                <span>{formatBRL(dayRows.reduce((sum, r) => (r.original.isTransfer ? sum : sum + r.original.amount), 0))}</span>
+              </h4>
+              <ul className="divide-y divide-divider">
+                {dayRows.map((row) => (
+                  <TransactionRow
+                    key={row.id}
+                    row={row}
+                    categories={options.categories}
+                    open={row.id === openId}
+                    onOpen={() => show(row.id === openId ? null : row.original)}
+                  />
+                ))}
+              </ul>
+            </section>
           ))}
         </div>
         {/* Always on the right edge from lg, with the empty state; on the phone it opens over the list with a row. */}
@@ -172,14 +141,12 @@ export function TransactionTable({ rows, total, search, questions, pendingTotal,
               key={open.id}
               tx={open}
               options={options}
-              questions={questions?.[open.id]}
-              step={questions !== undefined ? { position: rows.findIndex((r) => r.id === open.id) + 1, total: pendingTotal ?? rows.length } : null}
               onClose={() => show(null)}
-              onNext={next}
+              onNext={() => show(null)}
               onSplit={setSplitting}
             />
           ) : (
-            <PanelEmpty hint="Clique numa transação para mudar a categoria, a tag, o recorrente, dividir ou responder as perguntas." />
+            <PanelEmpty hint="Clique numa transação para mudar a categoria, a tag, o recorrente ou dividir." />
           )}
         </PanelFrame>
       </div>
@@ -199,13 +166,11 @@ function byDay(rows: TransactionTableRow[]): Map<string, TransactionTableRow[]> 
 function TransactionRow({
   row,
   categories,
-  questions,
   open,
   onOpen,
 }: {
   row: TransactionTableRow;
   categories: CategoryOption[];
-  questions: ReviewQuestion[] | undefined;
   open: boolean;
   onOpen: () => void;
 }) {
@@ -230,12 +195,6 @@ function TransactionRow({
         <span aria-label={tx.reviewed ? undefined : "A revisar"} className={`size-2 rounded-full ${tx.reviewed ? "" : "bg-primary"}`} />
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
           <span className="truncate">{tx.description}</span>
-          {questions?.[0] && (
-            <span className="shrink-0 rounded-full bg-brand-soft px-1.5 text-[11px] whitespace-nowrap text-primary">
-              {questionLabel(questions[0])}
-              {questions.length > 1 && ` +${questions.length - 1}`}
-            </span>
-          )}
           <Badges tx={tx} />
         </span>
         <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-[13px] md:text-foreground">
@@ -308,7 +267,6 @@ function BulkBar({
   total,
   options,
   selectedRows,
-  asked,
   onDone,
   onSplit,
 }: {
@@ -318,8 +276,6 @@ function BulkBar({
   options: PanelOptions;
   /** Selected rows on this page (empty in "all matching" mode). */
   selectedRows: TransactionListItem[];
-  /** Selected rows with an open question: confirming them doesn't answer it. */
-  asked: number;
   onDone: () => void;
   onSplit: (transactionId: string) => void;
 }) {
@@ -382,7 +338,7 @@ function BulkBar({
     startTransition(async () => {
       const result = await markUnreviewed(reviewed);
       if (!result.ok) return setMessage({ text: result.message, error: true });
-      done(`${result.reopened} ${result.reopened === 1 ? "voltou" : "voltaram"} para a Revisão.`);
+      done(`${result.reopened} ${result.reopened === 1 ? "voltou" : "voltaram"} para A revisar.`);
     });
   }
 
@@ -433,11 +389,6 @@ function BulkBar({
             <Button size="sm" variant="outline" onClick={reopen} disabled={pending}>
               Marcar como não revisadas
             </Button>
-          )}
-          {asked > 0 && (
-            <span className="text-xs text-muted-foreground">
-              {asked === 1 ? "1 tem pergunta aberta e continua na lista" : `${asked} têm pergunta aberta e continuam na lista`}
-            </span>
           )}
           {target.kind === "ids" && (
             <MakeRecurring

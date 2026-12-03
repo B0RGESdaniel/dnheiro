@@ -34,10 +34,13 @@ export function DetailPanel({ title, closeHref, hint, children }: { title?: stri
   );
 }
 
-/** The panel's container; `data-detail-panel` is what the layout looks for to make room. */
-export function PanelFrame({ open, label = "Detalhes", children }: { open: boolean; label?: string; children: ReactNode }) {
+/**
+ * The panel's container; `data-detail-panel` is what the layout looks for to make room. An `overlay`
+ * panel (Início's) takes no room: it opens over the page, with a shadow.
+ */
+export function PanelFrame({ open, label = "Detalhes", overlay = false, children }: { open: boolean; label?: string; overlay?: boolean; children: ReactNode }) {
   return (
-    <aside data-detail-panel aria-label={label} className={frame(open)}>
+    <aside data-detail-panel={overlay ? undefined : ""} aria-label={label} className={`${frame(open)} ${overlay ? "lg:shadow-xl" : ""}`}>
       {children}
     </aside>
   );

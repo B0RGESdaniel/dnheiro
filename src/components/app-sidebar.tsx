@@ -31,7 +31,7 @@ const syncedAt = new Intl.DateTimeFormat("pt-BR", {
 });
 
 const badges = {
-  "/transactions": (
+  "/": (
     <Suspense>
       <ReviewBadge />
     </Suspense>

@@ -97,32 +97,23 @@ function unreviewed(exclude: string[]): SQL | undefined {
 }
 
 /**
- * The Revisão tab, from any period, narrowed by the other filters: the transactions with a question
- * (all of them, a handful), then the first page of the ones only waiting for review. `waiting`
- * counts the latter on every page.
+ * A page of A revisar, on Início: the transactions with a question first (a handful, all loaded),
+ * then the newest ones waiting for review.
  */
-export async function listReviewTransactions(
-  f: TransactionFilters,
-  questionIds: string[],
-): Promise<{ asked: TransactionListItem[]; toReview: TransactionListItem[]; waiting: number }> {
-  const narrow = narrowing({ ...f, review: null });
-  const pending = and(unreviewed(questionIds), ...narrow);
-  const [asked, toReview, [waiting]] = await Promise.all([
-    questionIds.length > 0 ? selectTransactions(and(inArray(transactions.id, questionIds), ...narrow)) : Promise.resolve([]),
-    selectTransactions(pending, PAGE_SIZE),
-    db.select({ count: count() }).from(transactions).where(pending),
-  ]);
-  return { asked, toReview, waiting: waiting?.count ?? 0 };
+export async function listReviewPage(questionIds: string[], limit: number, offset: number): Promise<TransactionListItem[]> {
+  const asked = questionIds.length > 0 ? await selectTransactions(inArray(transactions.id, questionIds)) : [];
+  const page = asked.slice(offset, offset + limit);
+  if (page.length >= limit) return page;
+  return [...page, ...(await selectTransactions(unreviewed(questionIds), limit - page.length, Math.max(0, offset - asked.length)))];
 }
 
-/** The first rows of Revisão without filters, for the Início: questions first, then the newest waiting. */
-export async function listReviewPreview(questionIds: string[], limit: number): Promise<TransactionListItem[]> {
-  const asked = questionIds.length > 0 ? await selectTransactions(inArray(transactions.id, questionIds), limit) : [];
-  if (asked.length >= limit) return asked;
-  return [...asked, ...(await selectTransactions(unreviewed(questionIds), limit - asked.length))];
+/** Every transaction waiting for review, for "mark all as reviewed": the ids as listed when the page rendered. */
+export async function listUnreviewedIds(limit: number): Promise<string[]> {
+  const rows = await db.select({ id: transactions.id }).from(transactions).where(isNull(transactions.reviewedAt)).limit(limit);
+  return rows.map((r) => r.id);
 }
 
-/** How many transactions the Revisão tab lists without filters: unreviewed or with a question. */
+/** How many transactions A revisar lists: unreviewed or with a question. */
 export async function countReviewTransactions(questionIds: string[]): Promise<number> {
   const [row] = await db
     .select({ count: count() })

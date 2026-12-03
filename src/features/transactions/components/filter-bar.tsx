@@ -73,13 +73,11 @@ export function FilterBar({ filters, accounts, categories, projects, recurring }
           </option>
         ))}
       </select>
-      {filters.tab === "all" && (
-        <select name="review" aria-label="Revisão" defaultValue={filters.review ?? ""} onChange={submit} className={select(!!filters.review)}>
-          <option value="">Revisão</option>
-          <option value="pending">Não revisadas</option>
-          <option value="reviewed">Revisadas</option>
-        </select>
-      )}
+      <select name="review" aria-label="Revisão" defaultValue={filters.review ?? ""} onChange={submit} className={select(!!filters.review)}>
+        <option value="">Revisão</option>
+        <option value="pending">Não revisadas</option>
+        <option value="reviewed">Revisadas</option>
+      </select>
       {hasActiveFilters(filters) && (
         <Link href={clearHref} className="text-sm text-primary hover:underline">
           Limpar filtros

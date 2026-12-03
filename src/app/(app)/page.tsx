@@ -7,9 +7,14 @@ import { SpendChart } from "@/features/budget/components/spend-chart";
 import { categoryAverages, getCategoryMonth, getDailySpent, type CategoryMonthData } from "@/features/budget/queries";
 import { categoryBar } from "@/features/categories/bar";
 import { getCashFlow } from "@/features/cash-flow/queries";
-import { getGoalsOverview, type GoalsOverview } from "@/features/goals/queries";
+import { getGoalsOverview, listGoalOptions, type GoalsOverview } from "@/features/goals/queries";
+import { listAccounts } from "@/features/accounts/queries";
+import { listProjectOptions } from "@/features/projects/queries";
+import { ReviewCard } from "@/features/review/components/review-card";
 import { getReview } from "@/features/review/queries";
-import { countReviewTransactions, listReviewPreview, type TransactionListItem } from "@/features/transactions/queries";
+import { REVIEW_PAGE_SIZE, reviewPageHref } from "@/features/review/review-page";
+import type { PanelOptions } from "@/features/transactions/components/transaction-panel";
+import { countReviewTransactions, listCategoryOptions, listReviewPage, listUnreviewedIds } from "@/features/transactions/queries";
 import { addDays, currentYearMonth, isValidYearMonth, monthRange, todayInSaoPaulo, formatShortDate, type IsoDate, type YearMonth } from "@/lib/dates";
 import { formatBRL, formatReais } from "@/lib/money";
 import { requireSession } from "@/lib/session";
@@ -24,7 +29,8 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 
 const UPCOMING_DAYS = 14;
 const TOP_CATEGORIES = 5;
-const REVIEW_PREVIEW = 3;
+/** As many as markReviewed takes at once. */
+const MAX_PENDING_IDS = 1000;
 
 const budgetHref = (month: YearMonth) => `/categories?m=${month}`;
 
@@ -33,7 +39,7 @@ const longDate = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numer
 /** An index of cards, each linking to its screen. Today only: other months live in Categorias. */
 async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await requireSession();
-  const { m } = await searchParams;
+  const { m, revisar } = await searchParams;
   const month = currentYearMonth();
   // Links from when the Início browsed months.
   if (typeof m === "string" && isValidYearMonth(m) && m !== month) redirect(budgetHref(m));
@@ -48,7 +54,21 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
     getCashFlow(until),
   ]);
   const questionIds = Object.keys(questions);
-  const [pending, preview] = await Promise.all([countReviewTransactions(questionIds), listReviewPreview(questionIds, REVIEW_PREVIEW)]);
+  const pending = await countReviewTransactions(questionIds);
+  const lastPage = Math.max(1, Math.ceil(pending / REVIEW_PAGE_SIZE));
+  const asked = Number(revisar);
+  const page = Number.isInteger(asked) && asked > 1 ? asked : 1;
+  // Past the end once the last page is cleared.
+  if (page > lastPage) redirect(reviewPageHref(lastPage));
+  const [reviewRows, pendingIds, categories, projects, goalOptions, accounts] = await Promise.all([
+    listReviewPage(questionIds, REVIEW_PAGE_SIZE, (page - 1) * REVIEW_PAGE_SIZE),
+    listUnreviewedIds(MAX_PENDING_IDS),
+    listCategoryOptions(),
+    listProjectOptions(),
+    listGoalOptions(),
+    listAccounts(),
+  ]);
+  const options: PanelOptions = { categories, projects, goals: goalOptions, accounts: accounts.map(({ id, name }) => ({ id, name })) };
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));
   const upcoming: UpcomingItem[] = flow.events
@@ -68,13 +88,17 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
     .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 
   return (
-    <div className="space-y-4">
+    <div data-full-width className="space-y-4">
       <p className="text-sm text-muted-foreground">{longDate.format(new Date(`${today}T12:00:00Z`))}</p>
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
-        {/* Two columns from lg; below it the columns dissolve and the phone order puts the month and Revisão first. */}
+        {/* Two columns from lg; below it the columns dissolve and the phone order puts the month and A revisar first. */}
         <div className="grid gap-4 max-lg:contents">
           <SpentCard data={data} daily={daily.slice(0, day)} days={days} daysLeft={days - day} className="max-lg:order-1" />
-          {pending > 0 && <ReviewCard count={pending} rows={preview} questions={questions} className="max-lg:order-2" />}
+          {pending > 0 && (
+            <ReviewSection className="max-lg:order-2">
+              <ReviewCard key={page} rows={reviewRows} questions={questions} options={options} page={page} total={pending} pendingIds={pendingIds} />
+            </ReviewSection>
+          )}
         </div>
         <div className="grid gap-4 max-lg:contents">
           <GoalsCard goals={goals} className="max-lg:order-4" />
@@ -207,48 +231,17 @@ function GoalsCard({ goals, className }: { goals: GoalsOverview; className?: str
   );
 }
 
-/** How many wait in Revisão and the first of them; questions come first. */
-function ReviewCard({
-  count,
-  rows,
-  questions,
-  className,
-}: {
-  count: number;
-  rows: TransactionListItem[];
-  questions: Record<string, unknown[]>;
-  className?: string;
-}) {
-  const asked = Object.keys(questions).length;
+/** The frame of A revisar: its rows, footer and panel are the client card. */
+function ReviewSection({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <section aria-label="A revisar" className={`card border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] ${className ?? ""}`}>
-      <h2 className="flex items-baseline justify-between gap-2 text-[13px] font-medium text-soft">
+    <section aria-label="A revisar" className={`card overflow-hidden border-[color-mix(in_oklch,var(--primary)_35%,var(--border))] p-0 ${className ?? ""}`}>
+      <h2 className="flex items-baseline justify-between gap-2 px-5 pt-4 pb-3 text-[13px] font-medium text-soft">
         A revisar
-        <Link href="/transactions?tab=review" className="text-xs font-normal text-muted-foreground hover:text-primary">
-          Revisão ›
+        <Link href="/transactions" className="text-xs font-normal text-muted-foreground hover:text-primary">
+          Transações ›
         </Link>
       </h2>
-      <p className="mt-2 text-[22px] font-medium tabular-nums">
-        {count}{" "}
-        <span className="text-[13px] font-normal text-muted-foreground">
-          {count === 1 ? "transação" : "transações"}
-          {asked > 0 && ` · ${asked} com pergunta`}
-        </span>
-      </p>
-      <ul className="mt-1 divide-y divide-divider text-sm tabular-nums">
-        {rows.map((tx) => (
-          <li key={tx.id}>
-            <Link href="/transactions?tab=review" className="grid grid-cols-[3.25rem_1fr_auto] items-center gap-x-2.5 py-2 hover:[&_.name]:underline">
-              <span className="text-xs text-muted-foreground">{formatShortDate(tx.date)}</span>
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="name truncate">{tx.description}</span>
-                {questions[tx.id] && <span className="shrink-0 rounded-full bg-brand-soft px-1.5 text-[11px] text-primary">pergunta</span>}
-              </span>
-              <span className={tx.amount > 0 ? "text-positive" : ""}>{formatBRL(tx.amount)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {children}
     </section>
   );
 }

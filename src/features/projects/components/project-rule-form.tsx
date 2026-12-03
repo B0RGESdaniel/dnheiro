@@ -30,7 +30,7 @@ export function ProjectRuleDialog({ projectId, rule, today, trigger }: Props) {
         <DialogHeader>
           <DialogTitle>Regra da tag</DialogTitle>
           <DialogDescription>
-            Transações sem tag que casarem com o padrão aparecem na Revisão, em Transações, para você confirmar. Nada é marcado sozinho.
+            Transações sem tag que casarem com o padrão aparecem em A revisar, no Início, para você confirmar. Nada é marcado sozinho.
           </DialogDescription>
         </DialogHeader>
         {open && <ProjectRuleForm projectId={projectId} rule={rule} today={today} onDone={() => setOpen(false)} />}

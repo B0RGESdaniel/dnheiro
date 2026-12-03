@@ -42,8 +42,6 @@ export function presetRange(preset: PeriodPreset, current: YearMonth): { from: I
   }
 }
 
-/** Every transaction, or the ones waiting for review (unreviewed or with an open question). */
-export type TransactionTab = "all" | "review";
 /** `recurring`: any occurrence of a recurring item. */
 export const ANY_RECURRING = "any";
 export const REVIEW_STATUSES = ["pending", "reviewed"] as const;
@@ -54,7 +52,6 @@ function isReviewStatus(value: string): value is ReviewStatus {
 }
 
 export type TransactionFilters = {
-  tab: TransactionTab;
   /** Set when browsing a whole month (the default); null for a preset or a custom range. */
   month: YearMonth | null;
   /** Set for a preset; null for a month or a custom range. */
@@ -69,7 +66,6 @@ export type TransactionFilters = {
   kind: TransactionKind | null;
   /** A recurring item's id, ANY_RECURRING, or null for all. */
   recurring: string | null;
-  /** Only in the "all" tab: the review tab is its own list. */
   review: ReviewStatus | null;
   /** Card bill, or OPEN_BILL for the account's open one: shows its purchases regardless of the period (installments span months). */
   billId: string | null;
@@ -105,18 +101,15 @@ export function parseFilters(params: RawParams, now: Date = new Date()): Transac
   const recurring = first(params.recurring);
   const review = first(params.review);
   const page = Number(first(params.page));
-  // `review=1` was the old "A revisar" tab.
-  const tab: TransactionTab = first(params.tab) === "review" || review === "1" ? "review" : "all";
 
   const base = {
-    tab,
     period: null,
     accountId: UUID.test(account) ? account : null,
     categoryId: category === UNCATEGORIZED || UUID.test(category) ? category : null,
     projectId: UUID.test(project) ? project : null,
     kind: isTransactionKind(kind) ? kind : null,
     recurring: recurring === ANY_RECURRING || UUID.test(recurring) ? recurring : null,
-    review: tab === "all" && isReviewStatus(review) ? review : null,
+    review: isReviewStatus(review) ? review : null,
     billId: UUID.test(bill) || (bill === OPEN_BILL && UUID.test(account)) ? bill : null,
     q: first(params.q).slice(0, 100),
     page: Number.isInteger(page) && page > 1 ? page : 1,
@@ -140,7 +133,6 @@ export function parseFilters(params: RawParams, now: Date = new Date()): Transac
 export function filtersToSearch(filters: TransactionFilters, overrides: Partial<TransactionFilters> = {}): string {
   const f = { ...filters, ...overrides };
   const params = new URLSearchParams();
-  if (f.tab === "review") params.set("tab", "review");
   if (f.month) {
     params.set("m", f.month);
   } else if (f.period) {

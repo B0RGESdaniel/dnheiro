@@ -12,8 +12,8 @@ type NavItem = { href: string; label: string; icon: LucideIcon };
 // The screens on top; Ajustes sits in the footer, beside Sincronizar.
 const MENUS: Record<"main" | "footer", NavItem[]> = {
   main: [
+    // The badge counts what waits in A revisar.
     { href: "/", label: "Início", icon: House },
-    // The badge counts what waits in its Revisão tab.
     { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
     { href: "/categories", label: "Categorias", icon: Shapes },
     { href: "/recurring", label: "Recorrentes", icon: CalendarRange },

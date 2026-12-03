@@ -60,7 +60,7 @@ Rode `typecheck`, `lint` e `test` depois de mudanças; `build` quando mexer em p
 
 `src/sources/` isola os provedores (`SyncableSource`; Pluggy em `sources/pluggy`, mapeamento testado em `map.ts`).
 
-Telas (detalhe no `PRODUCT.md`): Início `/`, Transações `/transactions` (abas Todas e Revisão), Categorias `/categories`, Recorrentes `/recurring`, Metas `/goals`, Contas `/accounts`, Investimentos `/investments`, Ajustes `/settings`. Rotas antigas redirecionam (`moved` em `next.config.ts`). **Cada lista mora num lugar só:** parcelas em Recorrentes, faturas no painel do cartão em Contas, regras no painel da categoria.
+Telas (detalhe no `PRODUCT.md`): Início `/`, Transações `/transactions`, Categorias `/categories`, Recorrentes `/recurring`, Metas `/goals`, Contas `/accounts`, Investimentos `/investments`, Ajustes `/settings`. Rotas antigas redirecionam (`moved` em `next.config.ts`). **Cada lista mora num lugar só:** parcelas em Recorrentes, faturas no painel do cartão em Contas, regras no painel da categoria, revisão no card A revisar do Início.
 
 ### Depois de sync e importação
 
@@ -68,7 +68,7 @@ Sempre nesta ordem: regras de categoria → `autoLinkBillPayments` → `runTrans
 
 ### Vínculos automáticos e revisão
 
-Padrão comum a faturas, transferências e recorrentes: só vincula sozinho quando o caso é **inequívoco**; o resto vira pergunta. Transação que chega entra com `reviewed_at` nulo. As perguntas são **derivadas** (recalculadas a cada render, sem tabela de pendências) e respondidas no painel lateral da aba Revisão; responder marca como revisada. Confirmar em lote nunca responde pergunta. Toda decisão é **gravada para não ser perguntada de novo** (`recurring_rejections`, `recurring_skips`, `transfer_rejections`, `project_rejections`, `split_rejections`). Edições manuais (categoria, transferência) nunca são sobrescritas por regras ou vínculos.
+Padrão comum a faturas, transferências e recorrentes: só vincula sozinho quando o caso é **inequívoco**; o resto vira pergunta. Transação que chega entra com `reviewed_at` nulo. As perguntas são **derivadas** (recalculadas a cada render, sem tabela de pendências) e respondidas no painel da transação, aberto pelo card A revisar do Início (`features/review/components/review-card.tsx`); responder marca como revisada. Mudar a categoria também marca. Confirmar em lote nunca responde pergunta. Toda decisão é **gravada para não ser perguntada de novo** (`recurring_rejections`, `recurring_skips`, `transfer_rejections`, `project_rejections`, `split_rejections`). Edições manuais (categoria, transferência) nunca são sobrescritas por regras ou vínculos.
 
 Recorrentes: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), garantido pelo índice único `transactions_recurring_period_uq`.
 
@@ -85,7 +85,7 @@ Recorrentes: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), gara
 
 - shadcn/ui (Radix) em `src/components/ui/`, adicionados com `pnpm dlx shadcn@latest add <comp>`. O código gerado às vezes viola o lint do projeto (ex.: `setState` em effect, `Math.random` no render): corrija na fonte, não desligue a regra.
 - Visual em `DESIGN.md`: cards brancos (`.card`) sobre fundo cinza claro (`bg-canvas`), um acento azul (`primary`, `brand-soft`), paleta neutra `zinc`, tema escuro derivado dos tokens. Classes próprias em `globals.css`: `.card`, `.input`, `.btn-primary`, `.btn-secondary`.
-- **Molde de toda tela:** card de resumo no topo, lista embaixo, painel de detalhe à direita sempre presente (`DetailPanel` em `components/detail-panel.tsx`, estado vazio "Selecione para ver detalhes"); no celular o painel abre por cima. Exceções: o Início (índice de cards, cada um leva à sua tela) e Ajustes (página única de configuração).
+- **Molde de toda tela:** card de resumo no topo, lista embaixo, painel de detalhe à direita sempre presente (`DetailPanel` em `components/detail-panel.tsx`, estado vazio "Selecione para ver detalhes"); no celular o painel abre por cima. Exceções: o Início (índice de cards em largura total; o painel abre só pelo A revisar, por cima dos cards: `PanelFrame overlay`) e Ajustes (página única de configuração).
 - Sidebar plano, sem submenus, com contas (saldo) e cartões (fatura) embaixo dos itens, levando ao painel em Contas; no rodapé só Ajustes e Sincronizar. Tema e Sair ficam no fim de Ajustes.
 - Lista de transações: agrupada por dia, com painel lateral; **TanStack Table v9** só para a seleção de linhas (com shift) — API diferente da v8, consulte `node_modules/@tanstack/react-table/skills/`. Paginação e filtros são no servidor via URL.
 - Cor (conta, categoria, meta, tag) = bolinha `ColorDot` (`components/color-dot.tsx`) ao lado do nome, com contorno fino para qualquer cor aparecer nos dois temas; o texto fica na cor normal.

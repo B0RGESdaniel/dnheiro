@@ -17,7 +17,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <PageTitle />
           </Suspense>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
+        {/* Início marks itself `data-full-width`: its cards take the whole width, its panel opens over them. */}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8 has-data-full-width:max-w-none">
           <ConfirmProvider>{children}</ConfirmProvider>
         </main>
       </SidebarInset>
