@@ -253,13 +253,8 @@ export function TransactionPanel({
           {tx.paysBill ? (
             <p className="text-sm text-muted-foreground">Pagamento de fatura: fica fora de entradas e saídas.</p>
           ) : (
-            <label className="flex items-start justify-between gap-3 text-sm">
-              <span>
-                Transferência entre minhas contas
-                <span className="block text-xs text-muted-foreground">
-                  {tx.peerAccountName ? `Par com ${tx.peerAccountName}. ` : ""}Fica fora de entradas e saídas.
-                </span>
-              </span>
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span>Transferência entre minhas contas</span>
               <input
                 type="checkbox"
                 checked={isTransfer}
@@ -267,20 +262,13 @@ export function TransactionPanel({
                   const next = e.target.checked;
                   run(() => setIsTransfer(next), () => setTransactionTransfer(tx.id, next));
                 }}
-                className="mt-1 size-4 accent-[var(--primary)]"
+                className="size-4 accent-[var(--primary)]"
               />
             </label>
           )}
 
           {outflow && !isTransfer && !tx.paysBill && (options.goals.length > 0 || goalId) && (
-            <Field
-              label="Pago por uma meta"
-              hint={
-                goalId
-                  ? `Fora do orçamento${category ? ` de ${category.name}` : ""}: aparece como pago pela meta.`
-                  : "Conta no orçamento da categoria."
-              }
-            >
+            <Field label="Pago por uma meta">
               <span className="flex items-center gap-2">
                 <ColorDot color={options.goals.find((g) => g.id === goalId)?.color ?? null} />
                 <select

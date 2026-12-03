@@ -205,7 +205,6 @@ function Summary({ data }: { data: CategoryMonthData }) {
             ))}
           </ul>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">Só para comparar: a renda não entra na conta do orçamento.</p>
       </div>
     </section>
   );
@@ -263,7 +262,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
       {idle.length > 0 && (
         <details className="group/idle border-t border-divider">
           <summary className="cursor-pointer py-2.5 text-[13px] text-muted-foreground marker:text-faint">
-            {idle.length} sem gasto no mês <span className="text-xs">({idle.map((k) => k.name).join(", ")})</span>
+            {idle.length} sem gasto no mês
           </summary>
           <ul className="divide-y divide-divider border-t border-divider">
             {idle.map((k) => (
@@ -276,7 +275,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
       {inflows.length > 0 && (
         <>
           <h3 className={HEADING}>
-            Entradas do mês <span className="font-normal text-muted-foreground">· categorias que receberam mais do que gastaram</span>
+            Entradas do mês
           </h3>
           <ul className="divide-y divide-divider border-t border-divider">
             {inflows.map((k) => (
@@ -291,10 +290,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
 
       <h3 className={HEADING}>Fora do gasto</h3>
       {data.excluded.length === 0 ? (
-        <p className="border-t border-divider pt-2.5 text-[13px] text-muted-foreground">
-          Nenhuma. Marque &quot;fora do gasto&quot; no painel de uma categoria (ex.: dinheiro que vai para investimentos) e ela aparece aqui, sem contar no gasto,
-          na renda nem no orçamento.
-        </p>
+        <p className="border-t border-divider pt-2.5 text-[13px] text-muted-foreground">Nenhuma.</p>
       ) : (
         <ul className="divide-y divide-divider border-t border-divider text-muted-foreground">
           {data.excluded.map((k) => (
@@ -397,7 +393,6 @@ function TransferRules({ rules, options }: { rules: RuleListItem[]; options: Cat
         Regras de transferência
         <RuleDialog categories={options} trigger={<button className="text-xs font-normal text-primary hover:underline">+ Regra</button>} />
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">Marcam a transação como transferência entre contas suas: fica fora do gasto e da renda.</p>
       <RuleList rules={rules} options={options} />
     </section>
   );
@@ -599,7 +594,7 @@ async function CategoryPanel({
         }
       >
         {rules.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma regra. Transações que batem com uma regra recebem esta categoria ao chegar.</p>
+          <p className="text-[13px] text-muted-foreground">Nenhuma regra.</p>
         ) : (
           <>
             <RuleList rules={rules} options={categories} />
