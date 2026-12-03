@@ -11,7 +11,6 @@ import type { PanelOptions } from "@/features/transactions/components/transactio
 import { filtersToSearch, OPEN_BILL, PAGE_SIZE, parseFilters, type TransactionFilters } from "@/features/transactions/filters";
 import { listCategoryOptions, listTransactions, sumTransactions } from "@/features/transactions/queries";
 import { currentYearMonth } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
@@ -81,17 +80,6 @@ async function AllList({ filters, options }: ListProps) {
 
   return (
     <>
-      <section aria-label="Resumo" className="card grid grid-cols-3 px-4 py-3 tabular-nums sm:grid-cols-[1fr_1fr_1fr_auto] sm:px-5 sm:py-4">
-        <Figure label="Gasto" value={-totals.expense} />
-        <Figure label="Recebido" value={totals.income} className={totals.income > 0 ? "text-positive" : ""} />
-        <Figure label="Líquido" value={totals.income + totals.expense} signed />
-        <p className="hidden self-end text-right text-xs text-muted-foreground sm:block">
-          {totals.count} {totals.count === 1 ? "transação" : "transações"}
-          <br />
-          sem transferências
-        </p>
-      </section>
-
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhuma transação encontrada.</p>
       ) : (
@@ -116,17 +104,5 @@ async function AllList({ filters, options }: ListProps) {
         </nav>
       )}
     </>
-  );
-}
-
-function Figure({ label, value, className = "", signed = false }: { label: string; value: number; className?: string; signed?: boolean }) {
-  return (
-    <div className="border-divider pl-3 first:pl-0 sm:pl-5 not-first:border-l">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={`mt-0.5 text-base font-medium sm:text-[22px] ${className}`}>
-        {signed && value > 0 ? "+" : ""}
-        {formatBRL(value)}
-      </p>
-    </div>
   );
 }
