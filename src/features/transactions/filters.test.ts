@@ -3,6 +3,7 @@ import { ANY_RECURRING, escapeLike, filtersToSearch, hasActiveFilters, OPEN_BILL
 
 const now = new Date("2026-11-24T15:00:00Z");
 const ACCOUNT = "6abe3250-2c87-4186-af6b-aefa0bba2a68";
+const OTHER = "0b6e2a4e-9c1a-4c55-8f0e-3f1d2c3b4a5d";
 
 describe("parseFilters", () => {
   it("defaults to the current month in São Paulo", () => {
@@ -11,12 +12,12 @@ describe("parseFilters", () => {
       period: null,
       from: "2026-11-01",
       to: "2026-12-01",
-      accountId: null,
-      categoryId: null,
-      projectId: null,
-      kind: null,
-      recurring: null,
-      review: null,
+      accountIds: [],
+      categoryIds: [],
+      projectIds: [],
+      kinds: [],
+      recurring: [],
+      review: [],
       billId: null,
       q: "",
       page: 1,
@@ -43,23 +44,24 @@ describe("parseFilters", () => {
 
   it("accepts uuids, the uncategorized marker, and sane pages only", () => {
     const f = parseFilters({ account: ACCOUNT, category: UNCATEGORIZED, project: ACCOUNT, page: "3", q: "  uber " }, now);
-    expect(f).toMatchObject({ accountId: ACCOUNT, categoryId: UNCATEGORIZED, projectId: ACCOUNT, page: 3, q: "uber" });
+    expect(f).toMatchObject({ accountIds: [ACCOUNT], categoryIds: [UNCATEGORIZED], projectIds: [ACCOUNT], page: 3, q: "uber" });
     expect(parseFilters({ account: "x'; drop", category: "abc", project: "none", page: "-2" }, now)).toMatchObject({
-      accountId: null,
-      categoryId: null,
-      projectId: null,
+      accountIds: [],
+      categoryIds: [],
+      projectIds: [],
       page: 1,
     });
   });
 
   it("accepts known kinds only", () => {
-    expect(parseFilters({ kind: "transfer" }, now).kind).toBe("transfer");
-    expect(parseFilters({ kind: "other" }, now).kind).toBeNull();
+    expect(parseFilters({ kind: "transfer" }, now).kinds).toEqual(["transfer"]);
+    expect(parseFilters({ kind: "other" }, now).kinds).toEqual([]);
   });
 
   it("accepts the open bill only with an account", () => {
-    expect(parseFilters({ bill: OPEN_BILL, account: ACCOUNT }, now)).toMatchObject({ billId: OPEN_BILL, accountId: ACCOUNT });
+    expect(parseFilters({ bill: OPEN_BILL, account: ACCOUNT }, now)).toMatchObject({ billId: OPEN_BILL, accountIds: [ACCOUNT] });
     expect(parseFilters({ bill: OPEN_BILL }, now).billId).toBeNull();
+    expect(parseFilters({ bill: OPEN_BILL, account: `${ACCOUNT},${OTHER}` }, now).billId).toBeNull();
   });
 
   it("reads a preset period; a custom range wins over it, and it wins over a month", () => {
@@ -70,15 +72,21 @@ describe("parseFilters", () => {
   });
 
   it("reads the review status", () => {
-    expect(parseFilters({ review: "pending" }, now).review).toBe("pending");
-    expect(parseFilters({ review: "reviewed" }, now).review).toBe("reviewed");
-    expect(parseFilters({ review: "maybe" }, now).review).toBeNull();
+    expect(parseFilters({ review: "pending" }, now).review).toEqual(["pending"]);
+    expect(parseFilters({ review: "reviewed" }, now).review).toEqual(["reviewed"]);
+    expect(parseFilters({ review: "maybe" }, now).review).toEqual([]);
   });
 
   it("reads a recurring item or any of them", () => {
-    expect(parseFilters({ recurring: ANY_RECURRING }, now).recurring).toBe(ANY_RECURRING);
-    expect(parseFilters({ recurring: ACCOUNT }, now).recurring).toBe(ACCOUNT);
-    expect(parseFilters({ recurring: "x" }, now).recurring).toBeNull();
+    expect(parseFilters({ recurring: ANY_RECURRING }, now).recurring).toEqual([ANY_RECURRING]);
+    expect(parseFilters({ recurring: ACCOUNT }, now).recurring).toEqual([ACCOUNT]);
+    expect(parseFilters({ recurring: "x" }, now).recurring).toEqual([]);
+  });
+
+  it("reads several values, comma-separated or repeated, dropping invalid and repeated ones", () => {
+    expect(parseFilters({ category: `${ACCOUNT},${UNCATEGORIZED},x,${ACCOUNT}` }, now).categoryIds).toEqual([ACCOUNT, UNCATEGORIZED]);
+    expect(parseFilters({ account: [ACCOUNT, OTHER] }, now).accountIds).toEqual([ACCOUNT, OTHER]);
+    expect(parseFilters({ kind: "expense,income" }, now).kinds).toEqual(["expense", "income"]);
   });
 
   it("takes the first value of repeated params", () => {
@@ -97,6 +105,7 @@ describe("filtersToSearch", () => {
       { m: "2026-10", project: ACCOUNT },
       { period: "last-3-months", recurring: ANY_RECURRING },
       { m: "2026-10", review: "reviewed", recurring: ACCOUNT },
+      { m: "2026-10", category: `${ACCOUNT},${UNCATEGORIZED}`, kind: "expense,transfer", review: "pending,reviewed" },
     ]) {
       const filters = parseFilters(params, now);
       const again = parseFilters(Object.fromEntries(new URLSearchParams(filtersToSearch(filters))), now);

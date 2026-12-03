@@ -4,13 +4,10 @@ import { Suspense } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { listGoalOptions } from "@/features/goals/queries";
 import { listProjectOptions } from "@/features/projects/queries";
-import { listRecurringExpenses } from "@/features/recurring/queries";
-import { FilterBar, PeriodPicker } from "@/features/transactions/components/filter-bar";
 import { TransactionTable } from "@/features/transactions/components/transaction-table";
 import type { PanelOptions } from "@/features/transactions/components/transaction-panel";
 import { filtersToSearch, OPEN_BILL, PAGE_SIZE, parseFilters, type TransactionFilters } from "@/features/transactions/filters";
 import { listCategoryOptions, listTransactions, sumTransactions } from "@/features/transactions/queries";
-import { currentYearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
@@ -27,26 +24,15 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
   // The old Revisão tab: review lives on Início now.
   if (params.tab === "review" || params.review === "1") redirect("/");
   const filters = parseFilters(params);
-  const [accounts, categories, projects, goals, recurring] = await Promise.all([
-    listAccounts(),
-    listCategoryOptions(),
-    listProjectOptions(),
-    listGoalOptions(),
-    listRecurringExpenses(),
-  ]);
+  const [accounts, categories, projects, goals] = await Promise.all([listAccounts(), listCategoryOptions(), listProjectOptions(), listGoalOptions()]);
   const accountOptions = accounts.map(({ id, name }) => ({ id, name }));
-  const openCard = filters.billId === OPEN_BILL ? accounts.find((a) => a.id === filters.accountId) : undefined;
+  const openCard = filters.billId === OPEN_BILL ? accounts.find((a) => a.id === filters.accountIds[0]) : undefined;
   const options: PanelOptions = { categories, projects, goals, accounts: accountOptions };
 
   return (
     <div className="space-y-4">
-      {!filters.billId && (
-        <div className="flex justify-end">
-          <PeriodPicker filters={filters} current={currentYearMonth()} />
-        </div>
-      )}
-
-      {filters.billId ? (
+      {/* Search and filters live in the top bar (@header slot); a bill shows its purchases of every month instead. */}
+      {filters.billId && (
         <p className="flex flex-wrap items-center gap-3 rounded-md bg-sunken px-3 py-2 text-sm">
           {filters.billId === OPEN_BILL
             ? `Mostrando a fatura atual${openCard ? ` do ${openCard.name}` : ""}: compras ainda não faturadas.`
@@ -55,16 +41,6 @@ async function TransactionsView({ searchParams }: Pick<PageProps<"/transactions"
             Ver todas as transações
           </Link>
         </p>
-      ) : (
-        <FilterBar
-          // Uncontrolled inputs: remount so defaultValue follows the URL when the page is reused.
-          key={`filters${filtersToSearch(filters, { page: 1 })}`}
-          filters={filters}
-          accounts={accountOptions}
-          categories={categories.map(({ id, name }) => ({ id, name }))}
-          projects={projects.map(({ id, name }) => ({ id, name }))}
-          recurring={recurring.map(({ id, name }) => ({ id, name }))}
-        />
       )}
 
       <AllList filters={filters} options={options} />

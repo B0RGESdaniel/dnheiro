@@ -70,17 +70,30 @@ export function transactionsWhere(f: TransactionFilters): SQL | undefined {
 /** The filters besides the period (and the bill). */
 function narrowing(f: TransactionFilters): SQL[] {
   const conditions: SQL[] = [];
-  if (f.accountId) conditions.push(eq(transactions.accountId, f.accountId));
-  if (f.categoryId === UNCATEGORIZED) conditions.push(isNull(transactions.categoryId));
-  else if (f.categoryId) conditions.push(eq(transactions.categoryId, f.categoryId));
-  if (f.projectId) conditions.push(eq(transactions.projectId, f.projectId));
-  if (f.kind === "transfer") conditions.push(eq(transactions.isTransfer, true));
-  else if (f.kind === "expense") conditions.push(not(transactions.isTransfer), lt(transactions.amount, 0));
-  else if (f.kind === "income") conditions.push(not(transactions.isTransfer), gt(transactions.amount, 0));
-  if (f.recurring === ANY_RECURRING) conditions.push(isNotNull(transactions.recurringExpenseId));
-  else if (f.recurring) conditions.push(eq(transactions.recurringExpenseId, f.recurring));
-  if (f.review === "pending") conditions.push(isNull(transactions.reviewedAt));
-  else if (f.review === "reviewed") conditions.push(isNotNull(transactions.reviewedAt));
+  // Within a filter the values are alternatives (or); the filters add up (and).
+  const anyOf = (alternatives: (SQL | undefined)[]) => {
+    const condition = or(...alternatives);
+    if (condition) conditions.push(condition);
+  };
+  const ids = (values: string[], marker: string) => values.filter((v) => v !== marker);
+  if (f.accountIds.length) conditions.push(inArray(transactions.accountId, f.accountIds));
+  if (f.categoryIds.length) {
+    const picked = ids(f.categoryIds, UNCATEGORIZED);
+    anyOf([f.categoryIds.includes(UNCATEGORIZED) ? isNull(transactions.categoryId) : undefined, picked.length ? inArray(transactions.categoryId, picked) : undefined]);
+  }
+  if (f.projectIds.length) conditions.push(inArray(transactions.projectId, f.projectIds));
+  const kind = {
+    transfer: eq(transactions.isTransfer, true),
+    expense: and(not(transactions.isTransfer), lt(transactions.amount, 0)),
+    income: and(not(transactions.isTransfer), gt(transactions.amount, 0)),
+  };
+  if (f.kinds.length) anyOf(f.kinds.map((k) => kind[k]));
+  if (f.recurring.length) {
+    const picked = ids(f.recurring, ANY_RECURRING);
+    anyOf([f.recurring.includes(ANY_RECURRING) ? isNotNull(transactions.recurringExpenseId) : undefined, picked.length ? inArray(transactions.recurringExpenseId, picked) : undefined]);
+  }
+  const review = { pending: isNull(transactions.reviewedAt), reviewed: isNotNull(transactions.reviewedAt) };
+  if (f.review.length) anyOf(f.review.map((r) => review[r]));
   const q = normalizeDescription(f.q);
   // Searching the normalized column: accents and case don't matter.
   if (q) conditions.push(ilike(transactions.normalizedDescription, `%${escapeLike(q)}%`));

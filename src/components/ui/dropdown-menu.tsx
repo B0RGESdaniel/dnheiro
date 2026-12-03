@@ -97,9 +97,10 @@ function DropdownMenuCheckboxItem({
       checked={checked}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+      {/* A box even when unchecked: shadcn shows only the check. */}
+      <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center rounded-[4px] border border-input in-data-[state=checked]:border-primary in-data-[state=checked]:bg-primary in-data-[state=checked]:text-primary-foreground">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
+          <CheckIcon className="size-3" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

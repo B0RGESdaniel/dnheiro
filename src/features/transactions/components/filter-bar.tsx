@@ -1,19 +1,31 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
-import Link from "next/link";
+import { ArrowLeftRight, Calendar, CalendarRange, CircleCheck, CreditCard, ListFilter, Search, Shapes, Tag, type LucideIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { startTransition, useOptimistic, useState } from "react";
+import { ColorDot } from "@/components/color-dot";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { formatIsoDate, formatYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
-import { ANY_RECURRING, filtersToSearch, hasActiveFilters, UNCATEGORIZED, type PeriodPreset, type TransactionFilters } from "../filters";
+import { activeFilterCount, ANY_RECURRING, filtersToSearch, UNCATEGORIZED, type PeriodPreset, type TransactionFilters } from "../filters";
 
-type Option = { id: string; name: string };
+type Option = { id: string; name: string; color?: string };
 
-type Props = { filters: TransactionFilters; accounts: Option[]; categories: Option[]; projects: Option[]; recurring: Option[] };
-
-const pill = "input w-auto max-w-44 rounded-full py-1 text-[13px]";
-const pillOn = "border-transparent bg-brand-soft font-medium text-primary";
+type Props = { filters: TransactionFilters; current: YearMonth; accounts: Option[]; categories: Option[]; projects: Option[]; recurring: Option[] };
 
 const PERIOD_PARAMS = ["m", "period", "from", "to"];
-const FILTER_PARAMS = ["q", "account", "category", "project", "kind", "recurring", "review"];
 
 /** The current filters as hidden fields, but `omit`: a GET form changes only its own fields. */
 function Hidden({ filters, omit }: { filters: TransactionFilters; omit: string[] }) {
@@ -23,133 +35,217 @@ function Hidden({ filters, omit }: { filters: TransactionFilters; omit: string[]
     .map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
 }
 
-/** Plain GET form: filters live in the URL. A picker applies as soon as it changes; the search on Enter. */
-export function FilterBar({ filters, accounts, categories, projects, recurring }: Props) {
-  const clearHref = `/transactions${filtersToSearch({ ...filters, accountId: null, categoryId: null, projectId: null, kind: null, recurring: null, review: null, q: "" }, { page: 1 })}`;
-  const submit = (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => e.currentTarget.form?.requestSubmit();
-  const select = (on: boolean) => `${pill} ${on ? pillOn : ""}`;
-
-  return (
-    <form action="/transactions" className="flex flex-wrap items-center gap-2">
-      <Hidden filters={filters} omit={FILTER_PARAMS} />
-      <input name="q" type="search" defaultValue={filters.q} placeholder="Buscar na descrição" aria-label="Buscar na descrição" className="input min-w-52 flex-1" />
-      <select name="account" aria-label="Conta ou cartão" defaultValue={filters.accountId ?? ""} onChange={submit} className={select(!!filters.accountId)}>
-        <option value="">Conta</option>
-        {accounts.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-      </select>
-      <select name="category" aria-label="Categoria" defaultValue={filters.categoryId ?? ""} onChange={submit} className={select(!!filters.categoryId)}>
-        <option value="">Categoria</option>
-        <option value={UNCATEGORIZED}>Sem categoria</option>
-        {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-      <select name="project" aria-label="Tag" defaultValue={filters.projectId ?? ""} onChange={submit} className={select(!!filters.projectId)}>
-        <option value="">Tag</option>
-        {projects.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-      <select name="kind" aria-label="Tipo" defaultValue={filters.kind ?? ""} onChange={submit} className={select(!!filters.kind)}>
-        <option value="">Tipo</option>
-        <option value="expense">Despesas</option>
-        <option value="income">Receitas</option>
-        <option value="transfer">Transferências</option>
-      </select>
-      <select name="recurring" aria-label="Recorrente" defaultValue={filters.recurring ?? ""} onChange={submit} className={select(!!filters.recurring)}>
-        <option value="">Recorrente</option>
-        <option value={ANY_RECURRING}>Qualquer recorrente</option>
-        {recurring.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-          </option>
-        ))}
-      </select>
-      <select name="review" aria-label="Revisão" defaultValue={filters.review ?? ""} onChange={submit} className={select(!!filters.review)}>
-        <option value="">Revisão</option>
-        <option value="pending">Não revisadas</option>
-        <option value="reviewed">Revisadas</option>
-      </select>
-      {hasActiveFilters(filters) && (
-        <Link href={clearHref} className="text-sm text-primary hover:underline">
-          Limpar filtros
-        </Link>
-      )}
-    </form>
-  );
-}
-
 const PRESETS: { value: PeriodPreset; label: string }[] = [
   { value: "last-3-months", label: "Últimos 3 meses" },
   { value: "this-year", label: "Este ano" },
   { value: "last-year", label: "Ano passado" },
 ];
 
-function periodLabel(filters: TransactionFilters, inclusiveTo: string): string {
+function inclusiveTo(filters: TransactionFilters): string {
+  const d = new Date(`${filters.to}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function periodLabel(filters: TransactionFilters): string {
   if (filters.month) return formatYearMonth(filters.month);
   const preset = PRESETS.find((p) => p.value === filters.period);
   if (preset) return preset.label;
-  return `${formatIsoDate(filters.from)} – ${formatIsoDate(inclusiveTo)}`;
+  return `${formatIsoDate(filters.from)} – ${formatIsoDate(inclusiveTo(filters))}`;
 }
 
-/** A menu with this/last month, longer periods and a custom range. */
-export function PeriodPicker({ filters, current }: { filters: TransactionFilters; current: YearMonth }) {
-  const inclusiveTo = new Date(`${filters.to}T00:00:00Z`);
-  inclusiveTo.setUTCDate(inclusiveTo.getUTCDate() - 1);
-  const to = inclusiveTo.toISOString().slice(0, 10);
-  const href = (overrides: Partial<TransactionFilters>) =>
-    `/transactions${filtersToSearch({ ...filters, month: null, period: null, ...overrides }, { page: 1 })}`;
-  const options = [
-    { key: "this-month", label: "Este mês", href: href({ month: current }), on: filters.month === current },
-    { key: "last-month", label: "Mês passado", href: href({ month: shiftYearMonth(current, -1) }), on: filters.month === shiftYearMonth(current, -1) },
-    ...PRESETS.map((p) => ({ key: p.value, label: p.label, href: href({ period: p.value }), on: filters.period === p.value })),
+const CUSTOM = "custom";
+
+type ListKey = "accountIds" | "categoryIds" | "projectIds" | "kinds" | "recurring" | "review";
+
+/** In the top bar: the search (on Enter) and a filter menu, one submenu per filter, applied as they change. */
+export function FilterBar({ filters, current, accounts, categories, projects, recurring }: Props) {
+  const router = useRouter();
+  // The menu stays open while the page reloads behind it: the checks follow the click right away.
+  const [shown, setShown] = useOptimistic(filters);
+  const go = (next: TransactionFilters) =>
+    startTransition(() => {
+      setShown(next);
+      router.push(`/transactions${filtersToSearch(next, { page: 1 })}`);
+    });
+  const toggle = (key: ListKey, value: string) => {
+    const values: string[] = shown[key];
+    go({ ...shown, [key]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
+  };
+
+  const active = activeFilterCount(shown);
+  const lists: { key: ListKey; label: string; icon: LucideIcon; options: Option[]; extra?: Option[] }[] = [
+    { key: "accountIds", label: "Conta", icon: CreditCard, options: accounts },
+    { key: "categoryIds", label: "Categoria", icon: Shapes, options: categories, extra: [{ id: UNCATEGORIZED, name: "Sem categoria" }] },
+    { key: "recurring", label: "Recorrente", icon: CalendarRange, options: recurring, extra: [{ id: ANY_RECURRING, name: "Qualquer recorrente" }] },
+    {
+      key: "review",
+      label: "Revisão",
+      icon: CircleCheck,
+      options: [
+        { id: "pending", name: "Não revisadas" },
+        { id: "reviewed", name: "Revisadas" },
+      ],
+    },
+    { key: "projectIds", label: "Tag", icon: Tag, options: projects },
+    {
+      key: "kinds",
+      label: "Tipo",
+      icon: ArrowLeftRight,
+      options: [
+        { id: "expense", name: "Despesas" },
+        { id: "income", name: "Receitas" },
+        { id: "transfer", name: "Transferências" },
+      ],
+    },
   ];
 
   return (
-    <details className="relative">
-      <summary className="flex cursor-pointer list-none items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-base font-medium first-letter:uppercase hover:bg-muted sm:min-w-44">
-        <span className="first-letter:uppercase">{periodLabel(filters, to)}</span>
-        <ChevronDown className="size-3.5 text-faint" aria-hidden />
-      </summary>
-      <div className="absolute right-0 z-30 mt-1 w-72 rounded-xl border border-border bg-popover p-2 text-sm shadow-lg">
-        {options.map((o) => (
-          <Link
-            key={o.key}
-            href={o.href}
-            aria-current={o.on ? "true" : undefined}
-            className={`flex justify-between rounded-lg px-2.5 py-1.5 hover:bg-muted ${o.on ? "bg-brand-soft font-medium text-primary hover:bg-brand-soft" : ""}`}
-          >
-            {o.label}
-            {o.on && <span aria-hidden>✓</span>}
-          </Link>
-        ))}
-        <form action="/transactions" className="mt-1.5 border-t border-divider pt-2">
+    <div className="flex min-w-0 items-center gap-2">
+      <form action="/transactions" className="min-w-0">
+        <Hidden filters={filters} omit={["q"]} />
+        <input
+          // Uncontrolled: remount so the text follows the URL.
+          key={filters.q}
+          name="q"
+          type="search"
+          defaultValue={filters.q}
+          placeholder="Buscar na descrição"
+          aria-label="Buscar na descrição"
+          className="input w-40 py-1.5 sm:w-64"
+        />
+      </form>
+      <DropdownMenu>
+        <DropdownMenuTrigger className={`btn-secondary flex shrink-0 items-center gap-1.5 py-1.5 ${active ? "border-transparent bg-brand-soft text-primary" : ""}`}>
+          <ListFilter className="size-4" aria-hidden />
+          <span className="hidden first-letter:uppercase sm:inline">{periodLabel(shown)}</span>
+          <span className="sm:hidden">Filtros</span>
+          {active > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums">{active}</span>}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuLabel className="text-xs text-muted-foreground">Filtrar por</DropdownMenuLabel>
+          <PeriodMenu filters={shown} current={current} go={go} />
+          {lists.map((list) => (
+            <ListMenu key={list.key} label={list.label} icon={list.icon} options={list.options} extra={list.extra} selected={shown[list.key]} onToggle={(value) => toggle(list.key, value)} />
+          ))}
+          {active > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={(e) => {
+                  e.preventDefault();
+                  go({ ...shown, accountIds: [], categoryIds: [], projectIds: [], kinds: [], recurring: [], review: [] });
+                }}
+                className="text-primary focus:text-primary"
+              >
+                Limpar tudo
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+function SubTrigger({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value?: string }) {
+  return (
+    <DropdownMenuSubTrigger className="gap-2.5">
+      <Icon aria-hidden />
+      <span className="flex-1">{label}</span>
+      {value && <span className="max-w-24 truncate text-xs text-primary first-letter:uppercase">{value}</span>}
+    </DropdownMenuSubTrigger>
+  );
+}
+
+function PeriodMenu({ filters, current, go }: { filters: TransactionFilters; current: YearMonth; go: (next: TransactionFilters) => void }) {
+  const lastMonth = shiftYearMonth(current, -1);
+  const value = filters.month ? `m:${filters.month}` : (filters.period ?? CUSTOM);
+  const options = [
+    { value: `m:${current}`, label: "Este mês" },
+    { value: `m:${lastMonth}`, label: "Mês passado" },
+    // A month reached some other way (e.g. a link from Categorias).
+    ...(filters.month && filters.month !== current && filters.month !== lastMonth ? [{ value, label: formatYearMonth(filters.month) }] : []),
+    ...PRESETS,
+  ];
+  const choose = (picked: string) => {
+    if (picked.startsWith("m:")) go({ ...filters, month: picked.slice(2), period: null });
+    else go({ ...filters, month: null, period: picked as PeriodPreset });
+  };
+
+  return (
+    <DropdownMenuSub>
+      <SubTrigger icon={Calendar} label="Período" value={periodLabel(filters)} />
+      <DropdownMenuSubContent className="w-64">
+        <DropdownMenuRadioGroup value={value} onValueChange={choose}>
+          {options.map((o) => (
+            <DropdownMenuRadioItem key={o.value} value={o.value} onSelect={(e) => e.preventDefault()}>
+              {o.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <form action="/transactions" className="space-y-2 px-2 py-1.5" onKeyDown={(e) => e.stopPropagation()}>
           <Hidden filters={filters} omit={PERIOD_PARAMS} />
-          <div className="flex items-center gap-2 px-1 text-xs">
-            <label className="flex flex-1 flex-col gap-1">
-              <span className="text-muted-foreground">De</span>
-              <input name="from" type="date" required defaultValue={filters.month || filters.period ? "" : filters.from} className="input w-full py-1 text-xs" />
-            </label>
-            <label className="flex flex-1 flex-col gap-1">
-              <span className="text-muted-foreground">Até</span>
-              <input name="to" type="date" required defaultValue={filters.month || filters.period ? "" : to} className="input w-full py-1 text-xs" />
-            </label>
+          <p className="text-xs text-muted-foreground">Personalizado</p>
+          <div className="flex gap-2">
+            <input name="from" type="date" required aria-label="De" defaultValue={value === CUSTOM ? filters.from : ""} className="input w-full py-1 text-xs" />
+            <input name="to" type="date" required aria-label="Até" defaultValue={value === CUSTOM ? inclusiveTo(filters) : ""} className="input w-full py-1 text-xs" />
           </div>
-          <div className="flex justify-end px-1 pt-2">
+          <div className="flex justify-end">
             <button type="submit" className="btn-primary px-3 py-1 text-xs">
               Aplicar
             </button>
           </div>
         </form>
-      </div>
-    </details>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+type ListMenuProps = { label: string; icon: LucideIcon; options: Option[]; extra?: Option[]; selected: string[]; onToggle: (value: string) => void };
+
+/** Any of the checked values; long lists get a search. */
+function ListMenu({ label, icon, options, extra = [], selected, onToggle }: ListMenuProps) {
+  const [query, setQuery] = useState("");
+  const all = [...options, ...extra];
+  const summary = selected.length === 1 ? all.find((o) => o.id === selected[0])?.name : selected.length > 1 ? String(selected.length) : undefined;
+  const searchable = all.length > 6;
+  const matches = (o: Option) => o.name.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR"));
+  const shownOptions = options.filter(matches);
+  const shownExtra = extra.filter(matches);
+  const item = (o: Option) => (
+    <DropdownMenuCheckboxItem key={o.id} checked={selected.includes(o.id)} onCheckedChange={() => onToggle(o.id)} onSelect={(e) => e.preventDefault()}>
+      {o.color && <ColorDot color={o.color} />}
+      <span className="truncate">{o.name}</span>
+    </DropdownMenuCheckboxItem>
+  );
+
+  return (
+    <DropdownMenuSub onOpenChange={(open) => !open && setQuery("")}>
+      <SubTrigger icon={icon} label={label} value={summary} />
+      <DropdownMenuSubContent className="w-64 p-0">
+        {searchable && (
+          <label className="flex items-center gap-2 border-b border-divider px-3 py-2">
+            <Search className="size-4 text-muted-foreground" aria-hidden />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              // Keep the menu's typeahead from taking the keys.
+              onKeyDown={(e) => e.stopPropagation()}
+              placeholder="Buscar"
+              aria-label={`Buscar ${label.toLowerCase()}`}
+              className="w-full bg-transparent text-sm outline-none placeholder:text-faint"
+            />
+          </label>
+        )}
+        <div className="max-h-72 overflow-y-auto p-1">
+          {shownOptions.map(item)}
+          {shownExtra.length > 0 && shownOptions.length > 0 && <DropdownMenuSeparator />}
+          {shownExtra.map(item)}
+          {shownOptions.length + shownExtra.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">Nada encontrado.</p>}
+        </div>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }

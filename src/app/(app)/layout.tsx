@@ -6,7 +6,8 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 
 // Static shell; the session is read inside Suspense boundaries (Cache Components).
 // Each page guards its own data with requireSession().
-export default function AppLayout({ children }: LayoutProps<"/">) {
+// `header`: the screen's actions in the top bar, right-aligned (the @header slot, one page per screen).
+export default function AppLayout({ children, header }: LayoutProps<"/">) {
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -16,6 +17,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense>
             <PageTitle />
           </Suspense>
+          <div className="ml-auto flex min-w-0 items-center">{header}</div>
         </header>
         {/* Início marks itself `data-full-width`: its cards take the whole width, its panel opens over them. */}
         <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8 has-data-full-width:max-w-none">

@@ -59,14 +59,15 @@ export type TransactionFilters = {
   from: IsoDate;
   /** Exclusive. */
   to: IsoDate;
-  accountId: string | null;
-  /** A category id, UNCATEGORIZED, or null for all. */
-  categoryId: string | null;
-  projectId: string | null;
-  kind: TransactionKind | null;
-  /** A recurring item's id, ANY_RECURRING, or null for all. */
-  recurring: string | null;
-  review: ReviewStatus | null;
+  /** Each list is a filter on its own (any of the values); empty for all. */
+  accountIds: string[];
+  /** Category ids and/or UNCATEGORIZED. */
+  categoryIds: string[];
+  projectIds: string[];
+  kinds: TransactionKind[];
+  /** Recurring item ids and/or ANY_RECURRING. */
+  recurring: string[];
+  review: ReviewStatus[];
   /** Card bill, or OPEN_BILL for the account's open one: shows its purchases regardless of the period (installments span months). */
   billId: string | null;
   q: string;
@@ -81,6 +82,14 @@ function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
 }
 
+/** A list param: comma-separated and/or repeated, deduplicated, invalid values dropped. */
+function list<T extends string>(value: string | string[] | undefined, valid: (v: string) => v is T): T[] {
+  const values = (Array.isArray(value) ? value : [value ?? ""]).flatMap((v) => v.split(",")).map((v) => v.trim());
+  return [...new Set(values.filter(valid))];
+}
+
+const isId = (v: string): v is string => UUID.test(v);
+
 function nextDay(date: IsoDate): IsoDate {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
@@ -92,25 +101,21 @@ export function parseFilters(params: RawParams, now: Date = new Date()): Transac
   const from = first(params.from);
   const to = first(params.to);
   const m = first(params.m);
-  const account = first(params.account);
-  const category = first(params.category);
+  const accountIds = list(params.account, isId);
   const bill = first(params.bill);
-  const project = first(params.project);
-  const kind = first(params.kind);
   const period = first(params.period);
-  const recurring = first(params.recurring);
-  const review = first(params.review);
   const page = Number(first(params.page));
 
   const base = {
     period: null,
-    accountId: UUID.test(account) ? account : null,
-    categoryId: category === UNCATEGORIZED || UUID.test(category) ? category : null,
-    projectId: UUID.test(project) ? project : null,
-    kind: isTransactionKind(kind) ? kind : null,
-    recurring: recurring === ANY_RECURRING || UUID.test(recurring) ? recurring : null,
-    review: isReviewStatus(review) ? review : null,
-    billId: UUID.test(bill) || (bill === OPEN_BILL && UUID.test(account)) ? bill : null,
+    accountIds,
+    categoryIds: list(params.category, (v): v is string => v === UNCATEGORIZED || isId(v)),
+    projectIds: list(params.project, isId),
+    kinds: list(params.kind, isTransactionKind),
+    recurring: list(params.recurring, (v): v is string => v === ANY_RECURRING || isId(v)),
+    review: list(params.review, isReviewStatus),
+    // The open bill is a card's: it needs exactly one account.
+    billId: UUID.test(bill) || (bill === OPEN_BILL && accountIds.length === 1) ? bill : null,
     q: first(params.q).slice(0, 100),
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
@@ -143,12 +148,8 @@ export function filtersToSearch(filters: TransactionFilters, overrides: Partial<
     params.set("from", f.from);
     params.set("to", inclusiveTo.toISOString().slice(0, 10));
   }
-  if (f.accountId) params.set("account", f.accountId);
-  if (f.categoryId) params.set("category", f.categoryId);
-  if (f.projectId) params.set("project", f.projectId);
-  if (f.kind) params.set("kind", f.kind);
-  if (f.recurring) params.set("recurring", f.recurring);
-  if (f.review) params.set("review", f.review);
+  const lists = { account: f.accountIds, category: f.categoryIds, project: f.projectIds, kind: f.kinds, recurring: f.recurring, review: f.review };
+  for (const [name, values] of Object.entries(lists)) if (values.length) params.set(name, values.join(","));
   if (f.billId) params.set("bill", f.billId);
   if (f.q) params.set("q", f.q);
   if (f.page > 1) params.set("page", String(f.page));
@@ -158,7 +159,12 @@ export function filtersToSearch(filters: TransactionFilters, overrides: Partial<
 
 /** Anything narrowing the list beyond the period (picked apart, beside the title). */
 export function hasActiveFilters(f: TransactionFilters): boolean {
-  return !!(f.accountId || f.categoryId || f.projectId || f.kind || f.recurring || f.review || f.billId || f.q);
+  return activeFilterCount(f) > 0 || !!(f.billId || f.q);
+}
+
+/** How many of the list filters (account, category…) narrow the list. */
+export function activeFilterCount(f: TransactionFilters): number {
+  return [f.accountIds, f.categoryIds, f.projectIds, f.kinds, f.recurring, f.review].filter((values) => values.length > 0).length;
 }
 
 /** Escapes LIKE wildcards so user input matches literally. */
