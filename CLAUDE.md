@@ -41,9 +41,10 @@ Rode `typecheck`, `lint` e `test` depois de mudanças; `build` quando mexer em p
 
 - **Dinheiro em centavos inteiros** (`integer`). Negativo = saída, positivo = entrada. `parseMoney` / `formatBRL` em `src/lib/money.ts`; `toCents` para floats da Pluggy.
 - **Datas são dias de calendário em America/Sao_Paulo**, como string `YYYY-MM-DD` (`IsoDate`), colunas `date` com `mode: "string"`. Use `todayInSaoPaulo()` e os helpers de `src/lib/dates.ts`, nunca `new Date().toISOString().slice(0, 10)`.
-- **Competência para gastos:** compra no cartão conta no mês da compra; parcela em data da compra + (n−1) meses, na categoria da compra. Pagamento de fatura e transferência entre contas são `isTransfer` e ficam fora do gasto e da renda.
-- **Renda é caixa:** o que entrou no mês. Nunca prevista.
-- **Categorias são neutras** (sem tipo receita/despesa): o líquido do mês decide onde aparecem; um reembolso na mesma categoria abate o gasto. Categoria excluída (`excluded`) fica fora do gasto e do orçamento.
+- **Competência para gastos:** compra no cartão conta no mês da compra; parcela em data da compra + (n−1) meses, na categoria da compra. Pagamento de fatura e transferência entre contas são `kind = 'transfer'` e ficam fora do gasto e da renda.
+- **Tipo da transação** (`kind`): `regular` (gasto e reembolso, com categoria), `income` (renda, sem categoria) ou `transfer`. Entrada sem regra chega `regular` e o A revisar pergunta "é renda?".
+- **Renda é caixa:** as transações `income` do mês. Nunca prevista.
+- **Categorias são só de gasto e neutras:** o gasto é o líquido das transações regulares; um reembolso na mesma categoria abate o gasto, e uma categoria com líquido positivo fica com gasto negativo (nunca vira renda). Categoria excluída (`excluded`) fica fora do gasto e do orçamento.
 - **Rateio, reembolso e estorno** ("Dividir", `features/splits`): só a parte do usuário conta como gasto (`ownAmount` em `splits/split-sql.ts`); as entradas vinculadas são acertos, nunca renda.
 - **Descrição normalizada** (`normalizeDescription`: maiúsculas, sem acento, sem parcelas/dados bancários) é o que regras e recorrentes testam.
 - Código, comentários e identificadores em inglês; textos de UI em pt-BR. Na UI, `projects` é sempre "tag" e `goals` é "meta".
