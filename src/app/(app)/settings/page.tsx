@@ -1,18 +1,14 @@
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { signOut } from "@/auth";
 import { ColorDot } from "@/components/color-dot";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { CheckingRow } from "@/features/accounts/components/checking-row";
-import { CreditCardTile } from "@/features/accounts/components/credit-card-tile";
 import { listAccounts } from "@/features/accounts/queries";
-import { upcomingCycles } from "@/features/bills/cycles";
 import { ImportForm } from "@/features/import/components/import-form";
-import { listCardOverviews } from "@/features/accounts/overview-queries";
 import { ProjectDialog } from "@/features/projects/components/project-form";
 import { ProjectList } from "@/features/projects/components/project-list";
 import { listProjects } from "@/features/projects/queries";
 import { SyncPanel } from "@/features/sync/components/sync-panel";
-import { addDays, formatDateTime, todayInSaoPaulo } from "@/lib/dates";
+import { formatDateTime, todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 
 export default function SettingsPage() {
@@ -34,16 +30,6 @@ export default function SettingsPage() {
           </Suspense>
         </section>
       </div>
-      <Section title="Contas">
-        <Suspense fallback={<Loading />}>
-          <CheckingList />
-        </Suspense>
-      </Section>
-      <Section title="Cartões">
-        <Suspense fallback={<Loading />}>
-          <CardWallet />
-        </Suspense>
-      </Section>
       <section aria-label="Tags" className="card">
         <h2 className="flex items-center justify-between gap-3 text-[13px] font-medium text-soft">
           Tags
@@ -89,15 +75,6 @@ async function SignedIn() {
   return <span className="text-[13px] text-muted-foreground">{session.user?.email}</span>;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="card">
-      <h2 className="text-[13px] font-medium text-soft">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 function Loading() {
   return <p className="mt-3 text-sm text-muted-foreground">Carregando…</p>;
 }
@@ -118,49 +95,6 @@ async function Tags() {
           <ProjectList projects={done} today={today} />
         </details>
       )}
-    </div>
-  );
-}
-
-async function CheckingList() {
-  await requireSession();
-  const accounts = (await listAccounts()).filter((a) => a.type === "checking");
-  if (accounts.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nenhuma conta cadastrada.</p>;
-  return (
-    <ul className="mt-2 divide-y divide-divider">
-      {accounts.map((account) => (
-        <CheckingRow key={account.id} account={account} />
-      ))}
-    </ul>
-  );
-}
-
-/** Each card drawn as a card, with its open bill; the row scrolls sideways when they don't fit. */
-async function CardWallet() {
-  await requireSession();
-  const [accounts, overviews] = await Promise.all([listAccounts(), listCardOverviews()]);
-  const cards = accounts.filter((a) => a.type === "credit");
-  if (cards.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nenhum cartão cadastrado.</p>;
-  const today = todayInSaoPaulo();
-
-  return (
-    <div className="-mx-1 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-3">
-      {cards.map((card) => {
-        const overview = overviews.find((o) => o.id === card.id);
-        const cycle =
-          card.closingDay && card.dueDay
-            ? upcomingCycles({ closingDay: card.closingDay, dueDay: card.dueDay, expectedClose: overview?.expectedClose ?? null }, today, addDays(today, 70))[0]
-            : undefined;
-        return (
-          <CreditCardTile
-            key={card.id}
-            card={card}
-            openAmount={overview?.openAmount ?? 0}
-            purchaseCount={overview?.purchaseCount ?? 0}
-            cycle={cycle ?? null}
-          />
-        );
-      })}
     </div>
   );
 }
@@ -206,14 +140,14 @@ async function ImportFormLoader() {
     return (
       <p className="text-sm text-soft">
         Todas as contas estão conectadas ao Open Finance e são sincronizadas ao lado. Só conta manual recebe arquivo:
-        para importar numa conta conectada, desconecte-a em Contas, abaixo.
+        para importar numa conta conectada, desconecte-a no painel dela em Contas.
       </p>
     );
   }
   if (accounts.length === 0) {
     return (
       <p className="text-sm text-soft">
-        Cadastre uma conta ou cartão em Contas antes de importar.
+        Crie uma conta ou cartão no + de Contas antes de importar.
       </p>
     );
   }

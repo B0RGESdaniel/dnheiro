@@ -2,8 +2,9 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { BigAmount, DetailPanel, PanelSection } from "@/components/detail-panel";
+import { AccountDialog } from "@/features/accounts/components/account-form";
 import { InvestmentToggle } from "@/features/accounts/components/investment-toggle";
-import { listAccountOverviews, listRecentTransactions, type AccountOverview } from "@/features/accounts/queries";
+import { listAccountOverviews, listAccounts, listRecentTransactions, type AccountOverview } from "@/features/accounts/queries";
 import { BillCard, BillStatusBadge } from "@/features/bills/components/bill-card";
 import { listBills, listOpenBillItems } from "@/features/bills/queries";
 import type { BillParts } from "@/features/cash-flow/projection";
@@ -306,6 +307,23 @@ function CardRows({ card, today, href, selected }: { card: CardOverview; today: 
   );
 }
 
+/** Editing (name, color, card days, Open Finance connection, deleting) opens from the panel. */
+async function EditAccount({ id }: { id: string }) {
+  const account = (await listAccounts()).find((a) => a.id === id);
+  if (!account) return null;
+  return (
+    <AccountDialog
+      type={account.type}
+      account={account}
+      trigger={
+        <button type="button" className="btn-secondary ml-auto px-2.5 py-1 text-xs font-normal">
+          Editar
+        </button>
+      }
+    />
+  );
+}
+
 async function AccountDetail({ account, points }: { account: AccountOverview; points: BalancePoint[] }) {
   const recent = await listRecentTransactions(account.id);
   return (
@@ -313,6 +331,7 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
       <h2 className="flex items-center gap-2 pr-6 text-[17px] font-semibold">
         <ColorDot color={account.color} />
         {account.name}
+        <EditAccount id={account.id} />
       </h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {account.institution} · conta corrente
@@ -386,6 +405,7 @@ async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate 
       <h2 className="flex items-center gap-2 pr-6 text-[17px] font-semibold">
         <ColorDot color={card.color} />
         {card.name}
+        <EditAccount id={card.id} />
       </h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {card.closingDay && card.dueDay ? `fecha dia ${card.closingDay} · vence dia ${card.dueDay}` : "sem dias de fechamento e vencimento"}
@@ -442,11 +462,7 @@ async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate 
       <PanelSection title="Próximas faturas">
         {forecast === null ? (
           <p className="text-[13px] text-muted-foreground">
-            Defina o dia de fechamento e de vencimento em{" "}
-            <Link href="/settings" className="underline">
-              Ajustes
-            </Link>{" "}
-            para prever as faturas.
+            Defina o dia de fechamento e de vencimento em Editar para prever as faturas.
           </p>
         ) : (
           <>
