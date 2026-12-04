@@ -69,7 +69,7 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
   const active = byState("active");
   const ready = byState("ready");
   const archived = byState("archived");
-  const row = (goal: GoalView) => <GoalRow key={goal.id} goal={goal} view={view} selection={selection} month={overview.month} />;
+  const row = (goal: GoalView) => <GoalRow key={goal.id} goal={goal} view={view} selection={selection} />;
 
   return (
     <div className="space-y-4">
@@ -218,21 +218,8 @@ function NewHoldingsNotice({ holdings, view }: { holdings: NewHolding[]; view: V
   );
 }
 
-/** "até jun/2028 · R$ 746,96/mês" or "R$ 200,00/mês · chega nov/2030". */
-function paceText(goal: GoalView): string {
-  if (goal.state === "ready") return "pronta para gastar";
-  if (goal.state === "archived") return "arquivada";
-  if (goal.progressMode === "monthly") {
-    return `${formatBRL(goal.monthlyAmount ?? 0)}/mês${goal.pace.arrival ? ` · chega ${monthYear(goal.pace.arrival)}` : ""}`;
-  }
-  return `até ${goal.targetMonth ? monthYear(goal.targetMonth) : "—"} · ${formatBRL(goal.pace.ask)}/mês`;
-}
-
-function GoalRow({ goal, view, selection, month }: { goal: GoalView; view: View; selection: Selection; month: YearMonth }) {
+function GoalRow({ goal, view, selection }: { goal: GoalView; view: View; selection: Selection }) {
   const selected = selection?.kind === "goal" && selection.id === goal.id;
-  const details = [paceText(goal), view === "month" && goal.state === "active" && `${monthName(month)} ${formatBRL(Math.max(0, goal.savedThisMonth))} de ${formatBRL(goal.pace.ask)}`]
-    .filter(Boolean)
-    .join(" · ");
   const solid = Math.min(100, percent(goal.available, goal.targetAmount));
   const hatched = Math.min(100 - solid, percent(goal.toWithdraw, goal.targetAmount));
   return (
@@ -243,12 +230,9 @@ function GoalRow({ goal, view, selection, month }: { goal: GoalView; view: View;
         aria-current={selected ? "true" : undefined}
         className={`-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem] ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}
       >
-        <span className="min-w-0">
-          <span className="flex items-center gap-1.5 font-medium">
-            <ColorDot color={goal.color} className="size-2" />
-            <span className="truncate">{goal.name}</span>
-          </span>
-          <span className="block truncate text-xs text-muted-foreground">{details}</span>
+        <span className="flex min-w-0 items-center gap-1.5 font-medium">
+          <ColorDot color={goal.color} className="size-2" />
+          <span className="truncate">{goal.name}</span>
         </span>
         {/* Name, bar, saved / target; on the phone the bar goes under them. */}
         <span aria-hidden className="flex h-[5px] overflow-hidden rounded-full bg-bar-soft max-sm:order-last max-sm:col-span-2">
