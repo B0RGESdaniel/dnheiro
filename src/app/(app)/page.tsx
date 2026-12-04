@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { BigAmount } from "@/components/detail-panel";
+import { PageStyle } from "@/components/page-style";
 import { SpendChart } from "@/features/budget/components/spend-chart";
 import { categoryAverages, getCategoryMonth, getDailySpent, type CategoryMonthData } from "@/features/budget/queries";
 import { categoryBar } from "@/features/categories/bar";
@@ -87,7 +88,9 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
     .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 
   return (
-    <div data-full-width className="space-y-4">
+    <div className="space-y-4">
+      {/* The cards take the whole width; the panel opens over them. */}
+      <PageStyle css={`[data-slot="sidebar-inset"] > main { max-width: none; }`} />
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
         {/* Two columns from lg; below it the columns dissolve and the phone order puts the month and A revisar first. */}
         <div className="grid gap-4 max-lg:contents">

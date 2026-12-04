@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PageStyle } from "@/components/page-style";
 import { formatBRL } from "@/lib/money";
 
 const frame = (open: boolean) =>
@@ -35,12 +36,15 @@ export function DetailPanel({ title, closeHref, hint, children }: { title?: stri
 }
 
 /**
- * The panel's container; `data-detail-panel` is what the layout looks for to make room. An `overlay`
+ * The panel's container; from lg it makes room for itself on the layout's right. An `overlay`
  * panel (Início's) takes no room: it opens over the page, with a shadow.
  */
+const PANEL_ROOM = `@media (width >= 64rem) { [data-slot="sidebar-inset"] { padding-right: var(--detail-panel); } }`;
+
 export function PanelFrame({ open, label = "Detalhes", overlay = false, children }: { open: boolean; label?: string; overlay?: boolean; children: ReactNode }) {
   return (
-    <aside data-detail-panel={overlay ? undefined : ""} aria-label={label} className={`${frame(open)} ${overlay ? "lg:shadow-xl" : ""}`}>
+    <aside aria-label={label} className={`${frame(open)} ${overlay ? "lg:shadow-xl" : ""}`}>
+      {overlay ? null : <PageStyle css={PANEL_ROOM} />}
       {children}
     </aside>
   );
