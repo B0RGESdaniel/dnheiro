@@ -63,8 +63,6 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
 
   return (
     <div className="space-y-4">
-      <p className="text-base text-soft">{formatYearMonth(today.slice(0, 7))}</p>
-
       <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <Summary overview={overview} plans={plans} month={today.slice(0, 7)} />
