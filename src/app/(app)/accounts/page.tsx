@@ -13,20 +13,22 @@ import { listDayTotals } from "@/features/investments/queries";
 import { cardToPay, openBillDue } from "@/features/accounts/overview";
 import { listCardOverviews, type CardOverview } from "@/features/accounts/overview-queries";
 import { BalanceChart } from "@/features/net-worth/components/balance-chart";
-import { NetWorthChart } from "@/features/net-worth/components/net-worth-chart";
+import { NetWorthCard, NetWorthSettings } from "@/features/net-worth/components/net-worth-card";
 import {
   cardDebtOf,
   changeSince,
   netWorthSeries,
   RANGE_LABELS,
+  RANGE_PHRASES,
   RANGES,
   rangeStart,
   type BalancePoint,
+  type NetWorthView,
   type Range,
 } from "@/features/net-worth/net-worth";
 import { listAccountHistory, listInvestments } from "@/features/net-worth/queries";
 import { OPEN_BILL } from "@/features/transactions/filters";
-import { addDays, addMonths, formatAgo, formatDateTime, formatShortDate, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
+import { addMonths, formatAgo, formatDateTime, formatShortDate, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
@@ -40,19 +42,18 @@ export default function AccountsPage({ searchParams }: PageProps<"/accounts">) {
 
 /** The chart's key for the investments' total (holdings); accounts use their id. */
 const INVESTMENTS = "investments";
-/** Days behind each account's sparkline and change. */
-const RECENT_DAYS = 30;
 /** Items of the open bill listed in the panel. */
 const OPEN_ITEMS = 8;
 /** Projected bills after the open one. */
 const UPCOMING = 3;
 
-type State = { range: Range; hidden: string[]; account: string | null; card: string | null };
+type State = { range: Range; view: NetWorthView; hidden: string[]; account: string | null; card: string | null };
 
 function hrefFor(state: State, change: Partial<State> = {}): string {
   const next = { ...state, ...change };
   const params = new URLSearchParams();
   if (next.range !== "3m") params.set("range", next.range);
+  if (next.view !== "net") params.set("view", next.view);
   if (next.hidden.length > 0) params.set("hide", next.hidden.join(","));
   if (next.account) params.set("a", next.account);
   if (next.card) params.set("card", next.card);
@@ -78,6 +79,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
   const rangeParam = one(params.range);
   const state: State = {
     range: RANGES.includes(rangeParam as Range) ? (rangeParam as Range) : "3m",
+    view: one(params.view) === "split" ? "split" : "net",
     hidden: (one(params.hide) ?? "").split(",").filter(Boolean),
     account: accounts.some((a) => a.id === one(params.a) && a.type === "checking") ? one(params.a)! : null,
     card: cards.some((c) => c.id === one(params.card)) ? one(params.card)! : null,
@@ -98,12 +100,16 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
   );
   const assets = shown.reduce((s, i) => s + Math.max(0, i.now), 0);
   const debts = shown.reduce((s, i) => s - Math.min(0, i.now), 0);
-  const first = series[0];
-  const moved = first && series.length > 1 ? assets - debts - first.netWorth : null;
+  const toggleHref = (key: string) =>
+    hrefFor(state, { hidden: state.hidden.includes(key) ? state.hidden.filter((k) => k !== key) : [...state.hidden, key] });
+  const hiddenItems = items.filter((i) => state.hidden.includes(i.key));
 
   const cashAccounts = checking.filter((a) => !a.countsAsInvestment);
   const toPay = cards.reduce((s, c) => s + cardToPay(c), 0);
-  const recentFrom = addDays(today, -RECENT_DAYS);
+  // Each account's sparkline and change follow the chart's range.
+  const from = rangeStart(state.range, today);
+  const inRange = (points: BalancePoint[]) => (from ? points.filter((p) => p.date >= from) : points);
+  const changeInRange = (points: BalancePoint[]) => changeSince(points, from ?? points[0]?.date ?? today);
   const selectedAccount = checking.find((a) => a.id === state.account);
   const selectedCard = cards.find((c) => c.id === state.card);
   const selectedId = (selectedAccount ?? selectedCard)?.id;
@@ -129,44 +135,21 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
                   </Link>
                 ))}
               </nav>
+              <NetWorthSettings
+                view={state.view}
+                viewHrefs={{ net: hrefFor(state, { view: "net" }), split: hrefFor(state, { view: "split" }) }}
+                items={items.map((i) => ({ key: i.key, name: i.name, color: i.color, now: i.now, shown: !state.hidden.includes(i.key), href: toggleHref(i.key) }))}
+              />
             </div>
-            <BigAmount cents={assets - debts} className={assets - debts < 0 ? "text-negative" : ""} />
-            <p className="text-[13px] text-muted-foreground">
-              ativos <span className="text-soft">{formatBRL(assets)}</span> · dívidas <span className="text-soft">{formatBRL(debts)}</span>
-              {moved !== null && first && (
-                <>
-                  {" "}
-                  · <span className={tone(moved)}>{signed(moved)}</span> desde {formatShortDate(first.date)}
-                </>
-              )}
-            </p>
-            {series.length > 1 ? (
-              <div className="mt-3">
-                <NetWorthChart data={series} />
-              </div>
-            ) : (
-              <p className="mt-3 rounded-lg bg-sunken px-3 py-6 text-center text-[13px] text-muted-foreground">
-                O histórico é gravado a cada sincronização e começa na primeira depois desta versão. Volte depois de alguns dias.
+            <NetWorthCard data={series} view={state.view} now={{ assets, debts }} period={RANGE_PHRASES[state.range]} />
+            {hiddenItems.length > 0 && (
+              <p className="mt-3 text-[12.5px] text-muted-foreground">
+                Fora do patrimônio: {hiddenItems.map((i) => i.name).join(", ")} ·{" "}
+                <Link href={hrefFor(state, { hidden: [] })} scroll={false} className="text-primary hover:underline">
+                  incluir de volta
+                </Link>
               </p>
             )}
-            <nav aria-label="Contas no gráfico" className="mt-3 flex flex-wrap gap-1.5">
-              {items.map((item) => {
-                const hidden = state.hidden.includes(item.key);
-                return (
-                  <Link
-                    key={item.key}
-                    href={hrefFor(state, { hidden: hidden ? state.hidden.filter((k) => k !== item.key) : [...state.hidden, item.key] })}
-                    scroll={false}
-                    aria-pressed={!hidden}
-                    title={hidden ? "Fora do gráfico · clique para incluir" : "Clique para tirar do gráfico"}
-                    className={`inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-[12.5px] ${hidden ? "bg-sunken text-muted-foreground line-through [&>span]:opacity-40" : "bg-card hover:border-primary"}`}
-                  >
-                    <ColorDot color={item.color} className="size-2" />
-                    {item.name}
-                  </Link>
-                );
-              })}
-            </nav>
           </section>
 
           <section aria-label="Contas" className="card tabular-nums">
@@ -181,8 +164,10 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
                   <AccountRow
                     key={account.id}
                     account={account}
-                    points={(history.get(account.id) ?? []).filter((p) => p.date >= recentFrom)}
-                    change={changeSince(history.get(account.id) ?? [], recentFrom)}
+                    points={inRange(history.get(account.id) ?? [])}
+                    change={changeInRange(history.get(account.id) ?? [])}
+                    period={RANGE_PHRASES[state.range]}
+                    excluded={state.hidden.includes(account.id)}
                     href={hrefFor(state, { account: state.account === account.id ? null : account.id, card: null })}
                     selected={state.account === account.id}
                   />
@@ -261,21 +246,26 @@ function AccountRow({
   account,
   points,
   change,
+  period,
+  excluded,
   href,
   selected,
 }: {
   account: AccountOverview;
   points: BalancePoint[];
   change: number | null;
+  period: string;
+  excluded: boolean;
   href: string;
   selected: boolean;
 }) {
   const updated = account.balanceUpdatedAt ? `atualizado ${formatAgo(account.balanceUpdatedAt)}` : "sem saldo do banco";
+  const sub = `${account.institution} · ${updated}${excluded ? " · fora do patrimônio" : ""}`;
   return (
     <RowLink href={href} selected={selected}>
-      <NameCell name={account.name} color={account.color} sub={`${account.institution} · ${updated}`} />
+      <NameCell name={account.name} color={account.color} sub={sub} />
       <span className="max-sm:hidden">{points.length > 1 && <BalanceChart data={points} sparkline />}</span>
-      <span className={`text-right text-[12.5px] max-sm:hidden ${change === null ? "text-muted-foreground" : tone(change)}`} title={`Nos últimos ${RECENT_DAYS} dias`}>
+      <span className={`text-right text-[12.5px] max-sm:hidden ${change === null ? "text-muted-foreground" : tone(change)}`} title={`Variação ${period}`}>
         {change === null ? "—" : signed(change)}
       </span>
       <span className="text-right font-medium">{account.balance === null ? "—" : formatBRL(account.balance)}</span>

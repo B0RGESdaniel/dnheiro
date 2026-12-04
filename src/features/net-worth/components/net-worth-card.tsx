@@ -1,0 +1,202 @@
+"use client";
+
+import { Settings } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { Area, AreaChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import { BigAmount } from "@/components/detail-panel";
+import { ColorDot } from "@/components/color-dot";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { formatIsoDate, formatShortDate } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
+import type { NetWorthPoint, NetWorthView } from "../net-worth";
+
+const config = {
+  netWorth: { label: "Patrimônio", color: "var(--primary)" },
+  assets: { label: "Ativos", color: "var(--primary)" },
+  debts: { label: "Dívidas", color: "var(--negative)" },
+} satisfies ChartConfig;
+
+const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
+const tone = (cents: number) => (cents < 0 ? "text-negative" : cents > 0 ? "text-positive" : "text-muted-foreground");
+const percent = (change: number, base: number) =>
+  base === 0
+    ? ""
+    : ` (${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs((change / Math.abs(base)) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%)`;
+
+/**
+ * Net worth on top of its chart: the big number follows the cursor (the day's value and the change since the
+ * period's start); without it, today's value and the period's change. `split` shows assets and debts as two lines.
+ */
+export function NetWorthCard({
+  data,
+  view,
+  now,
+  period,
+}: {
+  data: NetWorthPoint[];
+  view: NetWorthView;
+  now: { assets: number; debts: number };
+  /** "nos últimos 3 meses". */
+  period: string;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const first = data[0];
+  const point = hover !== null ? data[hover] : undefined;
+  const current = point ?? { assets: now.assets, debts: now.debts, netWorth: now.assets - now.debts };
+  const when = point ? `desde ${formatShortDate(first!.date)}` : period;
+
+  return (
+    <>
+      {view === "net" ? (
+        <>
+          <BigAmount cents={current.netWorth} className={current.netWorth < 0 ? "text-negative" : ""} />
+          <p className="min-h-5 text-[13px] text-muted-foreground">
+            {point && <span className="text-soft">{formatIsoDate(point.date)} · </span>}
+            {first && data.length > 1 && (
+              <>
+                <span className={tone(current.netWorth - first.netWorth)}>
+                  {signed(current.netWorth - first.netWorth)}
+                  {percent(current.netWorth - first.netWorth, first.netWorth)}
+                </span>{" "}
+                {when}
+              </>
+            )}
+          </p>
+        </>
+      ) : (
+        <div className="mt-2 flex flex-wrap gap-x-8 gap-y-2">
+          <Figure label="Ativos" color="var(--primary)" cents={current.assets}>
+            {first && data.length > 1 && <span className={tone(current.assets - first.assets)}>{signed(current.assets - first.assets)}</span>}
+          </Figure>
+          <Figure label="Dívidas" color="var(--negative)" cents={current.debts}>
+            {first && data.length > 1 && <span className={tone(first.debts - current.debts)}>{signed(current.debts - first.debts)}</span>}
+          </Figure>
+          <div className="ml-auto text-right">
+            <p className="text-[12.5px] text-muted-foreground">Líquido</p>
+            <p className="mt-1 text-lg font-medium text-soft">{formatBRL(current.netWorth)}</p>
+            <p className="min-h-5 text-[13px] text-muted-foreground">{point ? formatIsoDate(point.date) : period}</p>
+          </div>
+        </div>
+      )}
+      {data.length > 1 ? (
+        <div className="mt-3">
+          <Chart data={data} view={view} onHover={setHover} />
+        </div>
+      ) : (
+        <p className="mt-3 rounded-lg bg-sunken px-3 py-6 text-center text-[13px] text-muted-foreground">
+          O histórico é gravado a cada sincronização e começa na primeira depois desta versão. Volte depois de alguns dias.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Figure({ label, color, cents, children }: { label: string; color: string; cents: number; children: ReactNode }) {
+  return (
+    <div>
+      <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+        <ColorDot color={color} className="size-2" />
+        {label}
+      </p>
+      <p className="mt-0.5 text-2xl font-medium tracking-tight">{formatBRL(cents)}</p>
+      <p className="min-h-5 text-[13px]">{children}</p>
+    </div>
+  );
+}
+
+function Chart({ data, view, onHover }: { data: NetWorthPoint[]; view: NetWorthView; onHover: (index: number | null) => void }) {
+  const lines = view === "net" ? (["netWorth"] as const) : (["assets", "debts"] as const);
+  return (
+    <ChartContainer config={config} className="aspect-auto h-48 w-full" initialDimension={{ width: 640, height: 192 }}>
+      <AreaChart
+        data={data}
+        margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
+        onMouseMove={(state) => onHover(state.activeTooltipIndex === undefined ? null : Number(state.activeTooltipIndex))}
+        onMouseLeave={() => onHover(null)}
+      >
+        <defs>
+          <linearGradient id="net-worth-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.18} />
+            <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.02} />
+          </linearGradient>
+        </defs>
+        <XAxis
+          dataKey="date"
+          tickFormatter={formatShortDate}
+          tickLine={false}
+          axisLine={false}
+          tickMargin={6}
+          fontSize={11}
+          interval="preserveStartEnd"
+          minTickGap={32}
+        />
+        <YAxis hide domain={["auto", "auto"]} />
+        {/* The values show in the header above, so the tooltip only draws the cursor. */}
+        <ChartTooltip cursor={{ stroke: "var(--border)" }} content={() => null} />
+        {view === "net" && <ReferenceLine y={data[0]!.netWorth} stroke="var(--faint)" strokeDasharray="3 4" />}
+        {lines.map((key) => (
+          <Area
+            key={key}
+            dataKey={key}
+            type="monotone"
+            stroke={`var(--color-${key})`}
+            strokeWidth={2}
+            fill={key === "debts" ? "none" : "url(#net-worth-fill)"}
+            activeDot={{ r: 4, fill: "var(--card)", strokeWidth: 2 }}
+            isAnimationActive={false}
+          />
+        ))}
+      </AreaChart>
+    </ChartContainer>
+  );
+}
+
+export type NetWorthSettingsItem = { key: string; name: string; color: string; now: number; shown: boolean; href: string };
+
+/** The gear: one line or assets and debts, and which accounts count (each choice is a link the page built). */
+export function NetWorthSettings({ view, viewHrefs, items }: { view: NetWorthView; viewHrefs: Record<NetWorthView, string>; items: NetWorthSettingsItem[] }) {
+  const router = useRouter();
+  const go = (href: string) => router.push(href, { scroll: false });
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Ajustar gráfico"
+        title="Ajustar gráfico"
+        className="grid size-7 place-items-center rounded-lg border border-border text-soft hover:text-foreground"
+      >
+        <Settings className="size-3.5" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Mostrar</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={view} onValueChange={(next) => go(viewHrefs[next as NetWorthView])}>
+          <DropdownMenuRadioItem value="net" onSelect={(e) => e.preventDefault()}>
+            Líquido (uma linha)
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="split" onSelect={(e) => e.preventDefault()}>
+            Ativos e dívidas (duas linhas)
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Contas no patrimônio</DropdownMenuLabel>
+        {items.map((item) => (
+          <DropdownMenuCheckboxItem key={item.key} checked={item.shown} onCheckedChange={() => go(item.href)} onSelect={(e) => e.preventDefault()}>
+            <ColorDot color={item.color} />
+            <span className="truncate">{item.name}</span>
+            <span className="ml-auto text-xs text-muted-foreground tabular-nums">{formatBRL(item.now)}</span>
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

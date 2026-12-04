@@ -25,6 +25,17 @@ export type NetWorthPoint = { date: IsoDate; assets: number; debts: number; netW
 export const RANGES = ["1m", "3m", "ytd", "1y", "all"] as const;
 export type Range = (typeof RANGES)[number];
 export const RANGE_LABELS: Record<Range, string> = { "1m": "1M", "3m": "3M", ytd: "YTD", "1y": "1A", all: "Tudo" };
+/** The range in a sentence: "+R$ 120,00 nos últimos 3 meses". */
+export const RANGE_PHRASES: Record<Range, string> = {
+  "1m": "no último mês",
+  "3m": "nos últimos 3 meses",
+  ytd: "no ano",
+  "1y": "no último ano",
+  all: "desde o início",
+};
+
+/** The net worth chart: one line, or assets and debts as two. */
+export type NetWorthView = "net" | "split";
 
 /** First day shown for a range; null = all the history. */
 export function rangeStart(range: Range, today: IsoDate): IsoDate | null {
