@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   allocation,
-  growthSeries,
+  availableRanges,
   incomeSince,
   institutionLabel,
   liquidityOf,
   monthlyHistory,
   movementKind,
+  performanceSeries,
   yieldOf,
   type LiquidityInput,
   type Movement,
@@ -134,34 +135,53 @@ describe("liquidityOf", () => {
   });
 });
 
-describe("growthSeries", () => {
+describe("performanceSeries", () => {
   const days = [
-    { date: "2026-11-25", balance: 10000 },
-    { date: "2026-12-20", balance: 10600 },
+    { date: "2026-11-01", balance: 10000 },
+    { date: "2026-11-02", balance: 10100 },
+    { date: "2026-11-05", balance: 12201 },
   ];
 
-  it("measures growth from the first balance and rebuilds the months before it", () => {
-    const series = growthSeries({
-      months: ["2026-12", "2026-11", "2026-10", "2026-09"],
-      movements: [
-        move("2026-10-05", "BUY", "CREDIT", 3000),
-        move("2026-11-10", "BUY", "CREDIT", 2000),
-        move("2026-11-15", "SELL", "DEBIT", 500),
-        move("2026-12-01", "BUY", "CREDIT", 400),
-        move("2026-11-20", "INTEREST", "DEBIT", 99),
-      ],
-      days,
-    });
-    expect(series).toEqual([
-      // Before the first movement: nothing to rebuild from.
-      { month: "2026-10", total: 8500, contributed: 8500, growth: 0, rebuilt: true },
-      { month: "2026-11", total: 10000, contributed: 10000, growth: 0, rebuilt: false },
-      { month: "2026-12", total: 10600, contributed: 10400, growth: 200, rebuilt: false },
+  it("takes buys out of the return, also across days without a balance", () => {
+    const series = performanceSeries({ days, movements: [move("2026-11-04", "BUY", "CREDIT", 2000)], from: null });
+    expect(series.map((p) => [p.date, p.earned, p.contributed])).toEqual([
+      ["2026-11-01", 0, 0],
+      ["2026-11-02", 100, 0],
+      ["2026-11-05", 201, 2000],
     ]);
+    // 1% then 1% on what was there before the buy: 1.01 × 1.01.
+    expect(series.at(-1)!.twr).toBeCloseTo(0.0201, 6);
   });
 
-  it("is empty without a recorded balance", () => {
-    expect(growthSeries({ months: ["2026-11"], movements: [move("2026-11-10", "BUY", "CREDIT", 1)], days: [] })).toEqual([]);
+  it("counts sells as money taken out and income paid out as return", () => {
+    const series = performanceSeries({
+      days: [
+        { date: "2026-11-01", balance: 10000 },
+        { date: "2026-11-02", balance: 9050 },
+      ],
+      movements: [move("2026-11-02", "SELL", "DEBIT", 1000), move("2026-11-02", "INTEREST", "DEBIT", 30)],
+      from: null,
+    });
+    expect(series.at(-1)).toMatchObject({ earned: 50, contributed: -1000 });
+    expect(series.at(-1)!.twr).toBeCloseTo(0.005, 6);
+  });
+
+  it("starts at the first balance on or after the range start, ignoring earlier movements", () => {
+    const series = performanceSeries({ days, movements: [move("2026-11-02", "BUY", "CREDIT", 5000)], from: "2026-11-02" });
+    expect(series[0]).toEqual({ date: "2026-11-02", total: 10100, earned: 0, contributed: 0, twr: 0 });
+    expect(series.at(-1)!.earned).toBe(2101);
+  });
+
+  it("is empty without balances in the range", () => {
+    expect(performanceSeries({ days, movements: [], from: "2026-12-01" })).toEqual([]);
+  });
+});
+
+describe("availableRanges", () => {
+  it("leaves out the ranges that start before the history", () => {
+    expect(availableRanges("2026-10-20", "2026-12-04")).toEqual(["1m", "all"]);
+    expect(availableRanges("2026-01-15", "2026-12-04")).toEqual(["1m", "3m", "all"]);
+    expect(availableRanges("2025-01-01", "2026-12-04")).toEqual(["1m", "3m", "ytd", "1y", "all"]);
   });
 });
 

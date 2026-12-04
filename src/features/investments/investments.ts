@@ -1,4 +1,4 @@
-import type { InvestmentLike } from "@/features/net-worth/net-worth";
+import { RANGES, rangeStart, type InvestmentLike, type Range } from "@/features/net-worth/net-worth";
 import { formatIsoDate, type IsoDate, type YearMonth } from "@/lib/dates";
 
 export type Movement = {
@@ -168,43 +168,59 @@ export function liquidityOf(h: LiquidityInput, today: IsoDate): string | null {
   return null;
 }
 
-export type GrowthBar = {
-  month: YearMonth;
-  /** Balance at the end of the month (the last recorded one, or rebuilt from the movements). */
+export type PerformancePoint = {
+  date: IsoDate;
+  /** Balance recorded that day. */
   total: number;
-  /** What growth leaves: the money put in, net of withdrawals, plus whatever earned before the first balance. */
+  /** Earned since the first point, in cents: the change in balance less the money put in. */
+  earned: number;
+  /** Money put in since the first point, net of withdrawals. */
   contributed: number;
-  /** Earned since the first recorded balance, cumulative; 0 before it. */
-  growth: number;
-  /** No balance recorded by then: the total is the first balance less the movements after the month. */
-  rebuilt: boolean;
+  /** Time-weighted return since the first point (0.012 = 1.2%): each stretch between balances compounded, flows excluded. */
+  twr: number;
 };
 
 /**
- * Month by month, oldest first: how the balance splits into money put in and what it earned. The
- * earnings are only measured from the first recorded balance; earlier months are rebuilt from it by
- * undoing the buys and sells, so what they earned stays inside "contributed". Empty without a balance.
+ * Day by day from the first recorded balance on or after `from` (null = all of them): what was earned
+ * and the time-weighted return, with buys and sells between two balances taken out as money put in or
+ * taken out. Income paid out and taxes stay in the return. Only recorded balances; nothing is rebuilt.
  */
-export function growthSeries(input: { months: readonly YearMonth[]; movements: readonly Movement[]; days: readonly DayTotal[] }): GrowthBar[] {
-  const days = [...input.days].sort((a, b) => a.date.localeCompare(b.date));
-  const first = days[0];
-  if (!first) return [];
-  const net = (from: (m: Movement) => boolean) =>
-    input.movements.filter(from).reduce((s, m) => {
-      const kind = movementKind(m);
-      return kind === "buy" ? s + m.amount : kind === "sell" ? s - m.amount : s;
-    }, 0);
-
-  return [...input.months]
-    .sort()
-    .filter((month) => month >= monthOf(first.date) || input.movements.some((m) => monthOf(m.date) <= month))
-    .map((month): GrowthBar => {
-      const last = days.filter((d) => monthOf(d.date) <= month).at(-1);
-      if (!last) {
-        const total = Math.max(0, first.balance - net((m) => monthOf(m.date) > month && m.date <= first.date));
-        return { month, total, contributed: total, growth: 0, rebuilt: true };
-      }
-      const growth = last.balance - first.balance - net((m) => m.date > first.date && m.date <= last.date);
-      return { month, total: last.balance, contributed: last.balance - growth, growth, rebuilt: false };
+export function performanceSeries(input: { days: readonly DayTotal[]; movements: readonly Movement[]; from: IsoDate | null }): PerformancePoint[] {
+  const { from } = input;
+  const days = input.days.filter((d) => from === null || d.date >= from).sort((a, b) => a.date.localeCompare(b.date));
+  const points: PerformancePoint[] = [];
+  for (const [i, day] of days.entries()) {
+    const prev = days[i - 1];
+    const last = points.at(-1);
+    if (!prev || !last) {
+      points.push({ date: day.date, total: day.balance, earned: 0, contributed: 0, twr: 0 });
+      continue;
+    }
+    const flow = input.movements
+      .filter((m) => m.date > prev.date && m.date <= day.date)
+      .reduce((s, m) => {
+        const kind = movementKind(m);
+        return kind === "buy" ? s + m.amount : kind === "sell" ? s - m.amount : s;
+      }, 0);
+    const twr = prev.balance > 0 ? (1 + last.twr) * ((day.balance - flow) / prev.balance) - 1 : last.twr;
+    points.push({
+      date: day.date,
+      total: day.balance,
+      earned: last.earned + day.balance - prev.balance - flow,
+      contributed: last.contributed + flow,
+      twr,
     });
+  }
+  return points;
+}
+
+/**
+ * The ranges worth offering with history starting on `first`: one that starts before it would show
+ * the same as "Tudo", so it is left out. The shortest range and "Tudo" always stay.
+ */
+export function availableRanges(first: IsoDate, today: IsoDate): Range[] {
+  return RANGES.filter((range, i) => {
+    const start = rangeStart(range, today);
+    return i === 0 || start === null || start > first;
+  });
 }

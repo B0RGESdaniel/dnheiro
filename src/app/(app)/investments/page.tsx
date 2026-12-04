@@ -4,17 +4,18 @@ import { BigAmount, DetailPanel, PanelSection } from "@/components/detail-panel"
 import { ColorDot } from "@/components/color-dot";
 import { listHoldingGoalLabels } from "@/features/goals/queries";
 import { DistributionBar } from "@/features/investments/components/distribution-bar";
-import { GrowthChart } from "@/features/investments/components/growth-chart";
 import { LiquidityCell } from "@/features/investments/components/liquidity-cell";
+import { PerformanceChart, type PerformanceMode } from "@/features/investments/components/performance-chart";
 import {
   allocation,
   assetClassLabel,
   ALLOCATION_VIEW_LABELS,
-  growthSeries,
+  availableRanges,
   incomeSince,
   institutionLabel,
   liquidityOf,
   movementKind,
+  performanceSeries,
   yieldOf,
   type AllocationView,
   type Movement,
@@ -22,15 +23,14 @@ import {
 } from "@/features/investments/investments";
 import { listDayTotals, listHoldingSnapshots, listMovements } from "@/features/investments/queries";
 import { BalanceChart } from "@/features/net-worth/components/balance-chart";
-import { rateLabel, shortInvestmentName } from "@/features/net-worth/net-worth";
+import { RANGE_LABELS, RANGES, rangeStart, rateLabel, shortInvestmentName, type Range } from "@/features/net-worth/net-worth";
 import { listInvestmentAccounts, listInvestments, type InvestmentAccount } from "@/features/net-worth/queries";
 import type { Investment } from "@/db/schema";
-import { addMonths, currentYearMonth, formatIsoDate, formatShortDate, shiftYearMonth, todayInSaoPaulo } from "@/lib/dates";
+import { addMonths, formatIsoDate, formatShortDate, todayInSaoPaulo } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
-/** Months in the growth chart. */
-const CHART_MONTHS = 12;
+const MODE_LABELS: Record<PerformanceMode, string> = { balance: "Saldo", earned: "Rendimento" };
 const VIEWS = Object.keys(ALLOCATION_VIEW_LABELS) as AllocationView[];
 
 export default function InvestmentsPage({ searchParams }: PageProps<"/investments">) {
@@ -41,19 +41,23 @@ export default function InvestmentsPage({ searchParams }: PageProps<"/investment
   );
 }
 
-type State = { view: AllocationView; holding: string | null };
+type State = { view: AllocationView; holding: string | null; range: Range; chart: PerformanceMode };
 
 function hrefFor(state: State, change: Partial<State> = {}): string {
   const next = { ...state, ...change };
   const params = new URLSearchParams();
   if (next.view !== "share") params.set("view", next.view);
   if (next.holding) params.set("h", next.holding);
+  if (next.range !== "3m") params.set("range", next.range);
+  if (next.chart !== "balance") params.set("chart", next.chart);
   const query = params.toString();
   return query ? `/investments?${query}` : "/investments";
 }
 
 const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
 const tone = (cents: number) => (cents < 0 ? "text-negative" : cents > 0 ? "text-positive" : "");
+const percent = (ratio: number) =>
+  `${Math.abs(ratio * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 const isActive = (h: Investment) => h.balance > 0 && h.status !== "TOTAL_WITHDRAWAL";
 
 /** "CDB 115% do CDI" for fixed income with a rate; the ticker or a short name otherwise. */
@@ -66,7 +70,6 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   await requireSession();
   const params = await searchParams;
   const today = todayInSaoPaulo();
-  const current = currentYearMonth();
   const [holdings, brokerage, movements, days, goalLabels] = await Promise.all([
     listInvestments(),
     listInvestmentAccounts(),
@@ -78,11 +81,16 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   const state: State = {
     view: VIEWS.includes(params.view as AllocationView) ? (params.view as AllocationView) : "share",
     holding: typeof params.h === "string" && holdings.some((h) => h.id === params.h) ? params.h : null,
+    range: RANGES.includes(params.range as Range) ? (params.range as Range) : "3m",
+    chart: params.chart === "earned" ? "earned" : "balance",
   };
 
   const total = active.reduce((s, h) => s + h.balance, 0) + brokerage.reduce((s, a) => s + a.balance, 0);
-  const months = Array.from({ length: CHART_MONTHS }, (_, i) => shiftYearMonth(current, -i));
-  const bars = growthSeries({ months, movements, days });
+  const ranges = days[0] ? availableRanges(days[0].date, today) : [...RANGES];
+  const range = ranges.includes(state.range) ? state.range : "all";
+  const series = performanceSeries({ days, movements, from: rangeStart(range, today) });
+  const first = series[0];
+  const last = series.at(-1);
   const income12 = incomeSince(movements, addMonths(today, -12));
   const liquidity = (h: Investment) => liquidityOf(h, today);
   const slices = allocation([
@@ -96,32 +104,45 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
       <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <section aria-label="Investido" className="card tabular-nums">
-            <h2 className="text-[13px] font-medium text-soft">Investido</h2>
-            <BigAmount cents={total} />
-            {bars.length === 0 ? (
-              <p className="mt-3 text-[13px] text-muted-foreground">Nenhum saldo gravado ainda. Ele é gravado a cada sincronização.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[13px] font-medium text-soft">Investido</h2>
+              <div className="ml-auto flex flex-wrap gap-1.5">
+                <Segmented
+                  label="Gráfico"
+                  options={(["balance", "earned"] as const).map((chart) => ({ key: chart, label: MODE_LABELS[chart], href: hrefFor(state, { chart }) }))}
+                  current={state.chart}
+                />
+                <Segmented
+                  label="Período"
+                  options={RANGES.map((r) => ({
+                    key: r,
+                    label: RANGE_LABELS[r],
+                    href: ranges.includes(r) ? hrefFor(state, { range: r }) : null,
+                  }))}
+                  current={range}
+                  disabledTitle={days[0] && `Histórico começa em ${formatShortDate(days[0].date)}`}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <BigAmount cents={total} />
+              {first && last && series.length > 1 && (
+                <span
+                  title={`rendimento ${signed(last.earned)} · aportes ${signed(last.contributed)} desde ${formatShortDate(first.date)}`}
+                  className={`rounded-full px-2 py-0.5 text-[13px] font-medium tabular-nums ${last.twr < 0 ? "bg-negative-soft text-negative" : "bg-positive-soft text-positive"}`}
+                >
+                  {last.twr < 0 ? "▼" : "▲"} {percent(last.twr)}
+                </span>
+              )}
+            </div>
+            {series.length > 1 ? (
+              <div className="mt-3">
+                <PerformanceChart data={series} mode={state.chart} />
+              </div>
             ) : (
-              <>
-                <div className="mt-3">
-                  <GrowthChart bars={bars} />
-                </div>
-                <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <li className="flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-sm bg-bar" />
-                    aportes líquidos
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-sm bg-positive-strong" />
-                    rendimento medido
-                  </li>
-                  {bars.some((b) => b.rebuilt) && days[0] && (
-                    <li className="flex items-center gap-1.5">
-                      <span className="size-2.5 rounded-sm bg-bar-soft" />
-                      antes de {formatShortDate(days[0].date)}, reconstruído pelas compras e vendas
-                    </li>
-                  )}
-                </ul>
-              </>
+              <p className="mt-3 rounded-lg bg-sunken px-3 py-6 text-center text-[13px] text-muted-foreground">
+                O saldo é gravado a cada sincronização. O gráfico aparece a partir do segundo dia gravado.
+              </p>
             )}
           </section>
 
@@ -323,3 +344,38 @@ async function HoldingDetail({
 }
 
 const pctOf = (part: number, whole: number) => `${((part / whole) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
+/** A segmented control of links; an option without href shows dimmed, not clickable. */
+function Segmented<K extends string>({
+  label,
+  options,
+  current,
+  disabledTitle,
+}: {
+  label: string;
+  options: { key: K; label: string; href: string | null }[];
+  current: K;
+  disabledTitle?: string;
+}) {
+  return (
+    <nav aria-label={label} className="inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
+      {options.map((option) =>
+        option.href === null ? (
+          <span key={option.key} title={disabledTitle} className="rounded-md px-2.5 py-0.5 text-soft opacity-40">
+            {option.label}
+          </span>
+        ) : (
+          <Link
+            key={option.key}
+            href={option.href}
+            scroll={false}
+            aria-current={current === option.key ? "true" : undefined}
+            className={`rounded-md px-2.5 py-0.5 ${current === option.key ? "bg-card text-foreground shadow-sm" : "text-soft hover:text-foreground"}`}
+          >
+            {option.label}
+          </Link>
+        ),
+      )}
+    </nav>
+  );
+}
