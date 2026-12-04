@@ -15,7 +15,6 @@ import {
   institutionLabel,
   liquidityBucket,
   liquidityOf,
-  monthlyHistory,
   movementKind,
   yieldOf,
   type Dimension,
@@ -27,7 +26,7 @@ import { BalanceChart } from "@/features/net-worth/components/balance-chart";
 import { rateLabel, shortInvestmentName } from "@/features/net-worth/net-worth";
 import { listInvestmentAccounts, listInvestments, type InvestmentAccount } from "@/features/net-worth/queries";
 import type { Investment } from "@/db/schema";
-import { addMonths, currentYearMonth, formatDateTime, formatIsoDate, formatShortDate, formatYearMonth, shiftYearMonth, todayInSaoPaulo } from "@/lib/dates";
+import { addMonths, currentYearMonth, formatIsoDate, formatShortDate, shiftYearMonth, todayInSaoPaulo } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
@@ -85,43 +84,21 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   const total = active.reduce((s, h) => s + h.balance, 0) + brokerage.reduce((s, a) => s + a.balance, 0);
   const months = Array.from({ length: CHART_MONTHS }, (_, i) => shiftYearMonth(current, -i));
   const bars = growthSeries({ months, movements, days });
-  const [now] = monthlyHistory({ months: [current], movements, days });
   const income12 = incomeSince(movements, addMonths(today, -12));
   const liquidity = (h: Investment) => liquidityOf(h, today);
   const slices = allocation([
     ...active.map((h) => ({ label: state.by === "liquidity" ? liquidityBucket(liquidity(h)) : assetClassLabel(h), balance: h.balance })),
     ...brokerage.map((a) => ({ label: state.by === "liquidity" ? "Diária" : "Conta de corretora", balance: a.balance })),
   ]);
-  const updatedAt = holdings.reduce<Date | null>((d, h) => (!d || h.updatedAt > d ? h.updatedAt : d), null);
   const selected = holdings.find((h) => h.id === state.holding);
 
   return (
     <div className="space-y-4">
-      {updatedAt && <p className="text-xs text-muted-foreground sm:text-right">saldos de {formatDateTime(updatedAt)}</p>}
-
       <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <section aria-label="Investido" className="card tabular-nums">
             <h2 className="text-[13px] font-medium text-soft">Investido</h2>
             <BigAmount cents={total} />
-            <p className="text-[13px] text-muted-foreground">
-              em {formatYearMonth(current).split(" ")[0]}:{" "}
-              {now && (now.buys || now.sells || now.income || now.growth !== null) ? (
-                <>
-                  aportes <span className="text-soft">{formatBRL(now.buys - now.sells)}</span> · proventos{" "}
-                  <span className="text-soft">{formatBRL(now.income)}</span>
-                  {now.growth !== null && (
-                    <>
-                      {" "}
-                      · rendeu <span className={tone(now.growth)}>{signed(now.growth)}</span>
-                      {now.growthSince && ` desde ${formatShortDate(now.growthSince)}`}
-                    </>
-                  )}
-                </>
-              ) : (
-                "sem movimentações"
-              )}
-            </p>
             {bars.length === 0 ? (
               <p className="mt-3 text-[13px] text-muted-foreground">Nenhum saldo gravado ainda. Ele é gravado a cada sincronização.</p>
             ) : (
@@ -190,8 +167,6 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
                     key={h.id}
                     holding={h}
                     liquidity={liquidity(h)}
-                    goal={goalLabels.get(h.id) ?? null}
-                    income={income12.get(h.externalId) ?? 0}
                     href={hrefFor(state, { holding: state.holding === h.id ? null : h.id })}
                     selected={state.holding === h.id}
                   />
@@ -225,28 +200,20 @@ const ROW = "-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 roun
 function HoldingRow({
   holding,
   liquidity,
-  goal,
-  income,
   href,
   selected,
 }: {
   holding: Investment;
   liquidity: string | null;
-  goal: string | null;
-  income: number;
   href: string;
   selected: boolean;
 }) {
   const profit = yieldOf(holding);
-  const sub = [institutionLabel(holding) ?? assetClassLabel(holding), goal, income > 0 && `proventos 12m ${formatBRL(income)}`].filter(Boolean).join(" · ");
   return (
     <li className="border-t border-divider first:border-t-0">
       <Link href={href} scroll={false} aria-current={selected ? "true" : undefined} className={`${ROW} ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}>
-        <span className="min-w-0">
-          <span className="block truncate font-medium" title={holding.name}>
-            {holdingTitle(holding)}
-          </span>
-          <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+        <span className="block min-w-0 truncate font-medium" title={holding.name}>
+          {holdingTitle(holding)}
         </span>
         <span className="text-right max-sm:hidden">{liquidity ?? <span className="text-muted-foreground">—</span>}</span>
         <span className={`text-right max-sm:hidden ${profit === null ? "text-muted-foreground" : tone(profit)}`}>{profit === null ? "—" : signed(profit)}</span>
@@ -261,12 +228,9 @@ function BrokerageRow({ account }: { account: InvestmentAccount }) {
   return (
     <li className="border-t border-divider first:border-t-0">
       <Link href={`/accounts?a=${account.id}`} className={`${ROW} hover:bg-sunken`}>
-        <span className="min-w-0">
-          <span className="flex items-center gap-1.5 font-medium">
-            <ColorDot color={account.color} className="size-2" />
-            <span className="truncate">{account.name}</span>
-          </span>
-          <span className="block truncate pl-3.5 text-xs text-muted-foreground">{account.institution} · conta tratada como investimento</span>
+        <span className="flex min-w-0 items-center gap-1.5 font-medium">
+          <ColorDot color={account.color} className="size-2" />
+          <span className="truncate">{account.name}</span>
         </span>
         <span className="text-right max-sm:hidden">Diária</span>
         <span className="text-right text-muted-foreground max-sm:hidden">—</span>
