@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { DetailPanel } from "@/components/detail-panel";
-import { MonthNav } from "@/components/page-header";
 import type { BudgetValue } from "@/features/budget/budget";
 import { CapEditor, MonthBadge } from "@/features/budget/components/budget-editor";
 import { averageSpent, historyOf, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
@@ -80,29 +79,6 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <MonthNav prev={hrefFor(shiftYearMonth(month, -1), selection)} next={hrefFor(shiftYearMonth(month, 1), selection)} as="p" className="min-w-44 text-base font-normal text-soft">
-          {formatYearMonth(month)}
-        </MonthNav>
-        <span className="ml-auto flex gap-2">
-          <GroupDialog
-            trigger={
-              <button type="button" className="btn-secondary px-3 py-1.5 text-[13px]">
-                + Grupo
-              </button>
-            }
-          />
-          <CategoryDialog
-            groups={groupOptions}
-            trigger={
-              <button type="button" className="btn-secondary px-3 py-1.5 text-[13px]">
-                + Categoria
-              </button>
-            }
-          />
-        </span>
-      </header>
-
       <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <Summary data={data} />

@@ -13,12 +13,22 @@ import { groupInputSchema } from "../schema";
 
 type Group = { id: string; name: string; categoryCount: number };
 
+type Props = {
+  group?: Group;
+  /** Without one, the dialog is opened from outside through `open`/`onOpenChange`. */
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
+
 /** Create (no `group`) or rename a group; undoing it lives in the same dialog. */
-export function GroupDialog({ group, trigger }: { group?: Group; trigger: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function GroupDialog({ group, trigger, open: controlled, onOpenChange }: Props) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{group ? "Renomear grupo" : "Novo grupo"}</DialogTitle>

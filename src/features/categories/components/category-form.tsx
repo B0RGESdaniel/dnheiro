@@ -30,15 +30,20 @@ type Props = {
   category?: CategoryListItem;
   /** The groups it can go in. */
   groups: Option[];
-  trigger: ReactNode;
+  /** Without one, the dialog is opened from outside through `open`/`onOpenChange`. */
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 /** Create (no `category`) or edit a category. The form mounts fresh each time it opens. */
-export function CategoryDialog({ category, groups, trigger }: Props) {
-  const [open, setOpen] = useState(false);
+export function CategoryDialog({ category, groups, trigger, open: controlled, onOpenChange }: Props) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{category ? "Editar categoria" : "Nova categoria"}</DialogTitle>
