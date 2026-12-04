@@ -3,6 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { useConfirm } from "@/components/confirm-dialog";
+import { panelActionClass } from "@/components/detail-panel";
 import { Button } from "@/components/ui/button";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate, formatShortDate, formatYearMonth } from "@/lib/dates";
@@ -85,6 +86,42 @@ function useAction() {
   return { pending, error, run };
 }
 
+/** The panel bar's actions: ending (or reactivating) and deleting the item. */
+export function RecurringActions({ item }: { item: Pick<RecurringListItem, "id" | "name" | "endedAt"> }) {
+  const { pending, error, run } = useAction();
+  const confirm = useConfirm();
+  return (
+    <>
+      {error && <span className="truncate text-xs text-destructive">{error}</span>}
+      <button
+        type="button"
+        disabled={pending}
+        title={item.endedAt ? undefined : "Assinatura cancelada: deixa de ser esperada a partir de hoje"}
+        onClick={() => run(() => setRecurringEnded(item.id, !item.endedAt))}
+        className={panelActionClass}
+      >
+        {item.endedAt ? "Reativar" : "Encerrar"}
+      </button>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={async () => {
+          const confirmed = await confirm({
+            title: `Excluir "${item.name}"?`,
+            description: "As transações continuam, só deixam de ser ocorrências.",
+            action: "Excluir",
+            destructive: true,
+          });
+          if (confirmed) run(() => deleteRecurring(item.id));
+        }}
+        className="rounded-md px-2 py-1 text-[13px] text-negative hover:bg-sunken"
+      >
+        Excluir
+      </button>
+    </>
+  );
+}
+
 /** The recurring item's panel: what is late, the criteria as editable chips, timeline, totals per year and occurrences. */
 export function RecurringPanel({
   item,
@@ -111,7 +148,7 @@ export function RecurringPanel({
 
   return (
     <div className={`text-sm ${pending ? "opacity-60" : ""}`}>
-      <h2 className="flex items-center gap-2 pr-8 text-lg font-semibold">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
         <ColorDot color={item.categoryColor} />
         <span className="truncate">{item.name}</span>
       </h2>
@@ -200,34 +237,6 @@ export function RecurringPanel({
         )}
       </Section>
 
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-divider pt-4">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={pending}
-          title={item.endedAt ? undefined : "Assinatura cancelada: deixa de ser esperada a partir de hoje"}
-          onClick={() => run(() => setRecurringEnded(item.id, !item.endedAt))}
-        >
-          {item.endedAt ? "Reativar" : "Encerrar"}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-negative"
-          disabled={pending}
-          onClick={async () => {
-            const confirmed = await confirm({
-              title: `Excluir "${item.name}"?`,
-              description: "As transações continuam, só deixam de ser ocorrências.",
-              action: "Excluir",
-              destructive: true,
-            });
-            if (confirmed) run(() => deleteRecurring(item.id));
-          }}
-        >
-          Excluir
-        </Button>
-      </div>
       {error && <p className="mt-2 text-destructive">{error}</p>}
     </div>
   );

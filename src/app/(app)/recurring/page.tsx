@@ -4,7 +4,7 @@ import { ColorDot } from "@/components/color-dot";
 import { DetailPanel } from "@/components/detail-panel";
 import { listAccounts } from "@/features/accounts/queries";
 import { listInstallmentPlansWithCard, listPlanInstallments, type InstallmentPlanWithCard } from "@/features/installments/queries";
-import { RecurringPanel } from "@/features/recurring/components/recurring-panel";
+import { RecurringActions, RecurringPanel } from "@/features/recurring/components/recurring-panel";
 import { recurringOverview, timeline, yearTotals, type MonthStatus } from "@/features/recurring/overview";
 import { listOccurrenceCandidates, listRecurringExpenses, listRecurringSkips, type RecurringListItem } from "@/features/recurring/queries";
 import { previewRecurringMatch } from "@/features/recurring/service";
@@ -58,6 +58,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
       : typeof p === "string" && plans.some((plan) => plan.key === p)
         ? { kind: "plan", key: p }
         : null;
+  const selectedItem = selection?.kind === "recurring" ? items.find((i) => i.id === selection.id) : undefined;
   // What the active monthly items add up to, late ones included.
   const statusOf = new Map<string, MonthStatus>(overview.thisMonth.map((e) => [e.item.id, e.status]));
 
@@ -69,7 +70,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
           <RecurringList overview={overview} selection={selection} />
           <InstallmentList plans={byEnd} categories={categories} selection={selection} />
         </div>
-        <DetailPanel title={selection?.kind === "plan" ? "Parcela" : "Recorrente"} closeHref={hrefFor()} hint="Clique num recorrente para ver e editar os critérios, a linha do tempo e as transações; numa parcela para ver a compra.">
+        <DetailPanel title={selection?.kind === "plan" ? "Parcela" : "Recorrente"} actions={selectedItem && <RecurringActions item={{ id: selectedItem.id, name: selectedItem.name, endedAt: selectedItem.endedAt }} />} closeHref={hrefFor()} hint="Clique num recorrente para ver e editar os critérios, a linha do tempo e as transações; numa parcela para ver a compra.">
           {selection && (
             <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
               {selection.kind === "recurring" ? (
