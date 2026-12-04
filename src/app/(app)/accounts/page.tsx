@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { BigAmount, DetailPanel, PanelSection } from "@/components/detail-panel";
+import { BigAmount, DetailPanel, PanelSection, panelActionClass } from "@/components/detail-panel";
 import { AccountDialog } from "@/features/accounts/components/account-form";
 import { InvestmentToggle } from "@/features/accounts/components/investment-toggle";
 import { listAccountOverviews, listAccounts, listRecentTransactions, type AccountOverview } from "@/features/accounts/queries";
@@ -106,6 +106,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
   const recentFrom = addDays(today, -RECENT_DAYS);
   const selectedAccount = checking.find((a) => a.id === state.account);
   const selectedCard = cards.find((c) => c.id === state.card);
+  const selectedId = (selectedAccount ?? selectedCard)?.id;
   const closed = { ...state, account: null, card: null };
 
   return (
@@ -212,7 +213,10 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
           </section>
         </div>
 
-        <DetailPanel title={selectedCard ? "Cartão" : "Conta"} closeHref={hrefFor(closed)} hint="Clique numa conta para ver o saldo ao longo do tempo, ou num cartão para ver as faturas.">
+        <DetailPanel
+          title={selectedCard ? "Cartão" : "Conta"}
+          actions={selectedId && <EditAccount id={selectedId} />}
+          closeHref={hrefFor(closed)} hint="Clique numa conta para ver o saldo ao longo do tempo, ou num cartão para ver as faturas.">
           {selectedAccount ? (
             <AccountDetail account={selectedAccount} points={history.get(selectedAccount.id) ?? []} />
           ) : selectedCard ? (
@@ -316,7 +320,7 @@ async function EditAccount({ id }: { id: string }) {
       type={account.type}
       account={account}
       trigger={
-        <button type="button" className="btn-secondary ml-auto px-2.5 py-1 text-xs font-normal">
+        <button type="button" className={panelActionClass}>
           Editar
         </button>
       }
@@ -328,10 +332,9 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
   const recent = await listRecentTransactions(account.id);
   return (
     <div className="tabular-nums">
-      <h2 className="flex items-center gap-2 pr-6 text-[17px] font-semibold">
+      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
         <ColorDot color={account.color} />
         {account.name}
-        <EditAccount id={account.id} />
       </h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {account.institution} · conta corrente
@@ -402,10 +405,9 @@ async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate 
   const upcoming = forecast?.slice(1, 1 + UPCOMING) ?? [];
   return (
     <div className="tabular-nums">
-      <h2 className="flex items-center gap-2 pr-6 text-[17px] font-semibold">
+      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
         <ColorDot color={card.color} />
         {card.name}
-        <EditAccount id={card.id} />
       </h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {card.closingDay && card.dueDay ? `fecha dia ${card.closingDay} · vence dia ${card.dueDay}` : "sem dias de fechamento e vencimento"}

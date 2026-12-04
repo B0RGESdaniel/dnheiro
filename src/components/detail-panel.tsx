@@ -13,13 +13,14 @@ const frame = (open: boolean) =>
  * below lg over the list from the bottom. Its header holds the title, actions and the close button; the body scrolls.
  * Without `children` it shows the empty state, and on the phone it stays hidden.
  */
-export function DetailPanel({ title, closeHref, hint, children }: { title?: string; closeHref: string; hint: string; children?: ReactNode }) {
+export function DetailPanel({ title, actions, closeHref, hint, children }: { title?: string; actions?: ReactNode; closeHref: string; hint: string; children?: ReactNode }) {
   return (
     <PanelFrame open={!!children}>
       {children ? (
         <>
           <PanelHeader
             title={title}
+            actions={actions}
             close={
               <Link href={closeHref} scroll={false} className={closeClass} aria-label="Fechar">
                 <X className="size-4" aria-hidden />
@@ -51,6 +52,9 @@ export function PanelFrame({ open, label = "Detalhes", overlay = false, children
 }
 
 export const closeClass = "rounded-md p-1 text-muted-foreground hover:bg-sunken";
+
+/** The bar's action button: edits and state changes of the selected item live here. */
+export const panelActionClass = "btn-secondary px-2.5 py-1 text-[13px]";
 
 /** As tall as the top bar, so both lines meet. */
 export function PanelHeader({ title, actions, close }: { title?: ReactNode; actions?: ReactNode; close?: ReactNode }) {
