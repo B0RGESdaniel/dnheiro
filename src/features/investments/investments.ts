@@ -74,9 +74,10 @@ export function monthlyHistory(input: { months: readonly YearMonth[]; movements:
   });
 }
 
-export type Dimension = "liquidity" | "type";
+/** How the allocation legend reads each slice: its share of the total or its amount. */
+export type AllocationView = "share" | "value";
 
-export const DIMENSION_LABELS: Record<Dimension, string> = { liquidity: "Liquidez", type: "Tipo" };
+export const ALLOCATION_VIEW_LABELS: Record<AllocationView, string> = { share: "%", value: "R$" };
 
 export type HoldingLike = InvestmentLike & { issuer: string | null };
 
@@ -105,12 +106,6 @@ const shortIssuer = (issuer: string) => issuer.split(" - ")[0]!.trim();
 /** "CDB", "FII", "Ações"…: the holding's product, else its broad type. */
 export function assetClassLabel(h: Pick<HoldingLike, "type" | "subtype">): string {
   return (h.subtype && CLASS_LABELS[h.subtype]) || TYPE_LABELS[h.type] || "Outros";
-}
-
-/** The allocation group of a liquidity: "Carência até 03/11/2028" → "Carência"; unknown → "Sem informação". */
-export function liquidityBucket(label: string | null): string {
-  if (!label) return "Sem informação";
-  return label.startsWith("Carência") ? "Carência" : label;
 }
 
 export type Slice = { label: string; total: number; share: number; count: number };

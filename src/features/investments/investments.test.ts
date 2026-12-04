@@ -4,7 +4,6 @@ import {
   growthSeries,
   incomeSince,
   institutionLabel,
-  liquidityBucket,
   liquidityOf,
   monthlyHistory,
   movementKind,
@@ -89,14 +88,6 @@ describe("allocation", () => {
       ["Diária", 0.6, 1],
       ["D+2", 0.4, 2],
     ]);
-  });
-});
-
-describe("liquidityBucket", () => {
-  it("groups grace periods and names the unknown", () => {
-    expect(liquidityBucket("Carência até 03/11/2028")).toBe("Carência");
-    expect(liquidityBucket("D+30")).toBe("D+30");
-    expect(liquidityBucket(null)).toBe("Sem informação");
   });
 });
 

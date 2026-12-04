@@ -9,15 +9,14 @@ import { LiquidityCell } from "@/features/investments/components/liquidity-cell"
 import {
   allocation,
   assetClassLabel,
-  DIMENSION_LABELS,
+  ALLOCATION_VIEW_LABELS,
   growthSeries,
   incomeSince,
   institutionLabel,
-  liquidityBucket,
   liquidityOf,
   movementKind,
   yieldOf,
-  type Dimension,
+  type AllocationView,
   type Movement,
   type MovementKind,
 } from "@/features/investments/investments";
@@ -32,7 +31,7 @@ import { requireSession } from "@/lib/session";
 
 /** Months in the growth chart. */
 const CHART_MONTHS = 12;
-const DIMENSIONS = Object.keys(DIMENSION_LABELS) as Dimension[];
+const VIEWS = Object.keys(ALLOCATION_VIEW_LABELS) as AllocationView[];
 
 export default function InvestmentsPage({ searchParams }: PageProps<"/investments">) {
   return (
@@ -42,12 +41,12 @@ export default function InvestmentsPage({ searchParams }: PageProps<"/investment
   );
 }
 
-type State = { by: Dimension; holding: string | null };
+type State = { view: AllocationView; holding: string | null };
 
 function hrefFor(state: State, change: Partial<State> = {}): string {
   const next = { ...state, ...change };
   const params = new URLSearchParams();
-  if (next.by !== "liquidity") params.set("by", next.by);
+  if (next.view !== "share") params.set("view", next.view);
   if (next.holding) params.set("h", next.holding);
   const query = params.toString();
   return query ? `/investments?${query}` : "/investments";
@@ -77,7 +76,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   ]);
   const active = holdings.filter(isActive).sort((a, b) => b.balance - a.balance);
   const state: State = {
-    by: DIMENSIONS.includes(params.by as Dimension) ? (params.by as Dimension) : "liquidity",
+    view: VIEWS.includes(params.view as AllocationView) ? (params.view as AllocationView) : "share",
     holding: typeof params.h === "string" && holdings.some((h) => h.id === params.h) ? params.h : null,
   };
 
@@ -87,8 +86,8 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   const income12 = incomeSince(movements, addMonths(today, -12));
   const liquidity = (h: Investment) => liquidityOf(h, today);
   const slices = allocation([
-    ...active.map((h) => ({ label: state.by === "liquidity" ? liquidityBucket(liquidity(h)) : assetClassLabel(h), balance: h.balance })),
-    ...brokerage.map((a) => ({ label: state.by === "liquidity" ? "Diária" : "Conta de corretora", balance: a.balance })),
+    ...active.map((h) => ({ label: assetClassLabel(h), balance: h.balance })),
+    ...brokerage.map((a) => ({ label: "Conta de corretora", balance: a.balance })),
   ]);
   const selected = holdings.find((h) => h.id === state.holding);
 
@@ -129,21 +128,21 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           <section aria-label="Alocação" className="card tabular-nums">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="text-[13px] font-medium text-soft">Alocação</h2>
-              <nav aria-label="Dividir por" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
-                {DIMENSIONS.map((by) => (
+              <nav aria-label="Mostrar em" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
+                {VIEWS.map((view) => (
                   <Link
-                    key={by}
-                    href={hrefFor(state, { by })}
+                    key={view}
+                    href={hrefFor(state, { view })}
                     scroll={false}
-                    aria-current={state.by === by ? "true" : undefined}
-                    className={`rounded-md px-2.5 py-0.5 ${state.by === by ? "bg-card text-foreground shadow-sm" : "text-soft hover:text-foreground"}`}
+                    aria-current={state.view === view ? "true" : undefined}
+                    className={`rounded-md px-2.5 py-0.5 ${state.view === view ? "bg-card text-foreground shadow-sm" : "text-soft hover:text-foreground"}`}
                   >
-                    {DIMENSION_LABELS[by]}
+                    {ALLOCATION_VIEW_LABELS[view]}
                   </Link>
                 ))}
               </nav>
             </div>
-            {slices.length === 0 ? <p className="text-[13px] text-muted-foreground">Nenhuma aplicação com saldo.</p> : <DistributionBar slices={slices} />}
+            {slices.length === 0 ? <p className="text-[13px] text-muted-foreground">Nenhuma aplicação com saldo.</p> : <DistributionBar slices={slices} view={state.view} />}
           </section>
 
           <section aria-label="Aplicações" className="card tabular-nums">
