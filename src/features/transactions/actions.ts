@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -11,9 +11,11 @@ import { suggestPattern } from "@/features/rules/suggest-pattern";
 import { requireSession } from "@/lib/session";
 import { unpairTransfers } from "@/features/transfers/service";
 import { parseFilters } from "./filters";
+import { TRANSACTION_KINDS, type TransactionKind } from "./kind";
 import { transactionsWhere } from "./queries";
 
-export type RuleSuggestion = { pattern: string; categoryId: string };
+/** A rule to offer after a manual edit: the pattern and the rule form's target (a category id, "transfer" or "income"). */
+export type RuleSuggestion = { pattern: string; target: string };
 
 export type SetCategoryResult = { ok: true; suggestion: RuleSuggestion | null } | { ok: false; message: string };
 
@@ -21,6 +23,9 @@ export type SetCategoryResult = { ok: true; suggestion: RuleSuggestion | null } 
 const reviewed = { reviewedAt: sql`coalesce(${transactions.reviewedAt}, now())` };
 
 const setCategorySchema = z.object({ id: z.uuid(), categoryId: z.uuid().nullable() });
+
+/** Picking a category makes income regular again (income has no category). */
+const regularIfIncome = { kind: sql`case when ${transactions.kind} = 'income' then 'regular' else ${transactions.kind} end` };
 
 /**
  * Manual recategorization. Suggests a rule unless the rules already put this
@@ -33,7 +38,7 @@ export async function setTransactionCategory(id: string, categoryId: string | nu
 
   const [updated] = await db
     .update(transactions)
-    .set({ categoryId: input.data.categoryId, ...reviewed })
+    .set({ categoryId: input.data.categoryId, ...(input.data.categoryId ? regularIfIncome : {}), ...reviewed })
     .where(eq(transactions.id, input.data.id))
     .returning({ normalizedDescription: transactions.normalizedDescription });
   if (!updated) return { ok: false, message: "Transação não encontrada" };
@@ -44,23 +49,43 @@ export async function setTransactionCategory(id: string, categoryId: string | nu
   if (current?.categoryId === input.data.categoryId) return { ok: true, suggestion: null };
 
   const pattern = suggestPattern(updated.normalizedDescription);
-  return { ok: true, suggestion: pattern ? { pattern, categoryId: input.data.categoryId } : null };
+  return { ok: true, suggestion: pattern ? { pattern, target: input.data.categoryId } : null };
 }
 
-export async function setTransactionTransfer(id: string, isTransfer: boolean): Promise<{ ok: boolean }> {
+/**
+ * What setting `kind` writes, and which rows may take it: income drops the category and is only
+ * for inflows; bill payments stay transfers (managed in the card's bills).
+ */
+function kindChange(kind: TransactionKind): { set: { kind: TransactionKind; categoryId?: null }; allowed: SQL | undefined } {
+  return {
+    set: kind === "income" ? { kind, categoryId: null } : { kind },
+    allowed: and(isNull(transactions.paymentForBillId), kind === "income" ? gt(transactions.amount, 0) : undefined),
+  };
+}
+
+/** Sets the kind by hand. Marking transfer or income suggests a rule unless one already does it, as with the category. */
+export async function setTransactionKind(id: string, kind: TransactionKind): Promise<{ ok: boolean; suggestion: RuleSuggestion | null }> {
   await requireSession();
-  const input = z.object({ id: z.uuid(), isTransfer: z.boolean() }).safeParse({ id, isTransfer });
-  if (!input.success) return { ok: false };
+  const input = z.object({ id: z.uuid(), kind: z.enum(TRANSACTION_KINDS) }).safeParse({ id, kind });
+  if (!input.success) return { ok: false, suggestion: null };
 
   // A detected pair is undone on both legs and not detected again.
-  if (!input.data.isTransfer) await unpairTransfers([input.data.id]);
+  if (input.data.kind !== "transfer") await unpairTransfers([input.data.id]);
+  const { set, allowed } = kindChange(input.data.kind);
   const updated = await db
     .update(transactions)
-    .set({ isTransfer: input.data.isTransfer, ...reviewed })
-    .where(eq(transactions.id, input.data.id))
-    .returning({ id: transactions.id });
+    .set({ ...set, ...reviewed })
+    .where(and(eq(transactions.id, input.data.id), allowed))
+    .returning({ normalizedDescription: transactions.normalizedDescription });
   refresh();
-  return { ok: updated.length > 0 };
+  const [row] = updated;
+  if (!row) return { ok: false, suggestion: null };
+  if (input.data.kind === "regular") return { ok: true, suggestion: null };
+  const current = matchRule(row.normalizedDescription, await loadCompiledRules());
+  if (current?.action === input.data.kind) return { ok: true, suggestion: null };
+
+  const pattern = suggestPattern(row.normalizedDescription);
+  return { ok: true, suggestion: pattern ? { pattern, target: input.data.kind } : null };
 }
 
 export async function setTransactionProject(id: string, projectId: string | null): Promise<{ ok: boolean }> {
@@ -118,9 +143,9 @@ const bulkSchema = z.object({
     .object({
       categoryId: z.uuid().nullable().optional(),
       projectId: z.uuid().nullable().optional(),
-      isTransfer: z.boolean().optional(),
+      kind: z.enum(TRANSACTION_KINDS).optional(),
     })
-    .refine((c) => c.categoryId !== undefined || c.projectId !== undefined || c.isTransfer !== undefined),
+    .refine((c) => c.categoryId !== undefined || c.projectId !== undefined || c.kind !== undefined),
 });
 
 export type BulkTarget = z.infer<typeof bulkSchema>["target"];
@@ -128,9 +153,9 @@ export type BulkChange = z.infer<typeof bulkSchema>["change"];
 export type BulkResult = { ok: true; updated: number } | { ok: false; message: string };
 
 /**
- * Applies the selection bar's changes (category, project, transfer) to many transactions in
- * one save. Bill payments keep their transfer flag: it is managed on the bills page, as in the
- * single-row toggle.
+ * Applies the selection bar's changes (category, project, kind) to many transactions in one save.
+ * The kind goes last and wins over the category: income drops it. Bill payments keep their kind:
+ * it is managed on the bills page, as in the panel.
  */
 export async function bulkUpdateTransactions(target: BulkTarget, change: BulkChange): Promise<BulkResult> {
   await requireSession();
@@ -156,7 +181,7 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
     const rows = await db
       .update(transactions)
       .set({
-        ...(c.categoryId !== undefined ? { categoryId: c.categoryId, ...reviewed } : {}),
+        ...(c.categoryId !== undefined ? { categoryId: c.categoryId, ...(c.categoryId ? regularIfIncome : {}), ...reviewed } : {}),
         ...(c.projectId !== undefined ? { projectId: c.projectId } : {}),
       })
       .where(scope)
@@ -164,18 +189,19 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
     rows.forEach((r) => touched.add(r.id));
   }
 
-  if (c.isTransfer !== undefined) {
-    if (!c.isTransfer) {
+  if (c.kind !== undefined) {
+    const { set, allowed } = kindChange(c.kind);
+    if (c.kind !== "transfer") {
       const paired = await db
         .select({ id: transactions.id })
         .from(transactions)
-        .where(and(scope, isNotNull(transactions.transferPeerId)));
+        .where(and(scope, allowed, isNotNull(transactions.transferPeerId)));
       await unpairTransfers(paired.map((p) => p.id));
     }
     const rows = await db
       .update(transactions)
-      .set({ isTransfer: c.isTransfer, ...reviewed })
-      .where(and(scope, isNull(transactions.paymentForBillId)))
+      .set({ ...set, ...reviewed })
+      .where(and(scope, allowed))
       .returning({ id: transactions.id });
     rows.forEach((r) => touched.add(r.id));
   }

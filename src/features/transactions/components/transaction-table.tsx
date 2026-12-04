@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { SplitDialog } from "@/features/splits/components/split-dialog";
 import { formatBRL } from "@/lib/money";
 import { bulkUpdateTransactions, markReviewed, markUnreviewed, type BulkChange, type BulkTarget } from "../actions";
+import { KIND_LABELS, TRANSACTION_KINDS, isTransactionKind } from "../kind";
 import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
 import { columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "./transaction-columns";
@@ -118,7 +119,7 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
             <section key={date} aria-label={dayLabel(date)}>
               <h4 className="flex justify-between bg-sunken px-4 py-1.5 text-xs text-muted-foreground tabular-nums">
                 <span className="first-letter:uppercase">{dayLabel(date)}</span>
-                <span>{formatBRL(dayRows.reduce((sum, r) => (r.original.isTransfer ? sum : sum + r.original.amount), 0))}</span>
+                <span>{formatBRL(dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0))}</span>
               </h4>
               <ul className="divide-y divide-divider">
                 {dayRows.map((row) => (
@@ -176,7 +177,7 @@ function TransactionRow({
 }) {
   const tx = row.original;
   const category = categories.find((c) => c.id === tx.categoryId);
-  const muted = tx.isTransfer || (tx.settles !== null && tx.settles.amount >= tx.amount);
+  const muted = tx.kind === "transfer" || (tx.settles !== null && tx.settles.amount >= tx.amount);
 
   return (
     <li className={`flex items-center gap-3 px-4 hover:bg-brand-soft/50 ${open ? "bg-brand-soft" : row.getIsSelected() ? "bg-sunken" : ""}`}>
@@ -199,7 +200,7 @@ function TransactionRow({
         </span>
         <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-[13px] md:text-foreground">
           <ColorDot color={category?.color ?? null} className="size-2" />
-          <span className="truncate">{tx.isTransfer ? transferLabel(tx) : (category?.name ?? "Sem categoria")}</span>
+          <span className="truncate">{tx.kind === "transfer" ? transferLabel(tx) : tx.kind === "income" ? "Renda" : (category?.name ?? "Sem categoria")}</span>
         </span>
         <span className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:max-lg:flex">
           <ColorDot color={tx.accountColor} className="size-1.5" />
@@ -282,9 +283,7 @@ function BulkBar({
   const { categories, projects, accounts } = options;
   const [categoryId, setCategoryId] = useState(KEEP);
   const [projectId, setProjectId] = useState(KEEP);
-  // null until clicked: untouched, each transaction keeps its flag.
-  const [isTransfer, setIsTransfer] = useState<boolean | null>(null);
-  const allTransfers = selectedRows.length > 0 && selectedRows.every((r) => r.isTransfer);
+  const [kind, setKind] = useState(KEEP);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   const confirm = useConfirm();
@@ -292,11 +291,11 @@ function BulkBar({
   const change: BulkChange = {
     ...(categoryId !== KEEP ? { categoryId: categoryId || null } : {}),
     ...(projectId !== KEEP ? { projectId: projectId || null } : {}),
-    ...(isTransfer !== null ? { isTransfer } : {}),
+    ...(isTransactionKind(kind) ? { kind } : {}),
   };
   const hasChange = Object.keys(change).length > 0;
   const [single] = selectedRows;
-  const splittable = selectedRows.length === 1 && single && single.amount < 0 && !single.isTransfer ? single : null;
+  const splittable = selectedRows.length === 1 && single && single.amount < 0 && single.kind === "regular" ? single : null;
   const unreviewed = selectedRows.filter((r) => !r.reviewed).map((r) => r.id);
   const reviewed = selectedRows.filter((r) => r.reviewed).map((r) => r.id);
   const shared = new Set(selectedRows.map((r) => r.categoryId));
@@ -305,7 +304,7 @@ function BulkBar({
   function done(text: string) {
     setCategoryId(KEEP);
     setProjectId(KEEP);
-    setIsTransfer(null);
+    setKind(KEEP);
     onDone();
     setMessage({ text, error: false });
   }
@@ -373,10 +372,21 @@ function BulkBar({
               ))}
             </select>
           </span>
-          <label className="flex items-center gap-1.5" title="Não contam nos totais. Só é aplicado se você mexer aqui; pagamentos de fatura não são alterados.">
-            <Checkbox checked={isTransfer ?? allTransfers} onCheckedChange={(value) => setIsTransfer(value === true)} disabled={pending} />
-            Transferência
-          </label>
+          <select
+            aria-label="Tipo para as selecionadas"
+            title="Renda só vale para entradas e tira a categoria; pagamentos de fatura não são alterados."
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+            disabled={pending}
+            className="input w-40 py-1"
+          >
+            <option value={KEEP}>Tipo: manter</option>
+            {TRANSACTION_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {KIND_LABELS[k]}
+              </option>
+            ))}
+          </select>
           <Button size="sm" onClick={save} disabled={pending || !hasChange}>
             Salvar
           </Button>

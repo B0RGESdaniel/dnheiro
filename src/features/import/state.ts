@@ -1,3 +1,4 @@
+import type { TransactionKind } from "@/features/transactions/kind";
 import type { IsoDate } from "@/lib/dates";
 import type { Bank, FileKind } from "./types";
 
@@ -8,7 +9,7 @@ export type PreviewRow = {
   amount: number;
   installment: string | null;
   categoryName: string | null;
-  isTransfer: boolean;
+  kind: TransactionKind;
   exists: boolean;
 };
 

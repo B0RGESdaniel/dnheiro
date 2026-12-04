@@ -148,7 +148,8 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
                       <span className="w-20">{formatIsoDate(t.date)}</span>
                       <span className="flex-1 truncate">
                         {t.description}
-                        {t.isTransfer && " (transferência)"}
+                        {t.kind === "transfer" && " (transferência)"}
+                        {t.kind === "income" && " (renda)"}
                         {t.isPending && " (pendente)"}
                       </span>
                       <span className="tabular-nums">{formatBRL(t.amount)}</span>

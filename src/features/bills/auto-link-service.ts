@@ -32,7 +32,7 @@ export async function autoLinkBillPayments(): Promise<number> {
   for (const link of links) {
     const updated = await db
       .update(transactions)
-      .set({ paymentForBillId: link.billId, isTransfer: true })
+      .set({ paymentForBillId: link.billId, kind: "transfer" })
       .where(and(eq(transactions.id, link.transactionId), isNull(transactions.paymentForBillId)))
       .returning({ id: transactions.id });
     linked += updated.length;

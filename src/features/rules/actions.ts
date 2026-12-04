@@ -62,51 +62,47 @@ export async function testPattern(matchType: MatchType, pattern: string): Promis
   return { ok: true, matches: matching.length, examples: matching.slice(0, EXAMPLES) };
 }
 
-export type ApplyRulesResult = { categorized: number; transfers: number; remaining: number } | null;
+export type ApplyRulesResult = { categorized: number; transfers: number; income: number; remaining: number } | null;
 
 /**
- * Applies rules to transactions with no category that aren't transfers yet.
+ * Applies rules to regular transactions with no category: a category, or the kind transfer or income.
  * Never touches categorized ones or anything already marked by hand.
  */
 export async function applyRulesToUncategorized(): Promise<ApplyRulesResult> {
   await requireSession();
   const rules = await loadCompiledRules();
+  // Re-checked in the WHERE of each update: a manual change in the meantime wins.
+  const untouched = and(isNull(transactions.categoryId), eq(transactions.kind, "regular"));
   const pending = await db
-    .select({ id: transactions.id, d: transactions.normalizedDescription })
+    .select({ id: transactions.id, d: transactions.normalizedDescription, amount: transactions.amount })
     .from(transactions)
-    .where(and(isNull(transactions.categoryId), eq(transactions.isTransfer, false)));
+    .where(untouched);
 
   const idsByCategory = new Map<string, string[]>();
-  const transferIds: string[] = [];
+  const idsByKind = { transfer: [] as string[], income: [] as string[] };
   for (const tx of pending) {
-    const outcome = applyRules(tx.d, rules);
-    if (outcome.isTransfer) transferIds.push(tx.id);
+    const outcome = applyRules(tx.d, tx.amount, rules);
+    if (outcome.kind !== "regular") idsByKind[outcome.kind].push(tx.id);
     else if (outcome.categoryId) idsByCategory.set(outcome.categoryId, [...(idsByCategory.get(outcome.categoryId) ?? []), tx.id]);
   }
 
-  // Re-checked in the WHERE: a manual change in the meantime wins.
-  const untouched = and(isNull(transactions.categoryId), eq(transactions.isTransfer, false));
-  let categorized = 0;
-  for (const [categoryId, ids] of idsByCategory) {
+  const update = async (ids: string[], set: { categoryId: string } | { kind: "transfer" | "income" }) => {
+    let n = 0;
     for (let i = 0; i < ids.length; i += UPDATE_CHUNK) {
       const updated = await db
         .update(transactions)
-        .set({ categoryId })
+        .set(set)
         .where(and(inArray(transactions.id, ids.slice(i, i + UPDATE_CHUNK)), untouched))
         .returning({ id: transactions.id });
-      categorized += updated.length;
+      n += updated.length;
     }
-  }
-  let transfers = 0;
-  for (let i = 0; i < transferIds.length; i += UPDATE_CHUNK) {
-    const updated = await db
-      .update(transactions)
-      .set({ isTransfer: true })
-      .where(and(inArray(transactions.id, transferIds.slice(i, i + UPDATE_CHUNK)), untouched))
-      .returning({ id: transactions.id });
-    transfers += updated.length;
-  }
+    return n;
+  };
+  let categorized = 0;
+  for (const [categoryId, ids] of idsByCategory) categorized += await update(ids, { categoryId });
+  const transfers = await update(idsByKind.transfer, { kind: "transfer" });
+  const income = await update(idsByKind.income, { kind: "income" });
 
   refresh();
-  return { categorized, transfers, remaining: pending.length - categorized - transfers };
+  return { categorized, transfers, income, remaining: pending.length - categorized - transfers - income };
 }

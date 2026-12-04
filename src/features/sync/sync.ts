@@ -11,6 +11,7 @@ import { previewTransferMatch, runTransferMatch } from "@/features/transfers/ser
 import { loadCompiledRules } from "@/features/rules/queries";
 import { addMonths, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { pluggySource } from "@/sources/pluggy/source";
+import type { TransactionKind } from "@/features/transactions/kind";
 import { splitByCutover } from "./cutover";
 import { latestDate } from "./queries";
 import { pairPostedWithPending, stalePendingIds, syncWindowStart, type StoredPending } from "./reconcile";
@@ -25,7 +26,7 @@ export type SyncSampleRow = {
   date: IsoDate;
   description: string;
   amount: number;
-  isTransfer: boolean;
+  kind: TransactionKind;
   isPending: boolean;
 };
 
@@ -163,11 +164,11 @@ async function syncAccount(account: Account, dryRun: boolean): Promise<AccountSy
       .slice()
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 5)
-      .map(({ date, description, amount, isTransfer, isPending }) => ({
+      .map(({ date, description, amount, kind, isPending }) => ({
         date,
         description,
         amount,
-        isTransfer,
+        kind,
         isPending: isPending ?? false,
       })),
   };
@@ -208,7 +209,7 @@ async function syncAccount(account: Account, dryRun: boolean): Promise<AccountSy
           isPending: t.isPending ?? false,
           billId: sql`coalesce(${t.externalBillId ? (billIds.get(t.externalBillId) ?? null) : null}, ${transactions.billId})`,
           categoryId: unreviewed(t.categoryId, transactions.categoryId),
-          isTransfer: sql`${transactions.transferPeerId} is not null or ${unreviewed(t.isTransfer, transactions.isTransfer)}`,
+          kind: sql`case when ${transactions.transferPeerId} is not null then 'transfer' else ${unreviewed(t.kind, transactions.kind)} end`,
         })
         .where(and(eq(transactions.id, pendingId), eq(transactions.accountId, account.id)));
     });
@@ -238,14 +239,14 @@ async function syncAccount(account: Account, dryRun: boolean): Promise<AccountSy
       description: t.description,
       normalizedDescription: t.normalizedDescription,
       categoryId: t.categoryId,
-      isTransfer: t.isTransfer,
+      kind: t.kind,
       billId: t.externalBillId ? (billIds.get(t.externalBillId) ?? null) : null,
       installmentNumber: t.installment?.number ?? null,
       installmentTotal: t.installment?.total ?? null,
       isPending: t.isPending ?? false,
       source: "pluggy" as const,
     }));
-    // Existing rows keep manual edits (category, transfer). The bill link fills in once
+    // Existing rows keep manual edits (category, kind). The bill link fills in once
     // the bank closes the bill, and a row that was pending takes the bank's final values.
     const whilePending = (column: string, current: unknown) =>
       sql`case when ${transactions.isPending} then excluded.${sql.raw(column)} else ${current} end`;

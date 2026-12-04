@@ -20,7 +20,9 @@ export type ReviewItem =
   | { key: string; kind: "check"; reason: "amount" | "date"; expense: ReviewExpense; period: Period; transaction: ReviewTransaction }
   | { key: string; kind: "transfer"; period: Period; outflow: ReviewTransaction; inflows: ReviewTransaction[] }
   | { key: string; kind: "project"; period: Period; transaction: ReviewTransaction; projects: ReviewProject[] }
-  | { key: string; kind: "settlement"; period: Period; transaction: ReviewTransaction; splits: ReviewSplit[] };
+  | { key: string; kind: "settlement"; period: Period; transaction: ReviewTransaction; splits: ReviewSplit[] }
+  /** An unreviewed regular inflow with no category and no link: is it income? */
+  | { key: string; kind: "income"; period: Period; transaction: ReviewTransaction };
 
 /** A question about one transaction, asked in its side panel. */
 export type ReviewQuestion =
@@ -36,7 +38,8 @@ export type ReviewQuestion =
   /** The transaction is the outflow; one of `inflows` may be the other leg. */
   | { key: string; kind: "transfer"; inflows: ReviewTransaction[] }
   | { key: string; kind: "project"; projects: ReviewProject[] }
-  | { key: string; kind: "settlement"; splits: ReviewSplit[] };
+  | { key: string; kind: "settlement"; splits: ReviewSplit[] }
+  | { key: string; kind: "income" };
 
 export type ReviewQuestions = Record<string, ReviewQuestion[]>;
 
@@ -73,7 +76,14 @@ export function splitReview(items: ReviewItem[]): { questions: ReviewQuestions }
       case "settlement":
         ask(item.transaction.id, { key: item.key, kind: "settlement", splits: item.splits });
         break;
+      case "income":
+        ask(item.transaction.id, { key: item.key, kind: "income" });
+        break;
     }
+  }
+  // An inflow that may pay back a split is asked that first; "é renda?" would only confuse it.
+  for (const [id, list] of Object.entries(questions)) {
+    if (list.some((q) => q.kind === "settlement")) questions[id] = list.filter((q) => q.kind !== "income");
   }
   return { questions };
 }
@@ -89,5 +99,7 @@ export function questionLabel(question: ReviewQuestion): string {
       return question.projects.length === 1 ? `tag ${question.projects[0]?.name}?` : "é de uma tag?";
     case "settlement":
       return "acerto de divisão?";
+    case "income":
+      return "é renda?";
   }
 }

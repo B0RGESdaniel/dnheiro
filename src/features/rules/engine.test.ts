@@ -79,7 +79,7 @@ describe("categorize", () => {
 describe("applyRules", () => {
   it("marks transfers without a category", () => {
     const rules = compileRules([rule({ pattern: "APLICACAO", action: "transfer", categoryId: null })]);
-    expect(applyRules(d("Aplicação RDB"), rules)).toEqual({ categoryId: null, isTransfer: true });
+    expect(applyRules(d("Aplicação RDB"), -1000, rules)).toEqual({ categoryId: null, kind: "transfer" });
     expect(categorize(d("Aplicação RDB"), rules)).toBeNull();
   });
 
@@ -88,12 +88,18 @@ describe("applyRules", () => {
       rule({ pattern: "DANIEL LOPES BORGES", action: "transfer", categoryId: null, priority: 0 }),
       rule({ matchType: "regex", pattern: "^TRANSFERENCIA RECEBIDA$", categoryId: "salary", priority: 10 }),
     ]);
-    expect(applyRules("TRANSFERENCIA RECEBIDA", rules)).toEqual({ categoryId: "salary", isTransfer: false });
-    expect(applyRules("TRANSFERENCIA RECEBIDA - DANIEL LOPES BORGES", rules)).toEqual({ categoryId: null, isTransfer: true });
+    expect(applyRules("TRANSFERENCIA RECEBIDA", 1000, rules)).toEqual({ categoryId: "salary", kind: "regular" });
+    expect(applyRules("TRANSFERENCIA RECEBIDA - DANIEL LOPES BORGES", 1000, rules)).toEqual({ categoryId: null, kind: "transfer" });
   });
 
   it("returns nothing when no rule matches", () => {
-    expect(applyRules("X", [])).toEqual({ categoryId: null, isTransfer: false });
+    expect(applyRules("X", 1000, [])).toEqual({ categoryId: null, kind: "regular" });
+  });
+
+  it("marks inflows as income without a category, and leaves outflows alone", () => {
+    const rules = compileRules([rule({ matchType: "regex", pattern: "^TRANSFERENCIA RECEBIDA$", action: "income", categoryId: null })]);
+    expect(applyRules("TRANSFERENCIA RECEBIDA", 386868, rules)).toEqual({ categoryId: null, kind: "income" });
+    expect(applyRules("TRANSFERENCIA RECEBIDA", -1000, rules)).toEqual({ categoryId: null, kind: "regular" });
   });
 });
 

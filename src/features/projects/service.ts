@@ -1,5 +1,5 @@
 import "server-only";
-import { and, gte, inArray, isNotNull, isNull, not } from "drizzle-orm";
+import { and, gte, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { projectRejections, projects, transactions } from "@/db/schema";
 import { rejectionKey, suggestProjects, type ProjectRule, type ProjectSuggestion } from "./suggest";
@@ -31,7 +31,7 @@ export async function previewProjectSuggestions(): Promise<ProjectSuggestion[]> 
         normalizedDescription: transactions.normalizedDescription,
       })
       .from(transactions)
-      .where(and(isNull(transactions.projectId), not(transactions.isTransfer), gte(transactions.date, since))),
+      .where(and(isNull(transactions.projectId), ne(transactions.kind, "transfer"), gte(transactions.date, since))),
     db
       .select({ transactionId: projectRejections.transactionId, projectId: projectRejections.projectId })
       .from(projectRejections)

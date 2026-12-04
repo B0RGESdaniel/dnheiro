@@ -7,19 +7,13 @@ import {
   type IsoDate,
   type YearMonth,
 } from "@/lib/dates";
+import { isTransactionKind, type TransactionKind } from "./kind";
 
 export const PAGE_SIZE = 100;
 export const UNCATEGORIZED = "none";
 /** `bill` value for a card's open bill: purchases not on any bill yet, after its last closed one. Needs `account`. */
 export const OPEN_BILL = "open";
 
-/** Expenses and income leave transfers out, like the totals do. */
-export const TRANSACTION_KINDS = ["expense", "income", "transfer"] as const;
-export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
-
-function isTransactionKind(value: string): value is TransactionKind {
-  return (TRANSACTION_KINDS as readonly string[]).includes(value);
-}
 
 /** Periods longer than a month. A single month (this one, the last one) is browsed with `m`. */
 export const PERIOD_PRESETS = ["last-3-months", "this-year", "last-year"] as const;

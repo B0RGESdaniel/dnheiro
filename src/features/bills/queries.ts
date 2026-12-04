@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, gte, isNull, lt, lte, max, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNull, lt, lte, max, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { accounts, bills, transactions } from "@/db/schema";
@@ -136,7 +136,7 @@ export async function listOpenBillItems(cardId: string): Promise<BillItem[]> {
       and(
         eq(transactions.accountId, cardId),
         isNull(transactions.billId),
-        eq(transactions.isTransfer, false),
+        ne(transactions.kind, "transfer"),
         lastClose?.date ? gt(transactions.date, lastClose.date) : undefined,
       ),
     )

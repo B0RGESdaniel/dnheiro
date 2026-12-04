@@ -81,7 +81,7 @@ async function existingIds(accountId: string, prepared: PreparedTransaction[]): 
 
 /** Amount owed: everything on the bill except the previous bill's payment. */
 function defaultBillTotal(prepared: PreparedTransaction[]): number {
-  const net = prepared.filter((t) => !t.isTransfer).reduce((sum, t) => sum + t.amount, 0);
+  const net = prepared.filter((t) => t.kind !== "transfer").reduce((sum, t) => sum + t.amount, 0);
   return -net;
 }
 
@@ -125,7 +125,7 @@ async function previewImport(formData: FormData): Promise<ImportState> {
           amount: t.amount,
           installment: t.installment ? `${t.installment.number}/${t.installment.total}` : null,
           categoryName: t.categoryId ? (categoryNames.get(t.categoryId) ?? null) : null,
-          isTransfer: t.isTransfer,
+          kind: t.kind,
           exists: existing.has(t.externalId),
         }))
         .sort((a, b) => a.date.localeCompare(b.date)),
@@ -190,7 +190,7 @@ async function confirmImport(formData: FormData): Promise<ImportState> {
         description: t.description,
         normalizedDescription: t.normalizedDescription,
         categoryId: t.categoryId,
-        isTransfer: t.isTransfer,
+        kind: t.kind,
         billId,
         installmentNumber: t.installment?.number ?? null,
         installmentTotal: t.installment?.total ?? null,

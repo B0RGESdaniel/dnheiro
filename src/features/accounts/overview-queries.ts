@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gt, isNull, max, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, max, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, bills, transactions } from "@/db/schema";
@@ -78,7 +78,7 @@ export const listCardOverviews = cache(async (): Promise<CardOverview[]> => {
           and(
             eq(transactions.accountId, card.id),
             isNull(transactions.billId),
-            eq(transactions.isTransfer, false),
+            ne(transactions.kind, "transfer"),
             lastClose?.date ? gt(transactions.date, lastClose.date) : undefined,
           ),
         );

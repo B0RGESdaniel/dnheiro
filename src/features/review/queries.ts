@@ -1,8 +1,9 @@
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { accounts, projects, recurringCharges, recurringExpenses, transactions } from "@/db/schema";
+import { accounts, projects, recurringCharges, recurringExpenses, splitSettlements, transactions } from "@/db/schema";
+import { CATEGORIZED_SINCE } from "@/features/budget/queries";
 import { previewProjectSuggestions } from "@/features/projects/service";
 import type { ReviewItem as RecurringReview } from "@/features/recurring/match";
 import { previewRecurringMatch } from "@/features/recurring/service";
@@ -117,15 +118,36 @@ async function settlementReview(): Promise<ReviewItem[]> {
   });
 }
 
+/** "Is this income?": unreviewed regular inflows with no category and no link, since categories are used. */
+async function incomeReview(): Promise<ReviewItem[]> {
+  const rows = await db
+    .select(txColumns)
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        isNull(transactions.reviewedAt),
+        eq(transactions.kind, "regular"),
+        gt(transactions.amount, 0),
+        isNull(transactions.categoryId),
+        isNull(transactions.recurringChargeId),
+        gte(transactions.date, `${CATEGORIZED_SINCE}-01`),
+        notExists(db.select({ one: sql`1` }).from(splitSettlements).where(eq(splitSettlements.transactionId, transactions.id))),
+      ),
+    );
+  return rows.map((transaction) => ({ key: `income:${transaction.id}`, kind: "income", period: transaction.date.slice(0, 7), transaction }));
+}
+
 /** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. Deduped per request. */
 export const listReviewItems = cache(async (): Promise<ReviewItem[]> => {
-  const [{ review }, transfers, projectItems, settlementItems] = await Promise.all([
+  const [{ review }, transfers, projectItems, settlementItems, incomeItems] = await Promise.all([
     previewRecurringMatch(),
     transferReview(),
     projectReview(),
     settlementReview(),
+    incomeReview(),
   ]);
-  const others = [...transfers, ...projectItems, ...settlementItems];
+  const others = [...transfers, ...projectItems, ...settlementItems, ...incomeItems];
   // A missing period is shown in Recorrentes, not asked here.
   const asked = review.filter((r): r is Exclude<RecurringReview, { kind: "missing" }> => r.kind !== "missing");
   if (asked.length === 0) return others.sort((a, b) => a.period.localeCompare(b.period));

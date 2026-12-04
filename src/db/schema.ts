@@ -26,7 +26,10 @@ export const transactionSourceEnum = pgEnum("transaction_source", [
   "manual",
 ]);
 export const ruleMatchTypeEnum = pgEnum("rule_match_type", ["contains", "regex"]);
-export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer"]);
+export const ruleActionEnum = pgEnum("rule_action", ["categorize", "transfer", "income"]);
+// regular: spending and refunds (with a category); income: money earned (no category);
+// transfer: between own accounts and bill payments. Only regular counts as spending, only income as income.
+export const transactionKindEnum = pgEnum("transaction_kind", ["regular", "income", "transfer"]);
 export const recurringCadenceEnum = pgEnum("recurring_cadence", ["monthly", "yearly"]);
 export const recurringDirectionEnum = pgEnum("recurring_direction", ["out", "in"]);
 export const goalProgressModeEnum = pgEnum("goal_progress_mode", ["target_date", "monthly"]);
@@ -216,12 +219,12 @@ export const transactions = pgTable(
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
     // Card purchases: the bill this transaction belongs to.
     billId: uuid("bill_id").references(() => bills.id, { onDelete: "set null" }),
-    // Checking outflows: the bill this payment pays (also marked isTransfer).
+    // Checking outflows: the bill this payment pays (also of kind transfer).
     paymentForBillId: uuid("payment_for_bill_id").references(() => bills.id, { onDelete: "set null" }),
     installmentNumber: integer("installment_number"),
     installmentTotal: integer("installment_total"),
-    // Transfers between own accounts and bill payments: excluded from income/expense totals.
-    isTransfer: boolean("is_transfer").notNull().default(false),
+    // Set by rules, automatic links and by hand. An inflow no rule decides arrives as regular.
+    kind: transactionKindEnum("kind").notNull().default("regular"),
     // Open Finance card purchases not yet posted (until the bill closes). Replaced or
     // removed by later syncs when the bank posts them.
     isPending: boolean("is_pending").notNull().default(false),
@@ -234,7 +237,7 @@ export const transactions = pgTable(
     transferPeerId: uuid("transfer_peer_id").references((): AnyPgColumn => transactions.id, { onDelete: "set null" }),
     source: transactionSourceEnum("source").notNull(),
     // Seen in Revisão: null = new, waiting to be classified or confirmed. Set by Revisão and
-    // by any manual edit of the category or the transfer flag.
+    // by any manual edit of the category or the kind.
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt,
   },
@@ -251,6 +254,8 @@ export const transactions = pgTable(
     uniqueIndex("transactions_recurring_period_uq")
       .on(t.recurringChargeId, t.recurringPeriod)
       .where(sql`${t.recurringChargeId} IS NOT NULL`),
+    // Income has no category (a null category never breaks it, so ON DELETE SET NULL is safe).
+    check("transactions_income_category_ck", sql`${t.kind} <> 'income' OR ${t.categoryId} IS NULL`),
   ],
 );
 
@@ -261,7 +266,7 @@ export const categoryRules = pgTable(
     matchType: ruleMatchTypeEnum("match_type").notNull(),
     pattern: text("pattern").notNull(),
     action: ruleActionEnum("action").notNull().default("categorize"),
-    // Required for "categorize", absent for "transfer".
+    // Required for "categorize", absent for "transfer" and "income".
     categoryId: uuid("category_id").references(() => categories.id, { onDelete: "cascade" }),
     // Higher wins; ties broken by oldest first.
     priority: integer("priority").notNull().default(0),
@@ -271,7 +276,7 @@ export const categoryRules = pgTable(
     index("category_rules_priority_idx").on(t.priority),
     check(
       "category_rules_action_ck",
-      sql`(${t.action} = 'categorize' AND ${t.categoryId} IS NOT NULL) OR (${t.action} = 'transfer' AND ${t.categoryId} IS NULL)`,
+      sql`(${t.action} = 'categorize' AND ${t.categoryId} IS NOT NULL) OR (${t.action} IN ('transfer', 'income') AND ${t.categoryId} IS NULL)`,
     ),
   ],
 );

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, type Column, desc, eq, gt, gte, inArray, lte, not, or, sql, type Table } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, lte, ne, or, sql, type Column, type Table } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -67,13 +67,13 @@ async function loadExpense(id: string) {
       amount: transactions.amount,
       accountId: transactions.accountId,
       onCard: sql<boolean>`${accounts.type} = 'credit'`,
-      isTransfer: transactions.isTransfer,
+      kind: transactions.kind,
     })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .where(eq(transactions.id, id));
   if (!expense) return { ok: false as const, message: "Transação não encontrada" };
-  if (expense.amount >= 0 || expense.isTransfer) return { ok: false as const, message: "Só saídas podem ser divididas" };
+  if (expense.amount >= 0 || expense.kind !== "regular") return { ok: false as const, message: "Só saídas podem ser divididas" };
   const [split] = await db
     .select({ id: splits.id, people: splits.people, includesMe: splits.includesMe, expectedBack: splits.expectedBack, closedAt: splits.closedAt })
     .from(splits)
@@ -117,7 +117,7 @@ export async function loadSplit(transactionId: string): Promise<Result<{ state: 
     .where(
       and(
         gt(transactions.amount, 0),
-        not(transactions.isTransfer),
+        ne(transactions.kind, "transfer"),
         sql`${transactions.amount} > ${used}`,
         or(
           and(gte(transactions.date, from), lte(transactions.date, to), lte(transactions.amount, maxSettlementInflow(-expense.amount))),
@@ -190,14 +190,14 @@ export async function saveSplit(transactionId: string, values: SplitInputValues)
             id: transactions.id,
             date: transactions.date,
             amount: transactions.amount,
-            isTransfer: transactions.isTransfer,
+            kind: transactions.kind,
             usedElsewhere: usedElsewhere(split?.id ?? null),
           })
           .from(transactions)
           .where(inArray(transactions.id, settlementIds))
       : [];
   if (settlements.length !== settlementIds.length) return { ok: false, message: "Entrada não encontrada" };
-  if (settlements.some((s) => s.amount <= 0 || s.isTransfer)) return { ok: false, message: "Só entradas abatem a despesa" };
+  if (settlements.some((s) => s.amount <= 0 || s.kind === "transfer")) return { ok: false, message: "Só entradas abatem a despesa" };
   const byId = new Map(settlements.map((s) => [s.id, s]));
   if (chosen.some((c) => c.amount > byId.get(c.id)!.amount - byId.get(c.id)!.usedElsewhere)) {
     return { ok: false, message: "Uma entrada não pode abater mais do que tem disponível" };
@@ -265,12 +265,12 @@ export async function linkSettlement(splitId: string, transactionId: string): Pr
       .from(splits)
       .where(eq(splits.id, input.data.splitId)),
     db
-      .select({ amount: transactions.amount, isTransfer: transactions.isTransfer, used: usedElsewhere(null) })
+      .select({ amount: transactions.amount, kind: transactions.kind, used: usedElsewhere(null) })
       .from(transactions)
       .where(eq(transactions.id, input.data.transactionId)),
   ]);
   if (!split || !tx) return { ok: false, message: "Divisão ou transação não encontrada" };
-  if (tx.amount <= 0 || tx.isTransfer) return { ok: false, message: "Só entradas abatem a despesa" };
+  if (tx.amount <= 0 || tx.kind === "transfer") return { ok: false, message: "Só entradas abatem a despesa" };
   if (tx.used >= tx.amount) return { ok: false, message: "Essa entrada já foi usada inteira em outros acertos" };
   const amount = defaultSettlement(tx.amount - tx.used, split.owed);
   if (amount <= 0) return { ok: false, message: "Essa divisão já foi acertada" };

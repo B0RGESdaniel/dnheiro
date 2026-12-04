@@ -93,8 +93,8 @@ export function FilterBar({ filters, current, accounts, categories, projects, re
       label: "Tipo",
       icon: ArrowLeftRight,
       options: [
-        { id: "expense", name: "Despesas" },
-        { id: "income", name: "Receitas" },
+        { id: "regular", name: "Regulares" },
+        { id: "income", name: "Renda" },
         { id: "transfer", name: "Transferências" },
       ],
     },

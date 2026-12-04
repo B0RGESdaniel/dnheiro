@@ -44,71 +44,65 @@ export const listCategoryGroups = cache(
       .orderBy(asc(categoryGroups.position), asc(categoryGroups.name)),
 );
 
-/** Transactions dated in [start, end) that aren't transfers between own accounts or bill payments. */
+/** Regular transactions (spending and refunds) dated in [start, end). */
 function movedIn(start: IsoDate, end: IsoDate) {
-  return and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.isTransfer, false));
+  return and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.kind, "regular"));
 }
 
 /**
- * Transactions dated in [start, end) that are spending or income: everything but transfers
- * between own accounts, bill payments and spending paid by a goal. Excluded categories are left
- * out by the callers, which still show them apart.
+ * Regular transactions dated in [start, end) that count as spending: all but those paid by a goal.
+ * Excluded categories are left out by the callers, which still show them apart.
  */
-export function spendingIn(start: IsoDate, end: IsoDate) {
+function spendingIn(start: IsoDate, end: IsoDate) {
   return and(
     movedIn(start, end),
     notExists(db.select({ one: sql`1` }).from(goalSpending).where(eq(goalSpending.transactionId, transactions.id))),
   );
 }
 
-/** The month's money by category (signed cents, the owner's part), and the uncategorized inflows and outflows. */
+/** The month's regular money by category and without one (signed cents, the owner's part), and its income. */
 const monthNets = cache(async (month: YearMonth) => {
   const { start, end } = monthRange(month);
-  const rows = await db
-    .select({
-      categoryId: transactions.categoryId,
-      net: sql<string>`coalesce(sum(${ownAmount}), 0)`,
-      inflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} > 0), 0)`,
-      outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
-    })
-    .from(transactions)
-    .where(spendingIn(start, end))
-    .groupBy(transactions.categoryId);
+  const [rows, [incomeRow]] = await Promise.all([
+    db
+      .select({ categoryId: transactions.categoryId, net: sql<string>`coalesce(sum(${ownAmount}), 0)` })
+      .from(transactions)
+      .where(spendingIn(start, end))
+      .groupBy(transactions.categoryId),
+    db
+      .select({ income: sql<string>`coalesce(sum(${ownAmount}), 0)` })
+      .from(transactions)
+      .where(and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.kind, "income"))),
+  ]);
   const nets = new Map<string, number>();
-  let uncategorized = { inflow: 0, outflow: 0 };
+  let uncategorized = 0;
   for (const r of rows) {
     if (r.categoryId) nets.set(r.categoryId, Number(r.net));
-    else uncategorized = { inflow: Number(r.inflow), outflow: Number(r.outflow) };
+    else uncategorized = Number(r.net);
   }
-  return { nets, uncategorized };
+  return { nets, uncategorized, income: Number(incomeRow?.income ?? 0) };
 });
 
 export type CategoryMonthData = BudgetMonth & { month: YearMonth };
 
 /** The month by category and group, against the budgets in force (see `budgetMonth`). */
 export const getCategoryMonth = cache(async (month: YearMonth): Promise<CategoryMonthData> => {
-  const [{ nets, uncategorized }, cats, groups, { categoryLines, groupLines }] = await Promise.all([
+  const [{ nets, uncategorized, income }, cats, groups, { categoryLines, groupLines }] = await Promise.all([
     monthNets(month),
     listBudgetCategories(),
     listCategoryGroups(),
     listBudgetLines(),
   ]);
-  return { month, ...budgetMonth({ categories: cats, groups, nets, uncategorized, categoryLines, groupLines, month }) };
+  return { month, ...budgetMonth({ categories: cats, groups, nets, uncategorized, income, categoryLines, groupLines, month }) };
 });
 
 /** The month's spending accumulated day by day (index 0 = day 1), as in the month's `spent`. */
 export const getDailySpent = cache(async (month: YearMonth): Promise<number[]> => {
   const { start, end } = monthRange(month);
-  const [{ nets }, cats, rows] = await Promise.all([
-    monthNets(month),
+  const [cats, rows] = await Promise.all([
     listBudgetCategories(),
     db
-      .select({
-        date: transactions.date,
-        categoryId: transactions.categoryId,
-        net: sql<string>`coalesce(sum(${ownAmount}), 0)`,
-        outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
-      })
+      .select({ date: transactions.date, categoryId: transactions.categoryId, net: sql<string>`coalesce(sum(${ownAmount}), 0)` })
       .from(transactions)
       .where(spendingIn(start, end))
       .groupBy(transactions.date, transactions.categoryId),
@@ -118,16 +112,14 @@ export const getDailySpent = cache(async (month: YearMonth): Promise<number[]> =
   return dailySpent(
     rows
       .filter((r) => r.categoryId === null || !excluded.has(r.categoryId))
-      .map((r) => ({ date: r.date, categoryId: r.categoryId, net: Number(r.net), outflow: Number(r.outflow) })),
-    nets,
+      .map((r) => ({ date: r.date, net: Number(r.net) })),
     days,
   );
 });
 
 /**
- * Average monthly spending of the last complete categorized months, by category (positive cents),
- * on the same basis as the month's: a category by its net (a refund lowers it, an inflow spent
- * nothing), uncategorized money (key null) by its outflows.
+ * Average monthly spending of the last complete categorized months, by category (cents), on the
+ * same basis as the month's: −net of the regular money, refunds included; key null = uncategorized.
  */
 export const categoryAverages = cache(async (): Promise<Map<string | null, number>> => {
   const averages = new Map<string | null, number>();
@@ -135,21 +127,11 @@ export const categoryAverages = cache(async (): Promise<Map<string | null, numbe
   const window = averageWindow(current, CATEGORIZED_SINCE, AVERAGE_MONTHS);
   if (!window) return averages;
   const rows = await db
-    .select({
-      categoryId: transactions.categoryId,
-      month: sql<string>`to_char(${transactions.date}, 'YYYY-MM')`,
-      net: sql<string>`sum(${ownAmount})`,
-      outflow: sql<string>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0), 0)`,
-    })
+    .select({ categoryId: transactions.categoryId, net: sql<string>`sum(${ownAmount})` })
     .from(transactions)
     .where(spendingIn(monthRange(window.from).start, monthRange(current).start))
-    .groupBy(transactions.categoryId, sql`2`);
-  // Month by month: a category that brought money in one month spent nothing that month.
-  for (const r of rows) {
-    const spent = r.categoryId === null ? -Number(r.outflow) : Math.max(0, -Number(r.net));
-    averages.set(r.categoryId, (averages.get(r.categoryId) ?? 0) + spent);
-  }
-  for (const [id, total] of averages) averages.set(id, Math.round(total / window.count));
+    .groupBy(transactions.categoryId);
+  for (const r of rows) averages.set(r.categoryId, Math.round(-Number(r.net) / window.count));
   return averages;
 });
 

@@ -6,7 +6,7 @@ import { AccountName } from "@/features/accounts/components/account-name";
 import { acceptProjectSuggestion, rejectProjectSuggestion } from "@/features/projects/actions";
 import { linkOccurrence, rejectOccurrences } from "@/features/recurring/actions";
 import { linkSettlement, rejectSettlement } from "@/features/splits/actions";
-import { markReviewed } from "@/features/transactions/actions";
+import { markReviewed, setTransactionKind } from "@/features/transactions/actions";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -205,6 +205,25 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
               className="btn-secondary bg-card px-3 py-1 text-xs"
             >
               {single ? "Não é" : "Nenhuma"}
+            </button>
+          </div>
+        </>
+      );
+    }
+
+    case "income": {
+      const markIncome = async (): Promise<Result> =>
+        (await setTransactionKind(id, "income")).ok ? { ok: true } : { ok: false, message: "Não foi possível marcar como renda" };
+      return (
+        <>
+          <p className="font-medium">É renda?</p>
+          <p className="text-xs text-soft">Se for reembolso ou estorno, deixe como regular: ele abate o gasto da categoria.</p>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" disabled={pending} onClick={() => answer(markIncome)} className="btn-primary px-3 py-1 text-xs">
+              Sim, é renda
+            </button>
+            <button type="button" disabled={pending} onClick={() => answer(async () => ({ ok: true }))} className="btn-secondary bg-card px-3 py-1 text-xs">
+              Não, é regular
             </button>
           </div>
         </>

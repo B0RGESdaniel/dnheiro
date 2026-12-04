@@ -28,7 +28,7 @@ export async function linkBillPayment(billId: string, transactionId: string): Pr
   const checkingIds = db.select({ id: accounts.id }).from(accounts).where(eq(accounts.type, "checking"));
   const updated = await db
     .update(transactions)
-    .set({ paymentForBillId: bill.id, isTransfer: true })
+    .set({ paymentForBillId: bill.id, kind: "transfer" })
     .where(
       and(
         eq(transactions.id, input.data.transactionId),
@@ -51,7 +51,7 @@ export async function unlinkBillPayment(transactionId: string): Promise<{ ok: bo
 
   const updated = await db
     .update(transactions)
-    .set({ paymentForBillId: null, isTransfer: false })
+    .set({ paymentForBillId: null, kind: "regular" })
     .where(and(eq(transactions.id, id.data), isNotNull(transactions.paymentForBillId)))
     .returning({ id: transactions.id });
   refresh();

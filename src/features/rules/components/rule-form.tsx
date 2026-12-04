@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { useActionForm } from "@/lib/use-action-form";
 import { deleteRule, saveRule, testPattern } from "../actions";
 import type { RuleListItem } from "../queries";
-import { MATCH_TYPE_LABELS, ruleInputSchema, TRANSFER_OPTION, type PatternTestResult } from "../schema";
+import { INCOME_OPTION, MATCH_TYPE_LABELS, ruleInputSchema, TRANSFER_OPTION, type PatternTestResult } from "../schema";
 
 const TEST_DEBOUNCE_MS = 300;
 
@@ -29,7 +29,8 @@ type FormProps = {
   categories: CategoryOption[];
   rule?: RuleListItem;
   /** Prefill for a new rule (e.g. suggested from a transaction). */
-  defaults?: { pattern?: string; categoryId?: string };
+  /** `target`: a category id, or TRANSFER_OPTION / INCOME_OPTION. */
+  defaults?: { pattern?: string; target?: string };
   onDone: () => void;
   /** Compact two-column layout (inside the transaction side panel) instead of stacked (dialog). */
   inline?: boolean;
@@ -60,7 +61,7 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
     defaultValues: {
       matchType: rule?.matchType ?? "contains",
       pattern: rule?.pattern ?? defaults?.pattern ?? "",
-      target: rule ? (rule.action === "transfer" ? TRANSFER_OPTION : (rule.categoryId ?? "")) : (defaults?.categoryId ?? ""),
+      target: rule ? (rule.action === "categorize" ? (rule.categoryId ?? "") : rule.action) : (defaults?.target ?? ""),
       priority: String(rule?.priority ?? 0),
     },
     action: (values) => saveRule(values, rule?.id),
@@ -151,6 +152,7 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
                   Escolha…
                 </option>
                 <option value={TRANSFER_OPTION}>⇄ Marcar como transferência</option>
+                <option value={INCOME_OPTION}>+ Marcar como renda (só entradas)</option>
                 <optgroup label="Categorizar em">
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>

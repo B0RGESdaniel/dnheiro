@@ -21,6 +21,7 @@ describe("ruleInputSchema", () => {
 
   it("turns the transfer option into a transfer rule without category", () => {
     expect(ruleInputSchema.parse({ ...base, target: "transfer" })).toMatchObject({ action: "transfer", categoryId: null });
+    expect(ruleInputSchema.parse({ ...base, target: "income" })).toMatchObject({ action: "income", categoryId: null });
   });
 
   it.each([{ pattern: "   " }, { target: "nope" }, { priority: "1.5" }, { priority: "5000" }])(

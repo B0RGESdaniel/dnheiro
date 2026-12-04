@@ -111,7 +111,7 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
           <section key={date} aria-label={dayLabel(date)}>
             <h3 className="flex justify-between bg-sunken px-5 py-1.5 text-xs text-muted-foreground tabular-nums">
               <span className="first-letter:uppercase">{dayLabel(date)}</span>
-              <span>{formatBRL(dayRows.reduce((sum, r) => (r.original.isTransfer ? sum : sum + r.original.amount), 0))}</span>
+              <span>{formatBRL(dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0))}</span>
             </h3>
             <ul className="divide-y divide-divider">
               {dayRows.map((row) => (
@@ -246,8 +246,8 @@ function ReviewRow({
           )}
         </span>
       </button>
-      {tx.isTransfer ? (
-        <span className="truncate px-2 text-[13px] text-muted-foreground max-sm:hidden">{tx.paysBill ? "pagamento de fatura" : "transferência"}</span>
+      {tx.kind !== "regular" ? (
+        <span className="truncate px-2 text-[13px] text-muted-foreground max-sm:hidden">{tx.kind === "income" ? "renda" : tx.paysBill ? "pagamento de fatura" : "transferência"}</span>
       ) : (
         <CategoryPicker value={categoryId} categories={categories} disabled={disabled} label={`Categoria de ${tx.description}`} onChange={onCategory} />
       )}
@@ -255,7 +255,7 @@ function ReviewRow({
         type="button"
         tabIndex={-1}
         onClick={onOpen}
-        className={`py-3.5 text-right text-sm whitespace-nowrap tabular-nums ${tx.isTransfer ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""}`}
+        className={`py-3.5 text-right text-sm whitespace-nowrap tabular-nums ${tx.kind === "transfer" ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""}`}
       >
         {formatBRL(tx.amount)}
       </button>

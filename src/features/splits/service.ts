@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, gte, inArray, isNull, lte, not, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, ne, not, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { splitRejections, splitSettlements, splits, transactions } from "@/db/schema";
 import { settlementRejectionKey, settlementWindow, suggestSettlements, type SettlementSuggestion } from "./split";
@@ -37,7 +37,7 @@ export async function previewSettlementSuggestions(open: OpenSplitItem[]): Promi
       .where(
         and(
           gt(transactions.amount, 0),
-          not(transactions.isTransfer),
+          ne(transactions.kind, "transfer"),
           gte(transactions.date, from),
           lte(transactions.date, to),
           // An inflow already used in a settlement isn't asked about again.

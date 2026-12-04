@@ -86,7 +86,7 @@ describe("parseFilters", () => {
   it("reads several values, comma-separated or repeated, dropping invalid and repeated ones", () => {
     expect(parseFilters({ category: `${ACCOUNT},${UNCATEGORIZED},x,${ACCOUNT}` }, now).categoryIds).toEqual([ACCOUNT, UNCATEGORIZED]);
     expect(parseFilters({ account: [ACCOUNT, OTHER] }, now).accountIds).toEqual([ACCOUNT, OTHER]);
-    expect(parseFilters({ kind: "expense,income" }, now).kinds).toEqual(["expense", "income"]);
+    expect(parseFilters({ kind: "regular,income" }, now).kinds).toEqual(["regular", "income"]);
   });
 
   it("takes the first value of repeated params", () => {
@@ -98,14 +98,14 @@ describe("filtersToSearch", () => {
   it("round-trips through parseFilters", () => {
     for (const params of [
       { m: "2026-10", q: "uber", page: "2" },
-      { m: "2026-10", kind: "expense" },
+      { m: "2026-10", kind: "regular" },
       { from: "2026-10-05", to: "2026-10-20", account: ACCOUNT, category: UNCATEGORIZED },
       { m: "2026-10", bill: ACCOUNT },
       { m: "2026-10", bill: OPEN_BILL, account: ACCOUNT },
       { m: "2026-10", project: ACCOUNT },
       { period: "last-3-months", recurring: ANY_RECURRING },
       { m: "2026-10", review: "reviewed", recurring: ACCOUNT },
-      { m: "2026-10", category: `${ACCOUNT},${UNCATEGORIZED}`, kind: "expense,transfer", review: "pending,reviewed" },
+      { m: "2026-10", category: `${ACCOUNT},${UNCATEGORIZED}`, kind: "regular,transfer", review: "pending,reviewed" },
     ]) {
       const filters = parseFilters(params, now);
       const again = parseFilters(Object.fromEntries(new URLSearchParams(filtersToSearch(filters))), now);

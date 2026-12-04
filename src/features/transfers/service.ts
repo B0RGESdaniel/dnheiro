@@ -13,7 +13,7 @@ async function loadInput() {
       .where(
         and(
           eq(accounts.type, "checking"),
-          eq(transactions.isTransfer, false),
+          ne(transactions.kind, "transfer"),
           eq(transactions.isPending, false),
           isNull(transactions.paymentForBillId),
           isNull(transactions.recurringExpenseId),
@@ -39,12 +39,12 @@ export async function pairLegs(outflowId: string, inflowId: string, { reviewed =
   const free = await db
     .select({ id: transactions.id })
     .from(transactions)
-    .where(and(inArray(transactions.id, [outflowId, inflowId]), eq(transactions.isTransfer, false)));
+    .where(and(inArray(transactions.id, [outflowId, inflowId]), ne(transactions.kind, "transfer")));
   if (free.length !== 2) return false;
   const review = reviewed ? { reviewedAt: sql`coalesce(${transactions.reviewedAt}, now())` } : {};
   await db.batch([
-    db.update(transactions).set({ isTransfer: true, transferPeerId: inflowId, ...review }).where(eq(transactions.id, outflowId)),
-    db.update(transactions).set({ isTransfer: true, transferPeerId: outflowId, ...review }).where(eq(transactions.id, inflowId)),
+    db.update(transactions).set({ kind: "transfer", transferPeerId: inflowId, ...review }).where(eq(transactions.id, outflowId)),
+    db.update(transactions).set({ kind: "transfer", transferPeerId: outflowId, ...review }).where(eq(transactions.id, inflowId)),
   ]);
   return true;
 }
@@ -76,7 +76,7 @@ export async function unpairTransfers(ids: string[]): Promise<void> {
     db.insert(transferRejections).values(pairs).onConflictDoNothing(),
     db
       .update(transactions)
-      .set({ isTransfer: false, transferPeerId: null })
+      .set({ kind: "regular", transferPeerId: null })
       .where(or(inArray(transactions.id, all), inArray(transactions.transferPeerId, all))),
   ]);
 }

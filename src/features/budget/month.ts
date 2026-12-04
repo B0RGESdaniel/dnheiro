@@ -9,12 +9,10 @@ export type CategoryMonth = {
   name: string;
   color: string;
   groupId: string | null;
-  /** The month's net (signed cents, the owner's part). */
+  /** The month's net of regular transactions (signed cents, the owner's part). */
   net: number;
-  /** What the net spent (positive cents), 0 when the net is an inflow. */
+  /** −net: negative when refunds outweigh the spending (it lowers the total, never becomes income). */
   spent: number;
-  /** What the net brought in (positive cents), 0 when the net is spending. */
-  income: number;
   budget: BudgetValue | null;
   /** Budget − spent; null without a budget. */
   left: number | null;
@@ -38,24 +36,28 @@ export type BudgetMonth = {
   ungrouped: CategoryMonth[];
   /** Out of spending, income and the budget; shown apart. */
   excluded: CategoryMonth[];
-  /** Money without a category: its outflows are spending and its inflows income (they mean nothing together). */
-  uncategorized: { spent: number; income: number };
-  /** Spent = negative nets + uncategorized outflows; income = positive nets + uncategorized inflows. */
+  /** Regular money without a category: −net (an inflow lowers the spending). */
+  uncategorized: { spent: number };
+  /** Spent = the regular categories' and the uncategorized spending; income = the income transactions. */
   totals: { spent: number; income: number; budget: number; left: number };
 };
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "pt-BR");
 
 /**
- * The month by category and group: each regular category's net is spending (negative) or income
- * (positive), never both; a group adds up its categories and its unassigned budget; the month's
- * budget is the sum over groups and ungrouped categories. Every month starts from zero.
+ * The month by category and group: each regular category spends −net of its regular transactions
+ * (a refund lowers it, and may leave it negative); a group adds up its categories and its unassigned
+ * budget; the month's budget is the sum over groups and ungrouped categories. Income comes apart,
+ * from the income transactions. Every month starts from zero.
  */
 export function budgetMonth(input: {
   categories: readonly BudgetCategory[];
   groups: readonly BudgetGroup[];
   nets: ReadonlyMap<string, number>;
-  uncategorized: { inflow: number; outflow: number };
+  /** Net of the regular transactions without a category. */
+  uncategorized: number;
+  /** Sum of the month's income transactions. */
+  income: number;
   categoryLines: readonly BudgetLine[];
   groupLines: readonly BudgetLine[];
   month: YearMonth;
@@ -66,7 +68,7 @@ export function budgetMonth(input: {
 
   const rows = [...input.categories].sort(byName).map((c): { row: CategoryMonth; excluded: boolean } => {
     const net = input.nets.get(c.id) ?? 0;
-    const spent = Math.max(0, -net);
+    const spent = -net;
     const budget = c.excluded ? null : (categoryBudgets.get(c.id) ?? null);
     const row: CategoryMonth = {
       id: c.id,
@@ -76,7 +78,6 @@ export function budgetMonth(input: {
       groupId: c.groupId && groupIds.has(c.groupId) ? c.groupId : null,
       net,
       spent,
-      income: Math.max(0, net),
       budget,
       left: budget ? budget.amount - spent : null,
     };
@@ -96,9 +97,8 @@ export function budgetMonth(input: {
     });
   const ungrouped = regular.filter((c) => c.groupId === null);
 
-  const uncategorized = { spent: Math.max(0, -input.uncategorized.outflow), income: Math.max(0, input.uncategorized.inflow) };
+  const uncategorized = { spent: -input.uncategorized };
   const spent = regular.reduce((sum, c) => sum + c.spent, 0) + uncategorized.spent;
-  const income = regular.reduce((sum, c) => sum + c.income, 0) + uncategorized.income;
   const budget = groups.reduce((sum, g) => sum + (g.budget ?? 0), 0) + ungrouped.reduce((sum, c) => sum + (c.budget?.amount ?? 0), 0);
 
   return {
@@ -106,26 +106,19 @@ export function budgetMonth(input: {
     ungrouped,
     excluded: rows.filter((r) => r.excluded).map((r) => r.row),
     uncategorized,
-    totals: { spent, income, budget, left: budget - spent },
+    totals: { spent, income: input.income, budget, left: budget - spent },
   };
 }
 
 /**
- * Spending accumulated day by day (positive cents, index 0 = day 1), on the same basis as the
- * month's `spent`: categories whose month net is spending count with their refunds, the others not
- * at all; uncategorized money counts by its outflows. The last day equals `spent`.
+ * Spending accumulated day by day (cents, index 0 = day 1), on the same basis as the month's
+ * `spent`: the regular transactions' −net, refunds included. The last day equals `spent`.
  */
-export function dailySpent(
-  rows: readonly { date: IsoDate; categoryId: string | null; net: number; outflow: number }[],
-  nets: ReadonlyMap<string, number>,
-  days: number,
-): number[] {
+export function dailySpent(rows: readonly { date: IsoDate; net: number }[], days: number): number[] {
   const byDay = new Array<number>(days).fill(0);
   for (const r of rows) {
     const day = Number(r.date.slice(8, 10)) - 1;
-    if (day < 0 || day >= days) continue;
-    if (r.categoryId === null) byDay[day]! -= r.outflow;
-    else if ((nets.get(r.categoryId) ?? 0) < 0) byDay[day]! -= r.net;
+    if (day >= 0 && day < days) byDay[day]! -= r.net;
   }
   let total = 0;
   return byDay.map((v) => (total += v));

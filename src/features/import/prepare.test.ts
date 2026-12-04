@@ -20,7 +20,7 @@ describe("prepareTransactions", () => {
 
   it("normalizes, assigns ids and categorizes", () => {
     const [uber, other] = prepareTransactions([raw("UBER UBER *TRIP HELP.U"), raw("Padaria São José")], rules, "bill");
-    expect(uber).toMatchObject({ normalizedDescription: "UBER UBER *TRIP HELP.U", categoryId: "transport", isTransfer: false });
+    expect(uber).toMatchObject({ normalizedDescription: "UBER UBER *TRIP HELP.U", categoryId: "transport", kind: "regular" });
     expect(uber?.externalId).toMatch(/^h:/);
     expect(other).toMatchObject({ normalizedDescription: "PADARIA SAO JOSE", categoryId: null });
   });
@@ -36,13 +36,13 @@ describe("prepareTransactions", () => {
       rules,
       "bill",
     );
-    expect(c6).toMatchObject({ isTransfer: true, categoryId: null });
-    expect(nubank).toMatchObject({ isTransfer: true, categoryId: null });
+    expect(c6).toMatchObject({ kind: "transfer", categoryId: null });
+    expect(nubank).toMatchObject({ kind: "transfer", categoryId: null });
   });
 
   it("does not flag payments on statements", () => {
     const [tx] = prepareTransactions([raw("Pagamento de fatura", { amount: -1290 })], rules, "statement");
-    expect(tx).toMatchObject({ isTransfer: false, categoryId: "other" });
+    expect(tx).toMatchObject({ kind: "regular", categoryId: "other" });
   });
 });
 
@@ -52,7 +52,7 @@ describe("transfer rules", () => {
       { id: "t", matchType: "contains", pattern: "aplicacao", action: "transfer", categoryId: null, priority: 0, createdAt: new Date(0) },
     ]);
     const [tx] = prepareTransactions([raw("Aplicação RDB", { amount: -100000 })], rules, "statement");
-    expect(tx).toMatchObject({ isTransfer: true, categoryId: null });
+    expect(tx).toMatchObject({ kind: "transfer", categoryId: null });
   });
 });
 

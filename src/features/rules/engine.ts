@@ -1,21 +1,22 @@
 import { normalizeDescription } from "@/features/import/normalize";
+import type { TransactionKind } from "@/features/transactions/kind";
 
 export type MatchType = "contains" | "regex";
-/** A rule either puts the transaction in a category or marks it as a transfer. */
-export type RuleAction = "categorize" | "transfer";
+/** A rule either puts the transaction in a category or sets its kind (transfer, income). */
+export type RuleAction = "categorize" | "transfer" | "income";
 
 export type RuleInput = {
   id: string;
   matchType: MatchType;
   pattern: string;
   action: RuleAction;
-  /** Set for "categorize", null for "transfer". */
+  /** Set for "categorize", null otherwise. */
   categoryId: string | null;
   priority: number;
   createdAt: Date;
 };
 
-export type RuleOutcome = { categoryId: string | null; isTransfer: boolean };
+export type RuleOutcome = { categoryId: string | null; kind: TransactionKind };
 
 export type CompiledRule = RuleInput & { test: (normalizedDescription: string) => boolean };
 
@@ -69,13 +70,17 @@ export function matchRule(normalizedDescription: string, rules: CompiledRule[]):
   return rules.find((rule) => rule.test(normalizedDescription)) ?? null;
 }
 
-/** The winning rule decides: a category, a transfer (no category), or nothing. */
-export function applyRules(normalizedDescription: string, rules: CompiledRule[]): RuleOutcome {
+/**
+ * The winning rule decides: a category, a transfer or income (no category), or nothing (regular,
+ * no category). Income is only for inflows: on an outflow an income rule decides nothing.
+ */
+export function applyRules(normalizedDescription: string, amount: number, rules: CompiledRule[]): RuleOutcome {
   const rule = matchRule(normalizedDescription, rules);
-  if (!rule) return { categoryId: null, isTransfer: false };
-  return rule.action === "transfer" ? { categoryId: null, isTransfer: true } : { categoryId: rule.categoryId, isTransfer: false };
+  if (!rule || (rule.action === "income" && amount <= 0)) return { categoryId: null, kind: "regular" };
+  return rule.action === "categorize" ? { categoryId: rule.categoryId, kind: "regular" } : { categoryId: null, kind: rule.action };
 }
 
 export function categorize(normalizedDescription: string, rules: CompiledRule[]): string | null {
-  return applyRules(normalizedDescription, rules).categoryId;
+  const rule = matchRule(normalizedDescription, rules);
+  return rule?.action === "categorize" ? rule.categoryId : null;
 }

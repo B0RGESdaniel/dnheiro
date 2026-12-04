@@ -14,7 +14,7 @@ export function ApplyRulesButton({ compact = false }: { compact?: boolean }) {
       </button>
       {result && !pending && (
         <span className={compact ? "text-xs font-normal text-soft" : "text-sm text-soft"}>
-          {result.categorized} categorizadas · {result.transfers} marcadas como transferência · {result.remaining}{" "}
+          {result.categorized} categorizadas · {result.transfers} marcadas como transferência · {result.income} como renda · {result.remaining}{" "}
           continuam sem categoria
         </span>
       )}

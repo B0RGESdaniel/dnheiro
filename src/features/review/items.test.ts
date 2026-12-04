@@ -18,6 +18,18 @@ describe("splitReview", () => {
     expect(questions.in1?.map((q) => q.kind)).toEqual(["settlement"]);
   });
 
+  it("asks if an inflow is income, unless it may pay back a split", () => {
+    const split = { id: "s", description: "Pizza", date: "2026-11-08", expected: 64, remaining: 64 };
+    const { questions } = splitReview([
+      { key: "income:x", kind: "income", period: "2026-11", transaction: tx("x") },
+      { key: "income:y", kind: "income", period: "2026-11", transaction: tx("y") },
+      { key: "settlement:y", kind: "settlement", period: "2026-11", transaction: tx("y"), splits: [split] },
+    ]);
+    expect(questions.x).toEqual([{ key: "income:x", kind: "income" }]);
+    expect(questions.y?.map((q) => q.kind)).toEqual(["settlement"]);
+    expect(questionLabel({ key: "k", kind: "income" })).toBe("é renda?");
+  });
+
   it("asks each candidate of an ambiguous period, counting the others", () => {
     const { questions } = splitReview([{ key: "ambiguous:c:2026-11", kind: "ambiguous", expense, period: "2026-11", transactions: [tx("a"), tx("b"), tx("c")] }]);
     expect(Object.keys(questions)).toEqual(["a", "b", "c"]);

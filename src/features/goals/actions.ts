@@ -152,11 +152,11 @@ export async function assignSpending(transactionId: string, goalId: string | nul
   const input = z.object({ transactionId: uuid, goalId: uuid.nullable() }).safeParse({ transactionId, goalId });
   if (!input.success) return { ok: false, message: "Dados inválidos" };
   const [tx] = await db
-    .select({ isTransfer: transactions.isTransfer, own: sql<number>`${ownAmount}`.mapWith(Number) })
+    .select({ kind: transactions.kind, own: sql<number>`${ownAmount}`.mapWith(Number) })
     .from(transactions)
     .where(eq(transactions.id, input.data.transactionId));
   if (!tx) return { ok: false, message: "Transação não encontrada" };
-  if (input.data.goalId && (tx.isTransfer || tx.own >= 0)) return { ok: false, message: "Só um gasto pode ser pago por uma meta" };
+  if (input.data.goalId && (tx.kind !== "regular" || tx.own >= 0)) return { ok: false, message: "Só um gasto pode ser pago por uma meta" };
 
   const [previous] = await db.select().from(goalSpending).where(eq(goalSpending.transactionId, input.data.transactionId));
   const giveBack =

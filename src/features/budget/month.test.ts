@@ -10,7 +10,8 @@ const run = (input: Partial<Omit<Parameters<typeof budgetMonth>[0], "nets">> & {
   budgetMonth({
     categories: [],
     groups: [],
-    uncategorized: { inflow: 0, outflow: 0 },
+    uncategorized: 0,
+    income: 0,
     categoryLines: [],
     groupLines: [],
     month: "2026-12",
@@ -21,15 +22,19 @@ const run = (input: Partial<Omit<Parameters<typeof budgetMonth>[0], "nets">> & {
 describe("budgetMonth", () => {
   it("a refund in the category lowers its spending", () => {
     const m = run({ categories: [cat("food")], nets: { food: -30000 + 5000 }, categoryLines: [line("food", 70000)] });
-    expect(m.ungrouped[0]).toMatchObject({ spent: 25000, income: 0, left: 45000 });
+    expect(m.ungrouped[0]).toMatchObject({ spent: 25000, left: 45000 });
     expect(m.totals).toEqual({ spent: 25000, income: 0, budget: 70000, left: 45000 });
   });
 
-  it("a category whose net is an inflow goes to income and spent nothing", () => {
-    const m = run({ categories: [cat("salary"), cat("food")], nets: { salary: 386868, food: -10000 } });
-    expect(m.ungrouped.find((c) => c.id === "salary")).toMatchObject({ spent: 0, income: 386868 });
-    expect(m.totals.income).toBe(386868);
-    expect(m.totals.spent).toBe(10000);
+  it("a refund larger than the spending leaves the category negative and lowers the total, never income", () => {
+    const m = run({ categories: [cat("shop"), cat("food")], nets: { shop: 5000, food: -10000 }, categoryLines: [line("shop", 20000)] });
+    expect(m.ungrouped.find((c) => c.id === "shop")).toMatchObject({ spent: -5000, left: 25000 });
+    expect(m.totals).toMatchObject({ spent: 5000, income: 0 });
+  });
+
+  it("income comes from the income transactions, apart from the categories", () => {
+    const m = run({ categories: [cat("food")], nets: { food: -10000 }, income: 386868 });
+    expect(m.totals).toMatchObject({ spent: 10000, income: 386868 });
   });
 
   it("an excluded category is out of spending, income and the budget, and listed apart", () => {
@@ -76,10 +81,10 @@ describe("budgetMonth", () => {
     expect(m.groups[0]!.budget).toBe(90000);
   });
 
-  it("uncategorized money: outflows are spending, inflows income", () => {
-    const m = run({ nets: {}, uncategorized: { inflow: 20000, outflow: -7000 } });
-    expect(m.uncategorized).toEqual({ spent: 7000, income: 20000 });
-    expect(m.totals).toMatchObject({ spent: 7000, income: 20000 });
+  it("uncategorized regular money counts by its net: an inflow lowers the spending", () => {
+    const m = run({ nets: {}, uncategorized: -7000 + 2000 });
+    expect(m.uncategorized).toEqual({ spent: 5000 });
+    expect(m.totals).toMatchObject({ spent: 5000, income: 0 });
   });
 
   it("a category pointing at a missing group is ungrouped; groups go by position", () => {
@@ -90,18 +95,13 @@ describe("budgetMonth", () => {
 });
 
 describe("dailySpent", () => {
-  it("accumulates the spending categories with their refunds and the uncategorized outflows", () => {
-    const nets = new Map([
-      ["food", -9000],
-      ["salary", 300000],
-    ]);
+  it("accumulates the regular money's net, refunds included", () => {
     const rows = [
-      { date: "2026-11-01", categoryId: "food", net: -5000, outflow: -5000 },
-      { date: "2026-11-01", categoryId: "salary", net: 300000, outflow: 0 },
-      { date: "2026-11-02", categoryId: null, net: 1000, outflow: -2000 },
-      { date: "2026-11-03", categoryId: "food", net: -4000, outflow: -6000 },
+      { date: "2026-11-01", net: -5000 },
+      { date: "2026-11-02", net: 1000 },
+      { date: "2026-11-03", net: -4000 },
     ];
-    expect(dailySpent(rows, nets, 4)).toEqual([5000, 7000, 11000, 11000]);
+    expect(dailySpent(rows, 4)).toEqual([5000, 4000, 8000, 8000]);
   });
 });
 

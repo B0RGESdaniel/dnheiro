@@ -82,7 +82,8 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <Summary data={data} />
           <CategoryList data={data} ctx={ctx} />
-          <TransferRules rules={rules.filter((r) => r.action === "transfer")} options={categories} />
+          <KindRules title="Regras de transferência" rules={rules.filter((r) => r.action === "transfer")} options={categories} />
+          <KindRules title="Regras de renda" rules={rules.filter((r) => r.action === "income")} options={categories} />
         </div>
         <DetailPanel title={selection?.kind === "group" ? "Grupo" : "Categoria"} actions={panelActions(selection, data, categories, groupOptions)} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
           {selection && (
@@ -94,7 +95,7 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
                   data={data}
                   category={categories.find((k) => k.id === selection.id)!}
                   points={pointsOf({ categoryId: selection.id })}
-                  rules={rules.filter((r) => r.categoryId === selection.id && r.action !== "transfer")}
+                  rules={rules.filter((r) => r.categoryId === selection.id && r.action === "categorize")}
                   categories={categories}
                   groups={groupOptions}
                 />
@@ -161,10 +162,6 @@ function Bar({ fill, over, muted = false }: { fill: number; over: boolean; muted
 /** Spent against the month's budget, and the month's income beside it (only to compare). */
 function Summary({ data }: { data: CategoryMonthData }) {
   const { spent, budget, income, left } = data.totals;
-  const sources = [
-    ...[...data.groups.flatMap((g) => g.categories), ...data.ungrouped].filter((k) => k.income > 0).map((k) => ({ id: k.id, name: k.name, color: k.color, amount: k.income })),
-    ...(data.uncategorized.income > 0 ? [{ id: "none", name: "Sem categoria", color: null, amount: data.uncategorized.income }] : []),
-  ].sort((a, b) => b.amount - a.amount);
   return (
     <section aria-label="Resumo do mês" className="card grid gap-5 tabular-nums md:grid-cols-[1.4fr_1fr]">
       <div>
@@ -187,19 +184,6 @@ function Summary({ data }: { data: CategoryMonthData }) {
       <div className="md:border-l md:border-divider md:pl-5 max-md:border-t max-md:border-divider max-md:pt-4">
         <h2 className="text-[13px] font-medium text-soft">Renda do mês</h2>
         <Big cents={income} size="small" />
-        {sources.length > 0 && (
-          <ul className="mt-2 space-y-1 text-[13px]">
-            {sources.map((s) => (
-              <li key={s.id} className="flex justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <ColorDot color={s.color} className="size-2" />
-                  <span className="truncate">{s.name}</span>
-                </span>
-                {formatAmount(s.amount)}
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </section>
   );
@@ -217,9 +201,8 @@ const HEADING = "pt-5 pb-1.5 text-[13px] font-medium text-soft";
 
 function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext }) {
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "pt-BR");
-  const listed = data.ungrouped.filter((k) => k.spent > 0 || k.budget !== null).sort((a, b) => b.spent - a.spent || byName(a, b));
-  const idle = data.ungrouped.filter((k) => k.spent === 0 && k.budget === null && k.income === 0);
-  const inflows = [...data.groups.flatMap((g) => g.categories), ...data.ungrouped].filter((k) => k.income > 0).sort((a, b) => b.income - a.income);
+  const listed = data.ungrouped.filter((k) => k.spent !== 0 || k.budget !== null).sort((a, b) => b.spent - a.spent || byName(a, b));
+  const idle = data.ungrouped.filter((k) => k.spent === 0 && k.budget === null);
 
   return (
     <section aria-label="Categorias do mês" className="card tabular-nums">
@@ -239,7 +222,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
         {listed.map((k) => (
           <CategoryRow key={k.id} category={k} ctx={ctx} />
         ))}
-        {data.uncategorized.spent > 0 && (
+        {data.uncategorized.spent !== 0 && (
           <li className={`${ROW} py-2.5`}>
             <Link href={transactionsHref(data.month, UNCATEGORIZED)} className="flex items-center gap-2 text-muted-foreground hover:underline">
               <ColorDot color={null} className="size-2" />
@@ -262,22 +245,6 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
             ))}
           </ul>
         </details>
-      )}
-
-      {inflows.length > 0 && (
-        <>
-          <h3 className={HEADING}>
-            Entradas do mês
-          </h3>
-          <ul className="divide-y divide-divider border-t border-divider">
-            {inflows.map((k) => (
-              <li key={k.id} className={`${ROW} py-2.5 hover:bg-sunken ${selectedClass(ctx, k.id)}`}>
-                <RowLink href={hrefFor(ctx.month, { kind: "category", id: k.id })} category={k} />
-                <span className="text-right text-positive">+{formatAmount(k.income)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
       )}
 
       <h3 className={HEADING}>Fora do gasto</h3>
@@ -360,12 +327,13 @@ function GroupBlock({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
   );
 }
 
-function TransferRules({ rules, options }: { rules: RuleListItem[]; options: CategoryListItem[] }) {
+/** Rules that set the kind (transfer, income) instead of a category. */
+function KindRules({ title, rules, options }: { title: string; rules: RuleListItem[]; options: CategoryListItem[] }) {
   if (rules.length === 0) return null;
   return (
-    <section aria-label="Regras de transferência" className="card">
+    <section aria-label={title} className="card">
       <h2 className="flex items-baseline justify-between text-[13px] font-medium text-soft">
-        Regras de transferência
+        {title}
         <RuleDialog categories={options} trigger={<button className="text-xs font-normal text-primary hover:underline">+ Regra</button>} />
       </h2>
       <RuleList rules={rules} options={options} />
@@ -526,11 +494,6 @@ async function CategoryPanel({
             Fora do gasto: {row && row.net !== 0 ? `${formatBRL(Math.abs(row.net))} ${row.net < 0 ? "saíram" : "entraram"} em ${monthName(month)}, ` : ""}sem contar no
             gasto, na renda nem no orçamento.
           </p>
-        ) : row && row.income > 0 ? (
-          <p className="text-[13px]">
-            <span className="text-[22px] font-medium text-positive">+{formatBRL(row.income)}</span>
-            <span className="block text-muted-foreground">recebeu mais do que gastou em {monthName(month)}: entra na renda do mês.</span>
-          </p>
         ) : (
           <BudgetBlock
             month={month}
@@ -554,7 +517,7 @@ async function CategoryPanel({
         action={
           <RuleDialog
             categories={categories}
-            defaults={{ categoryId: category.id }}
+            defaults={{ target: category.id }}
             trigger={<button className="text-xs font-normal text-primary hover:underline">+ Regra</button>}
           />
         }

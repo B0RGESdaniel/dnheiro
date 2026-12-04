@@ -15,9 +15,10 @@ import {
   markReviewed,
   setTransactionCategory,
   setTransactionProject,
-  setTransactionTransfer,
+  setTransactionKind,
   type RuleSuggestion,
 } from "../actions";
+import { KIND_LABELS, TRANSACTION_KINDS, type TransactionKind } from "../kind";
 import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
 import { dayLabel, type CategoryOption } from "./transaction-columns";
@@ -59,7 +60,8 @@ export function TransactionPanel({
 }) {
   const [categoryId, setCategoryId] = useState(tx.categoryId);
   const [projectId, setProjectId] = useState(tx.project?.id ?? null);
-  const [isTransfer, setIsTransfer] = useState(tx.isTransfer);
+  const [kind, setKind] = useState(tx.kind);
+  const isTransfer = kind === "transfer";
   const [goalId, setGoalId] = useState(tx.paidByGoalId);
   const [reviewed, setReviewed] = useState(tx.reviewed);
   const [rule, setRule] = useState<Rule>(null);
@@ -91,6 +93,8 @@ export function TransactionPanel({
   }
 
   const outflow = tx.amount < 0;
+  const ruleTargetName = (target: string) =>
+    target === "income" ? "marcar como renda" : target === "transfer" ? "marcar como transferência" : options.categories.find((c) => c.id === target)?.name;
   const category = options.categories.find((c) => c.id === categoryId);
 
   const btn = "btn-secondary px-2.5 py-1 text-[13px]";
@@ -184,49 +188,85 @@ export function TransactionPanel({
             />
           )}
 
-          <Field label="Categoria">
-            <span className="flex items-center gap-2">
-              <ColorDot color={category?.color ?? null} />
+          <Field label="Tipo">
+            {tx.paysBill ? (
+              <p className="text-sm text-muted-foreground">Pagamento de fatura: transferência, fora do gasto e da renda.</p>
+            ) : (
               <select
-                aria-label="Categoria"
-                value={categoryId ?? ""}
-                onChange={(e) => changeCategory(e.target.value || null)}
-                className="input min-w-0 py-1.5"
+                aria-label="Tipo"
+                value={kind}
+                onChange={(e) => {
+                  const next = e.target.value as TransactionKind;
+                  run(
+                    () => {
+                      setKind(next);
+                      if (next === "income") setCategoryId(null);
+                    },
+                    async () => {
+                      const result = await setTransactionKind(tx.id, next);
+                      setRule(result.suggestion ? { stage: "suggest", suggestion: result.suggestion } : null);
+                      return result;
+                    },
+                  );
+                }}
+                className="input py-1.5"
               >
-                <option value="">Sem categoria</option>
-                {options.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
+                {/* Income is only for inflows. */}
+                {TRANSACTION_KINDS.filter((k) => k !== "income" || tx.amount > 0 || kind === "income").map((k) => (
+                  <option key={k} value={k}>
+                    {KIND_LABELS[k]}
                   </option>
                 ))}
               </select>
-            </span>
-            {rule && (
-              <div className="mt-2 space-y-2 rounded-lg bg-brand-soft p-3 text-sm">
-                {rule.stage === "suggest" ? (
-                  <>
-                    <div className="flex items-start justify-between gap-2">
-                      <p>
-                        Criar regra para <strong>{options.categories.find((c) => c.id === rule.suggestion.categoryId)?.name}</strong>?
-                      </p>
-                      <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
-                        Agora não
-                      </button>
-                    </div>
-                    <RuleForm categories={options.categories} defaults={rule.suggestion} onDone={() => setRule({ stage: "apply" })} inline />
-                  </>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span>Regra criada.</span>
-                    <ApplyRulesButton />
-                    <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
-                      Fechar
-                    </button>
-                  </div>
-                )}
-              </div>
             )}
           </Field>
+
+          {kind !== "income" && (
+            <Field label="Categoria">
+              <span className="flex items-center gap-2">
+                <ColorDot color={category?.color ?? null} />
+                <select
+                  aria-label="Categoria"
+                  value={categoryId ?? ""}
+                  onChange={(e) => changeCategory(e.target.value || null)}
+                  className="input min-w-0 py-1.5"
+                >
+                  <option value="">Sem categoria</option>
+                  {options.categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </Field>
+          )}
+
+          {rule && (
+            <div className="space-y-2 rounded-lg bg-brand-soft p-3 text-sm">
+              {rule.stage === "suggest" ? (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <p>
+                      Criar regra para <strong>{ruleTargetName(rule.suggestion.target)}</strong>?
+                    </p>
+                    <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
+                      Agora não
+                    </button>
+                  </div>
+                  <RuleForm categories={options.categories} defaults={rule.suggestion} onDone={() => setRule({ stage: "apply" })} inline />
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>Regra criada.</span>
+                  <ApplyRulesButton />
+                  <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
+                    Fechar
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <Field label="Tag">
             <span className="flex items-center gap-2">
@@ -249,23 +289,6 @@ export function TransactionPanel({
               </select>
             </span>
           </Field>
-
-          {tx.paysBill ? (
-            <p className="text-sm text-muted-foreground">Pagamento de fatura: fica fora de entradas e saídas.</p>
-          ) : (
-            <label className="flex items-center justify-between gap-3 text-sm">
-              <span>Transferência entre minhas contas</span>
-              <input
-                type="checkbox"
-                checked={isTransfer}
-                onChange={(e) => {
-                  const next = e.target.checked;
-                  run(() => setIsTransfer(next), () => setTransactionTransfer(tx.id, next));
-                }}
-                className="size-4 accent-[var(--primary)]"
-              />
-            </label>
-          )}
 
           {outflow && !isTransfer && !tx.paysBill && (options.goals.length > 0 || goalId) && (
             <Field label="Pago por uma meta">

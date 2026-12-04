@@ -1,4 +1,5 @@
 import { applyRules, type CompiledRule } from "@/features/rules/engine";
+import type { TransactionKind } from "@/features/transactions/kind";
 import { assignExternalIds } from "./external-id";
 import { normalizeDescription } from "./normalize";
 import type { FileKind, RawTransaction } from "./types";
@@ -7,7 +8,7 @@ export type PreparedTransaction = RawTransaction & {
   externalId: string;
   normalizedDescription: string;
   categoryId: string | null;
-  isTransfer: boolean;
+  kind: TransactionKind;
 };
 
 // Credit on a card bill for paying the previous bill: C6 "Pagamento Fatura QR CODE",
@@ -18,18 +19,18 @@ export function isCardPaymentCredit(normalizedDescription: string, amount: numbe
   return amount > 0 && CARD_PAYMENT_CREDIT.test(normalizedDescription);
 }
 
-/** Source-agnostic pipeline: normalize → externalId → transfer flag → rules. Same for files and Pluggy. */
+/** Source-agnostic pipeline: normalize → externalId → kind and category by rules. Same for files and Pluggy. */
 export function prepareTransactions(
   rows: RawTransaction[],
   rules: CompiledRule[],
-  kind: FileKind,
+  fileKind: FileKind,
 ): PreparedTransaction[] {
   return assignExternalIds(rows).map((tx) => {
     const normalizedDescription = normalizeDescription(tx.description);
-    if (kind === "bill" && isCardPaymentCredit(normalizedDescription, tx.amount)) {
+    if (fileKind === "bill" && isCardPaymentCredit(normalizedDescription, tx.amount)) {
       // Transfers stay uncategorized: they don't count anywhere.
-      return { ...tx, normalizedDescription, isTransfer: true, categoryId: null };
+      return { ...tx, normalizedDescription, kind: "transfer", categoryId: null };
     }
-    return { ...tx, normalizedDescription, ...applyRules(normalizedDescription, rules) };
+    return { ...tx, normalizedDescription, ...applyRules(normalizedDescription, tx.amount, rules) };
   });
 }

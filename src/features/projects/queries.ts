@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, isNotNull, isNull, not, sql } from "drizzle-orm";
+import { and, asc, count, desc, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import type { MatchType } from "@/features/rules/engine";
 import type { IsoDate } from "@/lib/dates";
@@ -56,7 +56,7 @@ export async function listProjects(): Promise<ProjectListItem[]> {
         count: count(),
       })
       .from(transactions)
-      .where(and(isNotNull(transactions.projectId), not(transactions.isTransfer)))
+      .where(and(isNotNull(transactions.projectId), ne(transactions.kind, "transfer")))
       .groupBy(transactions.projectId, month),
   ]);
 

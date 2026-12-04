@@ -1,10 +1,11 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { accounts, bills, categories, goalSpending, projects, recurringExpenses, splitSettlements, splits, transactions } from "@/db/schema";
 import { normalizeDescription } from "@/features/import/normalize";
 import { ANY_RECURRING, escapeLike, OPEN_BILL, PAGE_SIZE, UNCATEGORIZED, type TransactionFilters } from "./filters";
+import type { TransactionKind } from "./kind";
 import { ownAmount } from "@/features/splits/split-sql";
 
 export type TransactionListItem = {
@@ -12,7 +13,7 @@ export type TransactionListItem = {
   date: string;
   description: string;
   amount: number;
-  isTransfer: boolean;
+  kind: TransactionKind;
   /** Linked as the payment of a card bill (managed on the bills page). */
   paysBill: boolean;
   /** Open Finance card purchase not posted yet. */
@@ -82,12 +83,7 @@ function narrowing(f: TransactionFilters): SQL[] {
     anyOf([f.categoryIds.includes(UNCATEGORIZED) ? isNull(transactions.categoryId) : undefined, picked.length ? inArray(transactions.categoryId, picked) : undefined]);
   }
   if (f.projectIds.length) conditions.push(inArray(transactions.projectId, f.projectIds));
-  const kind = {
-    transfer: eq(transactions.isTransfer, true),
-    expense: and(not(transactions.isTransfer), lt(transactions.amount, 0)),
-    income: and(not(transactions.isTransfer), gt(transactions.amount, 0)),
-  };
-  if (f.kinds.length) anyOf(f.kinds.map((k) => kind[k]));
+  if (f.kinds.length) conditions.push(inArray(transactions.kind, f.kinds));
   if (f.recurring.length) {
     const picked = ids(f.recurring, ANY_RECURRING);
     anyOf([f.recurring.includes(ANY_RECURRING) ? isNotNull(transactions.recurringExpenseId) : undefined, picked.length ? inArray(transactions.recurringExpenseId, picked) : undefined]);
@@ -142,7 +138,7 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
       date: transactions.date,
       description: transactions.description,
       amount: transactions.amount,
-      isTransfer: transactions.isTransfer,
+      kind: transactions.kind,
       paysBill: sql<boolean>`${transactions.paymentForBillId} is not null`,
       isPending: transactions.isPending,
       installmentNumber: transactions.installmentNumber,
@@ -185,12 +181,12 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
   }));
 }
 
-/** Totals for everything matching the filters (all pages). Transfers don't count. */
+/** Totals for everything matching the filters (all pages): regular money (signed) and income. Transfers don't count. */
 export async function sumTransactions(f: TransactionFilters): Promise<TransactionTotals> {
   const [row] = await db
     .select({
-      income: sql<number>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} > 0 and not ${transactions.isTransfer}), 0)::bigint`,
-      expense: sql<number>`coalesce(sum(${ownAmount}) filter (where ${transactions.amount} < 0 and not ${transactions.isTransfer}), 0)::bigint`,
+      income: sql<number>`coalesce(sum(${ownAmount}) filter (where ${transactions.kind} = 'income'), 0)::bigint`,
+      expense: sql<number>`coalesce(sum(${ownAmount}) filter (where ${transactions.kind} = 'regular'), 0)::bigint`,
       count: count(),
     })
     .from(transactions)
