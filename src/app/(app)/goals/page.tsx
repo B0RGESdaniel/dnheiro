@@ -241,7 +241,7 @@ function GoalRow({ goal, view, selection, month }: { goal: GoalView; view: View;
         href={hrefFor(view, selected ? null : { kind: "goal", id: goal.id })}
         scroll={false}
         aria-current={selected ? "true" : undefined}
-        className={`-mx-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 rounded-lg px-2 py-2.5 ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}
+        className={`-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem] ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}
       >
         <span className="min-w-0">
           <span className="flex items-center gap-1.5 font-medium">
@@ -250,17 +250,15 @@ function GoalRow({ goal, view, selection, month }: { goal: GoalView; view: View;
           </span>
           <span className="block truncate text-xs text-muted-foreground">{details}</span>
         </span>
-        <span className="text-right">
-          {formatBRL(goal.saved)}
-          <span className="block text-xs text-muted-foreground">
-            de {formatBRL(goal.targetAmount)} · {pct(goal.saved, goal.targetAmount)}
-          </span>
-        </span>
-        <span aria-hidden className="col-span-2 mt-1 flex h-[5px] overflow-hidden rounded-full bg-bar-soft">
+        {/* Name, bar, saved / target; on the phone the bar goes under them. */}
+        <span aria-hidden className="flex h-[5px] overflow-hidden rounded-full bg-bar-soft max-sm:order-last max-sm:col-span-2">
           <span className="h-full" style={{ width: `${Math.max(goal.saved > 0 ? 1.5 : 0, solid)}%`, backgroundColor: goal.color }} />
           {hatched > 0 && (
             <span className="h-full" style={{ width: `${hatched}%`, background: `repeating-linear-gradient(45deg, ${goal.color} 0 3px, transparent 3px 6px)` }} />
           )}
+        </span>
+        <span className="text-right whitespace-nowrap">
+          {formatBRL(goal.saved)} <span className="text-muted-foreground">/ {formatBRL(goal.targetAmount)}</span>
         </span>
       </Link>
     </li>
