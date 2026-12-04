@@ -94,7 +94,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
       <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
         {/* Two columns from lg; below it the columns dissolve and the phone order puts the month and A revisar first. */}
         <div className="grid gap-4 max-lg:contents">
-          <SpentCard data={data} daily={daily.slice(0, day)} days={days} daysLeft={days - day} className="max-lg:order-1" />
+          <SpentCard data={data} daily={daily.slice(0, day)} days={days} className="max-lg:order-1" />
           {pending > 0 && (
             <ReviewSection className="max-lg:order-2">
               <ReviewCard key={page} rows={reviewRows} questions={questions} options={options} page={page} total={pending} pendingIds={pendingIds} />
@@ -141,22 +141,19 @@ function Card({
   );
 }
 
-/** `X restam de Y orçados` and the spending accumulated against the pace: every month starts from zero. */
+/** `X restantes de Y orçados` and the spending accumulated against the pace: every month starts from zero. */
 function SpentCard({
   data,
   daily,
   days,
-  daysLeft,
   className,
 }: {
   data: CategoryMonthData;
   daily: number[];
   days: number;
-  daysLeft: number;
   className?: string;
 }) {
   const { budget, spent, left } = data.totals;
-  const remaining = daysLeft === 0 ? "último dia do mês" : `${daysLeft} ${daysLeft === 1 ? "dia" : "dias"} até o fim do mês`;
   const link = { href: budgetHref(data.month), label: "Categorias" };
   return (
     <Card title="Gasto do mês" link={link} className={className}>
@@ -171,12 +168,13 @@ function SpentCard({
           </p>
         </>
       ) : (
-        <>
-          <BigAmount cents={Math.abs(left)} className={left < 0 ? "text-negative" : ""} />
-          <p className="text-[13px] text-muted-foreground tabular-nums">
-            {left < 0 ? "acima dos" : "restam de"} {formatBRL(budget)} orçados · gasto {formatBRL(spent)} · {remaining}
-          </p>
-        </>
+        <div className="text-center">
+          <div className="flex items-baseline justify-center gap-2">
+            <BigAmount cents={Math.abs(left)} className={left < 0 ? "text-negative" : ""} />
+            <span className="text-xl text-muted-foreground">{left < 0 ? "acima" : "restantes"}</span>
+          </div>
+          <p className="text-[13px] text-muted-foreground tabular-nums">de {formatBRL(budget)} orçados</p>
+        </div>
       )}
       <SpendChart daily={daily} days={days} budget={budget} />
     </Card>
