@@ -2,11 +2,9 @@ import { Suspense, type ReactNode } from "react";
 import { signOut } from "@/auth";
 import { ColorDot } from "@/components/color-dot";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { AccountDialog } from "@/features/accounts/components/account-form";
 import { CheckingRow } from "@/features/accounts/components/checking-row";
 import { CreditCardTile } from "@/features/accounts/components/credit-card-tile";
 import { listAccounts } from "@/features/accounts/queries";
-import type { AccountType } from "@/features/accounts/schema";
 import { upcomingCycles } from "@/features/bills/cycles";
 import { ImportForm } from "@/features/import/components/import-form";
 import { listCardOverviews } from "@/features/accounts/overview-queries";
@@ -36,12 +34,12 @@ export default function SettingsPage() {
           </Suspense>
         </section>
       </div>
-      <Section title="Contas" type="checking" addLabel="+ Nova conta">
+      <Section title="Contas">
         <Suspense fallback={<Loading />}>
           <CheckingList />
         </Suspense>
       </Section>
-      <Section title="Cartões" type="credit" addLabel="+ Novo cartão">
+      <Section title="Cartões">
         <Suspense fallback={<Loading />}>
           <CardWallet />
         </Suspense>
@@ -91,20 +89,10 @@ async function SignedIn() {
   return <span className="text-[13px] text-muted-foreground">{session.user?.email}</span>;
 }
 
-function Section({ title, type, addLabel, children }: { title: string; type: AccountType; addLabel: string; children: ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="card">
-      <h2 className="flex items-center justify-between gap-3 text-[13px] font-medium text-soft">
-        {title}
-        <AccountDialog
-          type={type}
-          trigger={
-            <button type="button" className="btn-secondary px-2.5 py-1 text-xs">
-              {addLabel}
-            </button>
-          }
-        />
-      </h2>
+      <h2 className="text-[13px] font-medium text-soft">{title}</h2>
       {children}
     </section>
   );
@@ -225,7 +213,7 @@ async function ImportFormLoader() {
   if (accounts.length === 0) {
     return (
       <p className="text-sm text-soft">
-        Cadastre uma conta ou cartão abaixo antes de importar.
+        Cadastre uma conta ou cartão em Contas antes de importar.
       </p>
     );
   }

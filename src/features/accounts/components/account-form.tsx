@@ -25,18 +25,27 @@ import { accountInputSchema, type AccountType } from "../schema";
 const INSTITUTIONS = ["C6 Bank", "Nubank"];
 const DEFAULT_COLOR = "#71717a";
 
-type Props = { type: AccountType; account?: AccountListItem; trigger: ReactNode };
+type Props = {
+  type: AccountType;
+  account?: AccountListItem;
+  /** Without one, the dialog is opened from outside through `open`/`onOpenChange`. */
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
 
 /**
  * Create (no `account`) or edit an account or card. Editing also holds the rare actions:
  * the Open Finance connection and deleting. The form mounts fresh each time it opens.
  */
-export function AccountDialog({ type, account, trigger }: Props) {
-  const [open, setOpen] = useState(false);
+export function AccountDialog({ type, account, trigger, open: controlled, onOpenChange }: Props) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const isCard = type === "credit";
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
