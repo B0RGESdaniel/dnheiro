@@ -5,12 +5,14 @@ import { ColorDot } from "@/components/color-dot";
 import { listHoldingGoalLabels } from "@/features/goals/queries";
 import { DistributionBar } from "@/features/investments/components/distribution-bar";
 import { LiquidityCell } from "@/features/investments/components/liquidity-cell";
-import { PerformanceChart, type PerformanceMode } from "@/features/investments/components/performance-chart";
+import { EarningsChart, InvestedChart, type PerformanceMode } from "@/features/investments/components/performance-chart";
 import {
   allocation,
   assetClassLabel,
   ALLOCATION_VIEW_LABELS,
   availableRanges,
+  bucketUnitOf,
+  earningsBuckets,
   incomeSince,
   institutionLabel,
   liquidityOf,
@@ -106,21 +108,11 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           <section aria-label="Investido" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-[13px] font-medium text-soft">Investido</h2>
-              <div className="ml-auto flex flex-wrap gap-1.5">
+              <div className="ml-auto">
                 <Segmented
                   label="Gráfico"
                   options={(["balance", "earned"] as const).map((chart) => ({ key: chart, label: MODE_LABELS[chart], href: hrefFor(state, { chart }) }))}
                   current={state.chart}
-                />
-                <Segmented
-                  label="Período"
-                  options={RANGES.map((r) => ({
-                    key: r,
-                    label: RANGE_LABELS[r],
-                    href: ranges.includes(r) ? hrefFor(state, { range: r }) : null,
-                  }))}
-                  current={range}
-                  disabledTitle={days[0] && `Histórico começa em ${formatShortDate(days[0].date)}`}
                 />
               </div>
             </div>
@@ -137,12 +129,26 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             </div>
             {series.length > 1 ? (
               <div className="mt-3">
-                <PerformanceChart data={series} mode={state.chart} />
+                {state.chart === "balance" ? (
+                  <InvestedChart data={series} />
+                ) : (
+                  <EarningsChart data={earningsBuckets(series, bucketUnitOf(range), today)} unit={bucketUnitOf(range)} />
+                )}
               </div>
             ) : (
               <p className="mt-3 rounded-lg bg-sunken px-3 py-6 text-center text-[13px] text-muted-foreground">
                 O saldo é gravado a cada sincronização. O gráfico aparece a partir do segundo dia gravado.
               </p>
+            )}
+            {days[0] && (
+              <div className="mt-3">
+                <Segmented
+                  label="Período"
+                  options={RANGES.map((r) => ({ key: r, label: RANGE_LABELS[r], href: ranges.includes(r) ? hrefFor(state, { range: r }) : null }))}
+                  current={range}
+                  disabledTitle={`Histórico começa em ${formatShortDate(days[0].date)}`}
+                />
+              </div>
             )}
           </section>
 

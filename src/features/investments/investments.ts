@@ -1,5 +1,5 @@
 import { RANGES, rangeStart, type InvestmentLike, type Range } from "@/features/net-worth/net-worth";
-import { formatIsoDate, type IsoDate, type YearMonth } from "@/lib/dates";
+import { addDays, formatIsoDate, type IsoDate, type YearMonth } from "@/lib/dates";
 
 export type Movement = {
   investmentExternalId: string;
@@ -223,4 +223,48 @@ export function availableRanges(first: IsoDate, today: IsoDate): Range[] {
     const start = rangeStart(range, today);
     return i === 0 || start === null || start > first;
   });
+}
+
+export type BucketUnit = "day" | "week" | "month";
+
+/** How the earnings bars group the days: by day in 1M, by week in 3M, by month in the longer ranges. */
+export function bucketUnitOf(range: Range): BucketUnit {
+  return range === "1m" ? "day" : range === "3m" ? "week" : "month";
+}
+
+export type EarningsBucket = {
+  /** The day, the week's Monday, or the month's first day. */
+  start: IsoDate;
+  /** Earned in the bucket, in cents (buys and sells left out). */
+  earned: number;
+  /** The bucket's time-weighted return (0.01 = 1%). */
+  ret: number;
+  /** Still running: it holds today. */
+  ongoing: boolean;
+};
+
+function bucketStart(date: IsoDate, unit: BucketUnit): IsoDate {
+  if (unit === "day") return date;
+  if (unit === "month") return `${date.slice(0, 7)}-01`;
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return addDays(date, -((weekday + 6) % 7));
+}
+
+/** What each day, week or month earned, from the change between consecutive points of `performanceSeries`. */
+export function earningsBuckets(points: readonly PerformancePoint[], unit: BucketUnit, today: IsoDate): EarningsBucket[] {
+  const buckets: EarningsBucket[] = [];
+  const current = bucketStart(today, unit);
+  for (const [i, point] of points.entries()) {
+    const prev = points[i - 1];
+    if (!prev) continue;
+    const start = bucketStart(point.date, unit);
+    let bucket = buckets.at(-1);
+    if (bucket?.start !== start) {
+      bucket = { start, earned: 0, ret: 0, ongoing: start === current };
+      buckets.push(bucket);
+    }
+    bucket.earned += point.earned - prev.earned;
+    bucket.ret = (1 + bucket.ret) * ((1 + point.twr) / (1 + prev.twr)) - 1;
+  }
+  return buckets;
 }

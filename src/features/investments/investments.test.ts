@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   allocation,
   availableRanges,
+  earningsBuckets,
   incomeSince,
   institutionLabel,
   liquidityOf,
@@ -174,6 +175,38 @@ describe("performanceSeries", () => {
 
   it("is empty without balances in the range", () => {
     expect(performanceSeries({ days, movements: [], from: "2026-12-01" })).toEqual([]);
+  });
+});
+
+describe("earningsBuckets", () => {
+  const points = performanceSeries({
+    days: [
+      { date: "2026-11-26", balance: 9950 },
+      { date: "2026-11-27", balance: 10000 }, // Friday
+      { date: "2026-11-30", balance: 10100 }, // Monday
+      { date: "2026-12-01", balance: 10050 },
+      { date: "2026-12-02", balance: 12150 },
+    ],
+    movements: [move("2026-12-02", "BUY", "CREDIT", 2000)],
+    from: null,
+  });
+
+  it("sums what each week earned, buys left out, the current one marked as running", () => {
+    const weeks = earningsBuckets(points, "week", "2026-12-04");
+    expect(weeks.map((b) => [b.start, b.earned, b.ongoing])).toEqual([
+      ["2026-11-23", 50, false],
+      ["2026-11-30", 150, true],
+    ]);
+    // 10000 → 10100 → 10050 → (12150 − 2000): the compounded return of the week.
+    expect(weeks[1]!.ret).toBeCloseTo(10150 / 10000 - 1, 9);
+  });
+
+  it("groups by month and by day", () => {
+    expect(earningsBuckets(points, "month", "2026-12-04").map((b) => [b.start, b.earned])).toEqual([
+      ["2026-11-01", 150],
+      ["2026-12-01", 50],
+    ]);
+    expect(earningsBuckets(points, "day", "2026-12-04").map((b) => b.earned)).toEqual([50, 100, -50, 100]);
   });
 });
 
