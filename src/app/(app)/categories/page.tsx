@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { DetailPanel } from "@/components/detail-panel";
+import { DetailPanel, panelActionClass } from "@/components/detail-panel";
 import type { BudgetValue } from "@/features/budget/budget";
 import { CapEditor, MonthBadge } from "@/features/budget/components/budget-editor";
 import { averageSpent, historyOf, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
@@ -84,7 +84,7 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
           <CategoryList data={data} ctx={ctx} />
           <TransferRules rules={rules.filter((r) => r.action === "transfer")} options={categories} />
         </div>
-        <DetailPanel title={selection?.kind === "group" ? "Grupo" : "Categoria"} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
+        <DetailPanel title={selection?.kind === "group" ? "Grupo" : "Categoria"} actions={panelActions(selection, data, categories, groupOptions)} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
           {selection && (
             <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
               {selection.kind === "category" ? (
@@ -117,6 +117,26 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
 }
 
 /** "R$ 3.270,40" with the cents smaller. */
+/** The panel bar's action: editing the selected category, renaming the selected group. */
+function panelActions(selection: Selection, data: CategoryMonthData, categories: CategoryListItem[], groups: { id: string; name: string }[]): ReactNode {
+  if (selection?.kind === "category") {
+    const category = categories.find((k) => k.id === selection.id);
+    return category && <CategoryDialog category={category} groups={groups} trigger={<button type="button" className={panelActionClass}>Editar</button>} />;
+  }
+  if (selection?.kind === "group") {
+    const group = data.groups.find((g) => g.id === selection.id);
+    return (
+      group && (
+        <GroupDialog
+          group={{ id: group.id, name: group.name, categoryCount: group.categories.length }}
+          trigger={<button type="button" className={panelActionClass}>Renomear</button>}
+        />
+      )
+    );
+  }
+  return null;
+}
+
 function Big({ cents, size = "hero" }: { cents: number; size?: "hero" | "small" }) {
   const text = formatBRL(cents);
   const comma = text.lastIndexOf(",");
@@ -492,18 +512,9 @@ async function CategoryPanel({
   const groupName = data.groups.find((g) => g.id === category.groupId)?.name;
   return (
     <div className="tabular-nums">
-      <h2 className="flex items-center gap-2 pr-7 text-lg font-semibold">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
         <ColorDot color={category.color} />
         <span className="min-w-0 truncate">{category.name}</span>
-        <CategoryDialog
-          category={category}
-          groups={groups}
-          trigger={
-            <button type="button" className="btn-secondary ml-auto px-2.5 py-0.5 text-xs font-normal">
-              Editar
-            </button>
-          }
-        />
       </h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {total} {total === 1 ? "transação" : "transações"} em {monthName(month)} · {category.excluded ? "fora do gasto" : groupName ? `grupo ${groupName}` : "sem grupo"}
@@ -620,17 +631,9 @@ function GroupPanel({
   const candidates = ungrouped.map(({ id, name }) => ({ id, name })).filter((k) => categories.some((c) => c.id === k.id));
   return (
     <div className="tabular-nums">
-      <h2 className="flex items-center gap-2 pr-7 text-lg font-semibold">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
         <span className="min-w-0 truncate">{group.name}</span>
         <span className="text-xs font-normal text-muted-foreground">grupo</span>
-        <GroupDialog
-          group={{ id: group.id, name: group.name, categoryCount: group.categories.length }}
-          trigger={
-            <button type="button" className="btn-secondary ml-auto px-2.5 py-0.5 text-xs font-normal">
-              Renomear
-            </button>
-          }
-        />
       </h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
         Junta {group.categories.length} {group.categories.length === 1 ? "categoria" : "categorias"} · não recebe transações
