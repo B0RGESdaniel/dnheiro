@@ -149,9 +149,8 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             <h2 className="flex justify-between text-[13px] font-medium text-soft">
               Aplicações <span>{active.length + brokerage.length}</span>
             </h2>
-            <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs text-muted-foreground sm:grid-cols-[minmax(0,1fr)_7rem_7rem_7rem]">
+            <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs text-muted-foreground sm:grid-cols-[minmax(0,1fr)_7rem_10rem]">
               <span>Aplicação</span>
-              <span className="text-right max-sm:hidden">Liquidez</span>
               <span className="text-right max-sm:hidden" title="Saldo menos o valor aplicado, sem contar aportes">
                 Rendimento
               </span>
@@ -165,7 +164,6 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
                   <HoldingRow
                     key={h.id}
                     holding={h}
-                    liquidity={liquidity(h)}
                     href={hrefFor(state, { holding: state.holding === h.id ? null : h.id })}
                     selected={state.holding === h.id}
                   />
@@ -194,16 +192,14 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   );
 }
 
-const ROW = "-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_7rem]";
+const ROW = "-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_7rem_10rem]";
 
 function HoldingRow({
   holding,
-  liquidity,
   href,
   selected,
 }: {
   holding: Investment;
-  liquidity: string | null;
   href: string;
   selected: boolean;
 }) {
@@ -214,7 +210,6 @@ function HoldingRow({
         <span className="block min-w-0 truncate font-medium" title={holding.name}>
           {holdingTitle(holding)}
         </span>
-        <span className="text-right max-sm:hidden">{liquidity ?? <span className="text-muted-foreground">—</span>}</span>
         <span className={`text-right max-sm:hidden ${profit === null ? "text-muted-foreground" : tone(profit)}`}>{profit === null ? "—" : signed(profit)}</span>
         <span className="text-right font-medium">{formatBRL(holding.balance)}</span>
       </Link>
@@ -231,7 +226,6 @@ function BrokerageRow({ account }: { account: InvestmentAccount }) {
           <ColorDot color={account.color} className="size-2" />
           <span className="truncate">{account.name}</span>
         </span>
-        <span className="text-right max-sm:hidden">Diária</span>
         <span className="text-right text-muted-foreground max-sm:hidden">—</span>
         <span className="text-right font-medium">{formatBRL(account.balance)}</span>
       </Link>
