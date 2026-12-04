@@ -11,7 +11,6 @@ import {
   RemoveAllocation,
   SpendingActions,
 } from "@/features/goals/components/goal-controls";
-import { GoalDialog } from "@/features/goals/components/goal-form";
 import { chartSeries } from "@/features/goals/goals";
 import {
   getGoalsOverview,
@@ -74,16 +73,6 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
 
   return (
     <div className="space-y-4">
-      <div className="flex">
-        <GoalDialog
-          trigger={
-            <button type="button" className="btn-secondary ml-auto py-1.5">
-              + Nova meta
-            </button>
-          }
-        />
-      </div>
-
       <div className="grid items-start gap-4">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <Summary overview={overview} view={view} selection={selection} />
