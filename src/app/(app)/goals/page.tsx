@@ -6,6 +6,7 @@ import { GoalChart } from "@/features/goals/components/goal-chart";
 import {
   AllocateHolding,
   GoalActions,
+  GoalEditButton,
   NewHoldingChoice,
   ReactivateToggle,
   RemoveAllocation,
@@ -65,6 +66,7 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
       : typeof h === "string" && newHoldings.some((holding) => holding.id === h)
         ? { kind: "holding", id: h }
         : null;
+  const selectedGoal = selection?.kind === "goal" ? overview.goals.find((goal) => goal.id === selection.id) : undefined;
   const byState = (state: GoalView["state"]) => overview.goals.filter((goal) => goal.state === state);
   const active = byState("active");
   const ready = byState("ready");
@@ -94,7 +96,7 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
             )}
           </section>
         </div>
-        <DetailPanel title={selection?.kind === "goal" ? "Meta" : "Aplicação"} closeHref={hrefFor(view)} hint="Clique numa meta para ver o caminho até o valor, as aplicações e os gastos pagos por ela.">
+        <DetailPanel title={selection?.kind === "goal" ? "Meta" : "Aplicação"} actions={selectedGoal && <GoalEditButton goal={selectedGoal} />} closeHref={hrefFor(view)} hint="Clique numa meta para ver o caminho até o valor, as aplicações e os gastos pagos por ela.">
           {selection &&
             (selection.kind === "goal" ? (
               <GoalDetail goal={overview.goals.find((goal) => goal.id === selection.id)!} month={overview.month} holdings={holdings} />
@@ -286,7 +288,7 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
   const series = chartSeries(goal.history, month, goal.state === "active" ? end : null, goal.targetAmount).map((p) => ({ ...p, label: shortMonth(p.month) }));
   return (
     <div className="tabular-nums">
-      <h2 className="flex flex-wrap items-center gap-2 pr-7 text-lg font-semibold">
+      <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
         <ColorDot color={goal.color} />
         <span className="min-w-0 truncate">{goal.name}</span>
         <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${badge.className}`}>{badge.label}</span>

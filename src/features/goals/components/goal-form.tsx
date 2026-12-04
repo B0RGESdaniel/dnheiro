@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import { toReais } from "@/lib/money";
 import { useActionForm } from "@/lib/use-action-form";
-import { saveGoal } from "../actions";
+import { deleteGoal, saveGoal } from "../actions";
 import type { ProgressMode } from "../goals";
 import { goalInputSchema } from "../schema";
 
@@ -57,6 +58,26 @@ function GoalForm({ goal, onDone }: { goal?: EditableGoal; onDone: () => void })
     onSuccess: onDone,
   });
   const mode = form.watch("progressMode");
+  const [deleting, startDelete] = useTransition();
+  const confirm = useConfirm();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const rootError = form.formState.errors.root?.message ?? deleteError;
+
+  async function remove() {
+    if (!goal) return;
+    const confirmed = await confirm({
+      title: `Excluir a meta "${goal.name}"?`,
+      description: "As alocações saem (as aplicações continuam) e os gastos pagos por ela voltam ao orçamento.",
+      action: "Excluir",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    startDelete(async () => {
+      const result = await deleteGoal(goal.id);
+      if (result.ok) onDone();
+      else setDeleteError(result.message ?? "Não deu certo");
+    });
+  }
 
   return (
     <form onSubmit={submit} className="space-y-6">
@@ -79,9 +100,16 @@ function GoalForm({ goal, onDone }: { goal?: EditableGoal; onDone: () => void })
           <TextField control={form.control} name="targetMonth" label="Data final" type="month" />
         )}
       </FieldGroup>
-      {form.formState.errors.root?.message && <FieldError>{form.formState.errors.root.message}</FieldError>}
-      <DialogFooter>
-        <Button type="submit" disabled={pending}>
+      {rootError && <FieldError>{rootError}</FieldError>}
+      <DialogFooter className="sm:justify-between">
+        {goal ? (
+          <Button type="button" variant="ghost" onClick={remove} disabled={deleting || pending} className="text-destructive">
+            Excluir
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button type="submit" disabled={pending || deleting}>
           {goal ? "Salvar" : "Criar meta"}
         </Button>
       </DialogFooter>

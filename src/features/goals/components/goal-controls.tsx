@@ -3,13 +3,13 @@
 import { useState, useTransition } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { useConfirm } from "@/components/confirm-dialog";
+import { panelActionClass } from "@/components/detail-panel";
 import { shortInvestmentName } from "@/features/net-worth/net-worth";
 import { formatBRL } from "@/lib/money";
 import {
   allocateHolding,
   assignSpending,
   completeGoal,
-  deleteGoal,
   dismissHolding,
   markWithdrawn,
   removeAllocation,
@@ -181,19 +181,25 @@ export function ReactivateToggle({ goalId, value }: { goalId: string; value: boo
   );
 }
 
+/** Editing (name, value, mode, deleting) opens from the panel bar. */
+export function GoalEditButton({ goal }: { goal: EditableGoal }) {
+  return (
+    <GoalDialog
+      goal={goal}
+      trigger={
+        <button type="button" className={panelActionClass}>
+          Editar
+        </button>
+      }
+    />
+  );
+}
+
 export function GoalActions({ goal, archived, saved, canComplete }: { goal: EditableGoal; archived: boolean; saved: number; canComplete: boolean }) {
   const confirm = useConfirm();
   const { pending, error, run } = useAction();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <GoalDialog
-        goal={goal}
-        trigger={
-          <button type="button" className="btn-secondary py-1.5">
-            Editar
-          </button>
-        }
-      />
       {canComplete && (
         <button
           type="button"
@@ -216,30 +222,11 @@ export function GoalActions({ goal, archived, saved, canComplete }: { goal: Edit
       <button type="button" disabled={pending} onClick={() => run(() => setGoalArchived(goal.id, !archived))} className="btn-secondary py-1.5">
         {archived ? "Desarquivar" : "Arquivar"}
       </button>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={async () => {
-          if (
-            await confirm({
-              title: `Excluir a meta "${goal.name}"?`,
-              description: "As alocações saem (as aplicações continuam) e os gastos pagos por ela voltam ao orçamento.",
-              action: "Excluir",
-              destructive: true,
-            })
-          )
-            run(() => deleteGoal(goal.id));
-        }}
-        className="rounded-md px-2 py-1.5 text-sm text-destructive hover:bg-sunken"
-      >
-        Excluir
-      </button>
       {error && <p className="w-full text-xs text-destructive">{error}</p>}
     </div>
   );
 }
 
-/** A new holding: which goal it is for (whole or a part), or none, stored either way. */
 export function NewHoldingChoice({ investmentId, balance, goals, onDone }: { investmentId: string; balance: number; goals: GoalOption[]; onDone?: () => void }) {
   const [goalId, setGoalId] = useState<string | null>(null);
   const [whole, setWhole] = useState(true);
