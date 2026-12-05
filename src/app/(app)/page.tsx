@@ -95,11 +95,13 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         {/* Two columns from lg; below it the columns dissolve and the phone order puts the month and A revisar first. */}
         <div className="grid gap-4 max-lg:contents">
           <SpentCard data={data} daily={daily.slice(0, day)} days={days} className="max-lg:order-1" />
-          {pending > 0 && (
-            <ReviewSection className="max-lg:order-2">
+          <ReviewSection className="max-lg:order-2">
+            {pending > 0 ? (
               <ReviewCard key={page} rows={reviewRows} questions={questions} options={options} page={page} total={pending} pendingIds={pendingIds} />
-            </ReviewSection>
-          )}
+            ) : (
+              <p className="px-5 pb-4 text-sm text-muted-foreground">Nenhuma transação para revisar.</p>
+            )}
+          </ReviewSection>
         </div>
         <div className="grid gap-4 max-lg:contents">
           <GoalsCard goals={goals} className="max-lg:order-4" />
