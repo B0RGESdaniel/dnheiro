@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { DetailPanel } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel } from "@/components/detail-panel";
 import { listAccounts } from "@/features/accounts/queries";
 import { listInstallmentPlansWithCard, listPlanInstallments, type InstallmentPlanWithCard } from "@/features/installments/queries";
 import { RecurringActions, RecurringPanel } from "@/features/recurring/components/recurring-panel";
@@ -15,7 +15,7 @@ import { requireSession } from "@/lib/session";
 
 export default function RecurringPage({ searchParams }: PageProps<"/recurring">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+    <Suspense fallback={<LoadingWithPanel />}>
       <RecurringView searchParams={searchParams} />
     </Suspense>
   );

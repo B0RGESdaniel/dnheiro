@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { LoadingWithPanel, PanelEmpty, PanelFrame } from "@/components/detail-panel";
 import { listAccounts } from "@/features/accounts/queries";
 import { listGoalOptions } from "@/features/goals/queries";
 import { listProjectOptions } from "@/features/projects/queries";
@@ -12,7 +13,7 @@ import { requireSession } from "@/lib/session";
 
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+    <Suspense fallback={<LoadingWithPanel />}>
       <TransactionsView searchParams={searchParams} />
     </Suspense>
   );
@@ -57,7 +58,13 @@ async function AllList({ filters, options }: ListProps) {
   return (
     <>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhuma transação encontrada.</p>
+        <>
+          <p className="text-sm text-muted-foreground">Nenhuma transação encontrada.</p>
+          {/* The panel column stays even when no row matches. */}
+          <PanelFrame open={false} label="Detalhe da transação">
+            <PanelEmpty hint="Clique numa transação para mudar a categoria, a tag, o recorrente ou dividir." />
+          </PanelFrame>
+        </>
       ) : (
         <TransactionTable key={`table${filtersToSearch(filters)}`} rows={rows} total={totals.count} search={filtersToSearch(filters, { page: 1 })} {...options} />
       )}

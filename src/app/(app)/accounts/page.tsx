@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { BigAmount, DetailPanel, PanelSection, panelActionClass } from "@/components/detail-panel";
+import { BigAmount, DetailPanel, PanelSection, panelActionClass, LoadingWithPanel } from "@/components/detail-panel";
 import { AccountDialog } from "@/features/accounts/components/account-form";
 import { InvestmentToggle } from "@/features/accounts/components/investment-toggle";
 import { listAccountOverviews, listAccounts, listRecentTransactions, type AccountOverview } from "@/features/accounts/queries";
@@ -34,7 +34,7 @@ import { requireSession } from "@/lib/session";
 
 export default function AccountsPage({ searchParams }: PageProps<"/accounts">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+    <Suspense fallback={<LoadingWithPanel />}>
       <AccountsView searchParams={searchParams} />
     </Suspense>
   );

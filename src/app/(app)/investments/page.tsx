@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { BigAmount, DetailPanel, PanelSection } from "@/components/detail-panel";
+import { BigAmount, DetailPanel, PanelSection, LoadingWithPanel } from "@/components/detail-panel";
 import { ColorDot } from "@/components/color-dot";
 import { listHoldingGoalLabels } from "@/features/goals/queries";
 import { DistributionBar } from "@/features/investments/components/distribution-bar";
@@ -37,7 +37,7 @@ const VIEWS = Object.keys(ALLOCATION_VIEW_LABELS) as AllocationView[];
 
 export default function InvestmentsPage({ searchParams }: PageProps<"/investments">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+    <Suspense fallback={<LoadingWithPanel />}>
       <InvestmentsView searchParams={searchParams} />
     </Suspense>
   );

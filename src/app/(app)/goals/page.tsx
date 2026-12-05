@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { DetailPanel } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel } from "@/components/detail-panel";
 import { GoalChart } from "@/features/goals/components/goal-chart";
 import {
   AllocateHolding,
@@ -29,7 +29,7 @@ import { requireSession } from "@/lib/session";
 
 export default function GoalsPage({ searchParams }: PageProps<"/goals">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+    <Suspense fallback={<LoadingWithPanel />}>
       <GoalsView searchParams={searchParams} />
     </Suspense>
   );

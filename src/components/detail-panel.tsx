@@ -51,6 +51,19 @@ export function PanelFrame({ open, label = "Detalhes", overlay = false, children
   );
 }
 
+/**
+ * A page's loading state: the panel column stays in place while the data streams in, so it never
+ * appears late like a drawer opening.
+ */
+export function LoadingWithPanel() {
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">Carregando…</p>
+      <PanelFrame open={false}>{null}</PanelFrame>
+    </>
+  );
+}
+
 export const closeClass = "rounded-md p-1 text-muted-foreground hover:bg-sunken";
 
 /** The bar's action button: edits and state changes of the selected item live here. */

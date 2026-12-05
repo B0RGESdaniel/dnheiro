@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { DetailPanel, panelActionClass } from "@/components/detail-panel";
+import { DetailPanel, panelActionClass, LoadingWithPanel } from "@/components/detail-panel";
 import type { BudgetValue } from "@/features/budget/budget";
 import { CapEditor, MonthBadge } from "@/features/budget/components/budget-editor";
 import { averageSpent, historyOf, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
@@ -24,7 +24,7 @@ import { requireSession } from "@/lib/session";
 
 export default function CategoriesPage({ searchParams }: PageProps<"/categories">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+    <Suspense fallback={<LoadingWithPanel />}>
       <CategoriesView searchParams={searchParams} />
     </Suspense>
   );
