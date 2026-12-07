@@ -634,6 +634,7 @@ function CriteriaEditor({
             aria-label="Categoria"
             noneLabel="Nenhuma"
             colored
+            searchable
             options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
           />
           <span className="block text-xs text-muted-foreground">Aplicada às ocorrências sem categoria.</span>

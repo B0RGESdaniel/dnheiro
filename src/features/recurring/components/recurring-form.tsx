@@ -115,6 +115,7 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
             description="Aplicada às ocorrências sem categoria."
             noneLabel="Nenhuma"
             colored
+            searchable
             options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
           />
           <SelectField

@@ -285,6 +285,7 @@ function CategoryPicker({
       disabled={disabled}
       noneLabel="Sem categoria"
       colored
+      searchable
       options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
       className="h-auto gap-1.5 border-transparent bg-transparent px-2 py-1 text-[13px] shadow-none hover:border-input hover:bg-card data-[size=default]:h-auto max-sm:hidden dark:bg-transparent [&_svg]:size-3"
     />

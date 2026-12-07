@@ -359,6 +359,7 @@ function BulkBar({
             disabled={pending}
             noneLabel="Sem categoria"
             colored
+            searchable
             options={[{ value: KEEP, label: "Categoria: manter" }, ...categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))]}
           />
           <OptionSelect

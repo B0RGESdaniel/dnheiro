@@ -1,8 +1,21 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { cn } from "cn";
 import { ColorDot } from "@/components/color-dot";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+  selectTriggerClassName,
+} from "@/components/ui/select";
 
 /** An option with a `color` key (even null) gets a ColorDot beside the label. */
 export type SelectOption = { value: string; label: ReactNode; color?: string | null; disabled?: boolean };
@@ -21,16 +34,30 @@ type Props = Omit<ComponentProps<typeof SelectTrigger>, "children" | "defaultVal
   placeholder?: string;
   /** A hollow ColorDot on the none option, lined up with the options' dots. */
   colored?: boolean;
+  /** A search box over the options (long lists, like categories); string labels are what it matches. */
+  searchable?: boolean;
   name?: string;
   required?: boolean;
 };
 
-/** A shadcn Select over plain options, with null for "none" and color dots. */
-export function OptionSelect({ value, onValueChange, options = [], groups = [], noneLabel, placeholder, colored, name, required, disabled, ...triggerProps }: Props) {
+/** A shadcn Select over plain options, with null for "none" and color dots; a Combobox when `searchable`. */
+export function OptionSelect({ searchable, ...props }: Props) {
+  return searchable ? <SearchSelect {...props} /> : <PlainSelect {...props} />;
+}
+
+function OptionLabel({ option }: { option: SelectOption }) {
+  return (
+    <>
+      {option.color !== undefined && <ColorDot color={option.color} />}
+      <span className="truncate">{option.label}</span>
+    </>
+  );
+}
+
+function PlainSelect({ value, onValueChange, options = [], groups = [], noneLabel, placeholder, colored, name, required, disabled, ...triggerProps }: Props) {
   const item = (o: SelectOption) => (
     <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
-      {o.color !== undefined && <ColorDot color={o.color} />}
-      <span className="truncate">{o.label}</span>
+      <OptionLabel option={o} />
     </SelectItem>
   );
   return (
@@ -58,5 +85,90 @@ export function OptionSelect({ value, onValueChange, options = [], groups = [], 
         )}
       </SelectContent>
     </Select>
+  );
+}
+
+/** Lowercase without accents, so "saude" finds "Saúde". */
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Items are keyed by value (ids); the label travels in `keywords`. */
+const matchLabel = (_value: string, search: string, keywords?: string[]) => (keywords?.some((k) => fold(k).includes(fold(search))) ? 1 : 0);
+
+function SearchSelect({
+  value,
+  onValueChange,
+  options = [],
+  groups = [],
+  noneLabel,
+  placeholder,
+  colored,
+  name,
+  disabled,
+  size = "default",
+  className,
+  ...triggerProps
+}: Omit<Props, "searchable">) {
+  const [open, setOpen] = useState(false);
+  const contentId = useId();
+  const none: SelectOption | null = noneLabel ? { value: NONE, label: noneLabel, color: colored ? null : undefined } : null;
+  const all = [...(none ? [none] : []), ...options, ...groups.flatMap((g) => g.options)];
+  const selected = all.find((o) => o.value === (value ?? NONE));
+
+  const item = (o: SelectOption, forceMount = false) => (
+    <CommandItem
+      key={o.value}
+      forceMount={forceMount}
+      value={o.value}
+      keywords={[typeof o.label === "string" ? o.label : o.value]}
+      disabled={o.disabled}
+      onSelect={() => {
+        onValueChange(o.value === NONE ? null : o.value);
+        setOpen(false);
+      }}
+    >
+      <OptionLabel option={o} />
+      <CheckIcon className={cn("ml-auto size-4", o === selected ? "opacity-100" : "opacity-0")} />
+    </CommandItem>
+  );
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={contentId}
+          disabled={disabled}
+          data-size={size}
+          data-placeholder={selected ? undefined : ""}
+          className={cn(selectTriggerClassName, className)}
+          {...triggerProps}
+        >
+          <span data-slot="select-value">{selected ? <OptionLabel option={selected} /> : placeholder}</span>
+          <ChevronDownIcon className="size-4 opacity-50" />
+        </button>
+      </PopoverTrigger>
+      {name && <input type="hidden" name={name} value={value ?? ""} />}
+      <PopoverContent id={contentId} align="start" className="w-(--radix-popover-trigger-width) min-w-56 p-0">
+        <Command filter={matchLabel}>
+          <CommandInput placeholder="Buscar…" />
+          <CommandList>
+            <CommandEmpty>Nada encontrado</CommandEmpty>
+            {/* "None" stays visible whatever the search. */}
+            {none && <CommandGroup forceMount>{item(none, true)}</CommandGroup>}
+            {options.length > 0 && <CommandGroup>{options.map((o) => item(o))}</CommandGroup>}
+            {groups.map(
+              (g) =>
+                g.options.length > 0 && (
+                  <CommandGroup key={g.label} heading={g.label}>
+                    {g.options.map((o) => item(o))}
+                  </CommandGroup>
+                ),
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }

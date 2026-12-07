@@ -223,6 +223,7 @@ export function TransactionPanel({
                 onValueChange={changeCategory}
                 noneLabel="Sem categoria"
                 colored
+                searchable
                 options={options.categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
               />
             </Field>

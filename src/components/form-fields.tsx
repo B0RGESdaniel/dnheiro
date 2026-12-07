@@ -45,7 +45,7 @@ export function SelectField<TValues extends FieldValues, TOutput>({
   label,
   description,
   ...selectProps
-}: BaseProps<TValues, TOutput> & Pick<ComponentProps<typeof OptionSelect>, "options" | "groups" | "noneLabel" | "placeholder" | "colored">) {
+}: BaseProps<TValues, TOutput> & Pick<ComponentProps<typeof OptionSelect>, "options" | "groups" | "noneLabel" | "placeholder" | "colored" | "searchable">) {
   return (
     <Controller
       name={name}
