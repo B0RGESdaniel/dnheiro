@@ -198,7 +198,7 @@ function StatusBadge({ status }: { status: MonthStatus | { kind: "late"; expecte
 function Mark({ kind }: { kind: MonthStatus["kind"] | "late" | "future" | "ended" }) {
   const style =
     kind === "paid"
-      ? "border-positive bg-positive text-white"
+      ? "border-positive bg-positive text-card font-bold"
       : kind === "late"
         ? "border-negative text-negative font-bold"
         : kind === "due"
