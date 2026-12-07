@@ -41,9 +41,6 @@ export default function SettingsPage() {
             }
           />
         </h2>
-        <p className="mt-1 max-w-prose text-[13px] text-muted-foreground">
-          Juntam transações de um assunto (um trabalho, uma viagem), de qualquer categoria. Não mudam o orçamento.
-        </p>
         <Suspense fallback={<Loading />}>
           <Tags />
         </Suspense>
