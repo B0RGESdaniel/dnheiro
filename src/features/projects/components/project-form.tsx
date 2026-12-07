@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { TextField } from "@/components/form-fields";
+import { ColorField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,12 +13,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FieldError, FieldGroup } from "@/components/ui/field";
+import { DEFAULT_COLOR } from "@/lib/palette";
 import { useActionForm } from "@/lib/use-action-form";
 import { saveProject } from "../actions";
 import type { ProjectOption } from "../queries";
 import { projectInputSchema } from "../schema";
 
-const DEFAULT_COLOR = "#94a3b8";
 
 type Props = { project?: ProjectOption; trigger?: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void };
 
@@ -59,7 +59,7 @@ function ProjectForm({ project, onDone }: { project?: ProjectOption; onDone: () 
     <form onSubmit={submit} className="space-y-6">
       <FieldGroup>
         <TextField control={form.control} name="name" label="Nome" maxLength={40} />
-        <TextField control={form.control} name="color" label="Cor" type="color" className="w-16 cursor-pointer p-1" />
+        <ColorField control={form.control} name="color" />
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
       <DialogFooter>

@@ -16,14 +16,15 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ConnectAccount } from "@/features/sync/components/connect-account";
+import { ColorField } from "@/components/form-fields";
 import { formatDateTime } from "@/lib/dates";
+import { DEFAULT_COLOR } from "@/lib/palette";
 import { useActionForm } from "@/lib/use-action-form";
 import { deleteAccount, saveAccount } from "../actions";
 import type { AccountListItem } from "../queries";
 import { accountInputSchema, type AccountType } from "../schema";
 
 const INSTITUTIONS = ["C6 Bank", "Nubank"];
-const DEFAULT_COLOR = "#71717a";
 
 type Props = {
   type: AccountType;
@@ -165,17 +166,7 @@ function AccountForm({ type, account, onDone }: { type: AccountType; account?: A
             ))}
           </div>
         )}
-        <Controller
-          name="color"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={field.name}>Cor</FieldLabel>
-              <Input {...field} id={field.name} type="color" aria-invalid={fieldState.invalid} className="w-16 cursor-pointer p-1" />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
+        <ColorField control={form.control} name="color" />
       </FieldGroup>
       {account && (
         <div className="space-y-2 border-t border-divider pt-4 text-sm">

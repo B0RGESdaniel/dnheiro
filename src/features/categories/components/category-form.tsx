@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Controller } from "react-hook-form";
-import { SelectField } from "@/components/form-fields";
+import { ColorField, SelectField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -17,12 +17,12 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { DEFAULT_COLOR } from "@/lib/palette";
 import { useActionForm } from "@/lib/use-action-form";
 import { deleteCategory, saveCategory } from "../actions";
 import type { CategoryListItem } from "../queries";
 import { categoryInputSchema } from "../schema";
 
-const DEFAULT_COLOR = "#94a3b8";
 
 type Option = { id: string; name: string };
 
@@ -104,17 +104,7 @@ function CategoryForm({ category, groups, onDone }: { category?: CategoryListIte
             </Field>
           )}
         />
-        <Controller
-          name="color"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={field.name}>Cor</FieldLabel>
-              <Input {...field} id={field.name} type="color" aria-invalid={fieldState.invalid} className="w-16 cursor-pointer p-1" />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
+        <ColorField control={form.control} name="color" />
         {groups.length > 0 && (
           <SelectField control={form.control} name="groupId" label="Grupo" description="O grupo soma o gasto e o orçamento das categorias dele.">
             <option value="">Sem grupo</option>

@@ -2,11 +2,12 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
-import { SelectField, TextField } from "@/components/form-fields";
+import { ColorField, SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import { toReais } from "@/lib/money";
+import { DEFAULT_COLOR } from "@/lib/palette";
 import { useActionForm } from "@/lib/use-action-form";
 import { deleteGoal, saveGoal } from "../actions";
 import type { ProgressMode } from "../goals";
@@ -22,7 +23,6 @@ export type EditableGoal = {
   monthlyAmount: number | null;
 };
 
-const DEFAULT_COLOR = "#0ea5e9";
 
 /** Create (no `goal`) or edit a goal. The form mounts fresh each time it opens. */
 export function GoalDialog({ goal, trigger }: { goal?: EditableGoal; trigger: ReactNode }) {
@@ -82,10 +82,8 @@ function GoalForm({ goal, onDone }: { goal?: EditableGoal; onDone: () => void })
   return (
     <form onSubmit={submit} className="space-y-6">
       <FieldGroup>
-        <div className="grid grid-cols-[1fr_auto] gap-3">
-          <TextField control={form.control} name="name" label="Nome" maxLength={40} />
-          <TextField control={form.control} name="color" label="Cor" type="color" className="w-16 cursor-pointer p-1" />
-        </div>
+        <TextField control={form.control} name="name" label="Nome" maxLength={40} />
+        <ColorField control={form.control} name="color" />
         <TextField control={form.control} name="targetAmount" label="Valor (R$)" inputMode="decimal" />
         <SelectField control={form.control} name="progressMode" label="Como acompanhar">
           <option value="target_date">Até uma data final</option>
