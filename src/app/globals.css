@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Privacy mode: a class on <html> (set before paint from localStorage) hides every amount. */
+@custom-variant privacy (&:is(.privacy *));
 
 @theme inline {
   --color-background: var(--background);

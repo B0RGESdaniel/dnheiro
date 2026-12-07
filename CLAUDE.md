@@ -40,6 +40,7 @@ Rode `typecheck`, `lint` e `test` depois de mudanças; `build` quando mexer em p
 ## Convenções
 
 - **Dinheiro em centavos inteiros** (`integer`). Negativo = saída, positivo = entrada. `parseMoney` / `formatBRL` em `src/lib/money.ts`; `toCents` para floats da Pluggy.
+- **Valor na tela é `<Money cents format?>`** (`features/privacy/components/money.tsx`), nunca `formatBRL` direto no JSX: o modo privacidade (classe `privacy` no `<html>`, variante Tailwind `privacy:`) esconde só o que passa por ele. Texto montado no cliente (tooltip, `title`) usa `usePrivacy()` + `maskMoney`. Campos de formulário e confirmações mostram o valor.
 - **Datas são dias de calendário em America/Sao_Paulo**, como string `YYYY-MM-DD` (`IsoDate`), colunas `date` com `mode: "string"`. Use `todayInSaoPaulo()` e os helpers de `src/lib/dates.ts`, nunca `new Date().toISOString().slice(0, 10)`.
 - **Competência para gastos:** compra no cartão conta no mês da compra; parcela em data da compra + (n−1) meses, na categoria da compra. Pagamento de fatura e transferência entre contas são `kind = 'transfer'` e ficam fora do gasto e da renda.
 - **Tipo da transação** (`kind`): `regular` (gasto e reembolso, com categoria), `income` (renda, sem categoria) ou `transfer`. Entrada sem regra chega `regular` e o A revisar pergunta "é renda?".

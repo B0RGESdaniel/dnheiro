@@ -15,11 +15,12 @@ import {
 } from "@/components/ui/sidebar";
 import { cardHeadline, cardToPay } from "@/features/accounts/overview";
 import { listBalances, listCardOverviews } from "@/features/accounts/overview-queries";
+import { Money } from "@/features/privacy/components/money";
+import { PrivacyToggle } from "@/features/privacy/components/privacy-toggle";
 import { reviewCount } from "@/features/review/queries";
 import { SyncButton } from "@/features/sync/components/sync-button";
 import { lastSyncAt } from "@/features/sync/queries";
 import { formatShortDate, todayInSaoPaulo } from "@/lib/dates";
-import { formatBRL, formatReais } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 
 const syncedAt = new Intl.DateTimeFormat("pt-BR", {
@@ -62,6 +63,11 @@ export function AppSidebar() {
         <Suspense fallback={<NavLinks menu="footer" pathname={null} />}>
           <ActiveNavLinks menu="footer" />
         </Suspense>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <PrivacyToggle />
+          </SidebarMenuItem>
+        </SidebarMenu>
         <Suspense>
           <SyncItem />
         </Suspense>
@@ -80,7 +86,7 @@ async function MoneyGroups() {
     href: `/accounts?a=${b.id}`,
     name: b.name,
     color: b.color,
-    amount: formatBRL(b.balance),
+    amount: <Money cents={b.balance} />,
     negative: b.balance < 0,
   }));
   const cardLinks: MoneyLink[] = cards.map((card) => {
@@ -91,7 +97,7 @@ async function MoneyGroups() {
       name: card.name,
       color: card.color,
       sub: `${bill.status === "open" ? "fatura aberta" : "fechada"}${due}`,
-      amount: formatBRL(bill.amount),
+      amount: <Money cents={bill.amount} />,
       negative: bill.status === "overdue",
     };
   });
@@ -110,7 +116,9 @@ function MoneyGroup({ label, total, links }: { label: string; total: number; lin
     <SidebarGroup className="py-1 group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel className="justify-between tabular-nums">
         {label}
-        <span>R$ {formatReais(total)}</span>
+        <span>
+          R$ <Money cents={total} format="reais" />
+        </span>
       </SidebarGroupLabel>
       <SidebarGroupContent>
         <MoneyLinks links={links} />

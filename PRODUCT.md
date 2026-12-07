@@ -43,7 +43,9 @@ This section is the reference. Any change to it is a product decision, not an im
 
 ## Screens
 
-Sidebar (flat, no submenus): **Início · Transações · Categorias · Recorrentes · Metas · Contas · Investimentos**; below them the accounts with balance and the cards with their current bill; at the bottom Ajustes and Sincronizar (with the last sync time). Theme and sign-out live at the end of Ajustes.
+Sidebar (flat, no submenus): **Início · Transações · Categorias · Recorrentes · Metas · Contas · Investimentos**; below them the accounts with balance and the cards with their current bill; at the bottom Ajustes, Esconder valores and Sincronizar (with the last sync time). Theme and sign-out live at the end of Ajustes.
+
+**Privacy mode** (Esconder valores, ⌥H) shows every amount as `R$ •••••`, keeping only the sign; it stays on between visits on that device. Chart shapes, percentages and progress bars stay; amounts inside edit forms and confirmations stay visible.
 
 Every list screen follows one pattern: a summary card on top, a list below, and a **right detail panel that is always present** (empty state "Selecione para ver detalhes"). On the phone the panel opens over the list. Ajustes (one settings page) has no panel; on Início (an index of cards, full width) the panel opens only from A revisar, over the cards.
 

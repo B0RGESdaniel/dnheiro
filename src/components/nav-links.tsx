@@ -73,7 +73,7 @@ export function PageTitle() {
   return item ? <h1 className="text-lg font-semibold">{item.label}</h1> : null;
 }
 
-export type MoneyLink = { href: string; name: string; color: string; sub?: string; amount: string; negative?: boolean };
+export type MoneyLink = { href: string; name: string; color: string; sub?: string; amount: ReactNode; negative?: boolean };
 
 /** An account or card under the menu, with its amount; opens its panel in Contas. */
 export function MoneyLinks({ links }: { links: MoneyLink[] }) {
