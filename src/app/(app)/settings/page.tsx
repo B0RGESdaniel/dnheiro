@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { signOut } from "@/auth";
 import { ColorDot } from "@/components/color-dot";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { listAccounts } from "@/features/accounts/queries";
 import { ImportForm } from "@/features/import/components/import-form";
 import { ProjectDialog } from "@/features/projects/components/project-form";
@@ -51,7 +50,6 @@ export default function SettingsPage() {
           <SignedIn />
         </Suspense>
         <span className="flex gap-2">
-          <ThemeToggle />
           <form
             action={async () => {
               "use server";
