@@ -2,7 +2,7 @@
 
 import { Bar, Cell, ComposedChart, Line, XAxis } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
-import { formatBRL } from "@/lib/money";
+import { Money } from "@/features/privacy/components/money";
 
 export type HistoryBar = {
   month: string;
@@ -32,8 +32,8 @@ export function HistoryChart({ data, selected }: { data: HistoryBar[]; selected:
             return (
               <div className="rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs shadow-md tabular-nums">
                 <p className="font-medium">{point.label}</p>
-                <p>gasto {formatBRL(point.spent)}</p>
-                {point.budget !== null && <p className="text-muted-foreground">orçado {formatBRL(point.budget)}</p>}
+                <p>gasto <Money cents={point.spent} /></p>
+                {point.budget !== null && <p className="text-muted-foreground">orçado <Money cents={point.budget} /></p>}
               </div>
             );
           }}

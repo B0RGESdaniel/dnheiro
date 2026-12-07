@@ -1,8 +1,11 @@
 "use client";
 
+import { usePrivacy } from "@/features/privacy/use-privacy";
+import { maskMoney } from "@/features/privacy/privacy";
 import { ComposedChart, Line, ReferenceLine, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { formatBRL } from "@/lib/money";
+import { Money } from "@/features/privacy/components/money";
 
 export type GoalChartPoint = {
   month: string;
@@ -20,6 +23,7 @@ export function GoalChart({ data, target, color }: { data: GoalChartPoint[]; tar
     saved: { label: "Guardado", color },
     plan: { label: "Caminho", color },
   } satisfies ChartConfig;
+  const hidden = usePrivacy();
   return (
     <ChartContainer config={config} className="aspect-auto h-36 w-full" initialDimension={{ width: 320, height: 144 }}>
       <ComposedChart data={data} margin={{ top: 14, right: 6, bottom: 0, left: 6 }}>
@@ -28,7 +32,7 @@ export function GoalChart({ data, target, color }: { data: GoalChartPoint[]; tar
         <ReferenceLine
           y={target}
           stroke="var(--border)"
-          label={{ value: formatBRL(target), position: "insideTopRight", fontSize: 10, fill: "var(--muted-foreground)", dy: -12 }}
+          label={{ value: hidden ? maskMoney(target, "brl") : formatBRL(target), position: "insideTopRight", fontSize: 10, fill: "var(--muted-foreground)", dy: -12 }}
         />
         <ChartTooltip
           cursor={{ stroke: "var(--border)" }}
@@ -38,8 +42,8 @@ export function GoalChart({ data, target, color }: { data: GoalChartPoint[]; tar
             return (
               <div className="rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs shadow-md tabular-nums">
                 <p className="font-medium">{point.label}</p>
-                {point.saved !== null && <p>guardado {formatBRL(point.saved)}</p>}
-                {point.saved === null && point.plan !== null && <p className="text-muted-foreground">no caminho {formatBRL(point.plan)}</p>}
+                {point.saved !== null && <p>guardado <Money cents={point.saved} /></p>}
+                {point.saved === null && point.plan !== null && <p className="text-muted-foreground">no caminho <Money cents={point.plan} /></p>}
               </div>
             );
           }}

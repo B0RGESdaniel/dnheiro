@@ -2,7 +2,7 @@
 
 import { Area, ComposedChart, ReferenceDot, XAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { formatBRL } from "@/lib/money";
+import { Money } from "@/features/privacy/components/money";
 
 type SpendPoint = { day: number; spent: number | null; pace: number | null };
 
@@ -43,11 +43,11 @@ export function SpendChart({ daily, days, budget }: { daily: number[]; days: num
                 className="min-w-0"
                 formatter={(value, _name, item) => {
                   const { pace } = item.payload as SpendPoint;
-                  if (pace === null) return <span className="tabular-nums">{formatBRL(Number(value))}</span>;
+                  if (pace === null) return <span className="tabular-nums"><Money cents={Number(value)} /></span>;
                   const diff = Number(value) - pace;
                   return (
                     <span className={`tabular-nums ${diff > 0 ? "text-negative" : ""}`}>
-                      {formatBRL(Math.abs(diff))} {diff > 0 ? "acima" : "abaixo"}
+                      <Money cents={Math.abs(diff)} /> {diff > 0 ? "acima" : "abaixo"}
                     </span>
                   );
                 }}

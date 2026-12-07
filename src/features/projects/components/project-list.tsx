@@ -13,12 +13,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { addDays, monthRange, type IsoDate, type YearMonth } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import { completeProject, deleteProject, reopenProject } from "../actions";
 import type { ProjectListItem } from "../queries";
 import type { ProjectFormState } from "../schema";
 import { ProjectDialog } from "./project-form";
 import { ProjectRuleDialog } from "./project-rule-form";
+import { Money } from "@/features/privacy/components/money";
 
 /** The tag's transactions, over the months it has any. */
 function transactionsHref(projectId: string, first: YearMonth | null, last: YearMonth | null): string {
@@ -142,7 +142,7 @@ function Amount({ label, value, className = "", signed = false }: { label: strin
     <span className={className}>
       <span className="block text-[11px] font-normal text-muted-foreground">{label}</span>
       {signed && value > 0 ? "+" : ""}
-      {formatBRL(value)}
+      <Money cents={value} />
     </span>
   );
 }

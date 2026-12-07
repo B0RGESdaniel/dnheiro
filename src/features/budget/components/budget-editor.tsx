@@ -1,5 +1,6 @@
 "use client";
 
+import { Money } from "@/features/privacy/components/money";
 import { Pencil } from "lucide-react";
 import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -187,7 +188,7 @@ export function CapEditor({
             aria-label={`Orçamento de ${name}: ${plain(value.amount)}. Editar`}
             className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 tabular-nums hover:border-primary max-sm:px-2 max-sm:py-1.5"
           >
-            {plain(value.amount)}
+            <Money cents={value.amount} format="amount" />
             <Pencil aria-hidden className="size-3 text-faint" />
           </button>
         ) : (
@@ -251,7 +252,9 @@ export function MonthBadge({
       só em {monthShort}
       {defaultAmount !== null && (
         <>
-          <span>· padrão {plain(defaultAmount)} ·</span>
+          <span>
+            · padrão <Money cents={defaultAmount} format="amount" /> ·
+          </span>
           <button type="button" disabled={pending} className="underline" onClick={() => run(() => removeBudgetLine({ month, owner }))}>
             voltar
           </button>

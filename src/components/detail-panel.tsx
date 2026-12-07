@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageStyle } from "@/components/page-style";
+import { maskMoney } from "@/features/privacy/privacy";
 import { formatBRL } from "@/lib/money";
 
 const frame = (open: boolean) =>
@@ -114,8 +115,11 @@ export function BigAmount({ cents, className = "" }: { cents: number; className?
   const comma = text.lastIndexOf(",");
   return (
     <p className={`mt-2 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums ${className}`}>
-      {text.slice(0, comma)}
-      <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
+      <span className="privacy:hidden">
+        {text.slice(0, comma)}
+        <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
+      </span>
+      <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
     </p>
   );
 }

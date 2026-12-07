@@ -31,6 +31,7 @@ import type { Investment } from "@/db/schema";
 import { addMonths, formatIsoDate, formatShortDate, todayInSaoPaulo } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
+import { Money } from "@/features/privacy/components/money";
 
 const MODE_LABELS: Record<PerformanceMode, string> = { balance: "Saldo", earned: "Rendimento" };
 const VIEWS = Object.keys(ALLOCATION_VIEW_LABELS) as AllocationView[];
@@ -56,7 +57,14 @@ function hrefFor(state: State, change: Partial<State> = {}): string {
   return query ? `/investments?${query}` : "/investments";
 }
 
-const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
+/** For `title`, which privacy mode can't reach (only shows on hover). */
+const signedText = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
+const signed = (cents: number) => (
+  <>
+    {cents > 0 && "+"}
+    <Money cents={cents} />
+  </>
+);
 const tone = (cents: number) => (cents < 0 ? "text-negative" : cents > 0 ? "text-positive" : "");
 const percent = (ratio: number) =>
   `${Math.abs(ratio * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
@@ -120,7 +128,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
               <BigAmount cents={total} />
               {first && last && series.length > 1 && (
                 <span
-                  title={`rendimento ${signed(last.earned)} · aportes ${signed(last.contributed)} desde ${formatShortDate(first.date)}`}
+                  title={`rendimento ${signedText(last.earned)} · aportes ${signedText(last.contributed)} desde ${formatShortDate(first.date)}`}
                   className={`rounded-full px-2 py-0.5 text-[13px] font-medium tabular-nums ${last.twr < 0 ? "bg-negative-soft text-negative" : "bg-positive-soft text-positive"}`}
                 >
                   {last.twr < 0 ? "▼" : "▲"} {percent(last.twr)}
@@ -238,7 +246,7 @@ function HoldingRow({
           {holdingTitle(holding)}
         </span>
         <span className={`text-right max-sm:hidden ${profit === null ? "text-muted-foreground" : tone(profit)}`}>{profit === null ? "—" : signed(profit)}</span>
-        <span className="text-right font-medium">{formatBRL(holding.balance)}</span>
+        <span className="text-right font-medium"><Money cents={holding.balance} /></span>
       </Link>
     </li>
   );
@@ -254,7 +262,7 @@ function BrokerageRow({ account }: { account: InvestmentAccount }) {
           <span className="truncate">{account.name}</span>
         </span>
         <span className="text-right text-muted-foreground max-sm:hidden">—</span>
-        <span className="text-right font-medium">{formatBRL(account.balance)}</span>
+        <span className="text-right font-medium"><Money cents={account.balance} /></span>
       </Link>
     </li>
   );
@@ -280,12 +288,12 @@ async function HoldingDetail({
   const where = institutionLabel(holding);
   const firstBuy = movements.find((m) => movementKind(m) === "buy");
   const stats: { label: string; value: ReactNode; note?: string }[] = [];
-  if (holding.investedAmount) stats.push({ label: "Aplicado", value: formatBRL(holding.investedAmount) });
+  if (holding.investedAmount) stats.push({ label: "Aplicado", value: <Money cents={holding.investedAmount} /> });
   if (profit !== null) {
     const note = holding.investedAmount ? pctOf(profit, holding.investedAmount) : undefined;
     stats.push({ label: "Rendimento", value: <span className={tone(profit)}>{signed(profit)}</span>, note });
   }
-  if (income > 0) stats.push({ label: "Proventos 12 meses", value: formatBRL(income) });
+  if (income > 0) stats.push({ label: "Proventos 12 meses", value: <Money cents={income} /> });
   stats.push({ label: "Liquidez", value: <LiquidityCell id={holding.id} label={liquidity} override={holding.liquidityOverride} /> });
   if (holding.dueDate) stats.push({ label: "Vence", value: formatIsoDate(holding.dueDate) });
   return (
@@ -296,7 +304,14 @@ async function HoldingDetail({
       </p>
       <BigAmount cents={holding.balance} />
       <p className="text-xs text-muted-foreground">
-        líquido de impostos{holding.grossAmount && holding.grossAmount !== holding.balance ? ` · bruto ${formatBRL(holding.grossAmount)}` : ""}
+        líquido de impostos{holding.grossAmount && holding.grossAmount !== holding.balance ? (
+          <>
+            {" "}
+            · bruto <Money cents={holding.grossAmount} />
+          </>
+        ) : (
+          ""
+        )}
       </p>
       <dl className="mt-3 grid grid-cols-2 gap-2">
         {stats.map(({ label, value, note }) => (
@@ -339,7 +354,7 @@ async function HoldingDetail({
               <li key={`${m.date}-${i}`} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2 border-t border-divider py-1.5 first:border-t-0">
                 <span className="text-muted-foreground">{formatShortDate(m.date)}</span>
                 <span>{MOVEMENT_LABELS[movementKind(m)]}</span>
-                <span>{formatBRL(m.amount)}</span>
+                <span><Money cents={m.amount} /></span>
               </li>
             ))}
           </ul>

@@ -1,3 +1,4 @@
+import { Money } from "@/features/privacy/components/money";
 import { formatBRL } from "@/lib/money";
 import type { AllocationView, Slice } from "../investments";
 
@@ -20,7 +21,7 @@ export function DistributionBar({ slices, view }: { slices: Slice[]; view: Alloc
             <span className={`size-2.5 shrink-0 rounded-full ${shade(i)}`} />
             {s.label}
             <span className="text-muted-foreground tabular-nums">
-              {view === "share" ? `${Math.round(s.share * 100)}%` : formatBRL(s.total)}
+              {view === "share" ? `${Math.round(s.share * 100)}%` : <Money cents={s.total} />}
             </span>
           </li>
         ))}

@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { formatIsoDate } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import type { SyncIntent, SyncState } from "../state";
+import { Money } from "@/features/privacy/components/money";
 
 type PanelState = SyncState | { status: "cancelled"; intent: SyncIntent };
 
@@ -99,7 +99,14 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
           {run && run.linkedPayments > 0 && ` · ${run.linkedPayments} pagamentos de fatura vinculados`}
           {run && run.pairedTransfers > 0 && ` · ${run.pairedTransfers} transferências entre contas detectadas`}
           {run && run.linkedRecurring > 0 && ` · ${run.linkedRecurring} recorrentes reconhecidos`}
-          {run?.investments && !run.investments.error && ` · ${run.investments.active} investimentos (${formatBRL(run.investments.total)}${run.investments.movements > 0 ? `, ${run.investments.movements} movimentações` : ""})`}.
+          {run?.investments && !run.investments.error && (
+            <>
+              {" "}
+              · {run.investments.active} investimentos (<Money cents={run.investments.total} />
+              {run.investments.movements > 0 && `, ${run.investments.movements} movimentações`})
+            </>
+          )}
+          .
         </p>
       )}
       {run?.investments?.error && !pending && (
@@ -107,7 +114,7 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
       )}
       {state.status === "preview" && !pending && run?.investments && !run.investments.error && (
         <p className="text-sm text-soft">
-          {run.investments.active} investimentos com saldo, total {formatBRL(run.investments.total)}.
+          {run.investments.active} investimentos com saldo, total <Money cents={run.investments.total} />.
         </p>
       )}
 
@@ -152,7 +159,7 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
                         {t.kind === "income" && " (renda)"}
                         {t.isPending && " (pendente)"}
                       </span>
-                      <span className="tabular-nums">{formatBRL(t.amount)}</span>
+                      <span className="tabular-nums"><Money cents={t.amount} /></span>
                     </li>
                   ))}
                 </ul>

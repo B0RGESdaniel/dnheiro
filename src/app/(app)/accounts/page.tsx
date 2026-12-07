@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Fragment, Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { BigAmount, DetailPanel, PanelSection, panelActionClass, LoadingWithPanel } from "@/components/detail-panel";
 import { AccountDialog } from "@/features/accounts/components/account-form";
@@ -29,8 +29,8 @@ import {
 import { listAccountHistory, listInvestments } from "@/features/net-worth/queries";
 import { OPEN_BILL } from "@/features/transactions/filters";
 import { addMonths, formatAgo, formatDateTime, formatShortDate, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
+import { Money } from "@/features/privacy/components/money";
 
 export default function AccountsPage({ searchParams }: PageProps<"/accounts">) {
   return (
@@ -62,7 +62,12 @@ function hrefFor(state: State, change: Partial<State> = {}): string {
 }
 
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
-const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
+const signed = (cents: number) => (
+  <>
+    {cents > 0 && "+"}
+    <Money cents={cents} />
+  </>
+);
 const tone = (cents: number) => (cents < 0 ? "text-negative" : cents > 0 ? "text-positive" : "text-muted-foreground");
 
 async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "searchParams">) {
@@ -154,7 +159,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
 
           <section aria-label="Contas" className="card tabular-nums">
             <h2 className="flex justify-between text-[13px] font-medium text-soft">
-              Contas <span>{formatBRL(cashAccounts.reduce((s, a) => s + (a.balance ?? 0), 0))}</span>
+              Contas <span><Money cents={cashAccounts.reduce((s, a) => s + (a.balance ?? 0), 0)} /></span>
             </h2>
             {cashAccounts.length === 0 ? (
               <p className="mt-2 text-[13px] text-muted-foreground">Nenhuma conta corrente.</p>
@@ -178,7 +183,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
 
           <section aria-label="Cartões" className="card tabular-nums">
             <h2 className="flex justify-between text-[13px] font-medium text-soft">
-              Cartões <span>a pagar {formatBRL(toPay)}</span>
+              Cartões <span>a pagar <Money cents={toPay} /></span>
             </h2>
             {cards.length === 0 ? (
               <p className="mt-2 text-[13px] text-muted-foreground">Nenhum cartão.</p>
@@ -268,7 +273,7 @@ function AccountRow({
       <span className={`text-right text-[12.5px] max-sm:hidden ${change === null ? "text-muted-foreground" : tone(change)}`} title={`Variação ${period}`}>
         {change === null ? "—" : signed(change)}
       </span>
-      <span className="text-right font-medium">{account.balance === null ? "—" : formatBRL(account.balance)}</span>
+      <span className="text-right font-medium">{account.balance === null ? "—" : <Money cents={account.balance} />}</span>
     </RowLink>
   );
 }
@@ -285,7 +290,7 @@ function CardRows({ card, today, href, selected }: { card: CardOverview; today: 
         <span className="text-right max-sm:hidden">
           <BillStatusBadge status="open" />
         </span>
-        <span className="text-right font-medium">{formatBRL(card.openAmount)}</span>
+        <span className="text-right font-medium"><Money cents={card.openAmount} /></span>
       </RowLink>
       {card.unpaid.map((bill) => (
         <RowLink key={bill.id} href={href} selected={selected}>
@@ -294,7 +299,7 @@ function CardRows({ card, today, href, selected }: { card: CardOverview; today: 
           <span className="text-right max-sm:hidden">
             <BillStatusBadge status="closed" overdue={bill.overdue} />
           </span>
-          <span className={`text-right font-medium ${bill.overdue ? "text-negative" : ""}`}>{formatBRL(bill.owed)}</span>
+          <span className={`text-right font-medium ${bill.overdue ? "text-negative" : ""}`}><Money cents={bill.owed} /></span>
         </RowLink>
       ))}
     </>
@@ -361,7 +366,7 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
               <li key={t.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2 border-t border-divider py-1.5 first:border-t-0">
                 <span className="text-muted-foreground">{formatShortDate(t.date)}</span>
                 <span className="truncate">{t.description}</span>
-                <span className={t.amount > 0 ? "text-positive" : ""}>{formatBRL(t.amount)}</span>
+                <span className={t.amount > 0 ? "text-positive" : ""}><Money cents={t.amount} /></span>
               </li>
             ))}
           </ul>
@@ -372,7 +377,7 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
 }
 
 /** "parcelas R$ 340 · recorrentes R$ 55", leaving out what's zero. */
-function partsNote(parts: BillParts): string {
+function partsNote(parts: BillParts) {
   return (
     [
       ["compras", parts.open],
@@ -381,8 +386,12 @@ function partsNote(parts: BillParts): string {
     ] as const
   )
     .filter(([, value]) => value > 0)
-    .map(([label, value]) => `${label} ${formatBRL(value)}`)
-    .join(" · ");
+    .map(([label, value], i) => (
+      <Fragment key={label}>
+        {i > 0 && " · "}
+        {label} <Money cents={value} />
+      </Fragment>
+    ));
 }
 
 async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate }) {
@@ -415,7 +424,7 @@ async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate 
       {card.balance !== null && (
         <div className="mt-3 rounded-lg border border-divider bg-sunken px-2.5 py-2">
           <p className="text-xs text-muted-foreground">Saldo devedor (banco)</p>
-          <p className="font-semibold">{formatBRL(-card.balance)}</p>
+          <p className="font-semibold"><Money cents={-card.balance} /></p>
           <p className="text-xs text-muted-foreground">inclui as parcelas futuras; é o que entra no patrimônio</p>
         </div>
       )}
@@ -443,7 +452,7 @@ async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate 
                     </span>
                   )}
                 </span>
-                <span className={t.amount > 0 ? "text-positive" : ""}>{formatBRL(-t.amount)}</span>
+                <span className={t.amount > 0 ? "text-positive" : ""}><Money cents={-t.amount} /></span>
               </li>
             ))}
             {items.length > OPEN_ITEMS && <li className="pt-1 text-xs text-muted-foreground">e mais {items.length - OPEN_ITEMS}</li>}
@@ -465,7 +474,7 @@ async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate 
                     vence {formatShortDate(cycle.due)}
                     {total > 0 && <span className="text-xs text-muted-foreground"> · {partsNote(parts)}</span>}
                   </span>
-                  <span>{formatBRL(total)}</span>
+                  <span><Money cents={total} /></span>
                 </li>
               ))}
             </ul>

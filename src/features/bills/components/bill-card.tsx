@@ -8,6 +8,7 @@ import { formatBRL } from "@/lib/money";
 import { getPaymentCandidates, linkBillPayment, unlinkBillPayment } from "../actions";
 import type { BillListItem, PaymentCandidate } from "../queries";
 import { BILL_STATUS_LABELS, type BillStatus } from "../status";
+import { Money } from "@/features/privacy/components/money";
 
 const STATUS_STYLES: Record<BillStatus | "overdue", string> = {
   open: "bg-info-soft text-info",
@@ -72,12 +73,12 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
         <span>vence {formatIsoDate(bill.dueDate).slice(0, 5)}</span>
         <BillStatusBadge status={bill.status} overdue={bill.dueDate < today} />
         <Link href={`/transactions?bill=${bill.id}`} className="ml-auto tabular-nums hover:underline" title="Ver os lançamentos">
-          {formatBRL(bill.totalAmount)}
+          <Money cents={bill.totalAmount} />
         </Link>
       </div>
       <p className="text-xs text-muted-foreground">
         fechou {formatIsoDate(bill.closeDate).slice(0, 5)} · {bill.transactionCount} {bill.transactionCount === 1 ? "lançamento" : "lançamentos"}
-        {bill.paidAmount > 0 && owed > 0 && <> · falta {formatBRL(owed)}</>}
+        {bill.paidAmount > 0 && owed > 0 && <> · falta <Money cents={owed} /></>}
       </p>
 
       {bill.payments.length > 0 && (
@@ -86,7 +87,7 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
             <li key={p.id} className="flex items-baseline gap-2">
               <span className="min-w-0 flex-1 truncate">
                 pago {formatIsoDate(p.date).slice(0, 5)} · {p.description} · {p.accountName}
-                {bill.payments.length > 1 && <span className="tabular-nums"> · {formatBRL(-p.amount)}</span>}
+                {bill.payments.length > 1 && <span className="tabular-nums"> · <Money cents={-p.amount} /></span>}
               </span>
               <button type="button" onClick={() => unlink(p)} disabled={pending} className="hover:text-foreground">
                 desvincular
@@ -109,7 +110,7 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
           <div className="flex items-center justify-between gap-3">
             <p className="font-medium">
               {exact.length > 0 && !showAll
-                ? `Saídas de ${formatBRL(bill.totalAmount)} nas suas contas:`
+                ? <>Saídas de <Money cents={bill.totalAmount} /> nas suas contas:</>
                 : "Saídas das suas contas no período:"}
             </p>
             <button type="button" onClick={() => setCandidates(null)} className="text-xs text-muted-foreground underline">
@@ -126,7 +127,7 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
                   <span className="min-w-0 flex-1 truncate">
                     {c.description} <span className="text-muted-foreground">· {c.accountName}</span>
                   </span>
-                  <span className={`tabular-nums ${c.exactAmount ? "font-semibold" : ""}`}>{formatBRL(-c.amount)}</span>
+                  <span className={`tabular-nums ${c.exactAmount ? "font-semibold" : ""}`}><Money cents={-c.amount} /></span>
                   <button type="button" onClick={() => link(c.id)} disabled={pending} className="btn-secondary px-2 py-0.5 text-xs">
                     Vincular
                   </button>

@@ -10,7 +10,6 @@ import type { ReviewQuestion } from "@/features/review/items";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
 import { RuleForm } from "@/features/rules/components/rule-form";
 import { assignSpending } from "@/features/goals/actions";
-import { formatBRL } from "@/lib/money";
 import {
   markReviewed,
   setTransactionCategory,
@@ -22,6 +21,7 @@ import { KIND_LABELS, TRANSACTION_KINDS, type TransactionKind } from "../kind";
 import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
 import { dayLabel, type CategoryOption } from "./transaction-columns";
+import { Money } from "@/features/privacy/components/money";
 
 export type PanelOptions = {
   categories: CategoryOption[];
@@ -163,13 +163,13 @@ export function TransactionPanel({
           </p>
           <div>
             <p className={`text-[28px] leading-tight font-medium tracking-tight tabular-nums ${tx.amount > 0 && !isTransfer ? "text-positive" : ""}`}>
-              {formatBRL(tx.amount)}
+              <Money cents={tx.amount} />
             </p>
             <p className="mt-0.5 font-medium break-words">{tx.description}</p>
             {tx.isPending && <p className="mt-1 text-xs text-warning">Pendente no banco: pode mudar até a fatura fechar.</p>}
             {tx.split && (
               <p className="mt-1 text-xs text-muted-foreground">
-                Dividida: {formatBRL(tx.split.expected)} a receber de volta, {formatBRL(tx.split.received)} já recebido.
+                Dividida: <Money cents={tx.split.expected} /> a receber de volta, <Money cents={tx.split.received} /> já recebido.
               </p>
             )}
             {tx.settles && <p className="mt-1 text-xs text-muted-foreground">Acerto de {tx.settles.name}: essa parte não conta como receita.</p>}

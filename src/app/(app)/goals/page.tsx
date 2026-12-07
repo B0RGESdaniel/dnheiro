@@ -24,8 +24,10 @@ import {
 } from "@/features/goals/queries";
 import { formatShortDate, formatYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
 import { shortInvestmentName } from "@/features/net-worth/net-worth";
-import { formatAmount, formatBRL } from "@/lib/money";
+import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
+import { Money } from "@/features/privacy/components/money";
+import { maskMoney } from "@/features/privacy/privacy";
 
 export default function GoalsPage({ searchParams }: PageProps<"/goals">) {
   return (
@@ -80,7 +82,7 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
           <Summary overview={overview} view={view} selection={selection} />
           <section aria-label="Metas" className="card tabular-nums">
             {newHoldings.length > 0 && <NewHoldingsNotice holdings={newHoldings} view={view} />}
-            <ListHead title="Ativas" note={active.length > 0 ? `${formatBRL(overview.totals.saved)} de ${formatBRL(overview.totals.target)}` : undefined} first />
+            <ListHead title="Ativas" note={active.length > 0 ? <><Money cents={overview.totals.saved} /> de <Money cents={overview.totals.target} /></> : undefined} first />
             {active.length === 0 ? <Empty>Nenhuma. Crie uma meta e aloque aplicações nela.</Empty> : <ul>{active.map(row)}</ul>}
             <ListHead title="Prontas para gastar" />
             {ready.length === 0 ? <Empty>Nenhuma. Uma meta fica pronta quando o guardado chega ao valor dela.</Empty> : <ul>{ready.map(row)}</ul>}
@@ -115,8 +117,11 @@ function Big({ cents }: { cents: number }) {
   const comma = text.lastIndexOf(",");
   return (
     <p className="mt-2 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums">
-      {text.slice(0, comma)}
-      <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
+      <span className="privacy:hidden">
+        {text.slice(0, comma)}
+        <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
+      </span>
+      <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
     </p>
   );
 }
@@ -160,7 +165,7 @@ function Summary({ overview, view, selection }: { overview: GoalsOverview; view:
               <Big cents={totals.savedThisMonth} />
               <Bar value={totals.savedThisMonth} total={totals.askedThisMonth} />
               <p className="text-[13px] text-muted-foreground">
-                de <span className="text-foreground">{formatBRL(totals.askedThisMonth)}</span> pedidos pelas metas ativas
+                de <span className="text-foreground"><Money cents={totals.askedThisMonth} /></span> pedidos pelas metas ativas
               </p>
             </div>
             <div className="md:border-l md:border-border md:pl-5 max-md:border-t max-md:border-border max-md:pt-4">
@@ -175,7 +180,7 @@ function Summary({ overview, view, selection }: { overview: GoalsOverview; view:
               <Big cents={totals.saved} />
               <Bar value={totals.saved} total={totals.target} />
               <p className="text-[13px] text-muted-foreground">
-                de <span className="text-foreground">{formatBRL(totals.target)}</span> em {count(active.length, "meta", "metas")} · {pct(totals.saved, totals.target)}
+                de <span className="text-foreground"><Money cents={totals.target} /></span> em {count(active.length, "meta", "metas")} · {pct(totals.saved, totals.target)}
               </p>
             </div>
             <div className="md:border-l md:border-border md:pl-5 max-md:border-t max-md:border-border max-md:pt-4">
@@ -213,7 +218,12 @@ function NewHoldingsNotice({ holdings, view }: { holdings: NewHolding[]; view: V
       <ColorDot color="var(--primary)" className="size-2" />
       <span className="min-w-0 truncate">
         <b className="font-medium">{count(holdings.length, "aplicação nova sem meta", "aplicações novas sem meta")}</b>
-        {holdings.length === 1 && ` · ${shortInvestmentName(first!.name)} ${formatBRL(first!.balance)}`}
+        {holdings.length === 1 && (
+          <>
+            {" "}
+            · {shortInvestmentName(first!.name)} <Money cents={first!.balance} />
+          </>
+        )}
       </span>
       <span className="ml-auto shrink-0 text-xs text-primary">escolher ›</span>
     </Link>
@@ -244,7 +254,7 @@ function GoalRow({ goal, view, selection }: { goal: GoalView; view: View; select
           )}
         </span>
         <span className="text-right whitespace-nowrap">
-          {formatBRL(goal.saved)} <span className="text-muted-foreground">/ {formatBRL(goal.targetAmount)}</span>
+          <Money cents={goal.saved} /> <span className="text-muted-foreground">/ <Money cents={goal.targetAmount} /></span>
         </span>
       </Link>
     </li>
@@ -273,13 +283,20 @@ function Stat({ label, cents, tone }: { label: string; cents: number; tone?: "wa
   return (
     <div className="rounded-lg border border-divider bg-sunken px-2.5 py-2">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={`font-semibold ${tone === "warning" ? "text-warning" : ""}`}>{formatBRL(cents)}</p>
+      <p className={`font-semibold ${tone === "warning" ? "text-warning" : ""}`}><Money cents={cents} /></p>
     </div>
   );
 }
 
-function holdingSubtitle(a: { firstBuy: IsoDate | null; investedAmount: number | null }): string {
-  return [a.firstBuy && `aplicado ${formatShortDate(a.firstBuy)}/${a.firstBuy.slice(0, 4)}`, a.investedAmount && formatBRL(a.investedAmount)].filter(Boolean).join(" · ");
+function holdingSubtitle(a: { firstBuy: IsoDate | null; investedAmount: number | null }) {
+  const bought = a.firstBuy && `aplicado ${formatShortDate(a.firstBuy)}/${a.firstBuy.slice(0, 4)}`;
+  return (
+    <>
+      {bought}
+      {bought && a.investedAmount ? " · " : null}
+      {a.investedAmount ? <Money cents={a.investedAmount} /> : null}
+    </>
+  );
 }
 
 function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMonth; holdings: Awaited<ReturnType<typeof listHoldingOptions>> }) {
@@ -294,8 +311,8 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
         <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${badge.className}`}>{badge.label}</span>
       </h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        {goal.progressMode === "monthly" ? `aporte mensal de ${formatBRL(goal.monthlyAmount ?? 0)}` : `data final ${goal.targetMonth ? monthYear(goal.targetMonth) : "—"}`} · valor{" "}
-        {formatBRL(goal.targetAmount)}
+        {goal.progressMode === "monthly" ? <>aporte mensal de <Money cents={goal.monthlyAmount ?? 0} /></> : `data final ${goal.targetMonth ? monthYear(goal.targetMonth) : "—"}`} · valor{" "}
+        <Money cents={goal.targetAmount} />
       </p>
 
       {goal.toWithdraw > 0 ? (
@@ -306,8 +323,8 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
         </div>
       ) : (
         <p className="mt-3 flex items-baseline gap-2">
-          <span className="text-2xl font-medium tracking-tight">{formatBRL(goal.saved)}</span>
-          <span className="text-muted-foreground">de {formatBRL(goal.targetAmount)}</span>
+          <span className="text-2xl font-medium tracking-tight"><Money cents={goal.saved} /></span>
+          <span className="text-muted-foreground">de <Money cents={goal.targetAmount} /></span>
         </p>
       )}
 
@@ -316,22 +333,22 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
           {goal.progressMode === "monthly" ? (
             goal.pace.arrival ? (
               <>
-                Guardando {formatBRL(goal.monthlyAmount ?? 0)} por mês, chega em <b className="font-semibold">{monthYear(goal.pace.arrival)}</b>.
+                Guardando <Money cents={goal.monthlyAmount ?? 0} /> por mês, chega em <b className="font-semibold">{monthYear(goal.pace.arrival)}</b>.
               </>
             ) : (
               "Sem aporte mensal definido."
             )
           ) : goal.pace.monthsLeft === 0 ? (
             <>
-              A data final passou: faltam <b className="font-semibold">{formatBRL(goal.pace.ask)}</b>.
+              A data final passou: faltam <b className="font-semibold"><Money cents={goal.pace.ask} /></b>.
             </>
           ) : (
             <>
-              Para chegar em {goal.targetMonth && monthYear(goal.targetMonth)}: <b className="font-semibold">{formatBRL(goal.pace.ask)}/mês</b> nos próximos{" "}
+              Para chegar em {goal.targetMonth && monthYear(goal.targetMonth)}: <b className="font-semibold"><Money cents={goal.pace.ask} />/mês</b> nos próximos{" "}
               {count(goal.pace.monthsLeft ?? 0, "mês", "meses")}.
             </>
           )}{" "}
-          <span className="text-muted-foreground">Este mês: {formatBRL(Math.max(0, goal.savedThisMonth))} guardado.</span>
+          <span className="text-muted-foreground">Este mês: <Money cents={Math.max(0, goal.savedThisMonth)} /> guardado.</span>
         </p>
       )}
       {goal.state === "ready" && <p className="mt-2 text-[13px]">Chegou ao valor: pode gastar. Atribua os gastos à meta no painel da transação.</p>}
@@ -355,7 +372,7 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
                 </span>
                 <span className="rounded bg-muted px-1.5 text-[11px] text-soft">{a.amount === null ? "inteira" : "parte"}</span>
                 <span className="flex flex-col items-end">
-                  {formatBRL(a.value)}
+                  <Money cents={a.value} />
                   <RemoveAllocation id={a.id} holding={shortInvestmentName(a.name)} goal={goal.name} />
                 </span>
               </li>
@@ -376,9 +393,9 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
                   <span className="truncate" title={s.description}>
                     {s.description}
                   </span>
-                  <span>{formatAmount(-s.amount)}</span>
+                  <span><Money cents={-s.amount} format="amount" /></span>
                   <span className="col-span-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    {s.toWithdraw === null ? "tirado de uma parte" : s.toWithdraw > 0 ? <span className="text-warning">{formatBRL(s.toWithdraw)} a resgatar</span> : "resgatado"}
+                    {s.toWithdraw === null ? "tirado de uma parte" : s.toWithdraw > 0 ? <span className="text-warning"><Money cents={s.toWithdraw} /> a resgatar</span> : "resgatado"}
                     <SpendingActions transactionId={s.transactionId} description={s.description} goal={goal.name} pending={s.toWithdraw} />
                   </span>
                 </li>
@@ -386,7 +403,7 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
             </ul>
             {goal.toWithdraw > 0 && (
               <p className="mt-2 rounded-lg border border-warning/35 bg-warning-soft/70 p-2.5 text-[13px]">
-                Resgate <b className="font-semibold">{formatBRL(goal.toWithdraw)}</b> das aplicações da meta para cobrir esses gastos. Zera sozinho quando o Pluggy mostrar o resgate;
+                Resgate <b className="font-semibold"><Money cents={goal.toWithdraw} /></b> das aplicações da meta para cobrir esses gastos. Zera sozinho quando o Pluggy mostrar o resgate;
                 se ele não mostrar, use &ldquo;Já resgatei&rdquo;.
               </p>
             )}
@@ -417,7 +434,7 @@ function HoldingDetail({ holding, goals }: { holding: NewHolding; goals: Awaited
       <p className="mt-0.5 truncate text-xs text-muted-foreground" title={holding.name}>
         {shortInvestmentName(holding.name)} · chegou em {formatShortDate(todayInSaoPaulo(holding.firstSeen))}
       </p>
-      <p className="mt-3 text-2xl font-medium tracking-tight">{formatBRL(holding.balance)}</p>
+      <p className="mt-3 text-2xl font-medium tracking-tight"><Money cents={holding.balance} /></p>
       <PanelSection title="De qual meta é?">
         <NewHoldingChoice investmentId={holding.id} balance={holding.balance} goals={goals} />
         <p className="mt-2 text-xs text-muted-foreground">Aplicações que chegam no sync aparecem aqui até você escolher. &ldquo;Deixar sem meta&rdquo; não pergunta de novo.</p>

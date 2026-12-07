@@ -19,8 +19,10 @@ import { listRules, type RuleListItem } from "@/features/rules/queries";
 import { MATCH_TYPE_LABELS } from "@/features/rules/schema";
 import { UNCATEGORIZED } from "@/features/transactions/filters";
 import { currentYearMonth, formatShortDate, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
-import { formatBRL, formatAmount } from "@/lib/money";
+import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
+import { Money } from "@/features/privacy/components/money";
+import { maskMoney } from "@/features/privacy/privacy";
 
 export default function CategoriesPage({ searchParams }: PageProps<"/categories">) {
   return (
@@ -145,8 +147,11 @@ function Big({ cents, size = "hero" }: { cents: number; size?: "hero" | "small" 
   const small = size === "hero" ? "text-xl" : "text-base";
   return (
     <p className={`mt-2 mb-1 ${big} leading-tight font-medium tracking-tight tabular-nums`}>
-      {text.slice(0, comma)}
-      <span className={`${small} font-normal text-muted-foreground`}>{text.slice(comma)}</span>
+      <span className="privacy:hidden">
+        {text.slice(0, comma)}
+        <span className={`${small} font-normal text-muted-foreground`}>{text.slice(comma)}</span>
+      </span>
+      <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
     </p>
   );
 }
@@ -173,8 +178,8 @@ function Summary({ data }: { data: CategoryMonthData }) {
               <Bar fill={(spent / budget) * 100} over={left < 0} />
             </div>
             <p className="text-[13px] text-muted-foreground">
-              de <span className="text-foreground">{formatBRL(budget)}</span> orçados ·{" "}
-              {left < 0 ? <span className="text-negative">{formatBRL(-left)} acima</span> : `restam ${formatBRL(left)}`}
+              de <span className="text-foreground"><Money cents={budget} /></span> orçados ·{" "}
+              {left < 0 ? <span className="text-negative"><Money cents={-left} /> acima</span> : <>restam <Money cents={left} /></>}
             </p>
           </>
         ) : (
@@ -228,7 +233,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
               <ColorDot color={null} className="size-2" />
               Sem categoria
             </Link>
-            <span className="text-right">{formatAmount(data.uncategorized.spent)}</span>
+            <span className="text-right"><Money cents={data.uncategorized.spent} format="amount" /></span>
             <span className="max-sm:hidden" />
             <span className="text-right text-muted-foreground">—</span>
           </li>
@@ -255,7 +260,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
           {data.excluded.map((k) => (
             <li key={k.id} className={`${ROW} py-2.5 hover:bg-sunken ${selectedClass(ctx, k.id)}`}>
               <RowLink href={hrefFor(ctx.month, { kind: "category", id: k.id })} category={k} />
-              <span className="text-right">{k.net === 0 ? "—" : formatAmount(-k.net)}</span>
+              <span className="text-right">{k.net === 0 ? "—" : <Money cents={-k.net} format="amount" />}</span>
             </li>
           ))}
         </ul>
@@ -278,7 +283,7 @@ function RowLink({ href, category }: { href: string; category: { name: string; c
 
 /** The month's budget, as text: it is edited in the panel. */
 function BudgetCell({ value }: { value: BudgetValue | null }) {
-  return <span className="text-right">{value ? formatAmount(value.amount) : <span className="text-muted-foreground">—</span>}</span>;
+  return <span className="text-right">{value ? <Money cents={value.amount} format="amount" /> : <span className="text-muted-foreground">—</span>}</span>;
 }
 
 function CategoryRow({ category, ctx, child = false }: { category: CategoryMonth; ctx: RowContext; child?: boolean }) {
@@ -287,7 +292,7 @@ function CategoryRow({ category, ctx, child = false }: { category: CategoryMonth
   return (
     <li className={`${ROW} py-2.5 hover:bg-sunken ${child ? "pl-5" : ""} ${selectedClass(ctx, category.id)}`}>
       <RowLink href={hrefFor(ctx.month, { kind: "category", id: category.id })} category={category} />
-      <span className="text-right">{formatAmount(category.spent)}</span>
+      <span className="text-right"><Money cents={category.spent} format="amount" /></span>
       <span className="max-sm:hidden">
         <Bar fill={bar.fill} over={bar.over} muted={cap === null} />
       </span>
@@ -308,9 +313,9 @@ function GroupBlock({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
             · {group.categories.length} {group.categories.length === 1 ? "categoria" : "categorias"}
           </span>
         </Link>
-        <span className="text-right">{formatAmount(group.spent)}</span>
+        <span className="text-right"><Money cents={group.spent} format="amount" /></span>
         <span className="max-sm:hidden">{group.budget !== null && <Bar fill={(group.spent / Math.max(1, group.budget)) * 100} over={over} />}</span>
-        <span className="text-right">{group.budget === null ? <span className="font-normal text-muted-foreground">—</span> : formatAmount(group.budget)}</span>
+        <span className="text-right">{group.budget === null ? <span className="font-normal text-muted-foreground">—</span> : <Money cents={group.budget} format="amount" />}</span>
       </div>
       <ul className="divide-y divide-divider">
         {group.categories.map((k) => (
@@ -399,9 +404,9 @@ function BudgetBlock({
   return (
     <div className="tabular-nums">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-[22px] font-medium">{formatBRL(spent)}</span>
+        <span className="text-[22px] font-medium"><Money cents={spent} /></span>
         <span className="text-[13px] text-muted-foreground">
-          {budget !== null && !editable && <>de {formatAmount(budget)}</>}
+          {budget !== null && !editable && <>de <Money cents={budget} format="amount" /></>}
           {editable && (
             <span className="inline-flex items-center gap-1.5">
               {value ? "de" : null}
@@ -416,7 +421,7 @@ function BudgetBlock({
             <Bar fill={(spent / Math.max(1, budget)) * 100} over={left! < 0} />
           </div>
           <p className="flex flex-wrap justify-between gap-2 text-[13px] text-muted-foreground">
-            {left! < 0 ? <span className="text-negative">{formatBRL(-left!)} acima</span> : <span>restam {formatBRL(left!)}</span>}
+            {left! < 0 ? <span className="text-negative"><Money cents={-left!} /> acima</span> : <span>restam <Money cents={left!} /></span>}
             {value?.source === "month" && <MonthBadge month={month} monthShort={monthShort(month)} owner={owner} defaultAmount={value.defaultAmount} />}
           </p>
         </>
@@ -437,18 +442,18 @@ function History({ points, month, current }: { points: HistoryPoint[]; month: Ye
       <div className="mt-3 grid grid-cols-2 gap-2 text-[13px] tabular-nums">
         <div className="rounded-lg bg-sunken px-2.5 py-2">
           <span className="text-muted-foreground">Média 3 meses</span>
-          <b className="block text-[15px] font-medium">{average === null ? "—" : formatBRL(average)}</b>
+          <b className="block text-[15px] font-medium">{average === null ? "—" : <Money cents={average} />}</b>
         </div>
         {years.slice(0, 1).map((y) => (
           <div key={y.year} className="rounded-lg bg-sunken px-2.5 py-2">
             <span className="text-muted-foreground">Total em {y.year}</span>
-            <b className="block text-[15px] font-medium">{formatBRL(y.spent)}</b>
+            <b className="block text-[15px] font-medium"><Money cents={y.spent} /></b>
           </div>
         ))}
         {years.slice(1).map((y) => (
           <p key={y.year} className="col-span-2 flex justify-between text-xs text-muted-foreground">
             <span>Total em {y.year}</span>
-            {formatBRL(y.spent)}
+            <Money cents={y.spent} />
           </p>
         ))}
       </div>
@@ -491,7 +496,11 @@ async function CategoryPanel({
       <div className="mt-3">
         {category.excluded ? (
           <p className="text-[13px] text-muted-foreground">
-            Fora do gasto: {row && row.net !== 0 ? `${formatBRL(Math.abs(row.net))} ${row.net < 0 ? "saíram" : "entraram"} em ${monthName(month)}, ` : ""}sem contar no
+            Fora do gasto: {row && row.net !== 0 && (
+              <>
+                <Money cents={Math.abs(row.net)} /> {row.net < 0 ? "saíram" : "entraram"} em {monthName(month)},{" "}
+              </>
+            )}sem contar no
             gasto, na renda nem no orçamento.
           </p>
         ) : (
@@ -506,7 +515,7 @@ async function CategoryPanel({
           />
         )}
         {paidByGoals > 0 && (
-          <p className="mt-1.5 text-xs text-muted-foreground">+ {formatBRL(paidByGoals)} pago por metas em {monthName(month)}, fora do orçamento.</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">+ <Money cents={paidByGoals} /> pago por metas em {monthName(month)}, fora do orçamento.</p>
         )}
       </div>
 
@@ -565,7 +574,7 @@ async function CategoryPanel({
                     </span>
                   )}
                 </span>
-                <span className={t.amount > 0 ? "text-positive" : ""}>{t.amount > 0 ? `+${formatAmount(t.amount)}` : formatAmount(-t.amount)}</span>
+                <span className={t.amount > 0 ? "text-positive" : ""}>{t.amount > 0 ? <>+<Money cents={t.amount} format="amount" /></> : <Money cents={-t.amount} format="amount" />}</span>
               </li>
             ))}
           </ul>
@@ -623,7 +632,7 @@ function GroupPanel({
                 <ColorDot color={k.color} className="size-2" />
                 <span className="truncate">{k.name}</span>
               </Link>
-              {k.budget ? formatAmount(k.budget.amount) : <span className="text-muted-foreground">—</span>}
+              {k.budget ? <Money cents={k.budget.amount} format="amount" /> : <span className="text-muted-foreground">—</span>}
             </li>
           ))}
           <li className="flex items-center justify-between gap-2 py-1.5">
@@ -642,7 +651,7 @@ function GroupPanel({
           </li>
           <li className="flex justify-between py-1.5 font-medium">
             <span>Total</span>
-            {group.budget === null ? "—" : formatAmount(group.budget)}
+            {group.budget === null ? "—" : <Money cents={group.budget} format="amount" />}
           </li>
         </ul>
       </PanelSection>

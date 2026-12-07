@@ -3,8 +3,8 @@
 import { Area, AreaChart, Bar, BarChart, Cell, ReferenceLine, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { formatIsoDate, formatShortDate, formatYearMonth } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import type { BucketUnit, EarningsBucket, PerformancePoint } from "../investments";
+import { Money } from "@/features/privacy/components/money";
 
 export type PerformanceMode = "balance" | "earned";
 
@@ -13,7 +13,12 @@ const config = {
   earned: { label: "Rendimento", color: "var(--positive-strong)" },
 } satisfies ChartConfig;
 
-const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
+const signed = (cents: number) => (
+  <>
+    {cents > 0 && "+"}
+    <Money cents={cents} />
+  </>
+);
 const percent = (ratio: number) =>
   `${ratio > 0 ? "+" : ratio < 0 ? "−" : ""}${Math.abs(ratio * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 const toneOf = (cents: number) => (cents < 0 ? "text-negative" : cents > 0 ? "text-positive" : "");
@@ -51,7 +56,7 @@ export function InvestedChart({ data }: { data: PerformancePoint[] }) {
             return (
               <div className={TOOLTIP}>
                 <p className="font-medium">{formatIsoDate(point.date)}</p>
-                <p>{formatBRL(point.total)}</p>
+                <p><Money cents={point.total} /></p>
                 <p className={toneOf(point.earned)}>
                   rendimento {signed(point.earned)} · {percent(point.twr)}
                 </p>

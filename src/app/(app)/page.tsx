@@ -17,8 +17,8 @@ import { REVIEW_PAGE_SIZE, reviewPageHref } from "@/features/review/review-page"
 import type { PanelOptions } from "@/features/transactions/components/transaction-panel";
 import { countReviewTransactions, listCategoryOptions, listReviewPage, listUnreviewedIds } from "@/features/transactions/queries";
 import { addDays, currentYearMonth, isValidYearMonth, monthRange, todayInSaoPaulo, formatShortDate, type IsoDate, type YearMonth } from "@/lib/dates";
-import { formatBRL, formatReais } from "@/lib/money";
 import { requireSession } from "@/lib/session";
+import { Money } from "@/features/privacy/components/money";
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
@@ -175,7 +175,7 @@ function SpentCard({
             <BigAmount cents={Math.abs(left)} className={left < 0 ? "text-negative" : ""} />
             <span className="text-xl text-muted-foreground">{left < 0 ? "acima" : "restantes"}</span>
           </div>
-          <p className="text-[13px] text-muted-foreground tabular-nums">de {formatBRL(budget)} orçados</p>
+          <p className="text-[13px] text-muted-foreground tabular-nums">de <Money cents={budget} /> orçados</p>
         </div>
       )}
       <SpendChart daily={daily} days={days} budget={budget} />
@@ -196,11 +196,11 @@ function GoalsCard({ goals, className }: { goals: GoalsOverview; className?: str
           <dl className="mt-3 grid grid-cols-2 gap-3 tabular-nums">
             <div>
               <dt className="text-xs text-muted-foreground">guardado no mês</dt>
-              <dd className="text-lg font-medium">{formatBRL(savedThisMonth)}</dd>
+              <dd className="text-lg font-medium"><Money cents={savedThisMonth} /></dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">falta no mês</dt>
-              <dd className="text-lg font-medium">{formatBRL(missingThisMonth)}</dd>
+              <dd className="text-lg font-medium"><Money cents={missingThisMonth} /></dd>
             </div>
           </dl>
           <ul className="mt-2 divide-y divide-divider text-sm tabular-nums">
@@ -213,8 +213,8 @@ function GoalsCard({ goals, className }: { goals: GoalsOverview; className?: str
                     {goal.state === "ready" && <span className="rounded-full bg-positive-soft px-1.5 text-[11px] text-positive">pronta</span>}
                   </span>
                   <span>
-                    R$ {formatReais(goal.saved)}
-                    <span className="text-xs text-muted-foreground"> / {formatReais(goal.targetAmount)}</span>
+                    R$ <Money cents={goal.saved} format="reais" />
+                    <span className="text-xs text-muted-foreground"> / <Money cents={goal.targetAmount} format="reais" /></span>
                   </span>
                   <span aria-hidden className="col-span-2 block h-1.5 overflow-hidden rounded-full bg-bar-soft">
                     <span
@@ -271,7 +271,7 @@ function UpcomingList({ items, until }: { items: UpcomingItem[]; until: IsoDate 
             ) : (
               label
             )}
-            <span className={item.bill ? "font-medium" : ""}>{formatBRL(item.amount)}</span>
+            <span className={item.bill ? "font-medium" : ""}><Money cents={item.amount} /></span>
           </li>
         );
       })}
@@ -302,11 +302,11 @@ function CategoriesCard({ data, averages, className }: { data: CategoryMonthData
                   <span className="truncate">{c.name}</span>
                 </Link>
                 <span className={bar.over ? "text-negative" : ""}>
-                  {formatBRL(c.spent)}
+                  <Money cents={c.spent} />
                   {cap !== null ? (
-                    <span className="text-xs text-muted-foreground"> / {formatReais(cap)}</span>
+                    <span className="text-xs text-muted-foreground"> / <Money cents={cap} format="reais" /></span>
                   ) : (
-                    average > 0 && <span className="text-xs text-muted-foreground"> média {formatReais(average)}</span>
+                    average > 0 && <span className="text-xs text-muted-foreground"> média <Money cents={average} format="reais" /></span>
                   )}
                 </span>
                 <div aria-hidden className="relative col-span-2 h-1.5 rounded-full bg-bar-soft">

@@ -3,8 +3,8 @@
 import { Line, LineChart, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { formatIsoDate, formatShortDate } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import type { BalancePoint } from "../net-worth";
+import { Money } from "@/features/privacy/components/money";
 
 const config = { balance: { label: "Saldo", color: "var(--primary)" } } satisfies ChartConfig;
 
@@ -42,7 +42,7 @@ export function BalanceChart({ data, sparkline = false }: { data: BalancePoint[]
             return (
               <div className="rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs shadow-md tabular-nums">
                 <p className="font-medium">{formatIsoDate(point.date)}</p>
-                <p>{formatBRL(point.balance)}</p>
+                <p><Money cents={point.balance} /></p>
               </div>
             );
           }}

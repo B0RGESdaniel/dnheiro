@@ -13,9 +13,9 @@ import { markReviewed, setTransactionCategory } from "@/features/transactions/ac
 import { columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "@/features/transactions/components/transaction-columns";
 import { TransactionPanel, type PanelOptions } from "@/features/transactions/components/transaction-panel";
 import type { TransactionListItem } from "@/features/transactions/queries";
-import { formatBRL } from "@/lib/money";
 import { questionLabel, type ReviewQuestions } from "../items";
 import { REVIEW_PAGE_SIZE, reviewPageHref } from "../review-page";
+import { Money } from "@/features/privacy/components/money";
 
 type Props = {
   /** This page of A revisar: the ones with a question first. */
@@ -111,7 +111,7 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
           <section key={date} aria-label={dayLabel(date)}>
             <h3 className="flex justify-between bg-sunken px-5 py-1.5 text-xs text-muted-foreground tabular-nums">
               <span className="first-letter:uppercase">{dayLabel(date)}</span>
-              <span>{formatBRL(dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0))}</span>
+              <span><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
             </h3>
             <ul className="divide-y divide-divider">
               {dayRows.map((row) => (
@@ -257,7 +257,7 @@ function ReviewRow({
         onClick={onOpen}
         className={`py-3.5 text-right text-sm whitespace-nowrap tabular-nums ${tx.kind === "transfer" ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""}`}
       >
-        {formatBRL(tx.amount)}
+        <Money cents={tx.amount} />
       </button>
     </li>
   );

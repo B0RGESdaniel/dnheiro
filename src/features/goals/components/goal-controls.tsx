@@ -18,6 +18,7 @@ import {
 } from "../actions";
 import type { GoalOption, HoldingOption } from "../queries";
 import { GoalDialog, type EditableGoal } from "./goal-form";
+import { Money } from "@/features/privacy/components/money";
 
 type Result = { ok: boolean; message?: string; fieldErrors?: Partial<Record<string, string>> };
 
@@ -83,7 +84,7 @@ export function AllocateHolding({ goalId, holdings }: { goalId: string; holdings
           <select aria-label="Aplicação" value={investmentId} onChange={(e) => setInvestmentId(e.target.value)} className="input py-1.5">
             {free.map((h) => (
               <option key={h.id} value={h.id}>
-                {holdingLabel(h)} · saldo {formatBRL(h.balance)}
+                {holdingLabel(h)} · saldo <Money cents={h.balance} />
               </option>
             ))}
           </select>

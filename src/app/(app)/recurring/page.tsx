@@ -10,8 +10,10 @@ import { listOccurrenceCandidates, listRecurringExpenses, listRecurringSkips, ty
 import { previewRecurringMatch } from "@/features/recurring/service";
 import { listCategoryOptions } from "@/features/transactions/queries";
 import { formatShortDate, formatYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
-import { formatAmount, formatBRL } from "@/lib/money";
+import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
+import { Money } from "@/features/privacy/components/money";
+import { maskMoney } from "@/features/privacy/privacy";
 
 export default function RecurringPage({ searchParams }: PageProps<"/recurring">) {
   return (
@@ -100,8 +102,11 @@ function Big({ cents, suffix }: { cents: number; suffix?: string }) {
   const comma = text.lastIndexOf(",");
   return (
     <p className="mt-2 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums">
-      {text.slice(0, comma)}
-      <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
+      <span className="privacy:hidden">
+        {text.slice(0, comma)}
+        <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
+      </span>
+      <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
       {suffix && <span className="ml-1.5 text-xl font-normal text-muted-foreground">{suffix}</span>}
     </p>
   );
@@ -125,12 +130,17 @@ function Summary({ overview, plans, month }: { overview: ReturnType<typeof recur
           <span className="block h-full rounded-full bg-positive" style={{ width: `${overview.expected > 0 ? Math.min(100, (overview.paid / overview.expected) * 100) : 0}%` }} />
         </div>
         <p className="text-[13px] text-muted-foreground">
-          de <span className="text-foreground">{formatBRL(overview.expected)}</span>
-          {pending > 0 && ` · faltam ${formatBRL(overview.remaining)} em ${count(pending, "recorrente", "recorrentes")}`}
+          de <span className="text-foreground"><Money cents={overview.expected} /></span>
+          {pending > 0 && (
+            <>
+              {" "}
+              · faltam <Money cents={overview.remaining} /> em {count(pending, "recorrente", "recorrentes")}
+            </>
+          )}
           {" · "}
           {overview.late.length > 0 ? (
             <span className="text-negative">
-              {count(overview.late.length, "atrasado", "atrasados")} ({formatBRL(overview.lateAmount)})
+              {count(overview.late.length, "atrasado", "atrasados")} (<Money cents={overview.lateAmount} />)
             </span>
           ) : (
             "nenhum atrasado"
@@ -145,7 +155,7 @@ function Summary({ overview, plans, month }: { overview: ReturnType<typeof recur
             "Nenhuma compra parcelada em andamento."
           ) : (
             <>
-              {count(plans.length, "compra", "compras")} · faltam {formatBRL(remaining)}
+              {count(plans.length, "compra", "compras")} · faltam <Money cents={remaining} />
               {last && (
                 <>
                   <br />a última termina em {shortMonth(last)}
@@ -239,7 +249,7 @@ function RecurringRow({
           {badge && <span className="mt-1 block sm:hidden">{badge}</span>}
         </span>
         <span className="max-sm:hidden">{badge}</span>
-        <span className="text-right tabular-nums">{formatAmount(-item.expectedAmount)}</span>
+        <span className="text-right tabular-nums"><Money cents={-item.expectedAmount} format="amount" /></span>
       </Link>
     </li>
   );
@@ -336,7 +346,7 @@ function InstallmentList({
     <section aria-labelledby="parcelas-title" className="card">
       <h2 id="parcelas-title" className="flex items-baseline gap-2 text-[15px] font-semibold">
         Parcelas
-        {plans.length > 0 && <span className="ml-auto text-[13px] font-normal text-muted-foreground tabular-nums">{formatBRL(monthly)}/mês</span>}
+        {plans.length > 0 && <span className="ml-auto text-[13px] font-normal text-muted-foreground tabular-nums"><Money cents={monthly} />/mês</span>}
       </h2>
       {plans.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
@@ -365,9 +375,9 @@ function InstallmentList({
                     </span>
                   </span>
                   <span className="text-right tabular-nums">
-                    {formatAmount(p.amount)}
+                    <Money cents={p.amount} format="amount" />
                     <span className="text-xs text-muted-foreground">/mês</span>
-                    <span className="block text-xs text-muted-foreground">falta {formatAmount(p.remainingAmount)}</span>
+                    <span className="block text-xs text-muted-foreground">falta <Money cents={p.remainingAmount} format="amount" /></span>
                   </span>
                   <Segments plan={p} />
                 </Link>
@@ -445,11 +455,11 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
         {category && ` · ${category.name}`}
       </p>
       <p className="mt-3 text-2xl font-medium tracking-tight tabular-nums">
-        {formatBRL(plan.amount)}
+        <Money cents={plan.amount} />
         <span className="ml-1 text-sm font-normal text-muted-foreground">/mês · {plan.total}×</span>
       </p>
       <p className="text-xs text-muted-foreground tabular-nums">
-        total {formatBRL(total)} · falta {formatBRL(plan.remainingAmount)} · termina {shortMonth(plan.upcoming.at(-1)!.date)}
+        total <Money cents={total} /> · falta <Money cents={plan.remainingAmount} /> · termina {shortMonth(plan.upcoming.at(-1)!.date)}
       </p>
 
       <section className="mt-4 border-t border-divider pt-4">
@@ -493,7 +503,7 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
                 <span className="min-w-0 flex-1 truncate">
                   parcela {s.number}/{plan.total}
                 </span>
-                <span className="tabular-nums">{formatBRL(s.amount)}</span>
+                <span className="tabular-nums"><Money cents={s.amount} /></span>
               </li>
             ))}
           </ul>

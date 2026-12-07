@@ -7,9 +7,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate } from "@/lib/dates";
-import { formatBRL, parseMoney, toReais } from "@/lib/money";
+import { parseMoney, toReais } from "@/lib/money";
 import { loadSplit, removeSplit, saveSplit, setSplitClosed, type SplitState } from "../actions";
 import { defaultSettlement, expectedBack, splitKind } from "../split";
+import { Money } from "@/features/privacy/components/money";
 
 const KIND_LABELS = { chargeback: "estorno", reimbursement: "reembolso", split: "rateio" } as const;
 
@@ -153,7 +154,7 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
   return (
     <div className="space-y-4 text-sm">
       <p className="rounded-md bg-sunken px-3 py-2 tabular-nums">
-        <span className="font-medium">{expense.description}</span> · {formatIsoDate(expense.date)} · {formatBRL(total)}
+        <span className="font-medium">{expense.description}</span> · {formatIsoDate(expense.date)} · <Money cents={total} />
       </p>
 
       <div className="flex flex-wrap items-end gap-4">
@@ -185,13 +186,13 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
         </label>
         {expectedText !== null && (
           <button type="button" onClick={() => setExpectedText(null)} className="pb-2 text-xs underline" disabled={pending}>
-            Recalcular ({formatBRL(computed)})
+            Recalcular (<Money cents={computed} />)
           </button>
         )}
       </div>
       {expectedCents !== null && (
         <p className="text-soft tabular-nums">
-          Sua parte: <span className="font-medium">{formatBRL(Math.max(0, total - expectedCents))}</span>
+          Sua parte: <span className="font-medium"><Money cents={Math.max(0, total - expectedCents)} /></span>
         </p>
       )}
 
@@ -199,8 +200,8 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="font-medium">Entradas que abatem</h3>
           <span className="text-soft tabular-nums">
-            recebido {formatBRL(received)}
-            {expectedCents !== null && ` de ${formatBRL(expectedCents)}`}
+            recebido <Money cents={received} />
+            {expectedCents !== null && <> de <Money cents={expectedCents} /></>}
             {received > 0 && ` · ${KIND_LABELS[splitKind({ received, total, sameCard })]}`}
           </span>
         </div>
@@ -231,10 +232,10 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
                     <AccountName name={c.accountName} color={c.accountColor} />
                   </span>
                   <span className="w-24 shrink-0 text-right text-positive tabular-nums">
-                    {formatBRL(c.amount)}
+                    <Money cents={c.amount} />
                     {c.available < c.amount && (
                       <span className="block text-xs text-muted-foreground" title="O resto já abate outras despesas divididas">
-                        livre {formatBRL(c.available)}
+                        livre <Money cents={c.available} />
                       </span>
                     )}
                   </span>

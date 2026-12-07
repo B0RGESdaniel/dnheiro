@@ -6,7 +6,6 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SplitDialog } from "@/features/splits/components/split-dialog";
-import { formatBRL } from "@/lib/money";
 import { bulkUpdateTransactions, markReviewed, markUnreviewed, type BulkChange, type BulkTarget } from "../actions";
 import { KIND_LABELS, TRANSACTION_KINDS, isTransactionKind } from "../kind";
 import type { TransactionListItem } from "../queries";
@@ -15,6 +14,7 @@ import { columns, dayLabel, features, type CategoryOption, type TransactionTable
 import { TransactionPanel, type PanelOptions } from "./transaction-panel";
 import { ColorDot } from "@/components/color-dot";
 import { PanelEmpty, PanelFrame } from "@/components/detail-panel";
+import { Money } from "@/features/privacy/components/money";
 
 type Props = PanelOptions & {
   rows: TransactionListItem[];
@@ -119,7 +119,7 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
             <section key={date} aria-label={dayLabel(date)}>
               <h4 className="flex justify-between bg-sunken px-4 py-1.5 text-xs text-muted-foreground tabular-nums">
                 <span className="first-letter:uppercase">{dayLabel(date)}</span>
-                <span>{formatBRL(dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0))}</span>
+                <span><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
               </h4>
               <ul className="divide-y divide-divider">
                 {dayRows.map((row) => (
@@ -211,7 +211,7 @@ function TransactionRow({
             muted ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""
           }`}
         >
-          {formatBRL(tx.amount)}
+          <Money cents={tx.amount} />
         </span>
       </button>
     </li>
@@ -247,7 +247,7 @@ function Badges({ tx }: { tx: TransactionListItem }) {
       )}
       {tx.split && (
         <span className={`${badge} bg-positive-soft text-positive`} title="Dividida: conta só a sua parte">
-          {tx.split.received >= tx.split.expected || tx.split.closed ? "dividida" : `a receber ${formatBRL(tx.split.expected - tx.split.received)}`}
+          {tx.split.received >= tx.split.expected || tx.split.closed ? "dividida" : <>a receber <Money cents={tx.split.expected - tx.split.received} /></>}
         </span>
       )}
       {tx.settles && (

@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacy } from "@/features/privacy/use-privacy";
+import { formatMoney, maskMoney } from "@/features/privacy/privacy";
 import { useState, useTransition } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { AccountName } from "@/features/accounts/components/account-name";
@@ -9,8 +11,8 @@ import { linkSettlement, rejectSettlement } from "@/features/splits/actions";
 import { markReviewed, setTransactionKind } from "@/features/transactions/actions";
 import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import type { ReviewQuestion, ReviewSplit } from "../items";
+import { Money } from "@/features/privacy/components/money";
 
 type Result = { ok: true } | { ok: false; message: string };
 
@@ -69,6 +71,7 @@ type QuestionProps = {
 };
 
 function Question({ question: q, transactionId: id, amount, pending, answer }: QuestionProps) {
+  const hidden = usePrivacy();
   switch (q.kind) {
     case "recurring": {
       const link = (updateAmount = false) => answer(() => linkOccurrence(id, q.expense.chargeId, q.period, { updateAmount }));
@@ -81,9 +84,9 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
           {q.reason === "amount" && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-soft tabular-nums">
               <dt>Esperado</dt>
-              <dd>{formatBRL(q.expense.expectedAmount)}</dd>
+              <dd><Money cents={q.expense.expectedAmount} /></dd>
               <dt>Veio</dt>
-              <dd>{formatBRL(Math.abs(amount))}</dd>
+              <dd><Money cents={Math.abs(amount)} /></dd>
             </dl>
           )}
           {q.reason === "date" && <p className="text-xs text-soft">O valor bate, mas veio fora da data esperada.</p>}
@@ -184,14 +187,14 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
       return (
         <>
           <p className="font-medium">{single ? `É o acerto de "${single.description}"?` : "É o acerto de alguma destas divisões?"}</p>
-          {single && <p className="text-xs text-soft tabular-nums">{settlementLine(single, amount)}</p>}
+          {single && <p className="text-xs text-soft tabular-nums">{settlementLine(single, amount, hidden)}</p>}
           <div className="flex flex-wrap gap-1.5">
             {q.splits.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 disabled={pending}
-                title={single ? undefined : settlementLine(s, amount)}
+                title={single ? undefined : settlementLine(s, amount, hidden)}
                 onClick={() => answer(() => linkSettlement(s.id, id))}
                 className={`${single ? "btn-primary" : "btn-secondary"} px-3 py-1 text-xs`}
               >
@@ -233,8 +236,9 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
 }
 
 /** "dividida em 27/11 · falta R$ 7,00 de R$ 7,00 · quita" */
-function settlementLine(split: ReviewSplit, amount: number): string {
+function settlementLine(split: ReviewSplit, amount: number, hidden: boolean): string {
+  const money = (cents: number) => (hidden ? maskMoney(cents, "brl") : formatMoney(cents, "brl"));
   const paid = Math.abs(amount);
-  const effect = paid >= split.remaining ? "quita" : `abate ${formatBRL(paid)}, ficam ${formatBRL(split.remaining - paid)}`;
-  return `dividida em ${formatIsoDate(split.date).slice(0, 5)} · falta ${formatBRL(split.remaining)} de ${formatBRL(split.expected)} · ${effect}`;
+  const effect = paid >= split.remaining ? "quita" : `abate ${money(paid)}, ficam ${money(split.remaining - paid)}`;
+  return `dividida em ${formatIsoDate(split.date).slice(0, 5)} · falta ${money(split.remaining)} de ${money(split.expected)} · ${effect}`;
 }

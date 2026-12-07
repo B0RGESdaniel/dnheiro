@@ -18,8 +18,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { formatIsoDate, formatShortDate } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import type { NetWorthPoint, NetWorthView } from "../net-worth";
+import { Money } from "@/features/privacy/components/money";
 
 const config = {
   netWorth: { label: "Patrimônio", color: "var(--primary)" },
@@ -27,7 +27,12 @@ const config = {
   debts: { label: "Dívidas", color: "var(--negative)" },
 } satisfies ChartConfig;
 
-const signed = (cents: number) => `${cents > 0 ? "+" : ""}${formatBRL(cents)}`;
+const signed = (cents: number) => (
+  <>
+    {cents > 0 && "+"}
+    <Money cents={cents} />
+  </>
+);
 const tone = (cents: number) => (cents < 0 ? "text-negative" : cents > 0 ? "text-positive" : "text-muted-foreground");
 const percent = (change: number, base: number) =>
   base === 0
@@ -84,7 +89,7 @@ export function NetWorthCard({
           </Figure>
           <div className="ml-auto text-right">
             <p className="text-[12.5px] text-muted-foreground">Líquido</p>
-            <p className="mt-1 text-lg font-medium text-soft">{formatBRL(current.netWorth)}</p>
+            <p className="mt-1 text-lg font-medium text-soft"><Money cents={current.netWorth} /></p>
             <p className="min-h-5 text-[13px] text-muted-foreground">{point ? formatIsoDate(point.date) : period}</p>
           </div>
         </div>
@@ -109,7 +114,7 @@ function Figure({ label, color, cents, children }: { label: string; color: strin
         <ColorDot color={color} className="size-2" />
         {label}
       </p>
-      <p className="mt-0.5 text-2xl font-medium tracking-tight">{formatBRL(cents)}</p>
+      <p className="mt-0.5 text-2xl font-medium tracking-tight"><Money cents={cents} /></p>
       <p className="min-h-5 text-[13px]">{children}</p>
     </div>
   );
@@ -193,7 +198,7 @@ export function NetWorthSettings({ view, viewHrefs, items }: { view: NetWorthVie
           <DropdownMenuCheckboxItem key={item.key} checked={item.shown} onCheckedChange={() => go(item.href)} onSelect={(e) => e.preventDefault()}>
             <ColorDot color={item.color} />
             <span className="truncate">{item.name}</span>
-            <span className="ml-auto text-xs text-muted-foreground tabular-nums">{formatBRL(item.now)}</span>
+            <span className="ml-auto text-xs text-muted-foreground tabular-nums"><Money cents={item.now} /></span>
           </DropdownMenuCheckboxItem>
         ))}
       </DropdownMenuContent>

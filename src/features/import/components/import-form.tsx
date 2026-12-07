@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { formatIsoDate } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import { runImport } from "../actions";
 import { BANK_LABELS, KIND_LABELS, type ImportPreview, type ImportState } from "../state";
+import { Money } from "@/features/privacy/components/money";
 
 type AccountOption = { id: string; name: string; type: "checking" | "credit" };
 
@@ -194,7 +194,7 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
                 <td className="py-1.5 pr-3">{row.installment ?? ""}</td>
                 <td className="py-1.5 pr-3">{row.categoryName ?? <span className="text-muted-foreground">Sem categoria</span>}</td>
                 <td className={`py-1.5 text-right whitespace-nowrap tabular-nums ${row.amount < 0 ? "" : "text-positive"}`}>
-                  {formatBRL(row.amount)}
+                  <Money cents={row.amount} />
                 </td>
               </tr>
             ))}

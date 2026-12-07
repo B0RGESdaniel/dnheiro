@@ -1,5 +1,7 @@
 "use client";
 
+import { usePrivacy } from "@/features/privacy/use-privacy";
+import { maskMoney } from "@/features/privacy/privacy";
 import { useState, useTransition, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -20,6 +22,7 @@ import {
 import type { TimelinePoint } from "../overview";
 import type { OccurrenceCandidate, RecurringListItem } from "../queries";
 import { MAX_CHARGES, type RecurringInput } from "../schema";
+import { Money } from "@/features/privacy/components/money";
 
 type Option = { id: string; name: string; color?: string };
 
@@ -144,6 +147,7 @@ export function RecurringPanel({
 }) {
   const { pending, error, run } = useAction();
   const confirm = useConfirm();
+  const hidden = usePrivacy();
   const chargeAmount = new Map(item.charges.map((c) => [c.id, c.expectedAmount]));
 
   return (
@@ -157,7 +161,7 @@ export function RecurringPanel({
         {status && <> · {status}</>}
       </p>
       <p className="mt-3 text-2xl font-medium tracking-tight tabular-nums">
-        {formatBRL(item.expectedAmount)}
+        <Money cents={item.expectedAmount} />
         <span className="ml-1 text-sm font-normal text-muted-foreground">/{item.cadence === "monthly" ? "mês" : "ano"}</span>
       </p>
 
@@ -183,7 +187,7 @@ export function RecurringPanel({
             {years.map((y) => (
               <div key={y.year} className="rounded-lg border border-divider bg-sunken px-3 py-2">
                 <p className="text-xs text-muted-foreground">{y.year}</p>
-                <p className="font-medium tabular-nums">{formatBRL(y.amount)}</p>
+                <p className="font-medium tabular-nums"><Money cents={y.amount} /></p>
                 <p className="text-xs text-muted-foreground">
                   {y.periods} {item.cadence === "yearly" ? "vez" : y.periods === 1 ? "mês" : "meses"}
                 </p>
@@ -209,9 +213,9 @@ export function RecurringPanel({
                   </span>
                   <span
                     className={`shrink-0 tabular-nums ${differs ? "text-warning" : ""}`}
-                    title={differs ? `Diferente do valor esperado (${formatBRL(expected)})` : undefined}
+                    title={differs ? `Diferente do valor esperado (${hidden ? maskMoney(expected, "brl") : formatBRL(expected)})` : undefined}
                   >
-                    {formatBRL(o.amount)}
+                    <Money cents={o.amount} />
                   </span>
                   <button
                     type="button"
@@ -267,7 +271,7 @@ function LateBlock({ item, entry }: { item: RecurringListItem; entry: PanelLate 
   return (
     <div className={`mt-3 space-y-2 rounded-lg border border-negative/30 bg-negative-soft/60 p-3 ${pending ? "opacity-60" : ""}`}>
       <p>
-        Não apareceu em {name} <span className="text-muted-foreground tabular-nums">(esperado {formatShortDate(entry.expected)}, {formatBRL(entry.amount)})</span>.
+        Não apareceu em {name} <span className="text-muted-foreground tabular-nums">(esperado {formatShortDate(entry.expected)}, <Money cents={entry.amount} />)</span>.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" disabled={pending} onClick={() => setPicking((p) => !p)}>
@@ -307,7 +311,7 @@ function LateBlock({ item, entry }: { item: RecurringListItem; entry: PanelLate 
                     {formatShortDate(tx.date)} · <AccountName name={tx.accountName} color={tx.accountColor} />
                   </span>
                 </span>
-                <span className="tabular-nums">{formatBRL(tx.amount)}</span>
+                <span className="tabular-nums"><Money cents={tx.amount} /></span>
                 <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => linkOccurrence(tx.id, chargeFor(tx.amount).id, entry.period))}>
                   É esta
                 </Button>
@@ -409,7 +413,7 @@ function Criteria({ item, accounts, categories }: { item: RecurringListItem; acc
               <code className="truncate font-mono text-[11.5px]">{c.pattern}</code>
             </Chip>
             <Chip active={is({ kind: "amount", index })} onClick={() => toggle({ kind: "amount", index })}>
-              <span className="tabular-nums">{formatBRL(c.expectedAmount)}</span>
+              <span className="tabular-nums"><Money cents={c.expectedAmount} /></span>
               <Key>{c.tolerancePct > 0 ? `± ${c.tolerancePct}%` : "exato"}</Key>
             </Chip>
           </div>
