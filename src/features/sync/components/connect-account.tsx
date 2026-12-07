@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { connectAccount, disconnectAccount, listProviderAccounts, type ProviderAccountOption } from "../actions";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 type Props = { accountId: string; accountType: "checking" | "credit"; connected: boolean };
 
@@ -59,24 +60,27 @@ export function ConnectAccount({ accountId, accountType, connected }: Props) {
         </Button>
       ) : (
         <>
-          <select
-            aria-label="Conta no Open Finance"
-            defaultValue=""
-            disabled={pending}
-            onChange={(e) => e.target.value && connect(e.target.value)}
-            className="input w-auto"
-          >
-            <option value="" disabled>
-              {options.length === 0 ? "Nenhuma conta desse tipo" : "Escolha a conta…"}
-            </option>
-            {options.map((a) => (
-              <option key={a.externalId} value={a.externalId} disabled={a.linkedTo !== null}>
-                {a.name}
-                {a.name !== a.institution ? ` (${a.institution})` : ""}
-                {a.linkedTo ? ` · ligada a ${a.linkedTo}` : ""}
-              </option>
-            ))}
-          </select>
+          {options.length === 0 ? (
+            <span className="text-sm text-muted-foreground">Nenhuma conta desse tipo</span>
+          ) : (
+            // Opens as soon as the accounts arrive: picking one connects it.
+            <DropdownMenu defaultOpen>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" disabled={pending}>
+                  {pending ? "Conectando…" : "Escolha a conta…"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {options.map((a) => (
+                  <DropdownMenuItem key={a.externalId} disabled={a.linkedTo !== null} onSelect={() => connect(a.externalId)}>
+                    {a.name}
+                    {a.name !== a.institution ? ` (${a.institution})` : ""}
+                    {a.linkedTo ? ` · ligada a ${a.linkedTo}` : ""}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <Button variant="link" onClick={() => setOptions(null)} className="text-xs font-normal text-muted-foreground underline">
             cancelar
           </Button>
