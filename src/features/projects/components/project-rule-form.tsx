@@ -18,14 +18,23 @@ import { removeProjectRule, saveProjectRule } from "../actions";
 import type { ProjectRuleView } from "../queries";
 import { projectRuleSchema } from "../schema";
 
-type Props = { projectId: string; rule: ProjectRuleView | null; today: string; trigger: ReactNode };
+type Props = {
+  projectId: string;
+  rule: ProjectRuleView | null;
+  today: string;
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
 
 /** Revisão rule: matching transactions without a project are asked about, never assigned. */
-export function ProjectRuleDialog({ projectId, rule, today, trigger }: Props) {
-  const [open, setOpen] = useState(false);
+export function ProjectRuleDialog({ projectId, rule, today, trigger, open: controlled, onOpenChange }: Props) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Regra da tag</DialogTitle>

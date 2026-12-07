@@ -1,22 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState } from "react";
+import { MoreHorizontal } from "lucide-react";
+import { startTransition, useActionState, useState, useTransition } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { ColorDot } from "@/components/color-dot";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { addDays, formatIsoDate, formatShortDate, monthRange, type IsoDate, type YearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { deleteProject } from "../actions";
+import { completeProject, deleteProject, reopenProject } from "../actions";
 import type { ProjectListItem } from "../queries";
 import type { ProjectFormState } from "../schema";
 import { span } from "../format";
-import { CompleteButton } from "./complete-button";
 import { ProjectDialog } from "./project-form";
 import { ProjectRuleDialog } from "./project-rule-form";
 
 const DIRECTION_LABEL = { in: "só entradas", out: "só saídas" } as const;
-
-const action = "text-xs text-muted-foreground hover:text-foreground";
 
 /** The tag's transactions, over the months it has any. */
 function transactionsHref(projectId: string, first: YearMonth | null, last: YearMonth | null): string {
@@ -43,19 +48,42 @@ const initialState: ProjectFormState = { ok: false };
 
 function ProjectRow({ project: p, today }: { project: ProjectListItem; today: IsoDate }) {
   const [, deleteAction, deleting] = useActionState(deleteProject, initialState);
+  const [toggling, startToggle] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "rule" | null>(null);
+  const setOpen = (which: "edit" | "rule") => (open: boolean) => setDialog(open ? which : null);
   const confirm = useConfirm();
   const { summary, rule } = p;
+  const pending = deleting || toggling;
 
-  async function confirmDelete(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
+  async function confirmDelete() {
     const effects =
       summary.count > 0
         ? `${summary.count} ${summary.count === 1 ? "transação ficará" : "transações ficarão"} sem tag (a categoria não muda).`
         : undefined;
     if (await confirm({ title: `Excluir a tag "${p.name}"?`, description: effects, action: "Excluir", destructive: true })) {
+      const data = new FormData();
+      data.set("id", p.id);
       startTransition(() => deleteAction(data));
     }
+  }
+
+  async function toggleCompleted() {
+    if (
+      !p.completedOn &&
+      !(await confirm({
+        title: `Concluir "${p.name}"?`,
+        description: "Sai dos seletores e das sugestões; as transações continuam com a tag.",
+        action: "Concluir",
+      }))
+    ) {
+      return;
+    }
+    setError(null);
+    startToggle(async () => {
+      const result = await (p.completedOn ? reopenProject(p.id) : completeProject(p.id));
+      if (!result.ok) setError(result.message);
+    });
   }
 
   return (
@@ -94,34 +122,32 @@ function ProjectRow({ project: p, today }: { project: ProjectListItem; today: Is
             Ver transações ›
           </Link>
         )}
-        <ProjectDialog
-          project={p}
-          trigger={
-            <button type="button" className={action}>
-              Editar
-            </button>
-          }
-        />
-        {!p.completedOn && (
-          <ProjectRuleDialog
-            projectId={p.id}
-            rule={rule}
-            today={today}
-            trigger={
-              <button type="button" className={action}>
-                {rule ? "Padrão" : "Criar padrão"}
-              </button>
-            }
-          />
-        )}
-        <CompleteButton project={p} className={action} />
-        <form action={deleteAction} onSubmit={confirmDelete}>
-          <input type="hidden" name="id" value={p.id} />
-          <button type="submit" disabled={deleting} className="text-xs text-muted-foreground hover:text-destructive">
-            Excluir
-          </button>
-        </form>
+        {error && <span className="text-xs text-destructive">{error}</span>}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={`Ações da tag ${p.name}`}
+            disabled={pending}
+            className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <MoreHorizontal className="size-4" aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuItem onSelect={() => setDialog("edit")}>Editar</DropdownMenuItem>
+            {!p.completedOn && (
+              <DropdownMenuItem onSelect={() => setDialog("rule")}>{rule ? "Padrão" : "Criar padrão"}</DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={toggleCompleted}>{p.completedOn ? "Reabrir" : "Concluir"}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={confirmDelete}>
+              Excluir
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
+      <ProjectDialog project={p} open={dialog === "edit"} onOpenChange={setOpen("edit")} />
+      {!p.completedOn && (
+        <ProjectRuleDialog projectId={p.id} rule={rule} today={today} open={dialog === "rule"} onOpenChange={setOpen("rule")} />
+      )}
     </li>
   );
 }

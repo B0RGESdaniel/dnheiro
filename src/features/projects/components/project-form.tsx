@@ -20,14 +20,16 @@ import { projectInputSchema } from "../schema";
 
 const DEFAULT_COLOR = "#94a3b8";
 
-type Props = { project?: ProjectOption; trigger: ReactNode };
+type Props = { project?: ProjectOption; trigger?: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void };
 
 /** Create (no `project`) or edit a project. The form mounts fresh each time it opens. */
-export function ProjectDialog({ project, trigger }: Props) {
-  const [open, setOpen] = useState(false);
+export function ProjectDialog({ project, trigger, open: controlled, onOpenChange }: Props) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{project ? "Editar tag" : "Nova tag"}</DialogTitle>
