@@ -7,6 +7,7 @@ import { runImport } from "../actions";
 import { BANK_LABELS, KIND_LABELS, type ImportPreview, type ImportState } from "../state";
 import { Money } from "@/features/privacy/components/money";
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/option-select";
 
 type AccountOption = { id: string; name: string; type: "checking" | "credit" };
 
@@ -17,11 +18,9 @@ function centsToInput(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** Changing the file or the destination invalidates the current preview. */
+/** Changing the file invalidates the current preview (the destination clears it on its own change). */
 function isSourceField(target: EventTarget): boolean {
-  return target instanceof HTMLInputElement || target instanceof HTMLSelectElement
-    ? target.name === "file" || target.name === "accountId"
-    : false;
+  return target instanceof HTMLInputElement && target.name === "file";
 }
 
 export function ImportForm({ accounts }: { accounts: AccountOption[] }) {
@@ -29,6 +28,7 @@ export function ImportForm({ accounts }: { accounts: AccountOption[] }) {
   const [intent, setIntent] = useState<"preview" | "confirm">("preview");
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [seenState, setSeenState] = useState(state);
+  const [accountId, setAccountId] = useState<string | null>(null);
 
   // React to each new action result: show a fresh preview, keep it through a failed
   // confirm (to fix the bill fields), drop it once imported.
@@ -62,25 +62,21 @@ export function ImportForm({ accounts }: { accounts: AccountOption[] }) {
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-soft">Destino</span>
-          <select name="accountId" required defaultValue="" className="input">
-            <option value="" disabled>
-              Escolha…
-            </option>
-            <optgroup label="Contas">
-              {checking.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Cartões">
-              {cards.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
+          <OptionSelect
+            name="accountId"
+            required
+            aria-label="Destino"
+            value={accountId}
+            onValueChange={(v) => {
+              setAccountId(v);
+              setPreview(null);
+            }}
+            placeholder="Escolha…"
+            groups={[
+              { label: "Contas", options: checking.map((a) => ({ value: a.id, label: a.name })) },
+              { label: "Cartões", options: cards.map((a) => ({ value: a.id, label: a.name })) },
+            ]}
+          />
         </label>
         <Button type="submit" variant="outline" name="intent" value="preview" disabled={pending}>
           {pending && intent === "preview" ? "Lendo…" : "Pré-visualizar"}

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { OptionSelect } from "@/components/option-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { shortInvestmentName } from "@/features/net-worth/net-worth";
 import { formatBRL } from "@/lib/money";
@@ -44,10 +45,16 @@ const holdingLabel = (h: { name: string; investedAmount: number | null }) =>
 function AmountChoice({ whole, setWhole, amount, setAmount, max }: { whole: boolean; setWhole: (v: boolean) => void; amount: string; setAmount: (v: string) => void; max: number | null }) {
   return (
     <div className="grid gap-2">
-      <select aria-label="Quanto" value={whole ? "whole" : "part"} onChange={(e) => setWhole(e.target.value === "whole")} className="input py-1.5">
-        <option value="whole">A aplicação inteira (acompanha o saldo e o rendimento)</option>
-        <option value="part">Uma parte…</option>
-      </select>
+      <OptionSelect
+        aria-label="Quanto"
+        size="sm"
+        value={whole ? "whole" : "part"}
+        onValueChange={(v) => setWhole(v === "whole")}
+        options={[
+          { value: "whole", label: "A aplicação inteira (acompanha o saldo e o rendimento)" },
+          { value: "part", label: "Uma parte…" },
+        ]}
+      />
       {!whole && (
         <label className="grid gap-1 text-xs text-muted-foreground">
           Valor (R$){max !== null && ` · livre ${formatBRL(max)}`}
@@ -81,13 +88,20 @@ export function AllocateHolding({ goalId, holdings }: { goalId: string; holdings
         <p className="text-[13px] text-muted-foreground">Nenhuma aplicação livre: todas as que têm saldo já são inteiras de alguma meta.</p>
       ) : (
         <>
-          <select aria-label="Aplicação" value={investmentId} onChange={(e) => setInvestmentId(e.target.value)} className="input py-1.5">
-            {free.map((h) => (
-              <option key={h.id} value={h.id}>
-                {holdingLabel(h)} · saldo <Money cents={h.balance} />
-              </option>
-            ))}
-          </select>
+          <OptionSelect
+            aria-label="Aplicação"
+            size="sm"
+            value={investmentId || null}
+            onValueChange={(v) => setInvestmentId(v ?? "")}
+            options={free.map((h) => ({
+              value: h.id,
+              label: (
+                <>
+                  {holdingLabel(h)} · saldo <Money cents={h.balance} />
+                </>
+              ),
+            }))}
+          />
           <AmountChoice whole={whole} setWhole={setWhole} amount={amount} setAmount={setAmount} max={holding ? holding.balance - holding.parts : null} />
         </>
       )}

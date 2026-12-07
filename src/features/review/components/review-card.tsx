@@ -1,10 +1,8 @@
 "use client";
 
 import { useTable, type RowSelectionState } from "@tanstack/react-table";
-import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
-import { ColorDot } from "@/components/color-dot";
 import { useConfirm } from "@/components/confirm-dialog";
 import { PanelFrame } from "@/components/detail-panel";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,6 +15,7 @@ import { questionLabel, type ReviewQuestions } from "../items";
 import { REVIEW_PAGE_SIZE, reviewPageHref } from "../review-page";
 import { Money } from "@/features/privacy/components/money";
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/option-select";
 
 type Props = {
   /** This page of A revisar: the ones with a question first. */
@@ -264,7 +263,7 @@ function ReviewRow({
   );
 }
 
-/** The category as a quiet label; a native select over it does the picking. */
+/** The category as a quiet label that opens the picker. */
 function CategoryPicker({
   value,
   categories,
@@ -278,26 +277,16 @@ function CategoryPicker({
   label: string;
   onChange: (categoryId: string | null) => void;
 }) {
-  const category = categories.find((c) => c.id === value);
   return (
-    <label className="relative flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-[13px] hover:border-input hover:bg-card has-focus-visible:border-ring max-sm:hidden">
-      <ColorDot color={category?.color ?? null} className="size-2" />
-      <span className={`truncate ${category ? "" : "text-muted-foreground"}`}>{category?.name ?? "Sem categoria"}</span>
-      <ChevronDown className="ml-auto size-3 shrink-0 text-muted-foreground" aria-hidden />
-      <select
-        aria-label={label}
-        value={value ?? ""}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value || null)}
-        className="absolute inset-0 cursor-pointer opacity-0"
-      >
-        <option value="">Sem categoria</option>
-        {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <OptionSelect
+      aria-label={label}
+      value={value}
+      onValueChange={onChange}
+      disabled={disabled}
+      noneLabel="Sem categoria"
+      colored
+      options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
+      className="h-auto gap-1.5 border-transparent bg-transparent px-2 py-1 text-[13px] shadow-none hover:border-input hover:bg-card data-[size=default]:h-auto max-sm:hidden dark:bg-transparent [&_svg]:size-3"
+    />
   );
 }

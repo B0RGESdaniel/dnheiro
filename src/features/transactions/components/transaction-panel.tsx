@@ -1,6 +1,5 @@
 "use client";
 
-import { ColorDot } from "@/components/color-dot";
 import { PanelBody, PanelHeader } from "@/components/detail-panel";
 import { X } from "lucide-react";
 import Link from "next/link";
@@ -23,6 +22,7 @@ import { MakeRecurring } from "./make-recurring";
 import { dayLabel, type CategoryOption } from "./transaction-columns";
 import { Money } from "@/features/privacy/components/money";
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/option-select";
 
 export type PanelOptions = {
   categories: CategoryOption[];
@@ -96,7 +96,6 @@ export function TransactionPanel({
   const outflow = tx.amount < 0;
   const ruleTargetName = (target: string) =>
     target === "income" ? "marcar como renda" : target === "transfer" ? "marcar como transferência" : options.categories.find((c) => c.id === target)?.name;
-  const category = options.categories.find((c) => c.id === categoryId);
 
   const actions = (
     <>
@@ -191,11 +190,12 @@ export function TransactionPanel({
             {tx.paysBill ? (
               <p className="text-sm text-muted-foreground">Pagamento de fatura: transferência, fora do gasto e da renda.</p>
             ) : (
-              <select
+              <OptionSelect
                 aria-label="Tipo"
+                size="sm"
                 value={kind}
-                onChange={(e) => {
-                  const next = e.target.value as TransactionKind;
+                onValueChange={(v) => {
+                  const next = v as TransactionKind;
                   run(
                     () => {
                       setKind(next);
@@ -208,36 +208,23 @@ export function TransactionPanel({
                     },
                   );
                 }}
-                className="input py-1.5"
-              >
-                {/* Income is only for inflows. */}
-                {TRANSACTION_KINDS.filter((k) => k !== "income" || tx.amount > 0 || kind === "income").map((k) => (
-                  <option key={k} value={k}>
-                    {KIND_LABELS[k]}
-                  </option>
-                ))}
-              </select>
+                // Income is only for inflows.
+                options={TRANSACTION_KINDS.filter((k) => k !== "income" || tx.amount > 0 || kind === "income").map((k) => ({ value: k, label: KIND_LABELS[k] }))}
+              />
             )}
           </Field>
 
           {kind !== "income" && (
             <Field label="Categoria">
-              <span className="flex items-center gap-2">
-                <ColorDot color={category?.color ?? null} />
-                <select
-                  aria-label="Categoria"
-                  value={categoryId ?? ""}
-                  onChange={(e) => changeCategory(e.target.value || null)}
-                  className="input min-w-0 py-1.5"
-                >
-                  <option value="">Sem categoria</option>
-                  {options.categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </span>
+              <OptionSelect
+                aria-label="Categoria"
+                size="sm"
+                value={categoryId}
+                onValueChange={changeCategory}
+                noneLabel="Sem categoria"
+                colored
+                options={options.categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
+              />
             </Field>
           )}
 
@@ -268,48 +255,28 @@ export function TransactionPanel({
           )}
 
           <Field label="Tag">
-            <span className="flex items-center gap-2">
-              <ColorDot color={options.projects.find((p) => p.id === projectId)?.color ?? null} />
-              <select
-                aria-label="Tag"
-                value={projectId ?? ""}
-                onChange={(e) => {
-                  const next = e.target.value || null;
-                  run(() => setProjectId(next), () => setTransactionProject(tx.id, next));
-                }}
-                className="input py-1.5"
-              >
-                <option value="">Nenhuma</option>
-                {options.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </span>
+            <OptionSelect
+              aria-label="Tag"
+              size="sm"
+              value={projectId}
+              onValueChange={(next) => run(() => setProjectId(next), () => setTransactionProject(tx.id, next))}
+              noneLabel="Nenhuma"
+              colored
+              options={options.projects.map((p) => ({ value: p.id, label: p.name, color: p.color }))}
+            />
           </Field>
 
           {outflow && !isTransfer && !tx.paysBill && (options.goals.length > 0 || goalId) && (
             <Field label="Pago por uma meta">
-              <span className="flex items-center gap-2">
-                <ColorDot color={options.goals.find((g) => g.id === goalId)?.color ?? null} />
-                <select
-                  aria-label="Pago por uma meta"
-                  value={goalId ?? ""}
-                  onChange={(e) => {
-                    const next = e.target.value || null;
-                    run(() => setGoalId(next), () => assignSpending(tx.id, next));
-                  }}
-                  className="input min-w-0 py-1.5"
-                >
-                  <option value="">Nenhuma</option>
-                  {options.goals.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))}
-                </select>
-              </span>
+              <OptionSelect
+                aria-label="Pago por uma meta"
+                size="sm"
+                value={goalId}
+                onValueChange={(next) => run(() => setGoalId(next), () => assignSpending(tx.id, next))}
+                noneLabel="Nenhuma"
+                colored
+                options={options.goals.map((g) => ({ value: g.id, label: g.name, color: g.color }))}
+              />
             </Field>
           )}
 

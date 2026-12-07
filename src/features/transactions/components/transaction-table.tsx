@@ -4,6 +4,7 @@ import { useTable, type RowSelectionState } from "@tanstack/react-table";
 import { useEffect, useState, useTransition } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/option-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SplitDialog } from "@/features/splits/components/split-dialog";
 import { bulkUpdateTransactions, markReviewed, markUnreviewed, type BulkChange, type BulkTarget } from "../actions";
@@ -348,45 +349,39 @@ function BulkBar({
           <span className="font-medium">
             {count} {count === 1 ? "selecionada" : "selecionadas"}
           </span>
-          <span className="flex items-center gap-1.5">
-            <ColorDot color={categories.find((c) => c.id === categoryId)?.color ?? null} />
-            <select aria-label="Categoria para as selecionadas" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={pending} className="input w-48 py-1">
-              <option value={KEEP}>Categoria: manter</option>
-              <option value="">Sem categoria</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <ColorDot color={projects.find((p) => p.id === projectId)?.color ?? null} />
-            <select aria-label="Tag para as selecionadas" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={pending} className="input w-40 py-1">
-              <option value={KEEP}>Tag: manter</option>
-              <option value="">Sem tag</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </span>
-          <select
+          {/* "" is "Sem categoria"/"Sem tag" (null inside the select). */}
+          <OptionSelect
+            aria-label="Categoria para as selecionadas"
+            size="sm"
+            className="w-48"
+            value={categoryId || null}
+            onValueChange={(v) => setCategoryId(v ?? "")}
+            disabled={pending}
+            noneLabel="Sem categoria"
+            colored
+            options={[{ value: KEEP, label: "Categoria: manter" }, ...categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))]}
+          />
+          <OptionSelect
+            aria-label="Tag para as selecionadas"
+            size="sm"
+            className="w-40"
+            value={projectId || null}
+            onValueChange={(v) => setProjectId(v ?? "")}
+            disabled={pending}
+            noneLabel="Sem tag"
+            colored
+            options={[{ value: KEEP, label: "Tag: manter" }, ...projects.map((p) => ({ value: p.id, label: p.name, color: p.color }))]}
+          />
+          <OptionSelect
             aria-label="Tipo para as selecionadas"
             title="Renda só vale para entradas e tira a categoria; pagamentos de fatura não são alterados."
+            size="sm"
+            className="w-40"
             value={kind}
-            onChange={(e) => setKind(e.target.value)}
+            onValueChange={(v) => v && setKind(v)}
             disabled={pending}
-            className="input w-40 py-1"
-          >
-            <option value={KEEP}>Tipo: manter</option>
-            {TRANSACTION_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {KIND_LABELS[k]}
-              </option>
-            ))}
-          </select>
+            options={[{ value: KEEP, label: "Tipo: manter" }, ...TRANSACTION_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))]}
+          />
           <Button size="sm" onClick={save} disabled={pending || !hasChange}>
             Salvar
           </Button>

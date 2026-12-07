@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/components/option-select";
 import { cn } from "@/lib/utils";
 import { useActionForm } from "@/lib/use-action-form";
 import { deleteRule, saveRule, testPattern } from "../actions";
@@ -23,7 +24,7 @@ import { INCOME_OPTION, MATCH_TYPE_LABELS, ruleInputSchema, TRANSFER_OPTION, typ
 
 const TEST_DEBOUNCE_MS = 300;
 
-type CategoryOption = { id: string; name: string };
+type CategoryOption = { id: string; name: string; color?: string };
 
 type FormProps = {
   categories: CategoryOption[];
@@ -111,13 +112,15 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor={field.name}>Tipo</FieldLabel>
-              <select {...field} id={field.name} aria-invalid={fieldState.invalid} className="input min-w-0">
-                {Object.entries(MATCH_TYPE_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              <OptionSelect
+                ref={field.ref}
+                id={field.name}
+                value={field.value}
+                onValueChange={(v) => v && field.onChange(v)}
+                onBlur={field.onBlur}
+                aria-invalid={fieldState.invalid}
+                options={Object.entries(MATCH_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
+              />
               {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
@@ -147,20 +150,20 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid} className={cn(inline && "col-span-2")}>
               <FieldLabel htmlFor={field.name}>Ação</FieldLabel>
-              <select {...field} id={field.name} aria-invalid={fieldState.invalid} className="input min-w-0">
-                <option value="" disabled>
-                  Escolha…
-                </option>
-                <option value={TRANSFER_OPTION}>⇄ Marcar como transferência</option>
-                <option value={INCOME_OPTION}>+ Marcar como renda (só entradas)</option>
-                <optgroup label="Categorizar em">
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
+              <OptionSelect
+                ref={field.ref}
+                id={field.name}
+                value={field.value || null}
+                onValueChange={(v) => field.onChange(v ?? "")}
+                onBlur={field.onBlur}
+                aria-invalid={fieldState.invalid}
+                placeholder="Escolha…"
+                options={[
+                  { value: TRANSFER_OPTION, label: "⇄ Marcar como transferência" },
+                  { value: INCOME_OPTION, label: "+ Marcar como renda (só entradas)" },
+                ]}
+                groups={[{ label: "Categorizar em", options: categories.map((c) => ({ value: c.id, label: c.name, color: c.color })) }]}
+              />
               {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}

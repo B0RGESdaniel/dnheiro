@@ -4,6 +4,7 @@ import { usePrivacy } from "@/features/privacy/use-privacy";
 import { maskMoney } from "@/features/privacy/privacy";
 import { useState, useTransition, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { OptionSelect } from "@/components/option-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { AccountName } from "@/features/accounts/components/account-name";
@@ -499,6 +500,8 @@ function CriteriaEditor({
     name: item.name,
   }));
   const set = (key: keyof typeof text) => (e: { target: { value: string } }) => setText((t) => ({ ...t, [key]: e.target.value }));
+  // A select's null ("Nenhuma", "Qualquer conta") is "" in the text state.
+  const pick = (key: keyof typeof text) => (value: string | null) => setText((t) => ({ ...t, [key]: value ?? "" }));
 
   function save() {
     const input = toInput(item);
@@ -542,10 +545,17 @@ function CriteriaEditor({
         <label className="block space-y-1">
           <span className="font-medium">{editing.kind === "newCharge" ? "Nova cobrança" : "Padrão da descrição"}</span>
           <span className="flex gap-2">
-            <select value={text.matchType} onChange={set("matchType")} className={`${field} w-28`} aria-label="Tipo de padrão">
-              <option value="contains">contém</option>
-              <option value="regex">regex</option>
-            </select>
+            <OptionSelect
+              value={text.matchType}
+              onValueChange={pick("matchType")}
+              size="sm"
+              className="w-28 shrink-0"
+              aria-label="Tipo de padrão"
+              options={[
+                { value: "contains", label: "contém" },
+                { value: "regex", label: "regex" },
+              ]}
+            />
             <input value={text.pattern} onChange={set("pattern")} className={`${field} font-mono text-xs`} aria-label="Padrão" />
           </span>
           <span className="block text-xs text-muted-foreground">Testado na descrição normalizada. As ocorrências já vinculadas continuam.</span>
@@ -578,18 +588,25 @@ function CriteriaEditor({
         <label className="block space-y-1">
           <span className="font-medium">Repete</span>
           <span className="flex gap-2">
-            <select value={text.cadence} onChange={set("cadence")} className={field} aria-label="Repete">
-              <option value="monthly">todo mês</option>
-              <option value="yearly">todo ano</option>
-            </select>
+            <OptionSelect
+              value={text.cadence}
+              onValueChange={pick("cadence")}
+              size="sm"
+              aria-label="Repete"
+              options={[
+                { value: "monthly", label: "todo mês" },
+                { value: "yearly", label: "todo ano" },
+              ]}
+            />
             {text.cadence === "yearly" && (
-              <select value={text.month} onChange={set("month")} className={`${field} w-24`} aria-label="Mês">
-                {MONTHS.map((m, i) => (
-                  <option key={m} value={String(i + 1)}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+              <OptionSelect
+                value={text.month}
+                onValueChange={pick("month")}
+                size="sm"
+                className="w-24 shrink-0"
+                aria-label="Mês"
+                options={MONTHS.map((m, i) => ({ value: String(i + 1), label: m }))}
+              />
             )}
           </span>
         </label>
@@ -597,27 +614,28 @@ function CriteriaEditor({
       {editing.kind === "account" && (
         <label className="block space-y-1">
           <span className="font-medium">Conta</span>
-          <select value={text.accountId} onChange={set("accountId")} className={field}>
-            <option value="">Qualquer conta</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+          <OptionSelect
+            value={text.accountId || null}
+            onValueChange={pick("accountId")}
+            size="sm"
+            aria-label="Conta"
+            noneLabel="Qualquer conta"
+            options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+          />
         </label>
       )}
       {editing.kind === "category" && (
         <label className="block space-y-1">
           <span className="font-medium">Categoria</span>
-          <select value={text.categoryId} onChange={set("categoryId")} className={field}>
-            <option value="">Nenhuma</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <OptionSelect
+            value={text.categoryId || null}
+            onValueChange={pick("categoryId")}
+            size="sm"
+            aria-label="Categoria"
+            noneLabel="Nenhuma"
+            colored
+            options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
+          />
           <span className="block text-xs text-muted-foreground">Aplicada às ocorrências sem categoria.</span>
         </label>
       )}
