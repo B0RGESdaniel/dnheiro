@@ -76,18 +76,28 @@ function ProjectRuleForm({ projectId, rule, today, onDone }: Omit<Props, "trigge
     <form onSubmit={submit} className="space-y-6">
       <FieldGroup className="gap-4">
         <div className="grid grid-cols-[8rem_1fr] gap-3">
-          <SelectField control={control} name="matchType" label="Tipo">
-            <option value="contains">Contém</option>
-            <option value="regex">Regex</option>
-          </SelectField>
+          <SelectField
+            control={control}
+            name="matchType"
+            label="Tipo"
+            options={[
+              { value: "contains", label: "Contém" },
+              { value: "regex", label: "Regex" },
+            ]}
+          />
           <TextField control={control} name="pattern" label="Padrão" maxLength={200} placeholder="RECEBIDA - FULANO" className="font-mono" />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <SelectField control={control} name="direction" label="Sentido">
-            <option value="in">Só entradas</option>
-            <option value="out">Só saídas</option>
-            <option value="any">Ambos</option>
-          </SelectField>
+          <SelectField
+            control={control}
+            name="direction"
+            label="Sentido"
+            options={[
+              { value: "in", label: "Só entradas" },
+              { value: "out", label: "Só saídas" },
+              { value: "any", label: "Ambos" },
+            ]}
+          />
           <TextField control={control} name="since" label="A partir de" type="date" />
         </div>
       </FieldGroup>

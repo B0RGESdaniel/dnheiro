@@ -2,6 +2,7 @@
 
 import type { ComponentProps, ReactNode } from "react";
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
+import { OptionSelect } from "@/components/option-select";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { inPalette, PALETTE } from "@/lib/palette";
@@ -37,14 +38,14 @@ export function TextField<TValues extends FieldValues, TOutput>({
   );
 }
 
-/** A native select (keeps "" as a real option, e.g. "Nenhuma"), styled like the other inputs. */
+/** A react-hook-form select over plain options; "" in the form value is the `noneLabel` option (e.g. "Nenhuma"). */
 export function SelectField<TValues extends FieldValues, TOutput>({
   control,
   name,
   label,
   description,
-  children,
-}: BaseProps<TValues, TOutput> & { children: ReactNode }) {
+  ...selectProps
+}: BaseProps<TValues, TOutput> & Pick<ComponentProps<typeof OptionSelect>, "options" | "groups" | "noneLabel" | "placeholder" | "colored">) {
   return (
     <Controller
       name={name}
@@ -52,9 +53,15 @@ export function SelectField<TValues extends FieldValues, TOutput>({
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid}>
           <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-          <select {...field} id={field.name} aria-invalid={fieldState.invalid} className="input">
-            {children}
-          </select>
+          <OptionSelect
+            {...selectProps}
+            ref={field.ref}
+            id={field.name}
+            value={field.value || null}
+            onValueChange={(v) => field.onChange(v ?? "")}
+            onBlur={field.onBlur}
+            aria-invalid={fieldState.invalid}
+          />
           {description && <FieldDescription>{description}</FieldDescription>}
           {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
         </Field>

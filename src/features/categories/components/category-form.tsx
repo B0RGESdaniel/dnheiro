@@ -106,14 +106,14 @@ function CategoryForm({ category, groups, onDone }: { category?: CategoryListIte
         />
         <ColorField control={form.control} name="color" />
         {groups.length > 0 && (
-          <SelectField control={form.control} name="groupId" label="Grupo" description="O grupo soma o gasto e o orçamento das categorias dele.">
-            <option value="">Sem grupo</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </SelectField>
+          <SelectField
+            control={form.control}
+            name="groupId"
+            label="Grupo"
+            description="O grupo soma o gasto e o orçamento das categorias dele."
+            noneLabel="Sem grupo"
+            options={groups.map((g) => ({ value: g.id, label: g.name }))}
+          />
         )}
         <Controller
           name="excluded"

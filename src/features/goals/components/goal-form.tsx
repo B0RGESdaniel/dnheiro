@@ -85,10 +85,15 @@ function GoalForm({ goal, onDone }: { goal?: EditableGoal; onDone: () => void })
         <TextField control={form.control} name="name" label="Nome" maxLength={40} />
         <ColorField control={form.control} name="color" />
         <TextField control={form.control} name="targetAmount" label="Valor (R$)" inputMode="decimal" />
-        <SelectField control={form.control} name="progressMode" label="Como acompanhar">
-          <option value="target_date">Até uma data final</option>
-          <option value="monthly">Com um aporte mensal</option>
-        </SelectField>
+        <SelectField
+          control={form.control}
+          name="progressMode"
+          label="Como acompanhar"
+          options={[
+            { value: "target_date", label: "Até uma data final" },
+            { value: "monthly", label: "Com um aporte mensal" },
+          ]}
+        />
         {mode === "monthly" ? (
           <div className="grid grid-cols-2 gap-3">
             <TextField control={form.control} name="monthlyAmount" label="Aporte por mês (R$)" inputMode="decimal" />
