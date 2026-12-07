@@ -87,16 +87,6 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
 
   return (
     <div className="space-y-2">
-      <BulkBar
-        count={allMatching ? total : selectedIds.length}
-        target={allMatching ? { kind: "filters", search } : { kind: "ids", ids: selectedIds }}
-        total={total}
-        options={options}
-        selectedRows={rows.filter((r) => rowSelection[r.id])}
-        onDone={clear}
-        onSplit={setSplitting}
-      />
-
       {pageSelected && total > rows.length && (
         <p className="rounded-md bg-sunken px-3 py-2 text-sm">
           {allMatching ? (
@@ -119,9 +109,9 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
 
       <div className="grid items-start gap-4">
         <div className="flat">
-          {[...byDay(table.getRowModel().rows)].map(([date, dayRows]) => (
+          {[...byDay(table.getRowModel().rows)].map(([date, dayRows], i) => (
             <section key={date} aria-label={dayLabel(date)}>
-              <h4 className="flex items-baseline justify-between px-4 pt-7 pb-2 text-sm font-semibold tabular-nums">
+              <h4 className={`flex items-baseline justify-between px-4 ${i === 0 ? "pt-0" : "pt-7"} pb-2 text-sm font-semibold tabular-nums`}>
                 <span className="first-letter:uppercase">{dayLabel(date)}</span>
                 <span className="text-[13px] font-normal text-muted-foreground"><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
               </h4>
@@ -155,6 +145,17 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
           )}
         </PanelFrame>
       </div>
+
+      {/* After the list: it floats at the bottom of the window while there is list below. */}
+      <BulkBar
+        count={allMatching ? total : selectedIds.length}
+        target={allMatching ? { kind: "filters", search } : { kind: "ids", ids: selectedIds }}
+        total={total}
+        options={options}
+        selectedRows={rows.filter((r) => rowSelection[r.id])}
+        onDone={clear}
+        onSplit={setSplitting}
+      />
 
       <SplitDialog transactionId={splitting} onClose={() => setSplitting(null)} />
     </div>
@@ -289,6 +290,12 @@ function BulkBar({
   const [projectId, setProjectId] = useState(KEEP);
   const [kind, setKind] = useState(KEEP);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  // It floats over the list: a success note goes away by itself, an error stays until the next try.
+  useEffect(() => {
+    if (!message || message.error) return;
+    const timer = setTimeout(() => setMessage(null), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
   const [pending, startTransition] = useTransition();
   const confirm = useConfirm();
 
@@ -346,9 +353,9 @@ function BulkBar({
   }
 
   return (
-    <>
+    <div className="pointer-events-none sticky bottom-6 z-20 flex flex-col items-center gap-2">
       {count > 0 && (
-        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-popover px-3 py-2 text-sm shadow-sm">
+        <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-xl border border-border bg-popover px-3 py-2 text-sm shadow-lg">
           <span className="font-medium">
             {count} {count === 1 ? "selecionada" : "selecionadas"}
           </span>
@@ -424,7 +431,7 @@ function BulkBar({
           </Button>
         </div>
       )}
-      {message && <p className={`text-sm ${message.error ? "text-destructive" : "text-positive"}`}>{message.text}</p>}
-    </>
+      {message && <p className={`pointer-events-auto rounded-lg border border-border bg-popover px-3 py-1.5 text-sm shadow-lg ${message.error ? "text-destructive" : "text-positive"}`}>{message.text}</p>}
+    </div>
   );
 }
