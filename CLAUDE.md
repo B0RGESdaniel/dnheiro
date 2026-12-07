@@ -80,7 +80,7 @@ Recorrentes: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), gara
 - `sum()` sobre inteiros volta como string (bigint): converta com `Number(...)`.
 - Drizzle lança erro em `update().set({})` vazio.
 - **Cache Components:** o layout é um shell estático. Tudo que lê sessão ou dados fica dentro de `<Suspense>`; cada página e action chama `requireSession()` (o `proxy.ts` é só checagem otimista). `usePathname` suspende em rotas com parâmetro dinâmico: mantenha-o dentro de Suspense com fallback.
-- **Ações no header** vêm do slot `src/app/(app)/@header`: toda tela tem ali uma `page.tsx` (vazia, se não tiver ações), senão a navegação no cliente mantém o header da tela anterior. Nada de catch-all no slot: ele casa também `/login` (fora do grupo) e quebra a validação estrita de rotas e o Instant em todas as telas.
+- **Ações no header** vêm do slot `src/app/(app)/@header`: toda tela tem ali uma `page.tsx` (vazia, se não tiver ações), senão a navegação no cliente mantém o header da tela anterior. Estado que vive no cliente da página (o "selecionar a página" de Transações) vai antes do título por `useHeaderLead` (`components/header-lead.tsx`), não pelo slot. Nada de catch-all no slot: ele casa também `/login` (fora do grupo) e quebra a validação estrita de rotas e o Instant em todas as telas.
 - `ON DELETE SET NULL` limpa só a coluna da FK; não crie `CHECK` que amarre essa coluna a outra (quebra exclusões em cascata).
 - Unique violation: `isUniqueViolation` em `src/db/errors.ts`.
 

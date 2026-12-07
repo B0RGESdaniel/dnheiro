@@ -14,6 +14,7 @@ import { MakeRecurring } from "./make-recurring";
 import { columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "./transaction-columns";
 import { TransactionPanel, type PanelOptions } from "./transaction-panel";
 import { ColorDot } from "@/components/color-dot";
+import { useHeaderLead } from "@/components/header-lead";
 import { PanelEmpty, PanelFrame } from "@/components/detail-panel";
 import { Money } from "@/features/privacy/components/money";
 
@@ -73,6 +74,16 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
     setRowSelection({});
   }
 
+  // "Select the page" sits in the top bar, before the title.
+  useHeaderLead(
+    <Checkbox
+      aria-label="Selecionar a página"
+      title="Selecionar a página · Shift+clique numa linha seleciona um intervalo"
+      checked={pageSelected || (table.getIsSomeRowsSelected() && "indeterminate")}
+      onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
+    />,
+  );
+
 
   return (
     <div className="space-y-2">
@@ -108,19 +119,11 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
 
       <div className="grid items-start gap-4">
         <div className="flat">
-          <div className="flex items-center gap-3 px-4 py-2 text-xs text-muted-foreground">
-            <Checkbox
-              aria-label="Selecionar a página"
-              checked={table.getIsAllRowsSelected() || (table.getIsSomeRowsSelected() && "indeterminate")}
-              onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
-            />
-            Selecionar a página · Shift+clique seleciona um intervalo
-          </div>
           {[...byDay(table.getRowModel().rows)].map(([date, dayRows]) => (
             <section key={date} aria-label={dayLabel(date)}>
-              <h4 className="flex justify-between px-4 pt-4 pb-1.5 text-xs font-medium text-soft tabular-nums">
+              <h4 className="flex items-baseline justify-between px-4 pt-7 pb-2 text-sm font-semibold tabular-nums">
                 <span className="first-letter:uppercase">{dayLabel(date)}</span>
-                <span><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
+                <span className="text-[13px] font-normal text-muted-foreground"><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
               </h4>
               <ul className="divide-y divide-divider">
                 {dayRows.map((row) => (
@@ -181,7 +184,7 @@ function TransactionRow({
   const muted = tx.kind === "transfer" || (tx.settles !== null && tx.settles.amount >= tx.amount);
 
   return (
-    <li className={`flex items-center gap-3 px-4 hover:bg-brand-soft/50 ${open ? "bg-brand-soft" : row.getIsSelected() ? "bg-sunken" : ""}`}>
+    <li className={`flex items-center gap-3 px-4 hover:bg-brand-soft/50 ${open ? "bg-brand-soft hover:bg-brand-soft" : row.getIsSelected() ? "bg-sunken" : ""}`}>
       <Checkbox
         aria-label={`Selecionar ${tx.description}`}
         checked={row.getIsSelected()}
@@ -192,14 +195,14 @@ function TransactionRow({
         onClick={onOpen}
         aria-expanded={open}
         // Beside the panel (from lg) the account column gives way.
-        className="grid min-w-0 flex-1 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2.5 text-left text-sm md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem] lg:grid-cols-[0.5rem_minmax(0,1fr)_9rem_7rem]"
+        className="grid min-w-0 flex-1 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-3 text-left text-sm md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem] lg:grid-cols-[0.5rem_minmax(0,1fr)_9rem_7rem]"
       >
         <span aria-label={tx.reviewed ? undefined : "A revisar"} className={`size-2 rounded-full ${tx.reviewed ? "" : "bg-primary"}`} />
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
           <span className="truncate">{tx.description}</span>
           <Badges tx={tx} />
         </span>
-        <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-[13px] md:text-foreground">
+        <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-[13px]">
           <ColorDot color={category?.color ?? null} className="size-2" />
           <span className="truncate">{tx.kind === "transfer" ? transferLabel(tx) : tx.kind === "income" ? "Renda" : (category?.name ?? "Sem categoria")}</span>
         </span>
@@ -208,7 +211,7 @@ function TransactionRow({
           <span className="truncate">{tx.accountName}</span>
         </span>
         <span
-          className={`col-start-3 row-span-2 row-start-1 text-right tabular-nums md:col-start-auto md:row-span-1 md:row-start-auto ${
+          className={`col-start-3 row-span-2 row-start-1 text-right font-semibold tabular-nums md:col-start-auto md:row-span-1 md:row-start-auto ${
             muted ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""
           }`}
         >
