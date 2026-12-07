@@ -16,6 +16,7 @@ import { REVIEW_PAGE_SIZE, reviewPageHref } from "../review-page";
 import { Money } from "@/features/privacy/components/money";
 import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/option-select";
+import { ColorDot } from "@/components/color-dot";
 
 type Props = {
   /** This page of A revisar: the ones with a question first. */
@@ -106,14 +107,11 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
 
   return (
     <>
-      <div className="border-t border-border">
+      <div>
         {[...byDay(table.getRowModel().rows)].map(([date, dayRows]) => (
           <section key={date} aria-label={dayLabel(date)}>
-            <h3 className="flex justify-between bg-sunken px-5 py-1.5 text-xs text-muted-foreground tabular-nums">
-              <span className="first-letter:uppercase">{dayLabel(date)}</span>
-              <span><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
-            </h3>
-            <ul className="divide-y divide-divider">
+            <DayHeader date={date} total={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} />
+            <ul>
               {dayRows.map((row) => (
                 <ReviewRow
                   key={row.id}
@@ -131,7 +129,7 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
           </section>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-sunken px-5 py-2.5 text-[13px]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider px-5 py-3 text-[13px] lg:px-7">
         <nav aria-label="Páginas de A revisar" className="flex items-center gap-1.5 text-muted-foreground tabular-nums">
           <PageLink page={page - 1} disabled={page <= 1} label="Página anterior">
             ‹
@@ -154,7 +152,7 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
           </Button>
         </div>
       </div>
-      {error && <p className="px-5 py-2 text-sm text-destructive">{error}</p>}
+      {error && <p className="px-5 py-2 text-sm text-destructive lg:px-7">{error}</p>}
 
       {open && (
         <PanelFrame open overlay label="Detalhe da transação">
@@ -172,6 +170,18 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
       )}
       <SplitDialog transactionId={splitting} onClose={() => setSplitting(null)} />
     </>
+  );
+}
+
+/** The day's date and total, without a sign: green when more came in than went out. */
+function DayHeader({ date, total }: { date: string; total: number }) {
+  return (
+    <h3 className="flex justify-between border-t border-divider bg-sunken px-5 py-2 text-xs text-muted-foreground tabular-nums lg:px-7">
+      <span className="first-letter:uppercase">{dayLabel(date)}</span>
+      <span className={total > 0 ? "text-positive" : ""}>
+        <Money cents={Math.abs(total)} />
+      </span>
+    </h3>
   );
 }
 
@@ -223,17 +233,18 @@ function ReviewRow({
   onCategory: (categoryId: string | null) => void;
 }) {
   const tx = row.original;
+  const category = categoryId ? categories.find((c) => c.id === categoryId) : undefined;
   return (
     <li
       // Fixed columns: a long description never pushes the category or the amount.
-      className={`grid grid-cols-[auto_minmax(0,1fr)_7rem] items-center gap-3 px-5 hover:bg-brand-soft/50 sm:grid-cols-[auto_minmax(0,1fr)_10rem_7rem] ${open ? "bg-brand-soft" : row.getIsSelected() ? "bg-sunken" : ""}`}>
+      className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 border-t border-divider px-5 hover:bg-muted lg:px-7 sm:grid-cols-[auto_minmax(0,1fr)_12rem_7rem] ${open || row.getIsSelected() ? "bg-muted" : ""}`}>
       <Checkbox
         aria-label={`Selecionar ${tx.description}`}
         checked={row.getIsSelected()}
         onClick={(e) => row.getToggleSelectedHandler()({ target: { checked: !row.getIsSelected() }, shiftKey: e.shiftKey })}
       />
-      <button type="button" onClick={onOpen} aria-expanded={open} className="flex min-w-0 items-center gap-3 py-3.5 text-left text-sm">
-        <span className="flex min-w-0 items-center gap-1.5">
+      <button type="button" onClick={onOpen} aria-expanded={open} className="flex min-h-11 min-w-0 flex-col justify-center py-2.5 text-left text-sm">
+        <span className="flex w-full min-w-0 items-center gap-1.5">
           <span className="truncate">{tx.description}</span>
           {question && (
             <span
@@ -245,9 +256,20 @@ function ReviewRow({
             </span>
           )}
         </span>
+        {/* On the phone the category goes under the description. */}
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:hidden">
+          {tx.kind === "regular" ? (
+            <>
+              <ColorDot color={category?.color ?? null} className="size-[7px]" />
+              <span className="truncate">{category?.name ?? "Sem categoria"}</span>
+            </>
+          ) : (
+            kindLabel(tx)
+          )}
+        </span>
       </button>
       {tx.kind !== "regular" ? (
-        <span className="truncate px-2 text-[13px] text-muted-foreground max-sm:hidden">{tx.kind === "income" ? "renda" : tx.paysBill ? "pagamento de fatura" : "transferência"}</span>
+        <span className="truncate px-2.5 text-[13px] text-muted-foreground max-sm:hidden">{kindLabel(tx)}</span>
       ) : (
         <CategoryPicker value={categoryId} categories={categories} disabled={disabled} label={`Categoria de ${tx.description}`} onChange={onCategory} />
       )}
@@ -255,13 +277,15 @@ function ReviewRow({
         type="button"
         tabIndex={-1}
         onClick={onOpen}
-        className={`py-3.5 text-right text-sm whitespace-nowrap tabular-nums ${tx.kind === "transfer" ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""}`}
+        className={`py-2.5 text-right text-sm whitespace-nowrap tabular-nums ${tx.kind === "transfer" ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""}`}
       >
-        <Money cents={tx.amount} />
+        <Money cents={Math.abs(tx.amount)} />
       </button>
     </li>
   );
 }
+
+const kindLabel = (tx: TransactionListItem) => (tx.kind === "income" ? "renda" : tx.paysBill ? "pagamento de fatura" : "transferência");
 
 /** The category as a quiet label that opens the picker. */
 function CategoryPicker({
@@ -287,7 +311,7 @@ function CategoryPicker({
       colored
       searchable
       options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
-      className="h-auto gap-1.5 border-transparent bg-transparent px-2 py-1 text-[13px] shadow-none hover:border-input hover:bg-card data-[size=default]:h-auto max-sm:hidden dark:bg-transparent [&_svg]:size-3"
+      className="h-8 w-full gap-2 border-transparent bg-transparent px-2.5 text-[13px] text-soft shadow-none hover:border-input hover:bg-card data-[size=default]:h-8 max-sm:hidden dark:bg-transparent [&_svg]:size-3 [&_svg]:text-faint"
     />
   );
 }
