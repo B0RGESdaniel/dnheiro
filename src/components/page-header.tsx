@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 
 /**
  * A month title between previous/next arrows; the title keeps a minimum width so the arrows don't jump.
@@ -19,16 +20,19 @@ export function MonthNav({
   as?: "h1" | "p";
   children: ReactNode;
 }) {
-  const arrow = "btn-secondary inline-flex size-11 shrink-0 sm:size-9 items-center justify-center p-0";
   return (
     <div className="flex items-center gap-3">
-      <Link href={prev} className={arrow} aria-label="Mês anterior">
-        <ChevronLeft className="size-4" aria-hidden />
-      </Link>
+      <Button variant="outline" size="icon" className="max-sm:size-11" asChild>
+        <Link href={prev} aria-label="Mês anterior">
+          <ChevronLeft aria-hidden />
+        </Link>
+      </Button>
       <Title className={`text-center text-2xl font-semibold first-letter:uppercase ${className ?? ""}`}>{children}</Title>
-      <Link href={next} className={arrow} aria-label="Próximo mês">
-        <ChevronRight className="size-4" aria-hidden />
-      </Link>
+      <Button variant="outline" size="icon" className="max-sm:size-11" asChild>
+        <Link href={next} aria-label="Próximo mês">
+          <ChevronRight aria-hidden />
+        </Link>
+      </Button>
     </div>
   );
 }

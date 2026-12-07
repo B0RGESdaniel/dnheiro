@@ -255,9 +255,9 @@ export function MonthBadge({
           <span>
             · padrão <Money cents={defaultAmount} format="amount" /> ·
           </span>
-          <button type="button" disabled={pending} className="underline" onClick={() => run(() => removeBudgetLine({ month, owner }))}>
+          <Button variant="link" disabled={pending} className="text-[11px] font-normal text-info underline" onClick={() => run(() => removeBudgetLine({ month, owner }))}>
             voltar
-          </button>
+          </Button>
         </>
       )}
     </span>

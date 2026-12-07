@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { BigAmount, DetailPanel, PanelSection, panelActionClass, LoadingWithPanel } from "@/components/detail-panel";
+import { BigAmount, DetailPanel, PanelSection, LoadingWithPanel } from "@/components/detail-panel";
 import { AccountDialog } from "@/features/accounts/components/account-form";
 import { InvestmentToggle } from "@/features/accounts/components/investment-toggle";
 import { listAccountOverviews, listAccounts, listRecentTransactions, type AccountOverview } from "@/features/accounts/queries";
@@ -31,6 +31,7 @@ import { OPEN_BILL } from "@/features/transactions/filters";
 import { addMonths, formatAgo, formatDateTime, formatShortDate, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
+import { Button } from "@/components/ui/button";
 
 export default function AccountsPage({ searchParams }: PageProps<"/accounts">) {
   return (
@@ -315,9 +316,9 @@ async function EditAccount({ id }: { id: string }) {
       type={account.type}
       account={account}
       trigger={
-        <button type="button" className={panelActionClass}>
+        <Button variant="outline" size="sm">
           Editar
-        </button>
+        </Button>
       }
     />
   );

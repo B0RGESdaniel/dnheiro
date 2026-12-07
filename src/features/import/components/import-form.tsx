@@ -6,6 +6,7 @@ import { formatIsoDate } from "@/lib/dates";
 import { runImport } from "../actions";
 import { BANK_LABELS, KIND_LABELS, type ImportPreview, type ImportState } from "../state";
 import { Money } from "@/features/privacy/components/money";
+import { Button } from "@/components/ui/button";
 
 type AccountOption = { id: string; name: string; type: "checking" | "credit" };
 
@@ -81,9 +82,9 @@ export function ImportForm({ accounts }: { accounts: AccountOption[] }) {
             </optgroup>
           </select>
         </label>
-        <button type="submit" name="intent" value="preview" disabled={pending} className="btn-secondary">
+        <Button type="submit" variant="outline" name="intent" value="preview" disabled={pending}>
           {pending && intent === "preview" ? "Lendo…" : "Pré-visualizar"}
-        </button>
+        </Button>
       </div>
 
       {state.status === "error" && !pending && (
@@ -105,19 +106,18 @@ export function ImportForm({ accounts }: { accounts: AccountOption[] }) {
 
       {preview && (
         <div className="flex items-center gap-3">
-          <button
+          <Button
             type="submit"
             name="intent"
             value="confirm"
             disabled={pending || (preview.newCount === 0 && !preview.bill)}
-            className="btn-primary"
           >
             {pending && intent === "confirm"
               ? "Importando…"
               : preview.newCount === 0
                 ? "Salvar fatura"
                 : `Importar ${preview.newCount} ${preview.newCount === 1 ? "nova" : "novas"}`}
-          </button>
+          </Button>
           <span className="text-sm text-muted-foreground">O arquivo é lido de novo ao confirmar.</span>
         </div>
       )}

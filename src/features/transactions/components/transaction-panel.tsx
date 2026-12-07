@@ -1,7 +1,7 @@
 "use client";
 
 import { ColorDot } from "@/components/color-dot";
-import { closeClass, PanelBody, PanelHeader } from "@/components/detail-panel";
+import { PanelBody, PanelHeader } from "@/components/detail-panel";
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
@@ -22,6 +22,7 @@ import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
 import { dayLabel, type CategoryOption } from "./transaction-columns";
 import { Money } from "@/features/privacy/components/money";
+import { Button } from "@/components/ui/button";
 
 export type PanelOptions = {
   categories: CategoryOption[];
@@ -97,26 +98,25 @@ export function TransactionPanel({
     target === "income" ? "marcar como renda" : target === "transfer" ? "marcar como transferência" : options.categories.find((c) => c.id === target)?.name;
   const category = options.categories.find((c) => c.id === categoryId);
 
-  const btn = "btn-secondary px-2.5 py-1 text-[13px]";
   const actions = (
     <>
       {outflow && !isTransfer && (
-        <button type="button" onClick={() => onSplit(tx.id)} className={btn}>
+        <Button variant="outline" size="sm" onClick={() => onSplit(tx.id)}>
           {tx.split ? "Editar divisão" : "Dividir"}
-        </button>
+        </Button>
       )}
       {reviewed ? (
         <>
           <span className="text-xs text-muted-foreground">✓ revisada</span>
           {step && (
-            <button type="button" onClick={onNext} className={btn}>
+            <Button variant="outline" size="sm" onClick={onNext}>
               Próxima ›
-            </button>
+            </Button>
           )}
         </>
       ) : (
-        <button
-          type="button"
+        <Button
+          size="sm"
           disabled={pending}
           onClick={() =>
             run(
@@ -128,10 +128,9 @@ export function TransactionPanel({
               },
             )
           }
-          className="btn-primary px-2.5 py-1 text-[13px]"
         >
           {step ? "Revisada · próxima ›" : "Revisada"}
-        </button>
+        </Button>
       )}
     </>
   );
@@ -142,9 +141,9 @@ export function TransactionPanel({
         title="Transação"
         actions={actions}
         close={
-          <button type="button" onClick={onClose} aria-label="Fechar" className={closeClass}>
+          <Button variant="ghost" size="icon-xs" onClick={onClose} aria-label="Fechar" className="text-muted-foreground">
             <X className="size-4" />
-          </button>
+          </Button>
         }
       />
       <PanelBody>
@@ -152,9 +151,9 @@ export function TransactionPanel({
           {step && (
             <p className="flex justify-between text-xs text-muted-foreground tabular-nums">
               {step.position > 0 ? `${step.position} de ${step.total} para revisar` : `${step.total} para revisar`}
-              <button type="button" onClick={onNext} className="text-primary hover:underline">
+              <Button variant="link" onClick={onNext} className="text-xs">
                 Pular ›
-              </button>
+              </Button>
             </p>
           )}
           <p className="text-xs text-muted-foreground">
@@ -250,9 +249,9 @@ export function TransactionPanel({
                     <p>
                       Criar regra para <strong>{ruleTargetName(rule.suggestion.target)}</strong>?
                     </p>
-                    <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
+                    <Button variant="link" onClick={() => setRule(null)} className="text-xs font-normal text-muted-foreground hover:text-foreground">
                       Agora não
-                    </button>
+                    </Button>
                   </div>
                   <RuleForm categories={options.categories} defaults={rule.suggestion} onDone={() => setRule({ stage: "apply" })} inline />
                 </>
@@ -260,9 +259,9 @@ export function TransactionPanel({
                 <div className="flex flex-wrap items-center gap-3">
                   <span>Regra criada.</span>
                   <ApplyRulesButton />
-                  <button type="button" onClick={() => setRule(null)} className="text-xs text-muted-foreground hover:text-foreground">
+                  <Button variant="link" onClick={() => setRule(null)} className="text-xs font-normal text-muted-foreground hover:text-foreground">
                     Fechar
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -322,9 +321,9 @@ export function TransactionPanel({
             ) : (
               <MakeRecurring ids={[tx.id]} categoryId={categoryId} accounts={options.accounts} categories={options.categories}>
                 {(props) => (
-                  <button type="button" className="btn-secondary py-1.5" {...props}>
+                  <Button variant="outline" size="sm" {...props}>
                     Tornar recorrente
-                  </button>
+                  </Button>
                 )}
               </MakeRecurring>
             )}

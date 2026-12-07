@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PageStyle } from "@/components/page-style";
 import { maskMoney } from "@/features/privacy/privacy";
 import { formatBRL } from "@/lib/money";
+import { Button } from "@/components/ui/button";
 
 const frame = (open: boolean) =>
   `flex flex-col bg-card max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[85vh] max-lg:rounded-t-xl max-lg:border max-lg:border-border max-lg:shadow-lg lg:fixed lg:inset-y-0 lg:right-0 lg:z-20 lg:w-(--detail-panel) lg:border-l lg:border-border ${open ? "" : "max-lg:hidden"}`;
@@ -23,9 +24,11 @@ export function DetailPanel({ title, actions, closeHref, hint, children }: { tit
             title={title}
             actions={actions}
             close={
-              <Link href={closeHref} scroll={false} className={closeClass} aria-label="Fechar">
-                <X className="size-4" aria-hidden />
-              </Link>
+              <Button variant="ghost" size="icon-xs" className="text-muted-foreground" asChild>
+                <Link href={closeHref} scroll={false} aria-label="Fechar">
+                  <X className="size-4" aria-hidden />
+                </Link>
+              </Button>
             }
           />
           <PanelBody>{children}</PanelBody>
@@ -64,11 +67,6 @@ export function LoadingWithPanel() {
     </>
   );
 }
-
-export const closeClass = "rounded-md p-1 text-muted-foreground hover:bg-sunken";
-
-/** The bar's action button: edits and state changes of the selected item live here. */
-export const panelActionClass = "btn-secondary px-2.5 py-1 text-[13px]";
 
 /** As tall as the top bar, so both lines meet. */
 export function PanelHeader({ title, actions, close }: { title?: ReactNode; actions?: ReactNode; close?: ReactNode }) {

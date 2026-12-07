@@ -4,6 +4,7 @@ import { usePrivacy } from "@/features/privacy/use-privacy";
 import { formatMoney, maskMoney } from "@/features/privacy/privacy";
 import { useState, useTransition } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { Button } from "@/components/ui/button";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { acceptProjectSuggestion, rejectProjectSuggestion } from "@/features/projects/actions";
 import { linkOccurrence, rejectOccurrences } from "@/features/recurring/actions";
@@ -98,21 +99,21 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
           <div className="flex flex-wrap gap-1.5">
             {q.reason === "amount" ? (
               <>
-                <button type="button" disabled={pending} onClick={() => link(true)} className="btn-primary px-3 py-1 text-xs">
+                <Button disabled={pending} onClick={() => link(true)} size="xs" className="px-3">
                   Sim, o valor mudou
-                </button>
-                <button type="button" disabled={pending} onClick={() => link()} className="btn-secondary bg-card px-3 py-1 text-xs">
+                </Button>
+                <Button disabled={pending} onClick={() => link()} variant="outline" size="xs" className="bg-card px-3">
                   Sim, só neste período
-                </button>
+                </Button>
               </>
             ) : (
-              <button type="button" disabled={pending} onClick={() => link()} className="btn-primary px-3 py-1 text-xs">
+              <Button disabled={pending} onClick={() => link()} size="xs" className="px-3">
                 Sim, é
-              </button>
+              </Button>
             )}
-            <button type="button" disabled={pending} onClick={reject} className="btn-secondary bg-card px-3 py-1 text-xs">
+            <Button disabled={pending} onClick={reject} variant="outline" size="xs" className="bg-card px-3">
               Não, é avulsa
-            </button>
+            </Button>
           </div>
         </>
       );
@@ -134,20 +135,21 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                     {formatIsoDate(tx.date)} · <AccountName name={tx.accountName} color={tx.accountColor} />
                   </span>
                 </span>
-                <button type="button" disabled={pending} onClick={() => answer(() => pairTransfer(id, tx.id))} className="btn-secondary bg-card shrink-0 px-2.5 py-1 text-xs">
+                <Button disabled={pending} onClick={() => answer(() => pairTransfer(id, tx.id))} variant="outline" size="xs" className="bg-card">
                   É esta
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
-          <button
-            type="button"
+          <Button
             disabled={pending}
             onClick={() => answer(() => rejectTransfer(id, q.inflows.map((t) => t.id)))}
-            className="btn-secondary bg-card px-3 py-1 text-xs"
+            variant="outline"
+            size="xs"
+            className="bg-card px-3"
           >
             Não é transferência
-          </button>
+          </Button>
         </>
       );
 
@@ -158,25 +160,27 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
           <p className="font-medium">{single ? `É da tag ${single.name}?` : "É de alguma destas tags?"}</p>
           <div className="flex flex-wrap gap-1.5">
             {q.projects.map((p) => (
-              <button
+              <Button
                 key={p.id}
-                type="button"
                 disabled={pending}
                 onClick={() => answer(() => acceptProjectSuggestion(id, p.id))}
-                className={`${single ? "btn-primary" : "btn-secondary"} inline-flex items-center gap-1.5 px-3 py-1 text-xs`}
+                variant={single ? "default" : "outline"}
+                size="xs"
+                className="px-3"
               >
                 <ColorDot color={p.color} className="size-1.5" />
                 {single ? "Sim, é" : p.name}
-              </button>
+              </Button>
             ))}
-            <button
-              type="button"
+            <Button
               disabled={pending}
               onClick={() => answer(() => rejectProjectSuggestion(id, q.projects.map((p) => p.id)))}
-              className="btn-secondary bg-card px-3 py-1 text-xs"
+              variant="outline"
+              size="xs"
+              className="bg-card px-3"
             >
               {single ? "Não é" : "Nenhuma"}
-            </button>
+            </Button>
           </div>
         </>
       );
@@ -190,25 +194,27 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
           {single && <p className="text-xs text-soft tabular-nums">{settlementLine(single, amount, hidden)}</p>}
           <div className="flex flex-wrap gap-1.5">
             {q.splits.map((s) => (
-              <button
+              <Button
                 key={s.id}
-                type="button"
                 disabled={pending}
                 title={single ? undefined : settlementLine(s, amount, hidden)}
                 onClick={() => answer(() => linkSettlement(s.id, id))}
-                className={`${single ? "btn-primary" : "btn-secondary"} px-3 py-1 text-xs`}
+                variant={single ? "default" : "outline"}
+                size="xs"
+                className="px-3"
               >
                 {single ? "Sim, é" : s.description}
-              </button>
+              </Button>
             ))}
-            <button
-              type="button"
+            <Button
               disabled={pending}
               onClick={() => answer(() => rejectSettlement(id, q.splits.map((s) => s.id)))}
-              className="btn-secondary bg-card px-3 py-1 text-xs"
+              variant="outline"
+              size="xs"
+              className="bg-card px-3"
             >
               {single ? "Não é" : "Nenhuma"}
-            </button>
+            </Button>
           </div>
         </>
       );
@@ -222,12 +228,12 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
           <p className="font-medium">É renda?</p>
           <p className="text-xs text-soft">Se for reembolso ou estorno, deixe como regular: ele abate o gasto da categoria.</p>
           <div className="flex flex-wrap gap-1.5">
-            <button type="button" disabled={pending} onClick={() => answer(markIncome)} className="btn-primary px-3 py-1 text-xs">
+            <Button disabled={pending} onClick={() => answer(markIncome)} size="xs" className="px-3">
               Sim, é renda
-            </button>
-            <button type="button" disabled={pending} onClick={() => answer(async () => ({ ok: true }))} className="btn-secondary bg-card px-3 py-1 text-xs">
+            </Button>
+            <Button disabled={pending} onClick={() => answer(async () => ({ ok: true }))} variant="outline" size="xs" className="bg-card px-3">
               Não, é regular
-            </button>
+            </Button>
           </div>
         </>
       );

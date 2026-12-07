@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { DetailPanel, panelActionClass, LoadingWithPanel } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel } from "@/components/detail-panel";
 import type { BudgetValue } from "@/features/budget/budget";
 import { CapEditor, MonthBadge } from "@/features/budget/components/budget-editor";
 import { averageSpent, historyOf, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
@@ -23,6 +23,7 @@ import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
 import { maskMoney } from "@/features/privacy/privacy";
+import { Button } from "@/components/ui/button";
 
 export default function CategoriesPage({ searchParams }: PageProps<"/categories">) {
   return (
@@ -124,7 +125,7 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
 function panelActions(selection: Selection, data: CategoryMonthData, categories: CategoryListItem[], groups: { id: string; name: string }[]): ReactNode {
   if (selection?.kind === "category") {
     const category = categories.find((k) => k.id === selection.id);
-    return category && <CategoryDialog category={category} groups={groups} trigger={<button type="button" className={panelActionClass}>Editar</button>} />;
+    return category && <CategoryDialog category={category} groups={groups} trigger={<Button variant="outline" size="sm">Editar</Button>} />;
   }
   if (selection?.kind === "group") {
     const group = data.groups.find((g) => g.id === selection.id);
@@ -132,7 +133,7 @@ function panelActions(selection: Selection, data: CategoryMonthData, categories:
       group && (
         <GroupDialog
           group={{ id: group.id, name: group.name, categoryCount: group.categories.length }}
-          trigger={<button type="button" className={panelActionClass}>Renomear</button>}
+          trigger={<Button variant="outline" size="sm">Renomear</Button>}
         />
       )
     );
@@ -339,7 +340,7 @@ function KindRules({ title, rules, options }: { title: string; rules: RuleListIt
     <section aria-label={title} className="card">
       <h2 className="flex items-baseline justify-between text-[13px] font-medium text-soft">
         {title}
-        <RuleDialog categories={options} trigger={<button className="text-xs font-normal text-primary hover:underline">+ Regra</button>} />
+        <RuleDialog categories={options} trigger={<Button variant="link" className="text-xs font-normal">+ Regra</Button>} />
       </h2>
       <RuleList rules={rules} options={options} />
     </section>
@@ -527,7 +528,7 @@ async function CategoryPanel({
           <RuleDialog
             categories={categories}
             defaults={{ target: category.id }}
-            trigger={<button className="text-xs font-normal text-primary hover:underline">+ Regra</button>}
+            trigger={<Button variant="link" className="text-xs font-normal">+ Regra</Button>}
           />
         }
       >

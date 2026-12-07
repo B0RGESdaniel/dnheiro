@@ -5,7 +5,6 @@ import { maskMoney } from "@/features/privacy/privacy";
 import { useState, useTransition, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { useConfirm } from "@/components/confirm-dialog";
-import { panelActionClass } from "@/components/detail-panel";
 import { Button } from "@/components/ui/button";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate, formatShortDate, formatYearMonth } from "@/lib/dates";
@@ -96,17 +95,18 @@ export function RecurringActions({ item }: { item: Pick<RecurringListItem, "id" 
   return (
     <>
       {error && <span className="truncate text-xs text-destructive">{error}</span>}
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="sm"
         disabled={pending}
         title={item.endedAt ? undefined : "Assinatura cancelada: deixa de ser esperada a partir de hoje"}
         onClick={() => run(() => setRecurringEnded(item.id, !item.endedAt))}
-        className={panelActionClass}
       >
         {item.endedAt ? "Reativar" : "Encerrar"}
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
         disabled={pending}
         onClick={async () => {
           const confirmed = await confirm({
@@ -117,10 +117,10 @@ export function RecurringActions({ item }: { item: Pick<RecurringListItem, "id" 
           });
           if (confirmed) run(() => deleteRecurring(item.id));
         }}
-        className="rounded-md px-2 py-1 text-[13px] text-negative hover:bg-sunken"
+        className="font-normal text-negative hover:text-negative"
       >
         Excluir
-      </button>
+      </Button>
     </>
   );
 }
@@ -217,9 +217,9 @@ export function RecurringPanel({
                   >
                     <Money cents={o.amount} />
                   </span>
-                  <button
-                    type="button"
-                    className="shrink-0 text-xs text-muted-foreground hover:text-foreground"
+                  <Button
+                    variant="link"
+                    className="text-xs font-normal text-muted-foreground hover:text-foreground"
                     disabled={pending}
                     title="Não é deste recorrente (não será reconhecida de novo)"
                     onClick={async () => {
@@ -233,7 +233,7 @@ export function RecurringPanel({
                     }}
                   >
                     desvincular
-                  </button>
+                  </Button>
                 </li>
               );
             })}

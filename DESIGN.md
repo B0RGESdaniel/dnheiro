@@ -161,7 +161,7 @@ Every list screen follows one mold: a summary card on top, the list below and th
 
 - **Card** (`.card`): title row (13px Text Secondary, actions or "Link ›" on the right), then content. The building block of every page.
 - **Hero**: label, 34px figure with smaller cents, one muted line under it, and optionally a row of 3 parts separated by a top Divider.
-- **Buttons**: `.btn-primary` (blue fill, one per form or dialog) and `.btn-secondary` (outlined, most actions); in card headers they shrink to `px-2.5 py-1 text-xs`. Destructive actions ("Excluir") live inside the edit dialog, as a ghost button on the left of the footer.
+- **Buttons**: always shadcn `<Button>` (`components/ui/button.tsx`). The default variant is the blue fill (one per form or dialog); `outline` serves most actions; `link` is an inline text action (no box). Sizes: `default` in forms, `sm` in the panel bar and toolbars, `xs` in card headers and inside rows. Clickable rows, chips and inline-edit cells stay plain `<button>`. Destructive actions ("Excluir") live inside the edit dialog, as a ghost button on the left of the footer.
 - **Pill select / chips**: rounded-full, 12px; selected state in Brand Soft with Primary text.
 - **Tabs**: underline tabs under the area (section-tabs), or a segmented control in Brand Soft for in-page toggles.
 - **Dialogs**: create and edit share one dialog; rare actions (delete, connect to Open Finance) go inside it.

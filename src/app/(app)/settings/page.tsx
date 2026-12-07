@@ -10,6 +10,7 @@ import { listProjects } from "@/features/projects/queries";
 import { SyncPanel } from "@/features/sync/components/sync-panel";
 import { formatDateTime, todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
+import { Button } from "@/components/ui/button";
 
 export default function SettingsPage() {
   return (
@@ -35,9 +36,9 @@ export default function SettingsPage() {
           Tags
           <ProjectDialog
             trigger={
-              <button type="button" className="btn-secondary px-2.5 py-1 text-xs">
+              <Button variant="outline" size="xs">
                 + Nova tag
-              </button>
+              </Button>
             }
           />
         </h2>
@@ -57,9 +58,9 @@ export default function SettingsPage() {
               await signOut({ redirectTo: "/login" });
             }}
           >
-            <button type="submit" className="btn-secondary px-2.5 py-1 text-xs">
+            <Button type="submit" variant="outline" size="xs">
               Sair
-            </button>
+            </Button>
           </form>
         </span>
       </section>

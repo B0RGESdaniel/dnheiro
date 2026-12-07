@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { connectAccount, disconnectAccount, listProviderAccounts, type ProviderAccountOption } from "../actions";
+import { Button } from "@/components/ui/button";
 
 type Props = { accountId: string; accountType: "checking" | "credit"; connected: boolean };
 
@@ -44,18 +45,18 @@ export function ConnectAccount({ accountId, accountType, connected }: Props) {
 
   if (connected) {
     return (
-      <button type="button" onClick={disconnect} disabled={pending} className="btn-secondary">
+      <Button variant="outline" onClick={disconnect} disabled={pending}>
         Desconectar
-      </button>
+      </Button>
     );
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       {options === null ? (
-        <button type="button" onClick={open} disabled={pending} className="btn-secondary">
+        <Button variant="outline" onClick={open} disabled={pending}>
           {pending ? "Buscando…" : "Conectar ao Open Finance"}
-        </button>
+        </Button>
       ) : (
         <>
           <select
@@ -76,9 +77,9 @@ export function ConnectAccount({ accountId, accountType, connected }: Props) {
               </option>
             ))}
           </select>
-          <button type="button" onClick={() => setOptions(null)} className="text-xs text-muted-foreground underline">
+          <Button variant="link" onClick={() => setOptions(null)} className="text-xs font-normal text-muted-foreground underline">
             cancelar
-          </button>
+          </Button>
         </>
       )}
       {error && <span className="w-full text-xs text-destructive">{error}</span>}

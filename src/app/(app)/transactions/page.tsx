@@ -10,6 +10,7 @@ import type { PanelOptions } from "@/features/transactions/components/transactio
 import { filtersToSearch, OPEN_BILL, PAGE_SIZE, parseFilters, type TransactionFilters } from "@/features/transactions/filters";
 import { listCategoryOptions, listTransactions, sumTransactions } from "@/features/transactions/queries";
 import { requireSession } from "@/lib/session";
+import { Button } from "@/components/ui/button";
 
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   return (
@@ -72,17 +73,17 @@ async function AllList({ filters, options }: ListProps) {
       {lastPage > 1 && (
         <nav className="flex items-center gap-3 text-sm">
           {filters.page > 1 && (
-            <Link href={`/transactions${filtersToSearch(filters, { page: filters.page - 1 })}`} className="btn-secondary">
-              Anterior
-            </Link>
+            <Button variant="outline" asChild>
+              <Link href={`/transactions${filtersToSearch(filters, { page: filters.page - 1 })}`}>Anterior</Link>
+            </Button>
           )}
           <span className="text-muted-foreground">
             Página {filters.page} de {lastPage}
           </span>
           {filters.page < lastPage && (
-            <Link href={`/transactions${filtersToSearch(filters, { page: filters.page + 1 })}`} className="btn-secondary">
-              Próxima
-            </Link>
+            <Button variant="outline" asChild>
+              <Link href={`/transactions${filtersToSearch(filters, { page: filters.page + 1 })}`}>Próxima</Link>
+            </Button>
           )}
         </nav>
       )}

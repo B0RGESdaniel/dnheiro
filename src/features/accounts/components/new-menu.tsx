@@ -5,6 +5,7 @@ import { useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { AccountType } from "../schema";
 import { AccountDialog } from "./account-form";
+import { Button } from "@/components/ui/button";
 
 /** The top bar's "+": a new account or card. The dialogs live outside the menu, which unmounts on close. */
 export function NewAccountMenu() {
@@ -13,8 +14,10 @@ export function NewAccountMenu() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label="Criar" className="btn-secondary flex shrink-0 items-center py-1.5">
-          <Plus className="size-4" aria-hidden />
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="icon-sm" aria-label="Criar">
+            <Plus aria-hidden />
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem onSelect={() => setDialog("checking")}>Nova conta</DropdownMenuItem>

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { auth, signIn } from "@/auth";
+import { Button } from "@/components/ui/button";
 
 const ERROR_MESSAGES: Record<string, string> = {
   AccessDenied: "Este e-mail não tem acesso.",
@@ -20,12 +21,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
             await signIn("google", { redirectTo: "/" });
           }}
         >
-          <button
-            type="submit"
-            className="btn-primary w-full"
-          >
+          <Button type="submit" className="w-full">
             Entrar com Google
-          </button>
+          </Button>
         </form>
       </div>
     </main>

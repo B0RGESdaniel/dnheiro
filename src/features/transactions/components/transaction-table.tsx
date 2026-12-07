@@ -90,16 +90,16 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
           {allMatching ? (
             <>
               Todas as {total} transações do filtro estão selecionadas.{" "}
-              <button type="button" onClick={clear} className="underline">
+              <Button variant="link" onClick={clear} className="font-normal text-foreground underline">
                 Limpar seleção
-              </button>
+              </Button>
             </>
           ) : (
             <>
               As {rows.length} desta página estão selecionadas.{" "}
-              <button type="button" onClick={() => setAllMatching(true)} className="underline">
+              <Button variant="link" onClick={() => setAllMatching(true)} className="font-normal text-foreground underline">
                 Selecionar todas as {total} do filtro
-              </button>
+              </Button>
             </>
           )}
         </p>

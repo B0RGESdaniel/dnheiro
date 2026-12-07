@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { formatIsoDate } from "@/lib/dates";
 import type { SyncIntent, SyncState } from "../state";
 import { Money } from "@/features/privacy/components/money";
+import { Button } from "@/components/ui/button";
 
 type PanelState = SyncState | { status: "cancelled"; intent: SyncIntent };
 
@@ -60,23 +61,23 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
             <span className="text-sm text-muted-foreground">
               {intent === "preview" ? "Consultando…" : "Sincronizando…"}
             </span>
-            <button type="button" onClick={() => controller.current?.abort()} className="btn-secondary px-2.5 py-1 text-xs">
+            <Button variant="outline" size="xs" onClick={() => controller.current?.abort()}>
               Cancelar
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <button type="button" onClick={() => start("preview")} className="btn-secondary px-2.5 py-1 text-xs">
+            <Button variant="outline" size="xs" onClick={() => start("preview")}>
               Pré-visualizar
-            </button>
+            </Button>
             {state.status === "preview" && (
               <>
-                <button type="button" onClick={() => setState({ status: "idle" })} className="btn-secondary px-2.5 py-1 text-xs">
+                <Button variant="outline" size="xs" onClick={() => setState({ status: "idle" })}>
                   Descartar prévia
-                </button>
-                <button type="button" onClick={() => start("sync")} className="btn-primary px-2.5 py-1 text-xs">
+                </Button>
+                <Button size="xs" onClick={() => start("sync")}>
                   Sincronizar ({totalNew} novas)
-                </button>
+                </Button>
               </>
             )}
           </>

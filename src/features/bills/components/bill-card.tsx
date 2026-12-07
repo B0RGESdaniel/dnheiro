@@ -9,6 +9,7 @@ import { getPaymentCandidates, linkBillPayment, unlinkBillPayment } from "../act
 import type { BillListItem, PaymentCandidate } from "../queries";
 import { BILL_STATUS_LABELS, type BillStatus } from "../status";
 import { Money } from "@/features/privacy/components/money";
+import { Button } from "@/components/ui/button";
 
 const STATUS_STYLES: Record<BillStatus | "overdue", string> = {
   open: "bg-info-soft text-info",
@@ -89,9 +90,9 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
                 pago {formatIsoDate(p.date).slice(0, 5)} · {p.description} · {p.accountName}
                 {bill.payments.length > 1 && <span className="tabular-nums"> · <Money cents={-p.amount} /></span>}
               </span>
-              <button type="button" onClick={() => unlink(p)} disabled={pending} className="hover:text-foreground">
+              <Button variant="link" onClick={() => unlink(p)} disabled={pending} className="text-xs font-normal text-muted-foreground hover:text-foreground">
                 desvincular
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -100,9 +101,9 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {bill.status !== "paid" && candidates === null && (
-        <button type="button" onClick={openCandidates} disabled={pending} className="btn-secondary px-2.5 py-1 text-xs">
+        <Button variant="outline" size="xs" onClick={openCandidates} disabled={pending}>
           Vincular pagamento
-        </button>
+        </Button>
       )}
 
       {candidates !== null && (
@@ -113,9 +114,9 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
                 ? <>Saídas de <Money cents={bill.totalAmount} /> nas suas contas:</>
                 : "Saídas das suas contas no período:"}
             </p>
-            <button type="button" onClick={() => setCandidates(null)} className="text-xs text-muted-foreground underline">
+            <Button variant="link" onClick={() => setCandidates(null)} className="text-xs font-normal text-muted-foreground underline">
               cancelar
-            </button>
+            </Button>
           </div>
           {visible.length === 0 ? (
             <p className="text-muted-foreground">Nenhuma saída sem vínculo entre um mês antes do fechamento e 7 dias após o vencimento.</p>
@@ -128,17 +129,17 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
                     {c.description} <span className="text-muted-foreground">· {c.accountName}</span>
                   </span>
                   <span className={`tabular-nums ${c.exactAmount ? "font-semibold" : ""}`}><Money cents={-c.amount} /></span>
-                  <button type="button" onClick={() => link(c.id)} disabled={pending} className="btn-secondary px-2 py-0.5 text-xs">
+                  <Button variant="outline" size="xs" onClick={() => link(c.id)} disabled={pending}>
                     Vincular
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
           )}
           {exact.length > 0 && !showAll && (candidates?.length ?? 0) > exact.length && (
-            <button type="button" onClick={() => setShowAll(true)} className="text-xs text-muted-foreground underline">
+            <Button variant="link" onClick={() => setShowAll(true)} className="text-xs font-normal whitespace-normal text-muted-foreground underline">
               Mostrar outras saídas do período (pagamento parcial ou com outro valor)
-            </button>
+            </Button>
           )}
         </div>
       )}

@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { useConfirm } from "@/components/confirm-dialog";
-import { panelActionClass } from "@/components/detail-panel";
 import { shortInvestmentName } from "@/features/net-worth/net-worth";
 import { formatBRL } from "@/lib/money";
 import {
@@ -19,6 +18,7 @@ import {
 import type { GoalOption, HoldingOption } from "../queries";
 import { GoalDialog, type EditableGoal } from "./goal-form";
 import { Money } from "@/features/privacy/components/money";
+import { Button } from "@/components/ui/button";
 
 type Result = { ok: boolean; message?: string; fieldErrors?: Partial<Record<string, string>> };
 
@@ -70,9 +70,9 @@ export function AllocateHolding({ goalId, holdings }: { goalId: string; holdings
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-xs font-normal text-primary hover:underline">
+      <Button variant="link" onClick={() => setOpen(true)} className="text-xs font-normal">
         + alocar aplicação
-      </button>
+      </Button>
     );
   }
   return (
@@ -93,18 +93,17 @@ export function AllocateHolding({ goalId, holdings }: { goalId: string; holdings
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => setOpen(false)} className="btn-secondary py-1">
+        <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
           Cancelar
-        </button>
+        </Button>
         {free.length > 0 && (
-          <button
-            type="button"
+          <Button
+            size="sm"
             disabled={pending || !investmentId}
             onClick={() => run(() => allocateHolding(goalId, investmentId, whole ? null : amount), () => setOpen(false))}
-            className="btn-primary py-1"
           >
             Alocar
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -115,17 +114,17 @@ export function RemoveAllocation({ id, holding, goal }: { id: string; holding: s
   const confirm = useConfirm();
   const { pending, run } = useAction();
   return (
-    <button
-      type="button"
+    <Button
+      variant="link"
       disabled={pending}
       onClick={async () => {
         if (await confirm({ title: `Tirar "${holding}" da meta ${goal}?`, description: "A aplicação continua onde está; só deixa de contar no guardado da meta.", action: "Tirar" }))
           run(() => removeAllocation(id));
       }}
-      className="text-xs text-muted-foreground hover:text-foreground"
+      className="text-xs font-normal text-muted-foreground hover:text-foreground"
     >
       tirar
-    </button>
+    </Button>
   );
 }
 
@@ -136,12 +135,12 @@ export function SpendingActions({ transactionId, description, goal, pending: toW
   return (
     <span className="flex items-center gap-2">
       {toWithdraw !== null && toWithdraw > 0 && (
-        <button type="button" disabled={pending} onClick={() => run(() => markWithdrawn(transactionId))} className="btn-secondary px-2 py-0.5 text-xs">
+        <Button variant="outline" size="xs" disabled={pending} onClick={() => run(() => markWithdrawn(transactionId))}>
           Já resgatei
-        </button>
+        </Button>
       )}
-      <button
-        type="button"
+      <Button
+        variant="link"
         disabled={pending}
         onClick={async () => {
           if (
@@ -153,10 +152,10 @@ export function SpendingActions({ transactionId, description, goal, pending: toW
           )
             run(() => assignSpending(transactionId, null));
         }}
-        className="text-xs text-muted-foreground hover:text-foreground"
+        className="text-xs font-normal text-muted-foreground hover:text-foreground"
       >
         remover
-      </button>
+      </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </span>
   );
@@ -188,9 +187,9 @@ export function GoalEditButton({ goal }: { goal: EditableGoal }) {
     <GoalDialog
       goal={goal}
       trigger={
-        <button type="button" className={panelActionClass}>
+        <Button variant="outline" size="sm">
           Editar
-        </button>
+        </Button>
       }
     />
   );
@@ -202,8 +201,9 @@ export function GoalActions({ goal, archived, saved, canComplete }: { goal: Edit
   return (
     <div className="flex flex-wrap items-center gap-2">
       {canComplete && (
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
           disabled={pending}
           onClick={async () => {
             if (
@@ -215,14 +215,13 @@ export function GoalActions({ goal, archived, saved, canComplete }: { goal: Edit
             )
               run(() => completeGoal(goal.id));
           }}
-          className="btn-secondary py-1.5"
         >
           Concluir agora
-        </button>
+        </Button>
       )}
-      <button type="button" disabled={pending} onClick={() => run(() => setGoalArchived(goal.id, !archived))} className="btn-secondary py-1.5">
+      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => setGoalArchived(goal.id, !archived))}>
         {archived ? "Desarquivar" : "Arquivar"}
-      </button>
+      </Button>
       {error && <p className="w-full text-xs text-destructive">{error}</p>}
     </div>
   );
@@ -253,12 +252,12 @@ export function NewHoldingChoice({ investmentId, balance, goals, onDone }: { inv
       {goalId && <AmountChoice whole={whole} setWhole={setWhole} amount={amount} setAmount={setAmount} max={balance} />}
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={pending || !goalId} onClick={() => goalId && run(() => allocateHolding(goalId, investmentId, whole ? null : amount), onDone)} className="btn-primary py-1.5">
+        <Button size="sm" disabled={pending || !goalId} onClick={() => goalId && run(() => allocateHolding(goalId, investmentId, whole ? null : amount), onDone)}>
           Alocar
-        </button>
-        <button type="button" disabled={pending} onClick={() => run(() => dismissHolding(investmentId), onDone)} className="btn-secondary py-1.5">
+        </Button>
+        <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => dismissHolding(investmentId), onDone)}>
           Deixar sem meta
-        </button>
+        </Button>
       </div>
     </div>
   );

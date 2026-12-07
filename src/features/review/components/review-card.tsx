@@ -16,6 +16,7 @@ import type { TransactionListItem } from "@/features/transactions/queries";
 import { questionLabel, type ReviewQuestions } from "../items";
 import { REVIEW_PAGE_SIZE, reviewPageHref } from "../review-page";
 import { Money } from "@/features/privacy/components/money";
+import { Button } from "@/components/ui/button";
 
 type Props = {
   /** This page of A revisar: the ones with a question first. */
@@ -145,13 +146,13 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
         </nav>
         <div className="flex items-center gap-2">
           {selectedIds.length > 0 && (
-            <button type="button" onClick={() => setRowSelection({})} className="btn-secondary bg-card px-2.5 py-1 text-[13px]">
+            <Button variant="outline" size="sm" onClick={() => setRowSelection({})} className="bg-card">
               Limpar seleção
-            </button>
+            </Button>
           )}
-          <button type="button" onClick={review} disabled={pending || ids.length === 0} className="btn-primary px-3 py-1 text-[13px]">
+          <Button size="sm" onClick={review} disabled={pending || ids.length === 0}>
             {selectedIds.length > 0 ? `Marcar ${ids.length} como ${ids.length === 1 ? "revisada" : "revisadas"}` : "Marcar todas como revisadas"}
-          </button>
+          </Button>
         </div>
       </div>
       {error && <p className="px-5 py-2 text-sm text-destructive">{error}</p>}

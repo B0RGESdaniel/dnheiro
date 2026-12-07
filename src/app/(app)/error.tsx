@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 // Next.js requires a default export for route special files.
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
@@ -14,12 +15,10 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-primary" onClick={() => retry()}>
-          Tentar de novo
-        </button>
-        <Link href="/" className="btn-secondary">
-          Ir para o mês
-        </Link>
+        <Button onClick={() => retry()}>Tentar de novo</Button>
+        <Button variant="outline" asChild>
+          <Link href="/">Ir para o mês</Link>
+        </Button>
       </div>
       {digest && <p className="font-mono text-xs text-muted-foreground">Código do erro: {digest}</p>}
     </div>

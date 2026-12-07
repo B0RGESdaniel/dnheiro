@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatIsoDate, formatYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { activeFilterCount, ANY_RECURRING, filtersToSearch, UNCATEGORIZED, type PeriodPreset, type TransactionFilters } from "../filters";
+import { Button } from "@/components/ui/button";
 
 type Option = { id: string; name: string; color?: string };
 
@@ -116,11 +117,13 @@ export function FilterBar({ filters, current, accounts, categories, projects, re
         />
       </form>
       <DropdownMenu>
-        <DropdownMenuTrigger className={`btn-secondary flex shrink-0 items-center gap-1.5 py-1.5 ${active ? "border-transparent bg-brand-soft text-primary" : ""}`}>
-          <ListFilter className="size-4" aria-hidden />
-          <span className="hidden first-letter:uppercase sm:inline">{periodLabel(shown)}</span>
-          <span className="sm:hidden">Filtros</span>
-          {active > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums">{active}</span>}
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm" className={active ? "border-transparent bg-brand-soft text-primary hover:bg-brand-soft" : undefined}>
+            <ListFilter className="size-4" aria-hidden />
+            <span className="hidden first-letter:uppercase sm:inline">{periodLabel(shown)}</span>
+            <span className="sm:hidden">Filtros</span>
+            {active > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums">{active}</span>}
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
           <DropdownMenuLabel className="text-xs text-muted-foreground">Filtrar por</DropdownMenuLabel>
@@ -193,9 +196,9 @@ function PeriodMenu({ filters, current, go }: { filters: TransactionFilters; cur
             <input name="to" type="date" required aria-label="Até" defaultValue={value === CUSTOM ? inclusiveTo(filters) : ""} className="input w-full py-1 text-xs" />
           </div>
           <div className="flex justify-end">
-            <button type="submit" className="btn-primary px-3 py-1 text-xs">
+            <Button type="submit" size="xs" className="px-3">
               Aplicar
-            </button>
+            </Button>
           </div>
         </form>
       </DropdownMenuSubContent>

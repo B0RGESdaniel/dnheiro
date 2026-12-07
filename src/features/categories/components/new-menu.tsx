@@ -5,6 +5,7 @@ import { useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CategoryDialog } from "./category-form";
 import { GroupDialog } from "./group-form";
+import { Button } from "@/components/ui/button";
 
 type Option = { id: string; name: string };
 
@@ -15,8 +16,10 @@ export function NewMenu({ groups }: { groups: Option[] }) {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label="Criar" className="btn-secondary flex shrink-0 items-center py-1.5">
-          <Plus className="size-4" aria-hidden />
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="icon-sm" aria-label="Criar">
+            <Plus aria-hidden />
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem onSelect={() => setDialog("category")}>Nova categoria</DropdownMenuItem>
