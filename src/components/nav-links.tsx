@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, CalendarRange, ChartLine, Goal, House, Landmark, Settings, Shapes, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChartLine, Goal, House, Landmark, RotateCwClock, Settings, Shapes, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -16,7 +16,7 @@ const MENUS: Record<"main" | "footer", NavItem[]> = {
     { href: "/", label: "Início", icon: House },
     { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
     { href: "/categories", label: "Categorias", icon: Shapes },
-    { href: "/recurring", label: "Recorrentes", icon: CalendarRange },
+    { href: "/recurring", label: "Recorrentes", icon: RotateCwClock },
     { href: "/goals", label: "Metas", icon: Goal },
     { href: "/accounts", label: "Contas", icon: Landmark },
     { href: "/investments", label: "Investimentos", icon: ChartLine },
