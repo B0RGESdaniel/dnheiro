@@ -107,8 +107,8 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
       )}
 
       <div className="grid items-start gap-4">
-        <div className="card overflow-hidden p-0">
-          <div className="flex items-center gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+        <div className="flat">
+          <div className="flex items-center gap-3 px-4 py-2 text-xs text-muted-foreground">
             <Checkbox
               aria-label="Selecionar a página"
               checked={table.getIsAllRowsSelected() || (table.getIsSomeRowsSelected() && "indeterminate")}
@@ -118,7 +118,7 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
           </div>
           {[...byDay(table.getRowModel().rows)].map(([date, dayRows]) => (
             <section key={date} aria-label={dayLabel(date)}>
-              <h4 className="flex justify-between bg-sunken px-4 py-1.5 text-xs text-muted-foreground tabular-nums">
+              <h4 className="flex justify-between px-4 pt-4 pb-1.5 text-xs font-medium text-soft tabular-nums">
                 <span className="first-letter:uppercase">{dayLabel(date)}</span>
                 <span><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
               </h4>

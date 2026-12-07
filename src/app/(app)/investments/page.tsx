@@ -112,7 +112,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   return (
     <div className="space-y-4">
       <div className="grid items-start gap-4">
-        <div className="grid min-w-0 grid-cols-1 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-8">
           <section aria-label="Investido" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-[13px] font-medium text-soft">Investido</h2>
@@ -160,7 +160,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             )}
           </section>
 
-          <section aria-label="Alocação" className="card tabular-nums">
+          <section aria-label="Alocação" className="flat tabular-nums">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="text-[13px] font-medium text-soft">Alocação</h2>
               <nav aria-label="Mostrar em" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
@@ -180,7 +180,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             {slices.length === 0 ? <p className="text-[13px] text-muted-foreground">Nenhuma aplicação com saldo.</p> : <DistributionBar slices={slices} view={state.view} />}
           </section>
 
-          <section aria-label="Aplicações" className="card tabular-nums">
+          <section aria-label="Aplicações" className="flat tabular-nums">
             <h2 className="flex justify-between text-[13px] font-medium text-soft">
               Aplicações <span>{active.length + brokerage.length}</span>
             </h2>

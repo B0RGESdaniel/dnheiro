@@ -67,7 +67,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
   return (
     <div className="space-y-4">
       <div className="grid items-start gap-4">
-        <div className="grid min-w-0 grid-cols-1 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-8">
           <Summary overview={overview} plans={plans} month={today.slice(0, 7)} />
           <RecurringList overview={overview} selection={selection} />
           <InstallmentList plans={byEnd} categories={categories} selection={selection} />
@@ -266,7 +266,7 @@ function RecurringList({
   const paidCount = thisMonth.filter((e) => e.status.kind === "paid").length;
   const empty = late.length + thisMonth.length + future.length + ended.length === 0;
   return (
-    <section aria-label="Recorrentes" className="card">
+    <section aria-label="Recorrentes" className="flat">
 
       {empty ? (
         <p className="pt-3 text-sm text-muted-foreground">Nenhum recorrente ainda.</p>
@@ -343,7 +343,7 @@ function InstallmentList({
   const colorOf = new Map(categories.map((c) => [c.id, c.color]));
   const monthly = plans.reduce((s, p) => s + p.amount, 0);
   return (
-    <section aria-labelledby="parcelas-title" className="card">
+    <section aria-labelledby="parcelas-title" className="flat">
       <h2 id="parcelas-title" className="flex items-baseline gap-2 text-[15px] font-semibold">
         Parcelas
         {plans.length > 0 && <span className="ml-auto text-[13px] font-normal text-muted-foreground tabular-nums"><Money cents={monthly} />/mês</span>}

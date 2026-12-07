@@ -98,7 +98,7 @@ The look follows Copilot: a light-gray canvas, white cards with a thin border, b
 Tailwind v4 + shadcn/ui (new-york) with Inter. Every color is a semantic token in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a toggle in Ajustes overrides it. The hex values in the frontmatter are the light theme.
 
 **Key characteristics**
-- Pages are stacks and grids of cards (`.card`) on the canvas (`bg-canvas`).
+- A list screen has one card (`.card`), its summary on top; the list and its sections sit flat on the canvas (`bg-canvas`, `.flat`), split by space and section titles, never by lines. Início and Ajustes are pages of cards.
 - Hero figures at 34px with the cents smaller and muted; one or two heroes side by side at the top of an area.
 - One accent (blue): primary buttons, the active nav item, links, the current bar of a chart. Green and red only as signs of value.
 - New screens and big changes start as an HTML mock in the same language, approved before implementation.
@@ -148,7 +148,7 @@ One family, Inter; Geist Mono only for raw patterns (rules).
 
 App shell: shadcn sidebar on the left (white, sheet on mobile) with the seven screens on top (Início, Transações, Categorias, Recorrentes, Metas, Contas, Investimentos), then the accounts with their balance and the cards with their bill, and Ajustes and Sincronizar pinned to the bottom; the content column is capped at 1280px with 24px × 32px padding.
 
-Every list screen follows one mold: a summary card on top, the list below and the detail panel (`DetailPanel`) always on the right, with an empty state. From lg the panel is a full-height column on the window's right edge (border on the left, no overlay, no shadow): its header, as tall as the top bar, holds the title, the main actions and the close button, and its body scrolls on its own; the layout makes room for it. On phones the panel opens over the list from the bottom. Início is an index of cards in a wide + narrow column; Ajustes is one page of cards. Inside a card, lists are rows separated by Divider; a whole row may be a button that opens its editor. On phones grids collapse to one column, tabs scroll sideways and wide rows stack into two lines.
+Every list screen follows one mold: a summary card on top (the screen's only card), the list below flat on the canvas (`.flat`: no dividers, rows split by space, hover one step darker than the canvas; Transações has no summary, so no card) and the detail panel (`DetailPanel`) always on the right, with an empty state. From lg the panel is a full-height column on the window's right edge (border on the left, no overlay, no shadow): its header, as tall as the top bar, holds the title, the main actions and the close button, and its body scrolls on its own; the layout makes room for it. On phones the panel opens over the list from the bottom. Início is an index of cards in a wide + narrow column; Ajustes is one page of cards. Inside a card, lists are rows separated by Divider; on the canvas, by space only; a whole row may be a button that opens its editor. On phones grids collapse to one column, tabs scroll sideways and wide rows stack into two lines.
 
 ## Elevation & Shape
 

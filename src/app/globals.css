@@ -85,6 +85,11 @@ body {
   .card {
     @apply rounded-xl border border-border bg-card p-5 text-card-foreground;
   }
+  /* A page's content outside its summary card: flat on the canvas, rows split by space, not lines. */
+  .flat {
+    --divider: transparent;
+    --sunken: var(--canvas-sunken);
+  }
 }
 
 :root {
@@ -116,6 +121,7 @@ body {
   --faint: oklch(0.705 0.015 286.067);
   --divider: oklch(0.967 0.001 286.375);
   --sunken: oklch(0.985 0 0);
+  --canvas-sunken: oklch(0.945 0.004 264.5);
   /* Bars and hand-drawn charts. */
   --bar: oklch(0.546 0.215 262.881);
   --bar-muted: oklch(0.552 0.016 285.938);
@@ -179,6 +185,7 @@ body {
   --faint: oklch(0.552 0.016 285.938);
   --divider: oklch(0.27 0.007 286);
   --sunken: oklch(0.228 0.006 286);
+  --canvas-sunken: oklch(0.24 0.006 286);
   --bar: oklch(0.714 0.143 254.624);
   --bar-muted: oklch(0.552 0.016 285.938);
   --bar-soft: oklch(0.31 0.008 286);

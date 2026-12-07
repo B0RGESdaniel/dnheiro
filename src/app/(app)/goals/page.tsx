@@ -78,9 +78,9 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
   return (
     <div className="space-y-4">
       <div className="grid items-start gap-4">
-        <div className="grid min-w-0 grid-cols-1 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-8">
           <Summary overview={overview} view={view} selection={selection} />
-          <section aria-label="Metas" className="card tabular-nums">
+          <section aria-label="Metas" className="flat tabular-nums">
             {newHoldings.length > 0 && <NewHoldingsNotice holdings={newHoldings} view={view} />}
             <ListHead title="Ativas" note={active.length > 0 ? <><Money cents={overview.totals.saved} /> de <Money cents={overview.totals.target} /></> : undefined} first />
             {active.length === 0 ? <Empty>Nenhuma. Crie uma meta e aloque aplicações nela.</Empty> : <ul>{active.map(row)}</ul>}

@@ -82,7 +82,7 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
   return (
     <div className="space-y-4">
       <div className="grid items-start gap-4">
-        <div className="grid min-w-0 grid-cols-1 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-8">
           <Summary data={data} />
           <CategoryList data={data} ctx={ctx} />
           <KindRules title="Regras de transferência" rules={rules.filter((r) => r.action === "transfer")} options={categories} />
@@ -211,7 +211,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
   const idle = data.ungrouped.filter((k) => k.spent === 0 && k.budget === null);
 
   return (
-    <section aria-label="Categorias do mês" className="card tabular-nums">
+    <section aria-label="Categorias do mês" className="flat tabular-nums">
       <div className={`${ROW} pb-2 text-xs text-muted-foreground`}>
         <span>Categoria</span>
         <span className="text-right">Gasto</span>

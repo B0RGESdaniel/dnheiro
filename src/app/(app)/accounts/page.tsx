@@ -124,7 +124,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
   return (
     <div className="space-y-4">
       <div className="grid items-start gap-4">
-        <div className="grid min-w-0 grid-cols-1 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-8">
           <section aria-label="Patrimônio" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-[13px] font-medium text-soft">Patrimônio</h2>
@@ -158,7 +158,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
             )}
           </section>
 
-          <section aria-label="Contas" className="card tabular-nums">
+          <section aria-label="Contas" className="flat tabular-nums">
             <h2 className="flex justify-between text-[13px] font-medium text-soft">
               Contas <span><Money cents={cashAccounts.reduce((s, a) => s + (a.balance ?? 0), 0)} /></span>
             </h2>
@@ -182,7 +182,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
             )}
           </section>
 
-          <section aria-label="Cartões" className="card tabular-nums">
+          <section aria-label="Cartões" className="flat tabular-nums">
             <h2 className="flex justify-between text-[13px] font-medium text-soft">
               Cartões <span>a pagar <Money cents={toPay} /></span>
             </h2>
