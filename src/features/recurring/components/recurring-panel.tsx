@@ -4,7 +4,7 @@ import { usePrivacy } from "@/features/privacy/use-privacy";
 import { maskMoney } from "@/features/privacy/privacy";
 import { Ellipsis } from "lucide-react";
 import { useState, useTransition } from "react";
-import { ColorDot } from "@/components/color-dot";
+import { PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PropValue, propButton } from "@/components/detail-panel";
 import { OptionSelect } from "@/components/option-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -83,24 +83,14 @@ function useAction() {
   return { pending, error, run };
 }
 
-/** The panel's title: the item's dot and name. */
-export function RecurringTitle({ item }: { item: Pick<RecurringListItem, "name" | "categoryColor"> }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2.5 t-title">
-      <ColorDot color={item.categoryColor} className="size-2" />
-      <span className="truncate">{item.name}</span>
-    </span>
-  );
-}
-
 /**
- * The panel's "⋯": editing the identification rule, changing the category, ending (or reactivating) and
- * deleting. The dialogs live outside the menu, which unmounts on close.
+ * The panel's "⋯": editing the amount, day and identification rule, ending (or reactivating) and deleting.
+ * The category is a property in the body. The dialogs live outside the menu, which unmounts on close.
  */
 export function RecurringActions({ item, accounts, categories }: { item: RecurringListItem; accounts: Option[]; categories: Option[] }) {
   const { pending, error, run } = useAction();
   const confirm = useConfirm();
-  const [dialog, setDialog] = useState<"rule" | "category" | null>(null);
+  const [dialog, setDialog] = useState<"rule" | null>(null);
   const close = () => setDialog(null);
   return (
     <>
@@ -112,8 +102,7 @@ export function RecurringActions({ item, accounts, categories }: { item: Recurri
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuItem onSelect={() => setDialog("rule")}>Editar regra de identificação</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog("category")}>Mudar categoria</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDialog("rule")}>Editar valor, dia e identificação</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => run(() => setRecurringEnded(item.id, !item.endedAt))}>
             {item.endedAt ? "Reativar recorrente" : "Encerrar recorrente"}
           </DropdownMenuItem>
@@ -138,8 +127,8 @@ export function RecurringActions({ item, accounts, categories }: { item: Recurri
       <Dialog open={dialog === "rule"} onOpenChange={(open) => !open && close()}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Regra de identificação</DialogTitle>
-            <DialogDescription>Como as transações de &ldquo;{item.name}&rdquo; são reconhecidas. As ocorrências já vinculadas continuam.</DialogDescription>
+            <DialogTitle>Editar &ldquo;{item.name}&rdquo;</DialogTitle>
+            <DialogDescription>Valor, dia e como as transações são reconhecidas. As ocorrências já vinculadas continuam.</DialogDescription>
           </DialogHeader>
           {dialog === "rule" && (
             <RecurringForm
@@ -154,7 +143,6 @@ export function RecurringActions({ item, accounts, categories }: { item: Recurri
           )}
         </DialogContent>
       </Dialog>
-      {dialog === "category" && <CategoryDialog item={item} categories={categories} onClose={close} />}
     </>
   );
 }
@@ -192,19 +180,36 @@ function CategoryDialog({ item, categories, onClose }: { item: RecurringListItem
   );
 }
 
-/** The recurring item's panel: the amount and its facts, what is late, the periods and the occurrences. */
+/** The category, a property of the panel: opens the dialog to change it. */
+function CategoryProp({ item, categories }: { item: RecurringListItem; categories: Option[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={propButton} onClick={() => setOpen(true)}>
+        <PropValue dot={item.categoryColor} muted={!item.categoryName} edit>
+          {item.categoryName ?? "Nenhuma"}
+        </PropValue>
+      </button>
+      {open && <CategoryDialog item={item} categories={categories} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** The recurring item's panel: the amount and its schedule, what is late, the periods, properties and occurrences. */
 export function RecurringPanel({
   item,
   late,
   timeline,
   years,
   currentYear,
+  categories,
 }: {
   item: RecurringListItem;
   late: PanelLate[];
   timeline: TimelinePoint[];
   years: { year: string; amount: number; periods: number }[];
   currentYear: string;
+  categories: Option[];
 }) {
   const { pending, error, run } = useAction();
   const confirm = useConfirm();
@@ -212,26 +217,25 @@ export function RecurringPanel({
   const chargeAmount = new Map(item.charges.map((c) => [c.id, c.expectedAmount]));
   const monthly = item.cadence === "monthly";
   const thisYear = years.find((y) => y.year === currentYear);
-  const facts = [
-    monthly ? `Dia ${item.day}` : `Todo ano em ${item.day} ${MONTHS[(item.month ?? 1) - 1]}`,
-    item.accountName ?? "Qualquer conta",
-    item.categoryName,
-    item.charges.length > 1 && `${item.charges.length} cobranças`,
-    item.endedAt && `encerrado em ${formatShortDate(item.endedAt)}`,
-  ].filter(Boolean);
 
   return (
-    <div className={`flex flex-col gap-8 text-sm ${pending ? "opacity-60" : ""}`}>
-      <div className="flex flex-col gap-2">
-        <p className="t-figure">
-          <Money cents={item.expectedAmount} />
-          <span className="ml-1.5 text-[15px] tracking-normal text-muted-foreground">/{monthly ? "mês" : "ano"}</span>
-        </p>
-        <p className="t-caption text-soft">{facts.join(" · ")}</p>
-      </div>
+    <div className={`text-sm ${pending ? "opacity-60" : ""}`}>
+      <PanelTop
+        name={item.name}
+        dot={item.categoryColor}
+        label={monthly ? "Por mês" : "Por ano"}
+        figure={<PanelFigure cents={item.expectedAmount} />}
+        note={
+          item.endedAt
+            ? `encerrado em ${formatShortDate(item.endedAt)}`
+            : monthly
+              ? `todo dia ${item.day}`
+              : `todo ano em ${item.day} ${MONTHS[(item.month ?? 1) - 1]}`
+        }
+      />
 
       {late.length > 0 && (
-        <div className="flex flex-col gap-3">
+        <div className="mt-4 flex flex-col gap-3">
           {late.map((entry) => (
             <LateBlock key={entry.period} item={item} entry={entry} />
           ))}
@@ -239,32 +243,44 @@ export function RecurringPanel({
       )}
 
       {timeline.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h3 className="t-section flex justify-between">
-            {monthly ? "Meses" : "Anos"}
-            {thisYear && (
-              <span className="tabular-nums">
-                <Money cents={thisYear.amount} /> em {currentYear}
-              </span>
-            )}
-          </h3>
+        <PanelSection>
           <Timeline points={timeline} currentYear={currentYear} />
-        </section>
+          {thisYear && (
+            <PanelNote>
+              <Money cents={thisYear.amount} /> em {currentYear}.
+            </PanelNote>
+          )}
+        </PanelSection>
       )}
 
-      <section>
-        <h3 className="t-section pb-2">Transações</h3>
+      <PanelSection>
+        <PanelProps>
+          <PanelProp label="Categoria">
+            <CategoryProp item={item} categories={categories} />
+          </PanelProp>
+          <PanelProp label="Conta">
+            <PropValue muted={!item.accountName}>{item.accountName ?? "Qualquer conta"}</PropValue>
+          </PanelProp>
+          {item.charges.length > 1 && (
+            <PanelProp label="Cobranças">
+              <PropValue>{item.charges.length}</PropValue>
+            </PanelProp>
+          )}
+        </PanelProps>
+      </PanelSection>
+
+      <PanelSection title="Transações" count={item.occurrences.length}>
         {item.occurrences.length === 0 ? (
-          <p className="border-t border-divider pt-2.5 text-muted-foreground">Nenhuma ocorrência reconhecida ainda.</p>
+          <p className="text-[13px] text-muted-foreground">Nenhuma ocorrência reconhecida ainda.</p>
         ) : (
           <ul>
             {item.occurrences.map((o) => {
               const expected = o.chargeId ? chargeAmount.get(o.chargeId) : undefined;
               const differs = expected !== undefined && Math.abs(o.amount) !== expected;
               return (
-                <li key={o.id} className="group flex items-center gap-3 border-t border-divider py-2.5 text-[13px]">
-                  <span className="shrink-0 text-muted-foreground tabular-nums">{formatShortDate(o.date)}</span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs text-soft" title={o.description}>
+                <li key={o.id} className="group flex items-center gap-2.5 py-1.5 text-[13px]">
+                  <span className="w-11 shrink-0 text-muted-foreground tabular-nums">{formatShortDate(o.date)}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-xs" title={o.description}>
                     {o.description}
                   </span>
                   <Button
@@ -295,9 +311,9 @@ export function RecurringPanel({
             })}
           </ul>
         )}
-      </section>
+      </PanelSection>
 
-      {error && <p className="text-destructive">{error}</p>}
+      {error && <p className="mt-4 text-destructive">{error}</p>}
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { DetailPanel, LoadingWithPanel } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PropValue } from "@/components/detail-panel";
 import { listAccounts } from "@/features/accounts/queries";
 import { listInstallmentPlansWithCard, listPlanInstallments, type InstallmentPlanWithCard } from "@/features/installments/queries";
-import { RecurringActions, RecurringPanel, RecurringTitle } from "@/features/recurring/components/recurring-panel";
+import { RecurringActions, RecurringPanel } from "@/features/recurring/components/recurring-panel";
 import { recurringOverview, timeline, yearTotals, type LateEntry } from "@/features/recurring/overview";
 import { listOccurrenceCandidates, listRecurringExpenses, listRecurringSkips, type RecurringListItem } from "@/features/recurring/queries";
 import { previewRecurringMatch } from "@/features/recurring/service";
@@ -66,13 +66,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
       <RecurringList overview={overview} selection={selection} />
       <InstallmentList plans={byEnd} categories={categories} selection={selection} />
       <DetailPanel
-        title={
-          selectedItem ? (
-            <RecurringTitle item={selectedItem} />
-          ) : (
-            selectedPlan && <RecurringTitle item={{ name: selectedPlan.description, categoryColor: categories.find((c) => c.id === selectedPlan.categoryId)?.color ?? null }} />
-          )
-        }
+        title={selectedItem ? (selectedItem.cadence === "monthly" ? "Recorrente mensal" : "Recorrente anual") : selectedPlan && "Parcelamento"}
         actions={selectedItem && <RecurringActions item={selectedItem} {...options} />}
         closeHref={hrefFor()}
         hint="Clique num recorrente para ver os meses e as transações; numa parcela para ver a compra."
@@ -85,6 +79,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
                 late={overview.late.filter((l) => l.item.id === selection.id)}
                 skipped={skipped.get(selection.id) ?? []}
                 today={today}
+                categories={categories}
               />
             ) : (
               <PlanDetail plan={selectedPlan!} categories={categories} today={today} />
@@ -312,11 +307,13 @@ async function RecurringDetail({
   late,
   skipped,
   today,
+  categories,
 }: {
   item: RecurringListItem;
   late: ReturnType<typeof recurringOverview<RecurringListItem>>["late"];
   skipped: string[];
   today: IsoDate;
+  categories: { id: string; name: string; color: string }[];
 }) {
   const candidates = await Promise.all(late.map((l) => listOccurrenceCandidates(l.expected)));
   return (
@@ -326,6 +323,7 @@ async function RecurringDetail({
       timeline={timeline(item, new Set(late.map((l) => l.period)), skipped, today)}
       years={yearTotals(item.occurrences)}
       currentYear={today.slice(0, 4)}
+      categories={categories}
     />
   );
 }
@@ -336,22 +334,19 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
   const numbers = Array.from({ length: plan.total }, (_, i) => i + 1);
   const dateOf = (n: number) => plan.upcoming.find((u) => u.number === n)?.date ?? seen.find((s) => s.number === n)?.date ?? null;
   const total = seen.reduce((s, i) => s - i.amount, 0) + plan.remainingAmount;
-  const facts = [`Compra em ${formatShortDate(plan.purchaseDate)}/${plan.purchaseDate.slice(0, 4)}`, plan.account.name, category?.name].filter(Boolean);
+  const current = plan.upcoming[0]!.number;
   return (
-    <div className="flex flex-col gap-8 text-sm">
-      <div className="flex flex-col gap-2">
-        <p className="t-figure">
-          <Money cents={plan.amount} />
-          <span className="ml-1.5 text-[15px] tracking-normal text-muted-foreground">/mês · {plan.total}×</span>
-        </p>
-        <p className="t-caption text-soft">{facts.join(" · ")}</p>
-        <p className="t-caption text-soft tabular-nums">
-          total <Money cents={total} /> · falta <Money cents={plan.remainingAmount} /> · termina {shortMonth(plan.upcoming.at(-1)!.date)}
-        </p>
-      </div>
+    <div className="text-sm">
+      <PanelTop
+        name={plan.description}
+        mono
+        dot={category?.color ?? null}
+        label="Parcela"
+        figure={<PanelFigure cents={plan.amount} />}
+        note={`${current} de ${plan.total} · até ${shortMonth(plan.upcoming.at(-1)!.date)}`}
+      />
 
-      <section className="flex flex-col gap-3">
-        <h3 className="t-section">Parcelas</h3>
+      <PanelSection>
         <ol className="grid grid-cols-6 gap-1.5">
           {numbers.map((n) => {
             const date = dateOf(n);
@@ -366,23 +361,43 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
             );
           })}
         </ol>
-        <p className="text-xs text-muted-foreground">Parcela n conta no mês da compra + (n − 1). As que ainda não chegaram são previstas no valor da última.</p>
-      </section>
+        <PanelNote>
+          Total <Money cents={total} />, faltam <Money cents={plan.remainingAmount} />. As parcelas que ainda não chegaram são previstas no valor da última.
+        </PanelNote>
+      </PanelSection>
 
-      <section>
-        <h3 className="t-section flex items-baseline justify-between pb-2">
-          Já lançadas
-          <Link href={`/accounts?card=${plan.accountId}`} className="hover:text-foreground">
-            Ver faturas
+      <PanelSection>
+        <PanelProps>
+          <PanelProp label="Categoria">
+            <PropValue dot={category?.color ?? null} muted={!category}>
+              {category?.name ?? "Sem categoria"}
+            </PropValue>
+          </PanelProp>
+          <PanelProp label="Cartão">
+            <PropValue>{plan.account.name}</PropValue>
+          </PanelProp>
+          <PanelProp label="Compra">
+            <PropValue>{formatShortDate(plan.purchaseDate)}/{plan.purchaseDate.slice(0, 4)}</PropValue>
+          </PanelProp>
+        </PanelProps>
+      </PanelSection>
+
+      <PanelSection
+        title="Já lançadas"
+        count={seen.length}
+        aside={
+          <Link href={`/accounts?card=${plan.accountId}`} className="text-[13px] text-primary hover:underline">
+            Ver faturas ›
           </Link>
-        </h3>
+        }
+      >
         {seen.length === 0 ? (
-          <p className="border-t border-divider pt-2.5 text-muted-foreground">Nenhuma parcela importada ainda.</p>
+          <p className="text-[13px] text-muted-foreground">Nenhuma parcela importada ainda.</p>
         ) : (
           <ul>
             {seen.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 border-t border-divider py-2.5 text-[13px]">
-                <span className="shrink-0 text-muted-foreground tabular-nums">{formatShortDate(s.date)}</span>
+              <li key={s.id} className="flex items-center gap-2.5 py-1.5 text-[13px]">
+                <span className="w-11 shrink-0 text-muted-foreground tabular-nums">{formatShortDate(s.date)}</span>
                 <span className="min-w-0 flex-1 truncate">
                   parcela {s.number} de {plan.total}
                 </span>
@@ -393,7 +408,7 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
             ))}
           </ul>
         )}
-      </section>
+      </PanelSection>
     </div>
   );
 }
