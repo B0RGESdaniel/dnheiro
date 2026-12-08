@@ -134,11 +134,11 @@ function Summary({ overview, plans, month }: { overview: ReturnType<typeof recur
 const REC_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_7rem_6.5rem]";
 const PLAN_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_9rem_5rem_6.5rem]";
 const LIST = "divide-y divide-divider border-t border-divider";
-const rowClass = (grid: string, selected: boolean) => `${grid} py-2.5 ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`;
+const rowClass = (grid: string, selected: boolean) => `${grid} px-3 py-2.5 ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`;
 
 function SectionHead({ id, grid, title, count, columns }: { id?: string; grid: string; title: string; count: number; columns: { label: string; mobile?: boolean }[] }) {
   return (
-    <div className={`${grid} pb-2`}>
+    <div className={`${grid} px-3 pb-2`}>
       <h3 id={id} className="t-section">
         {title} <span className="text-muted-foreground">{count}</span>
       </h3>
@@ -231,7 +231,7 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
   const future = overview.future.filter((f) => !yearlyNow.some((r) => r.item.id === f.item.id));
   const yearlyCount = yearlyNow.length + future.length;
   const { ended } = overview;
-  if (monthly.length + yearlyCount + ended.length === 0) return <p className="text-sm text-muted-foreground">Nenhum recorrente ainda.</p>;
+  if (monthly.length + yearlyCount + ended.length === 0) return <p className="px-3 text-sm text-muted-foreground">Nenhum recorrente ainda.</p>;
   return (
     <>
       {monthly.length > 0 && (
@@ -259,7 +259,7 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
       )}
       {ended.length > 0 && (
         <details className="group flat text-sm tabular-nums" open={selection?.kind === "recurring" && ended.some((i) => i.id === selection.id)}>
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 pb-2 t-section [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 pb-2 t-section [&::-webkit-details-marker]:hidden">
             Encerrados <span className="text-muted-foreground">{ended.length}</span>
             <span aria-hidden className="text-faint transition-transform group-open:rotate-90">›</span>
           </summary>
@@ -287,7 +287,7 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
         columns={[{ label: "Progresso" }, { label: "Termina", mobile: false }, { label: "Parcela" }]}
       />
       {plans.length === 0 ? (
-        <p className="border-t border-divider pt-2.5 text-[13px] text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
+        <p className="border-t border-divider px-3 pt-2.5 text-[13px] text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
       ) : (
         <ul className={LIST}>
           {plans.map((p) => {
