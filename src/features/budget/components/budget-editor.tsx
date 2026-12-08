@@ -1,11 +1,9 @@
 "use client";
 
 import { Money } from "@/features/privacy/components/money";
-import { ChevronRight, Pencil } from "lucide-react";
 import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { parseMoney, toReais } from "@/lib/money";
 import { removeBudgetLine, removeCap, saveCap, type ActionResult } from "../actions";
 import type { BudgetValue } from "../budget";
@@ -169,80 +167,6 @@ const capShortcuts = (h: Hints | null): Shortcut[] =>
         ...(h.lastMonth > 0 ? [{ label: "mês passado", cents: h.lastMonth }] : []),
       ]
     : [];
-
-/** The budget as a button ("800,00 ✎"), or "+ orçamento" without one; both open its editor. */
-export function CapEditor({
-  month,
-  monthName,
-  owner,
-  name,
-  value,
-  hints,
-  variant = "chip",
-}: MonthOnScreen & {
-  owner: BudgetOwner;
-  name: string;
-  value: BudgetValue | null;
-  hints: Hints;
-  /** In a panel: a property's value. */
-  variant?: "chip" | "prop";
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        {variant !== "chip" ? (
-          <button
-            type="button"
-            aria-label={value ? `Orçamento de ${name}: ${plain(value.amount)}. Editar` : `Criar orçamento para ${name}`}
-            className="inline-flex items-center gap-1 rounded-md text-[13px] font-normal tabular-nums hover:text-foreground"
-          >
-            {value ? (
-              <>
-                <Money cents={value.amount} format="amount" />
-              </>
-            ) : (
-              <span className="text-primary">+ orçamento</span>
-            )}
-            <ChevronRight aria-hidden className="size-3.5 text-faint" />
-          </button>
-        ) : value ? (
-          <button
-            type="button"
-            aria-label={`Orçamento de ${name}: ${plain(value.amount)}. Editar`}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 tabular-nums hover:border-primary max-sm:px-2 max-sm:py-1.5"
-          >
-            <Money cents={value.amount} format="amount" />
-            <Pencil aria-hidden className="size-3 text-faint" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="rounded-md border border-dashed border-input px-1.5 text-xs text-primary hover:border-primary max-sm:px-2 max-sm:py-2"
-            aria-label={`Criar orçamento para ${name}`}
-          >
-            + orçamento
-          </button>
-        )}
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 rounded-xl">
-        {open && (
-          <AmountForm
-            monthName={monthName}
-            title={`Orçamento de ${name}`}
-            shortcuts={capShortcuts(hints)}
-            initial={value?.amount ?? roundUp(hints.average || hints.lastMonth)}
-            scope={value?.source === "month" ? "month" : "default"}
-            submitLabel={value ? "Salvar" : "Criar orçamento"}
-            onSave={(cents, scope) => saveCap({ month, owner, scope }, cents)}
-            onRemove={value ? { label: "Remover orçamento", action: () => removeCap({ month, owner }) } : undefined}
-            onDone={() => setOpen(false)}
-          />
-        )}
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 export type CapDialogProps = MonthOnScreen & {
   /** "nov". */

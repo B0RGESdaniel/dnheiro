@@ -88,7 +88,7 @@ export async function saveGroup(values: GroupFormValues, id?: string): Promise<A
   return { ok: true };
 }
 
-/** Its categories become ungrouped and its unassigned budget is removed (FK actions). */
+/** Its categories become ungrouped (FK action), keeping their budgets. */
 export async function deleteGroup(groupId: string): Promise<ActionResult> {
   await requireSession();
   const id = z.uuid().safeParse(groupId);

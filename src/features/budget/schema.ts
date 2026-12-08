@@ -9,8 +9,8 @@ export const monthSchema = z.string().refine(isValidYearMonth, "Mês inválido")
 
 const month = monthSchema.nullable();
 
-/** Whose budget: a category's, or a group's unassigned one. */
-export const budgetOwnerSchema = z.union([z.object({ categoryId: z.uuid() }).strict(), z.object({ groupId: z.uuid() }).strict()]);
+/** Whose budget: a category's (groups have none of their own). */
+export const budgetOwnerSchema = z.object({ categoryId: z.uuid() }).strict();
 
 export type BudgetOwner = z.infer<typeof budgetOwnerSchema>;
 

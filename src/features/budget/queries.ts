@@ -14,18 +14,9 @@ const AVERAGE_MONTHS = 3;
 /** Transactions before it are left without a category on purpose. */
 export const CATEGORIZED_SINCE: YearMonth = "2026-09";
 
-/** The stored budgets: the categories' and the groups' unassigned ones. */
-export const listBudgetLines = cache(async (): Promise<{ categoryLines: BudgetLine[]; groupLines: BudgetLine[] }> => {
-  const rows = await db
-    .select({ id: budgetLines.id, month: budgetLines.month, categoryId: budgetLines.categoryId, groupId: budgetLines.groupId, amount: budgetLines.amount })
-    .from(budgetLines);
-  const categoryLines: BudgetLine[] = [];
-  const groupLines: BudgetLine[] = [];
-  for (const { categoryId, groupId, ...r } of rows) {
-    if (categoryId) categoryLines.push({ ...r, ownerId: categoryId });
-    else if (groupId) groupLines.push({ ...r, ownerId: groupId });
-  }
-  return { categoryLines, groupLines };
+/** The stored budgets, by category. */
+export const listBudgetLines = cache(async (): Promise<BudgetLine[]> => {
+  return db.select({ id: budgetLines.id, month: budgetLines.month, ownerId: budgetLines.categoryId, amount: budgetLines.amount }).from(budgetLines);
 });
 
 export const listBudgetCategories = cache(
@@ -102,13 +93,13 @@ export type CategoryMonthData = BudgetMonth & { month: YearMonth };
 
 /** The month by category and group, against the budgets in force (see `budgetMonth`). */
 export const getCategoryMonth = cache(async (month: YearMonth): Promise<CategoryMonthData> => {
-  const [{ nets, uncategorized, income }, cats, groups, { categoryLines, groupLines }] = await Promise.all([
+  const [{ nets, uncategorized, income }, cats, groups, categoryLines] = await Promise.all([
     monthNets(month),
     listBudgetCategories(),
     listCategoryGroups(),
     listBudgetLines(),
   ]);
-  return { month, ...budgetMonth({ categories: cats, groups, nets, uncategorized, income, categoryLines, groupLines, month }) };
+  return { month, ...budgetMonth({ categories: cats, groups, nets, uncategorized, income, categoryLines, month }) };
 });
 
 /** The month's spending accumulated day by day (index 0 = day 1), as in the month's `spent`. */

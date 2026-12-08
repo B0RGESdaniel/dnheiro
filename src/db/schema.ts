@@ -73,8 +73,7 @@ export const accounts = pgTable(
 );
 
 // A group gathers categories in the Categorias list (a category is in one group at most). It is not a
-// category: no transactions, rules or color. Its budget is the sum of its categories' budgets plus
-// its own unassigned budget (`budget_lines`).
+// category: no transactions, rules, color or budget of its own; it only adds up its categories.
 export const categoryGroups = pgTable("category_groups", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull().unique(),
@@ -417,19 +416,18 @@ export const budgetLines = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // YYYY-MM, or null for the default.
     month: text("month"),
-    // A category's budget (its recurring items and installments inside), or a group's unassigned
-    // budget: exactly one of the two.
-    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "cascade" }),
-    groupId: uuid("group_id").references(() => categoryGroups.id, { onDelete: "cascade" }),
+    // The category's budget (its recurring items and installments inside).
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
     // Cents.
     amount: integer("amount").notNull(),
     createdAt,
   },
   (t) => [
-    // With the owner check, one line per (month, category) and per (month, group); the default's null month included.
-    unique("budget_lines_key_uq").on(t.month, t.categoryId, t.groupId).nullsNotDistinct(),
+    // One line per (month, category); the default's null month included.
+    unique("budget_lines_key_uq").on(t.month, t.categoryId).nullsNotDistinct(),
     check("budget_lines_values_ck", sql`${t.amount} >= 0 AND (${t.month} IS NULL OR ${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')`),
-    check("budget_lines_owner_ck", sql`(${t.categoryId} IS NULL) <> (${t.groupId} IS NULL)`),
   ],
 );
 

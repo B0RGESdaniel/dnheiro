@@ -4,7 +4,6 @@ import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { GaugeSummary } from "@/components/gauge-summary";
 import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
-import { CapEditor } from "@/features/budget/components/budget-editor";
 import { averageSpent, historyOf, historyWindow, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
 import { getBudgetHistory, getCategoryMonth, listCategoryTransactions, type CategoryMonthData, type CategoryTransaction } from "@/features/budget/queries";
 import { CategoryActions, GroupActions } from "@/features/categories/components/panel-actions";
@@ -288,7 +287,7 @@ function CategoryRow({ category, ctx, child = false }: { category: CategoryMonth
   );
 }
 
-/** A group among the categories: its row with the totals, collapsing its categories and its own (unassigned) budget. */
+/** A group among the categories: its row with its categories' totals, collapsing them. */
 function GroupRows({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
   return (
     <li>
@@ -308,12 +307,6 @@ function GroupRows({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
           {group.categories.map((k) => (
             <CategoryRow key={k.id} category={k} ctx={ctx} child />
           ))}
-          <li className={`${ROW} py-2 pl-5 text-[13px] text-muted-foreground`}>
-            <span className="pl-5.5">Não atribuído do grupo</span>
-            <span />
-            <span className="max-sm:hidden" />
-            <BudgetCell value={group.unassigned?.amount ?? null} />
-          </li>
         </ul>
       </details>
     </li>
@@ -556,22 +549,6 @@ async function GroupPanel({
         month={month}
         current={current}
       />
-
-      <PanelSection>
-        <PanelProps>
-          <PanelProp label="Não atribuído">
-            <CapEditor
-              month={month}
-              monthName={monthName(month)}
-              owner={{ groupId: group.id }}
-              name={`${group.name} (não atribuído)`}
-              value={group.unassigned}
-              hints={hintsOf(points, month, current)}
-              variant="prop"
-            />
-          </PanelProp>
-        </PanelProps>
-      </PanelSection>
 
       <PanelSection title="Categorias" count={group.categories.length}>
         <PanelChips items={group.categories.map(({ id, name, color }) => ({ id, name, color }))} />

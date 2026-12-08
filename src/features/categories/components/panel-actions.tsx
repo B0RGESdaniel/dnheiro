@@ -128,8 +128,8 @@ export function GroupActions({ group }: { group: { id: string; name: string; cat
       title: `Desfazer o grupo "${group.name}"?`,
       description:
         group.categoryCount > 0
-          ? `As ${group.categoryCount === 1 ? "1 categoria fica" : `${group.categoryCount} categorias ficam`} sem grupo, com os orçamentos delas. O orçamento não atribuído do grupo é removido.`
-          : "O orçamento não atribuído do grupo é removido.",
+          ? `As ${group.categoryCount === 1 ? "1 categoria fica" : `${group.categoryCount} categorias ficam`} sem grupo, com os orçamentos delas.`
+          : "O grupo está vazio: nenhuma categoria muda.",
       action: "Desfazer grupo",
       destructive: true,
     });

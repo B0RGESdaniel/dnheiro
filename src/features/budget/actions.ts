@@ -12,7 +12,7 @@ export type ActionResult = { ok: true } | { ok: false; message: string };
 const INVALID: ActionResult = { ok: false, message: "Valor inválido" };
 
 function ownerIs(owner: BudgetOwner): SQL {
-  return "categoryId" in owner ? eq(budgetLines.categoryId, owner.categoryId) : eq(budgetLines.groupId, owner.groupId);
+  return eq(budgetLines.categoryId, owner.categoryId);
 }
 
 function monthIs(month: string | null): SQL {
@@ -23,7 +23,7 @@ function monthIs(month: string | null): SQL {
 const defaultOrMonth = (month: string) => or(isNull(budgetLines.month), eq(budgetLines.month, month));
 
 /**
- * Sets a category's budget, or a group's unassigned one, from the month on screen: for every month
+ * Sets a category's budget from the month on screen: for every month
  * (the default, which also drops this month's adjustment so the new default shows) or only this one.
  */
 export async function saveCap(input: { month: string; owner: BudgetOwner; scope: CapScope }, amount: number): Promise<ActionResult> {

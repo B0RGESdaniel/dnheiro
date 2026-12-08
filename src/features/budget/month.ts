@@ -22,10 +22,8 @@ export type GroupMonth = {
   id: string;
   name: string;
   categories: CategoryMonth[];
-  /** The group's own budget, on top of its categories' budgets. */
-  unassigned: BudgetValue | null;
   spent: number;
-  /** Its categories' budgets + the unassigned one; null when none is set. */
+  /** Its categories' budgets added up (a group has none of its own); null when none is set. */
   budget: number | null;
   left: number | null;
 };
@@ -46,8 +44,8 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 
 /**
  * The month by category and group: each regular category spends −net of its regular transactions
- * (a refund lowers it, and may leave it negative); a group adds up its categories and its unassigned
- * budget; the month's budget is the sum over groups and ungrouped categories. Income comes apart,
+ * (a refund lowers it, and may leave it negative); a group adds up its categories' spending and
+ * budgets; the month's budget is the sum over groups and ungrouped categories. Income comes apart,
  * from the income transactions. Every month starts from zero.
  */
 export function budgetMonth(input: {
@@ -59,11 +57,9 @@ export function budgetMonth(input: {
   /** Sum of the month's income transactions. */
   income: number;
   categoryLines: readonly BudgetLine[];
-  groupLines: readonly BudgetLine[];
   month: YearMonth;
 }): BudgetMonth {
   const categoryBudgets = resolveCaps(input.categoryLines, input.month);
-  const groupBudgets = resolveCaps(input.groupLines, input.month);
   const groupIds = new Set(input.groups.map((g) => g.id));
 
   const rows = [...input.categories].sort(byName).map((c): { row: CategoryMonth; excluded: boolean } => {
@@ -89,11 +85,10 @@ export function budgetMonth(input: {
     .sort((a, b) => a.position - b.position || byName(a, b))
     .map((g): GroupMonth => {
       const categories = regular.filter((c) => c.groupId === g.id);
-      const unassigned = groupBudgets.get(g.id) ?? null;
-      const budgets = [...categories.map((c) => c.budget), unassigned].filter((b): b is BudgetValue => b !== null);
+      const budgets = categories.map((c) => c.budget).filter((b): b is BudgetValue => b !== null);
       const spent = categories.reduce((sum, c) => sum + c.spent, 0);
       const budget = budgets.length > 0 ? budgets.reduce((sum, b) => sum + b.amount, 0) : null;
-      return { id: g.id, name: g.name, categories, unassigned, spent, budget, left: budget === null ? null : budget - spent };
+      return { id: g.id, name: g.name, categories, spent, budget, left: budget === null ? null : budget - spent };
     });
   const ungrouped = regular.filter((c) => c.groupId === null);
 

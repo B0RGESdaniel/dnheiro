@@ -1,8 +1,8 @@
 import type { YearMonth } from "@/lib/dates";
 
 /**
- * A stored budget of a category, or a group's unassigned budget (`ownerId` is the category's or the
- * group's id): `month` null is the default, a month's line overrides it for that month.
+ * A stored budget of a category (`ownerId` is the category's id): `month` null is the default, a
+ * month's line overrides it for that month.
  */
 export type BudgetLine = {
   id: string;

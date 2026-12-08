@@ -13,7 +13,6 @@ const run = (input: Partial<Omit<Parameters<typeof budgetMonth>[0], "nets">> & {
     uncategorized: 0,
     income: 0,
     categoryLines: [],
-    groupLines: [],
     month: "2026-12",
     ...input,
     nets: new Map(Object.entries(input.nets)),
@@ -48,34 +47,32 @@ describe("budgetMonth", () => {
     expect(m.totals).toEqual({ spent: 10000, income: 0, budget: 0, left: -10000 });
   });
 
-  it("a group adds its categories' budgets and its unassigned budget", () => {
+  it("a group adds up its categories' spending and budgets", () => {
     const m = run({
       groups: [group("transport")],
       categories: [cat("uber", { groupId: "transport" }), cat("fuel", { groupId: "transport" }), cat("food")],
       nets: { uber: -31165, fuel: -2908, food: -1000 },
       categoryLines: [line("uber", 30000), line("food", 70000)],
-      groupLines: [line("transport", 20000)],
     });
     const [g] = m.groups;
-    expect(g).toMatchObject({ spent: 34073, budget: 50000, left: 15927, unassigned: { amount: 20000 } });
+    expect(g).toMatchObject({ spent: 34073, budget: 30000, left: -4073 });
     expect(g!.categories.map((c) => c.id)).toEqual(["fuel", "uber"]);
     expect(m.ungrouped.map((c) => c.id)).toEqual(["food"]);
-    expect(m.totals.budget).toBe(120000);
+    expect(m.totals.budget).toBe(100000);
   });
 
   it("a group without any budget has none, and its spending still counts", () => {
     const m = run({ groups: [group("fixed")], categories: [cat("subs", { groupId: "fixed" })], nets: { subs: -16458 } });
-    expect(m.groups[0]).toMatchObject({ spent: 16458, budget: null, left: null, unassigned: null });
+    expect(m.groups[0]).toMatchObject({ spent: 16458, budget: null, left: null });
     expect(m.totals).toMatchObject({ spent: 16458, budget: 0 });
   });
 
-  it("a month's line overrides the default, for categories and groups", () => {
+  it("a month's line overrides the default", () => {
     const m = run({
       groups: [group("g")],
       categories: [cat("food", { groupId: "g" })],
       nets: {},
       categoryLines: [line("food", 70000), line("food", 90000, "2026-12")],
-      groupLines: [line("g", 10000), line("g", 0, "2026-12")],
     });
     expect(m.groups[0]!.categories[0]!.budget).toEqual({ amount: 90000, source: "month", defaultAmount: 70000 });
     expect(m.groups[0]!.budget).toBe(90000);
