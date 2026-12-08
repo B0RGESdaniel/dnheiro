@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ColorPill } from "@/components/color-pill";
@@ -129,80 +130,97 @@ function Summary({ overview, plans, month }: { overview: ReturnType<typeof recur
   );
 }
 
-function SectionTitle({ id, title, count }: { id?: string; title: string; count: number }) {
+/** Like Categorias: one line per item, columns labelled in the section's header row. */
+const REC_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_7rem_6.5rem]";
+const PLAN_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_9rem_5rem_6.5rem]";
+const LIST = "divide-y divide-divider border-t border-divider";
+const rowClass = (grid: string, selected: boolean) => `${grid} py-2.5 ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`;
+
+function SectionHead({ id, grid, title, count, columns }: { id?: string; grid: string; title: string; count: number; columns: { label: string; mobile?: boolean }[] }) {
   return (
-    <h2 id={id} className="t-section mb-1.5 px-3">
-      {title} <span className="text-muted-foreground tabular-nums">{count}</span>
-    </h2>
+    <div className={`${grid} pb-2`}>
+      <h3 id={id} className="t-section">
+        {title} <span className="text-muted-foreground">{count}</span>
+      </h3>
+      {columns.map((c) => (
+        <span key={c.label} className={`text-right text-xs text-muted-foreground ${c.mobile === false ? "max-sm:hidden" : ""}`}>
+          {c.label}
+        </span>
+      ))}
+    </div>
   );
 }
 
-type MarkKind = "paid" | "late" | "pending";
-
-/** 18px circle: filled green = paid this period; orange ring = didn't arrive; neutral ring = still to come. */
-function Mark({ kind }: { kind: MarkKind }) {
-  const style = kind === "paid" ? "border-[5px] border-positive-soft bg-positive" : kind === "late" ? "border-[1.5px] border-warning" : "border-[1.5px] border-input";
-  const label = kind === "paid" ? "pago" : kind === "late" ? "não veio" : "a vir";
-  return <span role="img" aria-label={label} className={`size-[18px] shrink-0 rounded-full ${style}`} />;
+/** Name and category on one line; the name gives way first. */
+function NameCell({ name, category }: { name: string; category: { name: string; color: string | null } | null }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="truncate" title={name}>
+        {name}
+      </span>
+      {category && (
+        <span className="flex max-w-[45%] min-w-0 shrink-0 text-xs max-sm:hidden">
+          <ColorPill color={category.color}>{category.name}</ColorPill>
+        </span>
+      )}
+    </span>
+  );
 }
-
-const rowClass = (selected: boolean) => `flex items-center gap-3.5 rounded-[10px] px-3 py-2.5 ${selected ? "bg-muted" : "hover:bg-muted"}`;
 
 function RecurringRow({
   item,
   selection,
-  mark,
+  paid = false,
   when,
   exception = false,
 }: {
   item: RecurringListItem;
   selection: Selection;
-  mark?: MarkKind;
+  /** Paid this period: a green check before the day. */
+  paid?: boolean;
   when: string;
-  /** Shown in orange: the row's state is the exception ("não veio dia 5"). */
+  /** Shown in orange: the row's state is the exception ("atrasado"). */
   exception?: boolean;
 }) {
   const selected = selection?.kind === "recurring" && selection.id === item.id;
   return (
     <li>
-      <Link href={hrefFor(selected ? null : { kind: "recurring", id: item.id })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(selected)}>
-        {mark && <Mark kind={mark} />}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate">{item.name}</span>
-          <span className="flex min-w-0 text-xs text-muted-foreground">
-            {item.categoryName ? <ColorPill color={item.categoryColor}>{item.categoryName}</ColorPill> : <span className="truncate">{item.accountName ?? "Sem categoria"}</span>}
-          </span>
+      <Link href={hrefFor(selected ? null : { kind: "recurring", id: item.id })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(REC_ROW, selected)}>
+        <NameCell name={item.name} category={item.categoryName ? { name: item.categoryName, color: item.categoryColor } : null} />
+        <span className={`flex items-center justify-end gap-1 text-[13px] ${exception ? "text-warning" : "text-muted-foreground"}`}>
+          {paid && <Check role="img" aria-label="pago" strokeWidth={2.5} className="size-3.5 shrink-0 text-positive" />}
+          {when}
         </span>
-        <span className={`shrink-0 text-right text-xs sm:w-28 ${exception ? "text-warning" : "text-muted-foreground"}`}>{when}</span>
-        <span className="w-24 shrink-0 text-right font-medium tabular-nums">
-          <Money cents={item.expectedAmount} />
+        <span className="text-right font-medium">
+          <Money cents={item.expectedAmount} format="amount" />
         </span>
       </Link>
     </li>
   );
 }
 
-type Row = { item: RecurringListItem; mark: MarkKind; when: string; exception: boolean; sort: string };
+type Row = { item: RecurringListItem; paid: boolean; when: string; exception: boolean; sort: string };
 
 const dayOf = (date: IsoDate) => `dia ${Number(date.slice(8, 10))}`;
 
-/** One row per item: late periods first decide the mark ("não veio dia 5"), else this month's status. */
+/** One row per item: a late period makes it "atrasado", else this month's status. */
 function rows(overview: ReturnType<typeof recurringOverview<RecurringListItem>>): Row[] {
   const lateOf = new Map<string, LateEntry<RecurringListItem>>();
   for (const l of overview.late) lateOf.set(l.item.id, l);
   const out = new Map<string, Row>();
   for (const l of lateOf.values()) {
-    const when = l.item.cadence === "monthly" ? `não veio ${dayOf(l.expected)}` : `não veio em ${shortMonth(l.expected)}`;
-    out.set(l.item.id, { item: l.item, mark: "late", when, exception: true, sort: l.expected.slice(8, 10) });
+    out.set(l.item.id, { item: l.item, paid: false, when: "atrasado", exception: true, sort: l.expected.slice(8, 10) });
   }
   for (const { item, status } of overview.thisMonth) {
     if (out.has(item.id)) continue;
     const when =
       status.kind === "paid" ? dayOf(status.date) : status.kind === "skipped" ? "não teve" : status.kind === "due" && status.expected === todayInSaoPaulo() ? "hoje" : dayOf(status.expected);
-    out.set(item.id, { item, mark: status.kind === "paid" ? "paid" : "pending", when, exception: false, sort: String(item.day).padStart(2, "0") });
+    out.set(item.id, { item, paid: status.kind === "paid", when, exception: false, sort: String(item.day).padStart(2, "0") });
   }
   return [...out.values()];
 }
+
+const REC_COLUMNS = [{ label: "Quando" }, { label: "Valor" }];
 
 function RecurringList({ overview, selection }: { overview: ReturnType<typeof recurringOverview<RecurringListItem>>; selection: Selection }) {
   const current = rows(overview);
@@ -213,39 +231,39 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
   const future = overview.future.filter((f) => !yearlyNow.some((r) => r.item.id === f.item.id));
   const yearlyCount = yearlyNow.length + future.length;
   const { ended } = overview;
-  if (monthly.length + yearlyCount + ended.length === 0) return <p className="px-3 text-sm text-muted-foreground">Nenhum recorrente ainda.</p>;
+  if (monthly.length + yearlyCount + ended.length === 0) return <p className="text-sm text-muted-foreground">Nenhum recorrente ainda.</p>;
   return (
     <>
       {monthly.length > 0 && (
-        <section aria-label="Mensais">
-          <SectionTitle title="Mensais" count={monthly.length} />
-          <ul className="flex flex-col gap-1">
+        <section aria-label="Mensais" className="flat text-sm tabular-nums">
+          <SectionHead grid={REC_ROW} title="Mensais" count={monthly.length} columns={REC_COLUMNS} />
+          <ul className={LIST}>
             {monthly.map((r) => (
-              <RecurringRow key={r.item.id} item={r.item} selection={selection} mark={r.mark} when={r.when} exception={r.exception} />
+              <RecurringRow key={r.item.id} item={r.item} selection={selection} paid={r.paid} when={r.when} exception={r.exception} />
             ))}
           </ul>
         </section>
       )}
       {yearlyCount > 0 && (
-        <section aria-label="Anuais">
-          <SectionTitle title="Anuais" count={yearlyCount} />
-          <ul className="flex flex-col gap-1">
+        <section aria-label="Anuais" className="flat text-sm tabular-nums">
+          <SectionHead grid={REC_ROW} title="Anuais" count={yearlyCount} columns={REC_COLUMNS} />
+          <ul className={LIST}>
             {yearlyNow.map((r) => (
-              <RecurringRow key={r.item.id} item={r.item} selection={selection} mark={r.mark} when={r.when} exception={r.exception} />
+              <RecurringRow key={r.item.id} item={r.item} selection={selection} paid={r.paid} when={r.when} exception={r.exception} />
             ))}
             {future.map(({ item, next }) => (
-              <RecurringRow key={item.id} item={item} selection={selection} mark="pending" when={shortMonth(next)} />
+              <RecurringRow key={item.id} item={item} selection={selection} when={shortMonth(next)} />
             ))}
           </ul>
         </section>
       )}
       {ended.length > 0 && (
-        <details className="group" open={selection?.kind === "recurring" && ended.some((i) => i.id === selection.id)}>
-          <summary className="mb-1.5 flex cursor-pointer list-none items-center gap-1.5 px-3 text-sm">
-            Encerrados <span className="text-muted-foreground tabular-nums">{ended.length}</span>
+        <details className="group flat text-sm tabular-nums" open={selection?.kind === "recurring" && ended.some((i) => i.id === selection.id)}>
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 pb-2 t-section [&::-webkit-details-marker]:hidden">
+            Encerrados <span className="text-muted-foreground">{ended.length}</span>
             <span aria-hidden className="text-faint transition-transform group-open:rotate-90">›</span>
           </summary>
-          <ul className="flex flex-col gap-1 text-muted-foreground">
+          <ul className={`${LIST} text-muted-foreground`}>
             {ended.map((item) => (
               <RecurringRow key={item.id} item={item} selection={selection} when={`até ${formatShortDate(item.endedAt!)}`} />
             ))}
@@ -260,37 +278,30 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
 function InstallmentList({ plans, categories, selection }: { plans: InstallmentPlanWithCard[]; categories: { id: string; name: string; color: string }[]; selection: Selection }) {
   const categoryOf = new Map(categories.map((c) => [c.id, c]));
   return (
-    <section aria-labelledby="parcelas-title">
-      <SectionTitle id="parcelas-title" title="Parcelas" count={plans.length} />
+    <section aria-labelledby="parcelas-title" className="flat text-sm tabular-nums">
+      <SectionHead
+        id="parcelas-title"
+        grid={PLAN_ROW}
+        title="Parcelas"
+        count={plans.length}
+        columns={[{ label: "Progresso" }, { label: "Termina", mobile: false }, { label: "Parcela" }]}
+      />
       {plans.length === 0 ? (
-        <p className="px-3 text-sm text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
+        <p className="border-t border-divider pt-2.5 text-[13px] text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
       ) : (
-        <ul className="flex flex-col gap-1">
+        <ul className={LIST}>
           {plans.map((p) => {
             const selected = selection?.kind === "plan" && selection.key === p.key;
             const current = p.upcoming[0]!.number;
             const category = p.categoryId ? categoryOf.get(p.categoryId) : undefined;
             return (
               <li key={p.key}>
-                <Link href={hrefFor(selected ? null : { kind: "plan", key: p.key })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(selected)}>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate" title={p.description}>
-                      {p.description}
-                    </span>
-                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                      <span className="shrink-0">
-                        {current} de {p.total} · até {shortMonth(p.upcoming.at(-1)!.date)}
-                      </span>
-                      {category && (
-                        <>
-                          ·<ColorPill color={category.color}>{category.name}</ColorPill>
-                        </>
-                      )}
-                    </span>
-                  </span>
-                  <Pills total={p.total} current={current} />
-                  <span className="w-24 shrink-0 text-right font-medium tabular-nums">
-                    <Money cents={p.amount} />
+                <Link href={hrefFor(selected ? null : { kind: "plan", key: p.key })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(PLAN_ROW, selected)}>
+                  <NameCell name={p.description} category={category ?? null} />
+                  <Progress current={current} total={p.total} />
+                  <span className="text-right text-[13px] text-muted-foreground max-sm:hidden">{shortMonth(p.upcoming.at(-1)!.date)}</span>
+                  <span className="text-right font-medium">
+                    <Money cents={p.amount} format="amount" />
                   </span>
                 </Link>
               </li>
@@ -302,13 +313,16 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
   );
 }
 
-/** One pill per installment: paid, the current one in blue, the ones ahead. */
-function Pills({ total, current }: { total: number; current: number }) {
+/** The current installment over the total: a neutral bar (not a status) and "3/10". */
+function Progress({ current, total }: { current: number; total: number }) {
   return (
-    <span role="img" aria-label={`parcela ${current} de ${total}`} className="flex shrink-0 gap-[3px] max-sm:hidden">
-      {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={`h-3.5 w-[5px] rounded-[3px] ${i + 1 < current ? "bg-bar-muted" : i + 1 === current ? "bg-primary" : "bg-bar-soft"}`} />
-      ))}
+    <span className="flex items-center justify-end gap-2" aria-label={`parcela ${current} de ${total}`}>
+      <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-bar-soft max-sm:hidden">
+        <span className="block h-full rounded-full bg-bar-muted" style={{ width: `${(current / total) * 100}%` }} />
+      </span>
+      <span aria-hidden className="min-w-[2.6rem] text-right text-[13px] text-soft">
+        {current}/{total}
+      </span>
     </span>
   );
 }

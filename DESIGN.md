@@ -183,9 +183,9 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 
 **List screens (Copilot).** A summary block at the top (`GaugeSummary`: the month's figure on the left, a half-circle gauge in the middle, the total on the right, each with a lowercase label under it; no captions; when the card has more than one view, an icon in its top right corner opens a menu to pick it (`SummaryViewMenu`); on the phone the gauge goes on top and the figures under its ends), then the list flat on the canvas in sections titled with a count ("Mensais 8", "Anuais 2", "Parcelas 4"). The detail panel is on the right.
 
-**Row anatomy.** Status mark (if the item has one), dot + name, the category or a short subtitle in muted below the name, a muted date or period on the right, the amount right-aligned in a fixed-width column. The selected row gets a Raised background and 10px radius. Exceptions are shown as text only when they are exceptions ("não veio dia 5" in orange); the normal state is shown by the mark alone.
+**Row anatomy.** Status mark (if the item has one), dot + name, the category or a short subtitle in muted below the name, a muted date or period on the right, the amount right-aligned in a fixed-width column. The selected row gets a Raised background and 10px radius. Exceptions are shown as text only when they are exceptions ("atrasado" in orange).
 
-**Recurring status mark.** 18px circle: filled green = paid this period; orange ring = expected and didn't arrive; neutral ring = still to come.
+**Recurring status.** Lives only in the "Quando" column, no leading mark: paid this period = a small green check before the day; not paid yet = the day alone; late = "atrasado" in orange.
 
 **Installments.** Below the name, "7 de 12 · até mai/27" and the category pill; on the right, one small pill per installment (5×14px, 3px gap): paid in `bar-muted`, current in Primary, remaining in `bar-soft`.
 
