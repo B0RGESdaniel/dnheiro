@@ -100,9 +100,10 @@ export function PanelEmpty({ hint }: { hint: string }) {
 }
 
 /**
- * The top of every panel: the name on the left, centered on the figure on the right. Above the name only
- * the transaction's date (`kicker`); above the figure its label ("Gasto em dez"), below it one note. Nothing
- * here repeats a property.
+ * The top of every panel: the name on the left and the figure on the right, at one size. Above the name a
+ * line of context (`kicker`: a transaction's date, a recurring item's category); above the figure its label
+ * ("Gasto em dez"), below it one note. Under the name, `meta` chips (a transaction's tag and installment).
+ * Nothing here repeats a property.
  */
 export function PanelTop({
   name,
@@ -111,6 +112,7 @@ export function PanelTop({
   label,
   figure,
   note,
+  meta,
 }: {
   name: ReactNode;
   /** The item's color; null draws the hollow dot. */
@@ -119,19 +121,69 @@ export function PanelTop({
   label?: ReactNode;
   figure: ReactNode;
   note?: ReactNode;
+  meta?: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6">
-      <p className="mb-1.5 text-xs text-muted-foreground">{kicker}</p>
-      <p className="mb-1.5 text-right text-xs text-muted-foreground">{label}</p>
-      <p className="t-title flex min-w-0 items-center gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-1.5">
+      {(kicker || label) && (
+        <>
+          <div className="mb-0.5 flex min-h-5 min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">{kicker}</div>
+          <p className="mb-0.5 self-end text-right text-xs text-muted-foreground">{label}</p>
+        </>
+      )}
+      <p className="t-panel-name flex min-w-0 items-center gap-2.5">
         {dot !== undefined && <ColorDot color={dot} />}
         <span className="min-w-0 break-words">{name}</span>
       </p>
-      <div className="t-figure-sm text-right whitespace-nowrap">{figure}</div>
-      <span />
-      <div className="mt-1.5 text-right text-xs whitespace-nowrap text-soft">{note}</div>
+      <div className="t-panel-figure text-right whitespace-nowrap">{figure}</div>
+      {(meta || note) && (
+        <>
+          <div className="mt-1.5 flex min-w-0 flex-wrap gap-2">{meta}</div>
+          <div className="text-right text-xs whitespace-nowrap text-soft">{note}</div>
+        </>
+      )}
     </div>
+  );
+}
+
+/** A chip under the panel's name (a transaction's tag, its installment); `empty` is dashed and muted. */
+export const metaChip = (empty = false) =>
+  `inline-flex h-[26px] w-auto max-w-full items-center gap-1.5 rounded-full border border-input bg-transparent px-2.5 text-[12.5px] tabular-nums shadow-none outline-none dark:bg-transparent dark:hover:bg-muted hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-[size=sm]:h-[26px] ${empty ? "border-dashed text-muted-foreground" : "text-foreground"}`;
+
+/**
+ * The item's attributes as blocks, two per row: the label above, the value below. A value that edits is a
+ * chip (`chipClass`, a select with a chevron; dashed when empty), one that leads elsewhere a chip with an
+ * arrow (`<ChipValue link>`), a read-only one plain text.
+ */
+export function PanelBlocks({ children }: { children: ReactNode }) {
+  return <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 text-[13px]">{children}</dl>;
+}
+
+export function PanelBlock({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={`min-w-0 ${wide ? "col-span-2" : ""}`}>
+      <dt className="mb-1.5 text-xs text-muted-foreground">{label}</dt>
+      <dd className="flex min-h-8 min-w-0 items-center">{children}</dd>
+    </div>
+  );
+}
+
+/** A block's editable value: a bordered chip, dashed and muted when empty. Also a select's trigger. */
+export const chipClass = (empty = false) =>
+  `inline-flex h-8 w-auto max-w-full min-w-0 items-center gap-2 rounded-lg border border-input pr-2 pl-2.5 text-[13px] tabular-nums shadow-none outline-none hover:bg-muted dark:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-[size=sm]:h-8 ${empty ? "border-dashed bg-transparent text-muted-foreground dark:bg-transparent" : "bg-sunken text-foreground dark:bg-sunken"}`;
+
+/** A category select in a block: the pill alone, with its chevron. */
+export const pillTrigger =
+  "h-8 w-auto max-w-full gap-1.5 border-0 bg-transparent px-0 text-[13px] shadow-none hover:bg-transparent dark:bg-transparent dark:hover:bg-transparent data-[size=sm]:h-8";
+
+/** A chip's content; `link` adds the arrow of something that leads elsewhere. */
+export function ChipValue({ dot, link = false, children }: { dot?: string | null; link?: boolean; children: ReactNode }) {
+  return (
+    <>
+      {dot !== undefined && <ColorDot color={dot} className="size-2" />}
+      <span className="truncate">{children}</span>
+      {link && <ChevronRight className="size-3.5 shrink-0 text-faint" aria-hidden />}
+    </>
   );
 }
 
@@ -266,7 +318,7 @@ export function PanelFigure({ cents, className = "" }: { cents: number; classNam
     <span className={className}>
       <span className="privacy:hidden">
         {text.slice(0, comma)}
-        <span className="text-[17px] text-muted-foreground">{text.slice(comma)}</span>
+        <span className="text-base text-muted-foreground">{text.slice(comma)}</span>
       </span>
       <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
     </span>

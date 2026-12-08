@@ -2,9 +2,10 @@
 
 import { usePrivacy } from "@/features/privacy/use-privacy";
 import { maskMoney } from "@/features/privacy/privacy";
-import { Ellipsis } from "lucide-react";
-import { useState, useTransition } from "react";
-import { PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, PropValue, propButton } from "@/components/detail-panel";
+import { ChevronDown, Ellipsis } from "lucide-react";
+import { useState, useTransition, type ReactNode } from "react";
+import { PanelBlock, PanelBlocks, PanelFigure, PanelNote, PanelSection, PanelTop, PanelTxRows, chipClass } from "@/components/detail-panel";
+import { ColorPill } from "@/components/color-pill";
 import { OptionSelect } from "@/components/option-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import {
 import type { TimelinePoint } from "../overview";
 import type { OccurrenceCandidate, RecurringListItem } from "../queries";
 import type { RecurringInput } from "../schema";
+import { expectedDate } from "../schedule";
 import { Money } from "@/features/privacy/components/money";
 import { RecurringForm } from "./recurring-form";
 
@@ -180,18 +182,90 @@ function CategoryDialog({ item, categories, onClose }: { item: RecurringListItem
   );
 }
 
-/** The category, a property of the panel: opens the dialog to change it. */
-function CategoryProp({ item, categories }: { item: RecurringListItem; categories: Option[] }) {
+/** The category, above the name: a pill that opens the dialog to change it. */
+function CategoryPill({ item, categories }: { item: RecurringListItem; categories: Option[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={propButton} onClick={() => setOpen(true)}>
-        <PropValue dot={item.categoryColor} muted={!item.categoryName} edit>
-          {item.categoryName ?? "Nenhuma"}
-        </PropValue>
-      </button>
+      {item.categoryName ? (
+        <button type="button" className="flex min-w-0 items-center gap-1.5 rounded-full text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50" onClick={() => setOpen(true)}>
+          <ColorPill color={item.categoryColor}>{item.categoryName}</ColorPill>
+          <ChevronDown className="size-3.5 shrink-0 text-faint" aria-hidden />
+        </button>
+      ) : (
+        <button type="button" className={chipClass(true)} onClick={() => setOpen(true)}>
+          Sem categoria
+        </button>
+      )}
       {open && <CategoryDialog item={item} categories={categories} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** "5 jan". */
+const dayMonth = (date: string) => `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
+
+/**
+ * How transactions are recognized, as chips: per charge the description test and the accepted amount, then
+ * the day. Any chip opens the form that edits them.
+ */
+function RuleChips({ item, accounts, categories }: { item: RecurringListItem; accounts: Option[]; categories: Option[] }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const chip = (key: string, children: ReactNode) => (
+    <button key={key} type="button" className={chipClass()} onClick={() => setOpen(true)}>
+      <span className="flex min-w-0 items-center gap-1.5 truncate">{children}</span>
+    </button>
+  );
+  const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
+  return (
+    <div className="mt-6">
+      <p className="mb-1.5 text-xs text-muted-foreground">Identificação</p>
+      <div className="flex flex-col gap-2">
+        {item.charges.map((c) => {
+          const low = Math.round((c.expectedAmount * (100 - c.tolerancePct)) / 100);
+          const high = Math.round((c.expectedAmount * (100 + c.tolerancePct)) / 100);
+          return (
+            <div key={c.id} className="flex flex-wrap gap-2">
+              {chip("pattern", <>{muted(c.matchType === "regex" ? "regex" : "contém")}<span className="truncate">{c.pattern}</span></>)}
+              {chip(
+                "amount",
+                c.tolerancePct === 0 ? (
+                  <>{muted("valor")}<Money cents={c.expectedAmount} /></>
+                ) : (
+                  <>{muted("de")}<Money cents={low} />{muted("a")}<Money cents={high} /></>
+                ),
+              )}
+            </div>
+          );
+        })}
+        <div className="flex flex-wrap gap-2">
+          {chip(
+            "day",
+            item.cadence === "monthly" ? <>{muted("todo")}dia {item.day}</> : <>{muted("todo ano em")}{item.day} {MONTHS[(item.month ?? 1) - 1]}</>,
+          )}
+        </div>
+      </div>
+      <Dialog open={open} onOpenChange={(o) => !o && close()}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Editar &ldquo;{item.name}&rdquo;</DialogTitle>
+            <DialogDescription>Valor, dia e como as transações são reconhecidas. As ocorrências já vinculadas continuam.</DialogDescription>
+          </DialogHeader>
+          {open && (
+            <RecurringForm
+              defaults={toInput(item)}
+              accounts={accounts}
+              categories={categories}
+              submitLabel="Salvar"
+              onSubmit={(input) => updateRecurring(item.id, input)}
+              onDone={close}
+              onCancel={close}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
@@ -203,6 +277,7 @@ export function RecurringPanel({
   years,
   currentYear,
   categories,
+  accounts,
 }: {
   item: RecurringListItem;
   late: PanelLate[];
@@ -210,6 +285,7 @@ export function RecurringPanel({
   years: { year: string; amount: number; periods: number }[];
   currentYear: string;
   categories: Option[];
+  accounts: Option[];
 }) {
   const { pending, error, run } = useAction();
   const confirm = useConfirm();
@@ -217,30 +293,33 @@ export function RecurringPanel({
   const chargeAmount = new Map(item.charges.map((c) => [c.id, c.expectedAmount]));
   const monthly = item.cadence === "monthly";
   const thisYear = years.find((y) => y.year === currentYear);
+  const next = timeline.find((p) => p.state === "current" || p.state === "future");
 
   return (
     <div className={`text-sm ${pending ? "opacity-60" : ""}`}>
       <PanelTop
+        kicker={<CategoryPill item={item} categories={categories} />}
         name={item.name}
-        dot={item.categoryColor}
         label={monthly ? "Por mês" : "Por ano"}
         figure={<PanelFigure cents={item.expectedAmount} />}
-        note={
-          item.endedAt
-            ? `encerrado em ${formatShortDate(item.endedAt)}`
-            : monthly
-              ? `todo dia ${item.day}`
-              : `todo ano em ${item.day} ${MONTHS[(item.month ?? 1) - 1]}`
-        }
+        note={item.endedAt ? `encerrado em ${formatShortDate(item.endedAt)}` : next && `próxima em ${dayMonth(expectedDate(item, next.period))}`}
       />
 
       {late.length > 0 && (
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-6 flex flex-col gap-3">
           {late.map((entry) => (
             <LateBlock key={entry.period} item={item} entry={entry} />
           ))}
         </div>
       )}
+
+      <PanelBlocks>
+        <PanelBlock label="Conta">
+          <span className={`truncate ${item.accountName ? "" : "text-muted-foreground"}`}>{item.accountName ?? "Qualquer conta"}</span>
+        </PanelBlock>
+      </PanelBlocks>
+
+      <RuleChips item={item} accounts={accounts} categories={categories} />
 
       {timeline.length > 0 && (
         <PanelSection>
@@ -253,21 +332,6 @@ export function RecurringPanel({
         </PanelSection>
       )}
 
-      <PanelSection>
-        <PanelProps>
-          <PanelProp label="Categoria">
-            <CategoryProp item={item} categories={categories} />
-          </PanelProp>
-          <PanelProp label="Conta">
-            <PropValue muted={!item.accountName}>{item.accountName ?? "Qualquer conta"}</PropValue>
-          </PanelProp>
-          {item.charges.length > 1 && (
-            <PanelProp label="Cobranças">
-              <PropValue>{item.charges.length}</PropValue>
-            </PanelProp>
-          )}
-        </PanelProps>
-      </PanelSection>
 
       <PanelSection title="Transações" count={item.occurrences.length}>
         <PanelTxRows
@@ -378,15 +442,14 @@ function LateBlock({ item, entry }: { item: RecurringListItem; entry: PanelLate 
   );
 }
 
-const BOX: Record<TimelinePoint["state"], string> = {
-  paid: "bg-positive",
-  late: "border-[1.5px] border-warning",
-  skipped: "border border-dashed border-input",
-  open: "border border-dashed border-input",
-  current: "border border-faint bg-sunken",
-  future: "border border-input bg-sunken",
+const DOT: Record<TimelinePoint["state"], string> = {
+  paid: "border-2 border-primary",
+  late: "border-2 border-warning",
+  skipped: "border-2 border-faint",
+  open: "border border-dashed border-faint",
+  current: "border-[1.5px] border-dashed border-muted-foreground",
+  future: "border border-input",
 };
-
 const STATE_LABEL: Record<TimelinePoint["state"], string> = {
   paid: "pago",
   late: "não veio",
@@ -396,17 +459,29 @@ const STATE_LABEL: Record<TimelinePoint["state"], string> = {
   future: "a vir",
 };
 
-/** One box per period: green when paid, an orange ring when it didn't come, dashed when there was none. */
+/**
+ * One dot per period on a line: a blue ring when paid, orange when it didn't come, grey when there was none;
+ * dashed for the current one. The line is blue between paid periods.
+ */
 function Timeline({ points, currentYear }: { points: TimelinePoint[]; currentYear: string }) {
   return (
-    <ol className="grid grid-cols-6 gap-1.5">
-      {points.map((p) => (
-        <li key={p.period} title={`${periodName(p.period)}: ${STATE_LABEL[p.state]}`} className="flex flex-col items-center gap-1.5">
-          <span aria-hidden className={`h-7 w-full rounded-md ${BOX[p.state]}`} />
-          <span className={`text-xs ${p.state === "current" ? "text-foreground" : "text-muted-foreground"}`}>{periodShort(p.period, currentYear)}</span>
-          <span className="sr-only">{STATE_LABEL[p.state]}</span>
-        </li>
-      ))}
+    <ol className="grid" style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
+      {points.map((p, i) => {
+        const next = points[i + 1];
+        return (
+          <li key={p.period} title={`${periodName(p.period)}: ${STATE_LABEL[p.state]}`} className="relative flex flex-col items-center gap-2.5">
+            {next && (
+              <span
+                aria-hidden
+                className={`absolute top-[5px] left-1/2 w-full ${p.state === "paid" && next.state === "paid" ? "h-0.5 bg-primary/55" : "border-t-2 border-dashed border-input"}`}
+              />
+            )}
+            <span aria-hidden className={`relative size-3 rounded-full bg-card ${DOT[p.state]}`} />
+            <span className={`text-[11px] ${p.state === "current" ? "text-foreground" : "text-muted-foreground"}`}>{periodShort(p.period, currentYear)}</span>
+            <span className="sr-only">{STATE_LABEL[p.state]}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

@@ -83,6 +83,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
                 skipped={skipped.get(selection.id) ?? []}
                 today={today}
                 categories={categories}
+                accounts={options.accounts}
               />
             ) : (
               <PlanDetail plan={selectedPlan!} categories={categories} today={today} />
@@ -318,12 +319,14 @@ async function RecurringDetail({
   skipped,
   today,
   categories,
+  accounts,
 }: {
   item: RecurringListItem;
   late: ReturnType<typeof recurringOverview<RecurringListItem>>["late"];
   skipped: string[];
   today: IsoDate;
   categories: { id: string; name: string; color: string }[];
+  accounts: { id: string; name: string }[];
 }) {
   const candidates = await Promise.all(late.map((l) => listOccurrenceCandidates(l.expected)));
   return (
@@ -334,6 +337,7 @@ async function RecurringDetail({
       years={yearTotals(item.occurrences)}
       currentYear={today.slice(0, 4)}
       categories={categories}
+      accounts={accounts}
     />
   );
 }

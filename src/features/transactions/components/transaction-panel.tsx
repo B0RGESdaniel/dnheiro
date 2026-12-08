@@ -1,7 +1,7 @@
 "use client";
 
-import { PanelBody, PanelFigure, PanelHeader, PanelProp, PanelProps, PanelSection, PanelTop, PropValue, propButton, propTrigger } from "@/components/detail-panel";
-import { X } from "lucide-react";
+import { ChipValue, PanelBlock, PanelBlocks, PanelBody, PanelFigure, PanelHeader, PanelTop, chipClass, metaChip, pillTrigger } from "@/components/detail-panel";
+import { Calendar, Check, CreditCard, Repeat, Split, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { TransactionQuestions } from "@/features/review/components/transaction-questions";
@@ -99,11 +99,6 @@ export function TransactionPanel({
 
   const actions = (
     <>
-      {outflow && !isTransfer && !tx.split && (
-        <Button variant="outline" size="sm" onClick={() => onSplit(tx.id)}>
-          Dividir
-        </Button>
-      )}
       {reviewed ? (
         <>
           <span className="text-xs text-muted-foreground">✓ revisada</span>
@@ -128,8 +123,26 @@ export function TransactionPanel({
             )
           }
         >
-          {step ? "Revisada ›" : "Revisada"}
+          <Check aria-hidden />
+          Revisar
         </Button>
+      )}
+      {outflow && !isTransfer && !tx.split && (
+        <Button variant="outline" size="sm" title="Dividir" onClick={() => onSplit(tx.id)}>
+          <Split aria-hidden className="text-muted-foreground" />
+          {/* The 26rem panel (lg) keeps only the icons. */}
+          <span className="lg:max-xl:sr-only">Dividir</span>
+        </Button>
+      )}
+      {!isTransfer && !tx.recurringId && (
+        <MakeRecurring ids={[tx.id]} categoryId={categoryId} accounts={options.accounts} categories={options.categories}>
+          {(props) => (
+            <Button variant="outline" size="sm" title="Tornar recorrente" {...props}>
+              <Repeat aria-hidden className="text-muted-foreground" />
+              <span className="lg:max-xl:sr-only">Recorrente</span>
+            </Button>
+          )}
+        </MakeRecurring>
       )}
     </>
   );
@@ -183,10 +196,35 @@ export function TransactionPanel({
       )}
       <PanelBody>
         <PanelTop
-          kicker={dayLabel(tx.date)}
+          kicker={
+            <>
+              <Calendar className="size-3.5" aria-hidden />
+              {dayLabel(tx.date)}
+            </>
+          }
           name={tx.description}
           figure={<PanelFigure cents={tx.amount} className={tx.amount > 0 && !isTransfer ? "text-positive" : ""} />}
           note={tx.isPending && <span className="text-warning">pendente</span>}
+          meta={
+            <>
+              <OptionSelect
+                aria-label="Tag"
+                size="sm"
+                value={projectId}
+                onValueChange={(next) => run(() => setProjectId(next), () => setTransactionProject(tx.id, next))}
+                noneLabel="Sem tag"
+                colored
+                options={options.projects.map((p) => ({ value: p.id, label: p.name, color: p.color }))}
+                className={metaChip(!projectId)}
+              />
+              {tx.installment && (
+                <span className={metaChip()}>
+                  <CreditCard className="size-3.5 text-muted-foreground" aria-hidden />
+                  parcela {tx.installment.replace("/", " de ")}
+                </span>
+              )}
+            </>
+          }
         />
 
         {questions.length > 0 && (
@@ -230,93 +268,65 @@ export function TransactionPanel({
           </div>
         )}
 
-        <PanelSection>
-          <PanelProps>
-            <PanelProp label="Conta">
-              <PropValue>{tx.accountName}</PropValue>
-            </PanelProp>
-            {kind !== "income" && !tx.paysBill && (
-              <PanelProp label="Categoria">
-                <OptionSelect
-                  aria-label="Categoria"
-                  size="sm"
-                  value={categoryId}
-                  onValueChange={changeCategory}
-                  noneLabel="Sem categoria"
-                  colored
-                  pill
-                  searchable
-                  options={options.categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
-                  className={propTrigger}
-                />
-              </PanelProp>
-            )}
-            <PanelProp label="Tag">
+        <PanelBlocks>
+          <PanelBlock label="Conta">
+            <span className="flex min-w-0 items-center gap-2">
+              <ChipValue dot={tx.accountColor}>{tx.accountName}</ChipValue>
+            </span>
+          </PanelBlock>
+          {kind !== "income" && !tx.paysBill && (
+            <PanelBlock label="Categoria">
               <OptionSelect
-                aria-label="Tag"
+                aria-label="Categoria"
                 size="sm"
-                value={projectId}
-                onValueChange={(next) => run(() => setProjectId(next), () => setTransactionProject(tx.id, next))}
+                value={categoryId}
+                onValueChange={changeCategory}
+                noneLabel="Sem categoria"
+                colored
+                pill
+                searchable
+                options={options.categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
+                className={categoryId ? pillTrigger : chipClass(true)}
+              />
+            </PanelBlock>
+          )}
+          {outflow && !isTransfer && !tx.paysBill && (options.goals.length > 0 || goalId) && (
+            <PanelBlock label="Paga por meta">
+              <OptionSelect
+                aria-label="Paga por meta"
+                size="sm"
+                value={goalId}
+                onValueChange={(next) => run(() => setGoalId(next), () => assignSpending(tx.id, next))}
                 noneLabel="Nenhuma"
                 colored
-                options={options.projects.map((p) => ({ value: p.id, label: p.name, color: p.color }))}
-                className={propTrigger}
+                options={options.goals.map((g) => ({ value: g.id, label: g.name, color: g.color }))}
+                className={chipClass(!goalId)}
               />
-            </PanelProp>
-            {outflow && !isTransfer && !tx.paysBill && (options.goals.length > 0 || goalId) && (
-              <PanelProp label="Paga por meta">
-                <OptionSelect
-                  aria-label="Paga por meta"
-                  size="sm"
-                  value={goalId}
-                  onValueChange={(next) => run(() => setGoalId(next), () => assignSpending(tx.id, next))}
-                  noneLabel="Nenhuma"
-                  colored
-                  options={options.goals.map((g) => ({ value: g.id, label: g.name, color: g.color }))}
-                  className={propTrigger}
-                />
-              </PanelProp>
-            )}
-            {!isTransfer && (
-              <PanelProp label="Recorrente">
-                {tx.recurringId ? (
-                  <Link href={`/recurring?r=${tx.recurringId}`} className={propButton}>
-                    <PropValue edit>{tx.recurringName}</PropValue>
-                  </Link>
-                ) : (
-                  <MakeRecurring ids={[tx.id]} categoryId={categoryId} accounts={options.accounts} categories={options.categories}>
-                    {(props) => (
-                      <button type="button" className={propButton} {...props}>
-                        <PropValue muted edit>
-                          Não
-                        </PropValue>
-                      </button>
-                    )}
-                  </MakeRecurring>
-                )}
-              </PanelProp>
-            )}
-            {tx.installment && (
-              <PanelProp label="Parcela">
-                <PropValue>{tx.installment}</PropValue>
-              </PanelProp>
-            )}
-            {tx.split && (
-              <PanelProp label="Dividida">
-                <button type="button" className={propButton} onClick={() => onSplit(tx.id)}>
-                  <PropValue edit>
-                    <Money cents={tx.split.received} /> de <Money cents={tx.split.expected} /> recebido
-                  </PropValue>
-                </button>
-              </PanelProp>
-            )}
-            {tx.settles && (
-              <PanelProp label="Acerto de">
-                <PropValue>{tx.settles.name}</PropValue>
-              </PanelProp>
-            )}
-          </PanelProps>
-        </PanelSection>
+            </PanelBlock>
+          )}
+          {!isTransfer && tx.recurringId && (
+            <PanelBlock label="Recorrente">
+              <Link href={`/recurring?r=${tx.recurringId}`} className={chipClass()}>
+                <ChipValue link>{tx.recurringName}</ChipValue>
+              </Link>
+            </PanelBlock>
+          )}
+          {tx.split && (
+            <PanelBlock label="Dividida" wide>
+              <button type="button" className={chipClass()} onClick={() => onSplit(tx.id)}>
+                <ChipValue link>
+                  <Money cents={tx.split.received} /> <span className="text-muted-foreground">de</span> <Money cents={tx.split.expected} />{" "}
+                  <span className="text-muted-foreground">recebido</span>
+                </ChipValue>
+              </button>
+            </PanelBlock>
+          )}
+          {tx.settles && (
+            <PanelBlock label="Acerto de">
+              <span className="truncate">{tx.settles.name}</span>
+            </PanelBlock>
+          )}
+        </PanelBlocks>
 
         {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
       </PanelBody>
