@@ -115,7 +115,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
         <div className="grid min-w-0 grid-cols-1 gap-8">
           <section aria-label="Investido" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[13px] font-medium text-soft">Investido</h2>
+              <h2 className="t-section">Investido</h2>
               <div className="ml-auto">
                 <Segmented
                   label="Gráfico"
@@ -162,7 +162,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
 
           <section aria-label="Alocação" className="flat tabular-nums">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="text-[13px] font-medium text-soft">Alocação</h2>
+              <h2 className="t-section">Alocação</h2>
               <nav aria-label="Mostrar em" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
                 {VIEWS.map((view) => (
                   <Link
@@ -181,7 +181,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           </section>
 
           <section aria-label="Aplicações" className="flat tabular-nums">
-            <h2 className="flex justify-between text-[13px] font-medium text-soft">
+            <h2 className="t-section flex justify-between">
               Aplicações <span>{active.length + brokerage.length}</span>
             </h2>
             <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs text-muted-foreground sm:grid-cols-[minmax(0,1fr)_7rem_10rem]">
@@ -298,12 +298,12 @@ async function HoldingDetail({
   if (holding.dueDate) stats.push({ label: "Vence", value: formatIsoDate(holding.dueDate) });
   return (
     <div className="tabular-nums">
-      <h2 className="pr-6 text-[17px] font-semibold">{holdingTitle(holding)}</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+      <h2 className="t-title pr-6">{holdingTitle(holding)}</h2>
+      <p className="t-caption mt-1 text-soft">
         {[assetClassLabel(holding), where, firstBuy && `aplicado em ${formatIsoDate(firstBuy.date)}`].filter(Boolean).join(" · ")}
       </p>
       <BigAmount cents={holding.balance} />
-      <p className="text-xs text-muted-foreground">
+      <p className="t-caption text-soft">
         líquido de impostos{holding.grossAmount && holding.grossAmount !== holding.balance ? (
           <>
             {" "}
@@ -317,7 +317,7 @@ async function HoldingDetail({
         {stats.map(({ label, value, note }) => (
           <div key={label} className="rounded-lg border border-divider bg-sunken px-2.5 py-2">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="text-[13px] font-semibold">{value}</dd>
+            <dd className="font-medium">{value}</dd>
             {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
           </div>
         ))}
