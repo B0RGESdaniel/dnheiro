@@ -33,6 +33,12 @@ describe("projectCashFlow", () => {
     expect(p.events[0]!.account).toEqual({ id: "c6", name: "C6 corrente", color: "#111111" });
   });
 
+  it("carries a recurring item's category, and none on bills", () => {
+    const p = project({ recurring: [fixed({ categoryName: "Moradia", categoryColor: "#34d3c0" }), fixed({ name: "Sem" })] });
+    expect(p.events.map((e) => [e.label, e.category])).toContainEqual([expect.any(String), { name: "Moradia", color: "#34d3c0" }]);
+    expect(p.events.filter((e) => e.label === "Sem").every((e) => e.category === undefined)).toBe(true);
+  });
+
   it("puts a late current period on today", () => {
     const p = project({ recurring: [fixed({})] });
     expect(rows(p)).toEqual([

@@ -27,6 +27,8 @@ export type ProjectionRecurring = Schedule & {
   name: string;
   expectedAmount: number;
   accountId: string | null;
+  categoryName?: string | null;
+  categoryColor?: string | null;
   /** Periods that already have an occurrence, or that the user skipped. */
   settledPeriods: ReadonlySet<Period>;
 };
@@ -53,6 +55,8 @@ export type CashFlowEvent = {
   /** Open and future bills: what they're made of. */
   parts?: BillParts;
   account: { id: string; name: string; color: string } | null;
+  /** Recurring items: their category. */
+  category?: { name: string; color: string | null };
   /** Expected before today and still not there: projected for today. */
   late: boolean;
 };
@@ -174,6 +178,7 @@ export function projectCashFlow(input: ProjectionInput): Projection {
         kind: "recurring",
         label: item.name,
         account: tag(item.accountId),
+        ...(item.categoryName ? { category: { name: item.categoryName, color: item.categoryColor ?? null } } : {}),
         late,
       });
     }

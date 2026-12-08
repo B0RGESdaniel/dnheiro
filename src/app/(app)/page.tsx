@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { ColorPill } from "@/components/color-pill";
 import { PageStyle } from "@/components/page-style";
 import { SpendChart } from "@/features/budget/components/spend-chart";
 import { categoryAverages, getCategoryMonth, getDailySpent, listMonthIncome, type CategoryMonthData, type IncomeItem } from "@/features/budget/queries";
@@ -86,7 +87,9 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         amount: -e.amount,
         bill,
         href: bill && e.account ? `/accounts?card=${e.account.id}` : null,
-        color: e.account?.color ?? null,
+        // A bill's label already names its card.
+        account: bill ? null : (e.account?.name ?? null),
+        category: e.category ?? null,
         late: e.late,
       };
     })
@@ -184,7 +187,7 @@ function SpentCell({ data, daily, days, className }: { data: CategoryMonthData; 
   );
 }
 
-type UpcomingItem = { date: IsoDate; label: string; amount: number; bill: boolean; href: string | null; color: string | null; late: boolean };
+type UpcomingItem = { date: IsoDate; label: string; amount: number; bill: boolean; href: string | null; account: string | null; category: { name: string; color: string | null } | null; late: boolean };
 
 function UpcomingList({ items, until }: { items: UpcomingItem[]; until: IsoDate }) {
   if (items.length === 0) return <p className="mt-3.5 pb-3 text-sm text-muted-foreground">Nada vence até {formatShortDate(until)}.</p>;
@@ -193,8 +196,13 @@ function UpcomingList({ items, until }: { items: UpcomingItem[]; until: IsoDate 
       {items.map((item, i) => {
         const label = (
           <span className="flex min-w-0 items-center gap-2">
-            {item.color && <ColorDot color={item.color} className="size-[7px]" />}
             <span className="truncate">{item.label}</span>
+            {item.account && <span className="shrink-0 text-xs text-muted-foreground">{item.account}</span>}
+            {item.category && (
+              <span className="flex min-w-0 shrink text-xs">
+                <ColorPill color={item.category.color}>{item.category.name}</ColorPill>
+              </span>
+            )}
             {item.late && <span className="rounded-md bg-negative-soft px-1.5 py-0.5 text-xs text-negative">atrasado</span>}
           </span>
         );
