@@ -23,7 +23,7 @@ import { Money } from "@/features/privacy/components/money";
 export default function HomePage({ searchParams }: PageProps<"/">) {
   // The frame stays outside Suspense: the loading state already sits where the cards will.
   return (
-    <div className="mx-auto max-w-[1120px]">
+    <div className="mx-auto max-w-[1600px]">
       <PageStyle css={`[data-slot="sidebar-inset"] > main { max-width: none; }`} />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
         <HomeView searchParams={searchParams} />
@@ -95,7 +95,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   return (
     <>
       {/* Two columns of cards: the month and A revisar on the left, categories and upcoming on the right. On the phone the columns dissolve into one stack in that order. */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_500px] 2xl:grid-cols-[minmax(0,1fr)_620px] lg:items-start">
         <div className="contents lg:flex lg:flex-col lg:gap-4">
           <SpentCell data={data} daily={daily.slice(0, day)} days={days} />
           <section aria-label="A revisar" className="overflow-hidden rounded-2xl border border-border bg-card pt-5 lg:pt-6">

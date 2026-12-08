@@ -164,7 +164,7 @@ One family, **Geist**, with tabular figures on the body; Geist Mono only for raw
 
 **App shell.** Sidebar on the left (232px, same color as the canvas, border on the right): wordmark, the seven screens with icons, then accounts (balance) and cards (bill, "vence 10/12" as muted subtitle), and at the bottom Ajustes, Ocultar valores and the last sync. Active item: Raised background, Ink text, no accent border. On phones: bottom tab bar (Início, Transações, Recorrentes, Contas, Mais).
 
-**Início (Polar).** Separate cards (`rounded-2xl`, 1px border, `bg-card`, 16px apart) in two columns: a wide one and a 360px one on the right, each stacking its cards at its own height.
+**Início (Polar).** Separate cards (`rounded-2xl`, 1px border, `bg-card`, 16px apart) in two columns, up to 1600px wide: a wide one and one on the right (400px, 500px from xl, 620px from 2xl), each stacking its cards at its own height.
 - Left: Gasto do mês, with a link to Categorias: "X restantes" at hero size ("acima" in red when over) and "de Y orçados" below it, the month's cumulative spending as a blue line with a light fill, against a dashed pace line; below it, A revisar (below) in its own card.
 - Right: Categorias (top 5 with budget bars), then Próximas cobranças.
 - On the phone, one stack: the month, A revisar, Categorias, Próximas cobranças.
