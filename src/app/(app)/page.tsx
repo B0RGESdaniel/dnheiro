@@ -21,10 +21,14 @@ import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
+  // The frame stays outside Suspense: the loading state already sits where the cards will.
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-      <HomeView searchParams={searchParams} />
-    </Suspense>
+    <div className="mx-auto max-w-[1120px]">
+      <PageStyle css={`[data-slot="sidebar-inset"] > main { max-width: none; }`} />
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+        <HomeView searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -89,8 +93,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
     .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 
   return (
-    <div className="mx-auto max-w-[1120px]">
-      <PageStyle css={`[data-slot="sidebar-inset"] > main { max-width: none; }`} />
+    <>
       {/* Two columns of cards: the month and A revisar on the left, categories and upcoming on the right. On the phone the columns dissolve into one stack in that order. */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="contents lg:flex lg:flex-col lg:gap-4">
@@ -113,7 +116,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
           <IncomeCell month={month} total={data.totals.income} items={income} />
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
