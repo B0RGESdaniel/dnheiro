@@ -88,8 +88,8 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
             {ready.length === 0 ? <Empty>Nenhuma. Uma meta fica pronta quando o guardado chega ao valor dela.</Empty> : <ul>{ready.map(row)}</ul>}
             {archived.length > 0 ? (
               <details>
-                <summary className="mt-4 mb-1 flex cursor-pointer gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Arquivadas <span className="ml-auto tracking-normal normal-case">{archived.length}</span>
+                <summary className="mt-6 mb-1.5 flex cursor-pointer items-baseline gap-2 t-section">
+                  Arquivadas <span className="text-muted-foreground tabular-nums">{archived.length}</span>
                 </summary>
                 <ul>{archived.map(row)}</ul>
               </details>
@@ -112,14 +112,14 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
 }
 
 /** "R$ 1.589,41" with the cents smaller. */
-function Big({ cents }: { cents: number }) {
+function Big({ cents, size = "hero" }: { cents: number; size?: "hero" | "small" }) {
   const text = formatBRL(cents);
   const comma = text.lastIndexOf(",");
   return (
-    <p className="mt-2 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums">
+    <p className={`mt-3.5 mb-1 ${size === "hero" ? "t-figure" : "t-figure-sm"}`}>
       <span className="privacy:hidden">
         {text.slice(0, comma)}
-        <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
+        <span className={`${size === "hero" ? "text-[24px]" : "text-lg"} text-muted-foreground`}>{text.slice(comma)}</span>
       </span>
       <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
     </p>
@@ -151,7 +151,7 @@ function Summary({ overview, view, selection }: { overview: GoalsOverview; view:
   return (
     <section aria-label="Resumo" className="card tabular-nums">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="text-[13px] font-medium text-soft">{view === "month" ? `Metas em ${monthName(month)}` : "Metas ativas, desde o início"}</h2>
+        <h2 className="t-section">{view === "month" ? `Metas em ${monthName(month)}` : "Metas ativas, desde o início"}</h2>
         <nav aria-label="Período" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
           {tab("month", "Este mês")}
           {tab("all", "Desde o início")}
@@ -161,31 +161,31 @@ function Summary({ overview, view, selection }: { overview: GoalsOverview; view:
         {view === "month" ? (
           <>
             <div>
-              <h3 className="text-[13px] text-soft">Guardado este mês</h3>
+              <h3 className="t-section">Guardado este mês</h3>
               <Big cents={totals.savedThisMonth} />
               <Bar value={totals.savedThisMonth} total={totals.askedThisMonth} />
-              <p className="text-[13px] text-muted-foreground">
+              <p className="t-caption text-soft">
                 de <span className="text-foreground"><Money cents={totals.askedThisMonth} /></span> pedidos pelas metas ativas
               </p>
             </div>
             <div className="md:border-l md:border-border md:pl-5 max-md:border-t max-md:border-border max-md:pt-4">
-              <h3 className="text-[13px] text-soft">Falta este mês</h3>
-              <Big cents={totals.missingThisMonth} />
+              <h3 className="t-section">Falta este mês</h3>
+              <Big cents={totals.missingThisMonth} size="small" />
             </div>
           </>
         ) : (
           <>
             <div>
-              <h3 className="text-[13px] text-soft">Guardado</h3>
+              <h3 className="t-section">Guardado</h3>
               <Big cents={totals.saved} />
               <Bar value={totals.saved} total={totals.target} />
-              <p className="text-[13px] text-muted-foreground">
+              <p className="t-caption text-soft">
                 de <span className="text-foreground"><Money cents={totals.target} /></span> em {count(active.length, "meta", "metas")} · {pct(totals.saved, totals.target)}
               </p>
             </div>
             <div className="md:border-l md:border-border md:pl-5 max-md:border-t max-md:border-border max-md:pt-4">
-              <h3 className="text-[13px] text-soft">Falta</h3>
-              <Big cents={totals.missing} />
+              <h3 className="t-section">Falta</h3>
+              <Big cents={totals.missing} size="small" />
             </div>
           </>
         )}
@@ -196,9 +196,9 @@ function Summary({ overview, view, selection }: { overview: GoalsOverview; view:
 
 function ListHead({ title, note, first }: { title: string; note?: ReactNode; first?: boolean }) {
   return (
-    <h3 className={`${first ? "mt-0" : "mt-4"} mb-1 flex gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase`}>
+    <h3 className={`${first ? "mt-0" : "mt-6"} mb-1.5 flex items-baseline gap-2 t-section`}>
       {title}
-      {note !== undefined && <span className="ml-auto tracking-normal normal-case">{note}</span>}
+      {note !== undefined && <span className="ml-auto t-caption text-muted-foreground">{note}</span>}
     </h3>
   );
 }
@@ -264,7 +264,7 @@ function GoalRow({ goal, view, selection }: { goal: GoalView; view: View; select
 function PanelSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="mt-4 border-t border-border pt-3.5">
-      <h3 className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-[13px] text-soft">
+      <h3 className="t-section mb-2 flex flex-wrap items-baseline justify-between gap-2">
         {title}
         {action}
       </h3>
@@ -283,7 +283,7 @@ function Stat({ label, cents, tone }: { label: string; cents: number; tone?: "wa
   return (
     <div className="rounded-lg border border-divider bg-sunken px-2.5 py-2">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={`font-semibold ${tone === "warning" ? "text-warning" : ""}`}><Money cents={cents} /></p>
+      <p className={`font-medium ${tone === "warning" ? "text-warning" : ""}`}><Money cents={cents} /></p>
     </div>
   );
 }
@@ -305,12 +305,12 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
   const series = chartSeries(goal.history, month, goal.state === "active" ? end : null, goal.targetAmount).map((p) => ({ ...p, label: shortMonth(p.month) }));
   return (
     <div className="tabular-nums">
-      <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+      <h2 className="t-title flex flex-wrap items-center gap-2">
         <ColorDot color={goal.color} />
         <span className="min-w-0 truncate">{goal.name}</span>
         <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${badge.className}`}>{badge.label}</span>
       </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+      <p className="t-caption mt-1 text-soft">
         {goal.progressMode === "monthly" ? <>aporte mensal de <Money cents={goal.monthlyAmount ?? 0} /></> : `data final ${goal.targetMonth ? monthYear(goal.targetMonth) : "—"}`} · valor{" "}
         <Money cents={goal.targetAmount} />
       </p>
@@ -323,8 +323,8 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
         </div>
       ) : (
         <p className="mt-3 flex items-baseline gap-2">
-          <span className="text-2xl font-medium tracking-tight"><Money cents={goal.saved} /></span>
-          <span className="text-muted-foreground">de <Money cents={goal.targetAmount} /></span>
+          <span className="t-figure"><Money cents={goal.saved} /></span>
+          <span className="text-[15px] text-muted-foreground">de <Money cents={goal.targetAmount} /></span>
         </p>
       )}
 
@@ -333,18 +333,18 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
           {goal.progressMode === "monthly" ? (
             goal.pace.arrival ? (
               <>
-                Guardando <Money cents={goal.monthlyAmount ?? 0} /> por mês, chega em <b className="font-semibold">{monthYear(goal.pace.arrival)}</b>.
+                Guardando <Money cents={goal.monthlyAmount ?? 0} /> por mês, chega em <b className="font-medium">{monthYear(goal.pace.arrival)}</b>.
               </>
             ) : (
               "Sem aporte mensal definido."
             )
           ) : goal.pace.monthsLeft === 0 ? (
             <>
-              A data final passou: faltam <b className="font-semibold"><Money cents={goal.pace.ask} /></b>.
+              A data final passou: faltam <b className="font-medium"><Money cents={goal.pace.ask} /></b>.
             </>
           ) : (
             <>
-              Para chegar em {goal.targetMonth && monthYear(goal.targetMonth)}: <b className="font-semibold"><Money cents={goal.pace.ask} />/mês</b> nos próximos{" "}
+              Para chegar em {goal.targetMonth && monthYear(goal.targetMonth)}: <b className="font-medium"><Money cents={goal.pace.ask} />/mês</b> nos próximos{" "}
               {count(goal.pace.monthsLeft ?? 0, "mês", "meses")}.
             </>
           )}{" "}
@@ -403,7 +403,7 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
             </ul>
             {goal.toWithdraw > 0 && (
               <p className="mt-2 rounded-lg border border-warning/35 bg-warning-soft/70 p-2.5 text-[13px]">
-                Resgate <b className="font-semibold"><Money cents={goal.toWithdraw} /></b> das aplicações da meta para cobrir esses gastos. Zera sozinho quando o Pluggy mostrar o resgate;
+                Resgate <b className="font-medium"><Money cents={goal.toWithdraw} /></b> das aplicações da meta para cobrir esses gastos. Zera sozinho quando o Pluggy mostrar o resgate;
                 se ele não mostrar, use &ldquo;Já resgatei&rdquo;.
               </p>
             )}
@@ -430,11 +430,11 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
 function HoldingDetail({ holding, goals }: { holding: NewHolding; goals: Awaited<ReturnType<typeof listGoalOptions>> }) {
   return (
     <div className="tabular-nums">
-      <h2 className="pr-7 text-lg font-semibold">Aplicação nova</h2>
-      <p className="mt-0.5 truncate text-xs text-muted-foreground" title={holding.name}>
+      <h2 className="t-title pr-7">Aplicação nova</h2>
+      <p className="t-caption mt-1 truncate text-soft" title={holding.name}>
         {shortInvestmentName(holding.name)} · chegou em {formatShortDate(todayInSaoPaulo(holding.firstSeen))}
       </p>
-      <p className="mt-3 text-2xl font-medium tracking-tight"><Money cents={holding.balance} /></p>
+      <p className="t-figure mt-3.5"><Money cents={holding.balance} /></p>
       <PanelSection title="De qual meta é?">
         <NewHoldingChoice investmentId={holding.id} balance={holding.balance} goals={goals} />
         <p className="mt-2 text-xs text-muted-foreground">Aplicações que chegam no sync aparecem aqui até você escolher. &ldquo;Deixar sem meta&rdquo; não pergunta de novo.</p>
