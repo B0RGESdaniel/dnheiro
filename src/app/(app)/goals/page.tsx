@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { GaugeSummary, SEGMENTED, segment } from "@/components/gauge-summary";
+import { GaugeSummary } from "@/components/gauge-summary";
+import { SummaryViewMenu } from "@/components/summary-switch";
 import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
 import { GoalChart } from "@/features/goals/components/goal-chart";
 import {
@@ -110,17 +111,15 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
 /** Este mês: saved × what the active goals expect this month. Desde o início: total saved × their targets. */
 function Summary({ overview, view, selection }: { overview: GoalsOverview; view: View; selection: Selection }) {
   const { totals, month } = overview;
-  const tab = (to: View, label: string) => (
-    <Link href={hrefFor(to, selection)} scroll={false} aria-current={view === to ? "true" : undefined} className={segment(view === to)}>
-      {label}
-    </Link>
-  );
   return (
-    <section aria-label="Resumo" className="card relative pt-12">
-      <nav aria-label="Período" className={`absolute top-3 right-3 ${SEGMENTED}`}>
-        {tab("month", "Este mês")}
-        {tab("all", "Desde o início")}
-      </nav>
+    <section aria-label="Resumo" className="card relative">
+      <SummaryViewMenu
+        value={view}
+        options={[
+          { value: "month", label: "Este mês", href: hrefFor("month", selection) },
+          { value: "all", label: "Desde o início", href: hrefFor("all", selection) },
+        ]}
+      />
       {view === "month" ? (
         <GaugeSummary
           label="Guardado do esperado no mês"

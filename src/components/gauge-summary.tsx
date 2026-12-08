@@ -26,7 +26,7 @@ const ARC = "M12 62 A50 50 0 0 1 112 62";
 export function GaugeSummary({ left, right, fill, tone = "positive", label }: { left: Side; right: Side; fill: number; tone?: GaugeTone; label: string }) {
   const value = Math.max(0, Math.min(100, Number.isFinite(fill) ? fill : 0));
   return (
-    <div className="grid grid-cols-2 items-end gap-x-4 gap-y-3.5 tabular-nums sm:grid-cols-[1fr_auto_1fr] sm:gap-x-11">
+    <div className="grid grid-cols-2 items-center gap-x-4 gap-y-3.5 tabular-nums sm:grid-cols-[1fr_auto_1fr] sm:gap-x-11">
       <Figure side={left} className="text-left sm:text-right" />
       <svg viewBox="0 0 124 70" role="img" aria-label={`${label}: ${Math.round(value)}%`} className="order-first col-span-2 w-40 justify-self-center sm:order-none sm:col-span-1 sm:w-[150px]">
         <path d={ARC} fill="none" stroke="var(--bar-soft)" strokeWidth={12} strokeLinecap="round" />
@@ -54,13 +54,10 @@ function Figure({ side, className }: { side: Side; className: string }) {
     );
   }
   return (
-    <div className={`min-w-0 pb-0.5 ${className}`}>
+    <div className={`min-w-0 ${className}`}>
       <p className="t-figure-sm max-sm:text-2xl">{figure}</p>
       <p className="mt-1.5 t-caption text-soft">{side.label}</p>
     </div>
   );
 }
 
-/** The segmented control in a summary card's top right corner (Este mês / Desde o início). */
-export const SEGMENTED = "inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]";
-export const segment = (on: boolean) => `rounded-md px-2.5 py-0.5 ${on ? "bg-card text-foreground shadow-sm" : "text-soft hover:text-foreground"}`;
