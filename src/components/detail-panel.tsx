@@ -88,7 +88,7 @@ export function PanelEmpty({ hint }: { hint: string }) {
     <div className="grid flex-1 place-items-center px-5 text-center">
       <div>
         <p className="font-medium">Selecione para ver detalhes</p>
-        <p className="mt-1 text-[13px] text-muted-foreground">{hint}</p>
+        <p className="t-caption mt-1 text-muted-foreground">{hint}</p>
       </div>
     </div>
   );
@@ -98,7 +98,7 @@ export function PanelEmpty({ hint }: { hint: string }) {
 export function PanelSection({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} className="mt-4 border-t border-border pt-3.5">
-      <h3 className="mb-2 flex items-baseline justify-between gap-3 text-[13px] text-soft">
+      <h3 className="t-section mb-2 flex items-baseline justify-between gap-3">
         {title}
         {aside}
       </h3>
@@ -112,10 +112,10 @@ export function BigAmount({ cents, className = "" }: { cents: number; className?
   const text = formatBRL(cents);
   const comma = text.lastIndexOf(",");
   return (
-    <p className={`mt-2 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums ${className}`}>
+    <p className={`t-figure mt-3 mb-2 ${className}`}>
       <span className="privacy:hidden">
         {text.slice(0, comma)}
-        <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
+        <span className="text-[24px] text-muted-foreground">{text.slice(comma)}</span>
       </span>
       <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
     </p>

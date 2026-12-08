@@ -27,7 +27,7 @@ export function MonthNav({
           <ChevronLeft aria-hidden />
         </Link>
       </Button>
-      <Title className={`text-center text-2xl font-semibold first-letter:uppercase ${className ?? ""}`}>{children}</Title>
+      <Title className={`t-title text-center first-letter:uppercase ${className ?? ""}`}>{children}</Title>
       <Button variant="outline" size="icon" className="max-sm:size-11" asChild>
         <Link href={next} aria-label="Próximo mês">
           <ChevronRight aria-hidden />

@@ -72,7 +72,7 @@ export function PageTitle() {
   const item = Object.values(MENUS)
     .flat()
     .find((i) => inArea(pathname, i.href));
-  return item ? <h1 className="text-lg font-semibold">{item.label}</h1> : null;
+  return item ? <h1 className="t-title">{item.label}</h1> : null;
 }
 
 export type MoneyLink = { href: string; name: string; color: string; sub?: string; amount: ReactNode; negative?: boolean };

@@ -85,6 +85,22 @@ body {
   .card {
     @apply rounded-xl border border-border bg-card p-5 text-card-foreground;
   }
+  /* Type roles (DESIGN.md, Typography). Size, weight and tracking only; color stays with the element. */
+  .t-title {
+    @apply text-xl leading-[1.3] font-medium tracking-[-0.01em];
+  }
+  .t-section {
+    @apply text-[15px] leading-[1.4] font-normal;
+  }
+  .t-figure {
+    @apply text-[40px] leading-none font-light tracking-[-0.035em] tabular-nums;
+  }
+  .t-figure-sm {
+    @apply text-[28px] leading-none font-light tracking-[-0.03em] tabular-nums;
+  }
+  .t-caption {
+    @apply text-[13px] leading-[1.4];
+  }
   /* A page's content outside its summary card: flat on the canvas, rows split by space, not lines. */
   .flat {
     --divider: transparent;
@@ -110,7 +126,7 @@ body {
   --secondary: #1a1a1d;
   --secondary-foreground: #ededef;
   --muted: #1a1a1d;
-  --muted-foreground: #8b8b93;
+  --muted-foreground: #9a9aa3;
   --accent: #1a1a1d;
   --accent-foreground: #ededef;
   --destructive: #ff5a5f;

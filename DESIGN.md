@@ -8,7 +8,7 @@ colors:
   popover: "#161618"
   ink: "#ededef"
   text-secondary: "#b4b4bb"
-  text-muted: "#8b8b93"
+  text-muted: "#9a9aa3"
   text-faint: "#5a5a62"
   border: "#1c1c1f"
   border-input: "#2a2a2f"
@@ -29,7 +29,7 @@ typography:
   headline:
     fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "20px"
-    fontWeight: 400
+    fontWeight: 500
     lineHeight: 1.3
   hero:
     fontFamily: "Geist, system-ui, sans-serif"
@@ -40,14 +40,19 @@ typography:
     fontFeature: "\"tnum\""
   figure:
     fontFamily: "Geist, system-ui, sans-serif"
-    fontSize: "32px"
+    fontSize: "40px"
     fontWeight: 300
     lineHeight: 1
-    letterSpacing: "-0.03em"
+    letterSpacing: "-0.035em"
     fontFeature: "\"tnum\""
   section-title:
     fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.4
+  caption:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.4
   body:
@@ -120,8 +125,8 @@ The approved mock (Início, Recorrentes, Início no celular, Fontes, Cores) is t
 - **Raised** (#1a1a1d, `bg-muted`/`bg-accent`): active nav item, selected segment, hover on rows.
 - **Popover** (#161618): menus, dialogs, popovers.
 - **Ink** (#ededef, `text-foreground`): figures, names, values.
-- **Text Secondary** (#b4b4bb, `text-soft`): supporting values (sidebar balances, category name in a select).
-- **Text Muted** (#8b8b93, `text-muted-foreground`): labels, section titles' counts, metadata, dates. At least 4.5:1 on the canvas.
+- **Text Secondary** (#b4b4bb, `text-soft`): supporting text the user reads: the line under a figure ("de R$ 4.800 orçados · restam …"), a row's budget, sidebar balances, the category name in a select.
+- **Text Muted** (#9a9aa3, `text-muted-foreground`): labels, counts beside a title, dates, the cents of a figure. Not for a sentence the user has to read (that is Text Secondary).
 - **Text Faint** (#5a5a62, `text-faint`): decoration only (chevrons, the pace line). Never information.
 - **Border** (#1c1c1f) around blocks and between cells; **Input** (#2a2a2f) on inputs, secondary buttons and the menu's edge; **Divider** (#1a1a1d) between rows inside a block.
 
@@ -149,12 +154,15 @@ User colors (categories, accounts, tags, goals) appear only as a dot (`ColorDot`
 
 One family, **Geist**, with tabular figures on the body; Geist Mono only for raw bank descriptions and rule patterns.
 
-- **Headline** (400, 20px): page title.
-- **Hero** (300, 56px, tracking −0.035em): the one dominant figure of a screen ("X restantes").
-- **Figure** (300, 32px): figures in a summary cell; 20px for the small stats beside the hero.
-- **Section title** (400, 15px): the title of a cell or list section, with the count in Text Muted ("Parcelas 4") and a plain link on the right ("Ver todas").
+- **Headline** (500, 20px, `.t-title`): page title and the detail panel's title.
+- **Hero** (300, 56px, tracking −0.035em): the one dominant figure of the Início ("X restantes").
+- **Figure** (300, 40px, `.t-figure`): the main figure of a summary card or a detail panel; 28px (`.t-figure-sm`) for the figure beside it. Cents in Text Muted at 60% of the size.
+- **Section title** (400, 15px, `.t-section`, Ink): the title of a card, a list section or a panel section, with the count in Text Muted ("Transações 4") and a plain link on the right ("Ver todas"). A title is never smaller or fainter than the rows under it; a group row is 15px 500.
 - **Body** (14px): rows, forms, buttons.
-- **Label** (12px, Text Muted): metadata, dates, captions.
+- **Caption** (13px, `.t-caption`, Text Secondary): the line under a figure, a row's subtitle, a panel's line of facts.
+- **Label** (12px, Text Muted): dates, counts, metadata.
+
+Weights are 300 (figures), 400 and 500 (titles, group rows). No ad-hoc sizes: a new role goes here first.
 
 **Suffixes are muted.** "/mês", "de R$ 432", "restantes" sit beside the figure at 15px in Text Muted.
 
