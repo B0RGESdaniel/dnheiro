@@ -196,7 +196,7 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 - **Chart**: the item's history; totals and references live here (the budget as the dashed line, whose legend edits it; a card's bills as navigable bars). One sentence under it (`PanelNote`) only when it adds something.
 - **Properties** (`PanelProps`/`PanelProp`): label on the left, value on the right, a chevron when it edits. What the top shows doesn't come back here.
 - **Lists** (`PanelSection` with title and count): only what the list adds. Transactions last, one line each (`PanelTxRows`): date (12px muted), description, amount; the category pill only in a group's panel, where categories mix.
-- **Spacing**: sections 24px apart with a divider in the middle (24px above and below it); list rows 10px top and bottom (~40px), properties at least 36px tall.
+- **Spacing**: 28px from the panel's edges (20px on the phone), 28px above the top; at the top, 6px between the figure and its label and note, 24px between name and figure; sections 24px apart with a divider in the middle (24px above and below it); list rows 10px top and bottom (~40px), properties at least 36px tall.
 
 **Where actions live.** Create sits in the screen header. Every action on the selected item (Editar regra, Mudar categoria, Encerrar, Excluir) lives in the panel's "⋯" menu; Excluir last, after a separator, in red. If one action is the obvious next step, it can stay visible as a button beside the "⋯". Rarely used settings (a recurring item's match rule) are never laid out in the panel body. There are no inline "+ add" buttons in the body: a child joins its parent through its own property (a category's group, a holding's goal), and creating one with no other place (a category's new rule) is in the "⋯".
 

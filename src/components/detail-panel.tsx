@@ -76,7 +76,7 @@ export function LoadingWithPanel() {
 /** As tall as the top bar, so both lines meet. */
 export function PanelHeader({ title, actions, close }: { title?: ReactNode; actions?: ReactNode; close?: ReactNode }) {
   return (
-    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-5">
+    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-5 lg:px-7">
       <div className="min-w-0 flex-1 truncate font-medium">{title}</div>
       {actions}
       {close}
@@ -85,12 +85,12 @@ export function PanelHeader({ title, actions, close }: { title?: ReactNode; acti
 }
 
 export function PanelBody({ children }: { children: ReactNode }) {
-  return <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>;
+  return <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-8 lg:px-7 lg:pt-7">{children}</div>;
 }
 
 export function PanelEmpty({ hint }: { hint: string }) {
   return (
-    <div className="grid flex-1 place-items-center px-5 text-center">
+    <div className="grid flex-1 place-items-center px-5 text-center lg:px-7">
       <div>
         <p className="font-medium">Selecione para ver detalhes</p>
         <p className="t-caption mt-1 text-muted-foreground">{hint}</p>
@@ -121,16 +121,16 @@ export function PanelTop({
   note?: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4">
-      <p className="mb-0.5 text-xs text-muted-foreground">{kicker}</p>
-      <p className="mb-0.5 text-right text-xs text-muted-foreground">{label}</p>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6">
+      <p className="mb-1.5 text-xs text-muted-foreground">{kicker}</p>
+      <p className="mb-1.5 text-right text-xs text-muted-foreground">{label}</p>
       <p className="t-title flex min-w-0 items-center gap-2">
         {dot !== undefined && <ColorDot color={dot} />}
         <span className="min-w-0 break-words">{name}</span>
       </p>
       <div className="t-figure-sm text-right whitespace-nowrap">{figure}</div>
       <span />
-      <div className="mt-0.5 text-right text-xs whitespace-nowrap text-soft">{note}</div>
+      <div className="mt-1.5 text-right text-xs whitespace-nowrap text-soft">{note}</div>
     </div>
   );
 }

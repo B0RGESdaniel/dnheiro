@@ -174,7 +174,7 @@ export function TransactionPanel({
         }
       />
       {step && (
-        <p className="flex items-center justify-between border-b border-border bg-background px-5 py-1.5 text-xs text-muted-foreground tabular-nums">
+        <p className="flex items-center justify-between border-b border-border bg-background px-5 py-1.5 text-xs lg:px-7 text-muted-foreground tabular-nums">
           {step.position > 0 ? `${step.position} de ${step.total} para revisar` : `${step.total} para revisar`}
           <Button variant="link" onClick={onNext} className="h-auto p-0 text-xs">
             Pular ›
@@ -190,7 +190,7 @@ export function TransactionPanel({
         />
 
         {questions.length > 0 && (
-          <div className="mt-4">
+          <div className="mt-6">
             <TransactionQuestions
               transactionId={tx.id}
               amount={tx.amount}
@@ -205,7 +205,7 @@ export function TransactionPanel({
         )}
 
         {rule && (
-          <div className="mt-4 space-y-2 rounded-lg bg-brand-soft p-3 text-sm">
+          <div className="mt-6 space-y-2 rounded-lg bg-brand-soft p-3 text-sm">
             {rule.stage === "suggest" ? (
               <>
                 <div className="flex items-start justify-between gap-2">
