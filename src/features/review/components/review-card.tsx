@@ -16,7 +16,7 @@ import { REVIEW_PAGE_SIZE, reviewPageHref } from "../review-page";
 import { Money } from "@/features/privacy/components/money";
 import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/option-select";
-import { ColorDot } from "@/components/color-dot";
+import { ColorPill } from "@/components/color-pill";
 
 type Props = {
   /** This page of A revisar: the ones with a question first. */
@@ -260,8 +260,7 @@ function ReviewRow({
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:hidden">
           {tx.kind === "regular" ? (
             <>
-              <ColorDot color={category?.color ?? null} className="size-[7px]" />
-              <span className="truncate">{category?.name ?? "Sem categoria"}</span>
+              <ColorPill color={category?.color}>{category?.name ?? "Sem categoria"}</ColorPill>
             </>
           ) : (
             kindLabel(tx)
@@ -309,6 +308,7 @@ function CategoryPicker({
       disabled={disabled}
       noneLabel="Sem categoria"
       colored
+      pill
       searchable
       options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
       className="h-8 w-full gap-2 border-transparent bg-transparent px-2.5 text-[13px] text-soft shadow-none hover:border-input hover:bg-card data-[size=default]:h-8 max-sm:hidden dark:bg-transparent [&_svg]:size-3 [&_svg]:text-faint"

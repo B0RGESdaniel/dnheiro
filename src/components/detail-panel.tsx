@@ -1,5 +1,6 @@
 import { ChevronRight, X } from "lucide-react";
 import { ColorDot } from "@/components/color-dot";
+import { ColorPill } from "@/components/color-pill";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageStyle } from "@/components/page-style";
@@ -195,14 +196,13 @@ export const propTrigger =
 /** A clickable property value (opens a dialog or a link). */
 export const propButton = "-mr-0 flex min-w-0 items-center rounded-md text-[13px] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 outline-none";
 
-/** Members shown by name and color only (a group's categories). */
+/** Members shown by name and color only, as pills (a group's categories). */
 export function PanelChips({ items }: { items: { id: string; name: string; color: string | null }[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
+    <ul className="flex flex-wrap gap-x-2 gap-y-2 text-[13px]">
       {items.map((i) => (
-        <li key={i.id} className="flex items-center gap-1.5">
-          <ColorDot color={i.color} />
-          {i.name}
+        <li key={i.id} className="flex min-w-0">
+          <ColorPill color={i.color}>{i.name}</ColorPill>
         </li>
       ))}
     </ul>

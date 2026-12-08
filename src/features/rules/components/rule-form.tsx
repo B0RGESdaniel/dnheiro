@@ -169,6 +169,7 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
                   { value: TRANSFER_OPTION, label: "⇄ Marcar como transferência" },
                   { value: INCOME_OPTION, label: "+ Marcar como renda (só entradas)" },
                 ]}
+                pill
                 searchable
                 groups={[{ label: "Categorizar em", options: categories.map((c) => ({ value: c.id, label: c.name, color: c.color })) }]}
               />

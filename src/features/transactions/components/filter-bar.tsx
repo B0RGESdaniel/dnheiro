@@ -4,6 +4,7 @@ import { ArrowLeftRight, Calendar, CalendarRange, CircleCheck, CreditCard, ListF
 import { useRouter } from "next/navigation";
 import { startTransition, useOptimistic, useState } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { ColorPill } from "@/components/color-pill";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -75,9 +76,9 @@ export function FilterBar({ filters, current, accounts, categories, projects, re
   };
 
   const active = activeFilterCount(shown);
-  const lists: { key: ListKey; label: string; icon: LucideIcon; options: Option[]; extra?: Option[] }[] = [
+  const lists: { key: ListKey; label: string; icon: LucideIcon; options: Option[]; extra?: Option[]; pill?: boolean }[] = [
     { key: "accountIds", label: "Conta", icon: CreditCard, options: accounts },
-    { key: "categoryIds", label: "Categoria", icon: Shapes, options: categories, extra: [{ id: UNCATEGORIZED, name: "Sem categoria" }] },
+    { key: "categoryIds", label: "Categoria", icon: Shapes, options: categories, extra: [{ id: UNCATEGORIZED, name: "Sem categoria" }], pill: true },
     { key: "recurring", label: "Recorrente", icon: CalendarRange, options: recurring, extra: [{ id: ANY_RECURRING, name: "Qualquer recorrente" }] },
     {
       key: "review",
@@ -129,7 +130,7 @@ export function FilterBar({ filters, current, accounts, categories, projects, re
           <DropdownMenuLabel className="text-xs text-muted-foreground">Filtrar por</DropdownMenuLabel>
           <PeriodMenu filters={shown} current={current} go={go} />
           {lists.map((list) => (
-            <ListMenu key={list.key} label={list.label} icon={list.icon} options={list.options} extra={list.extra} selected={shown[list.key]} onToggle={(value) => toggle(list.key, value)} />
+            <ListMenu key={list.key} label={list.label} icon={list.icon} options={list.options} extra={list.extra} pill={list.pill} selected={shown[list.key]} onToggle={(value) => toggle(list.key, value)} />
           ))}
           {active > 0 && (
             <>
@@ -206,10 +207,10 @@ function PeriodMenu({ filters, current, go }: { filters: TransactionFilters; cur
   );
 }
 
-type ListMenuProps = { label: string; icon: LucideIcon; options: Option[]; extra?: Option[]; selected: string[]; onToggle: (value: string) => void };
+type ListMenuProps = { label: string; icon: LucideIcon; options: Option[]; extra?: Option[]; pill?: boolean; selected: string[]; onToggle: (value: string) => void };
 
 /** Any of the checked values; long lists get a search. */
-function ListMenu({ label, icon, options, extra = [], selected, onToggle }: ListMenuProps) {
+function ListMenu({ label, icon, options, extra = [], pill, selected, onToggle }: ListMenuProps) {
   const [query, setQuery] = useState("");
   const all = [...options, ...extra];
   const summary = selected.length === 1 ? all.find((o) => o.id === selected[0])?.name : selected.length > 1 ? String(selected.length) : undefined;
@@ -219,8 +220,14 @@ function ListMenu({ label, icon, options, extra = [], selected, onToggle }: List
   const shownExtra = extra.filter(matches);
   const item = (o: Option) => (
     <DropdownMenuCheckboxItem key={o.id} checked={selected.includes(o.id)} onCheckedChange={() => onToggle(o.id)} onSelect={(e) => e.preventDefault()}>
-      {o.color && <ColorDot color={o.color} />}
-      <span className="truncate">{o.name}</span>
+      {pill && o.color ? (
+        <ColorPill color={o.color}>{o.name}</ColorPill>
+      ) : (
+        <>
+          {o.color && <ColorDot color={o.color} />}
+          <span className="truncate">{o.name}</span>
+        </>
+      )}
     </DropdownMenuCheckboxItem>
   );
 

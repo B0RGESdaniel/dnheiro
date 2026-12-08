@@ -14,6 +14,7 @@ import { MakeRecurring } from "./make-recurring";
 import { columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "./transaction-columns";
 import { TransactionPanel, type PanelOptions } from "./transaction-panel";
 import { ColorDot } from "@/components/color-dot";
+import { ColorPill } from "@/components/color-pill";
 import { useHeaderLead } from "@/components/header-lead";
 import { PanelEmpty, PanelFrame } from "@/components/detail-panel";
 import { Money } from "@/features/privacy/components/money";
@@ -204,8 +205,11 @@ function TransactionRow({
           <Badges tx={tx} />
         </span>
         <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-[13px]">
-          <ColorDot color={category?.color ?? null} className="size-2" />
-          <span className="truncate">{tx.kind === "transfer" ? transferLabel(tx) : tx.kind === "income" ? "Renda" : (category?.name ?? "Sem categoria")}</span>
+          {tx.kind === "regular" ? (
+            <ColorPill color={category?.color}>{category?.name ?? "Sem categoria"}</ColorPill>
+          ) : (
+            <span className="truncate">{tx.kind === "transfer" ? transferLabel(tx) : "Renda"}</span>
+          )}
         </span>
         <span className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:max-lg:flex">
           <ColorDot color={tx.accountColor} className="size-1.5" />
@@ -369,6 +373,7 @@ function BulkBar({
             disabled={pending}
             noneLabel="Sem categoria"
             colored
+            pill
             searchable
             options={[{ value: KEEP, label: "Categoria: manter" }, ...categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))]}
           />

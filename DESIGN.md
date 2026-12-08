@@ -141,7 +141,7 @@ The approved mock (Início, Recorrentes, Início no celular, Fontes, Cores) is t
 - Badges use the `-soft` background with the colored text (`bg-positive-soft text-positive`).
 
 ### Category colors
-User colors (categories, accounts, tags, goals) appear only as a dot (`ColorDot`) beside the name. The name stays in text color. The category's own color is never used to show budget status.
+Accounts, tags and goals appear as a dot (`ColorDot`) beside the name, in text color. A category on a transaction row, in a category select or filter, and in a group's panel list is a tinted pill (`ColorPill`): fill at 10% of its color, a 1px outline at 35%, the name in its color lightened toward white (62%), fully rounded, no dot. "Sem categoria" keeps the hollow dot and plain text; Renda and transfers stay plain muted text. Where the category is the item itself (the detail panel's top, the Categorias list), it stays dot + name. The category's own color is never used to show budget status.
 
 ### Rules
 **Amounts have no sign.** An expense is in text color with no "−"; income is green with no "+". Red is never "money going out".

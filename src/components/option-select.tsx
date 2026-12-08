@@ -4,6 +4,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { cn } from "cn";
 import { ColorDot } from "@/components/color-dot";
+import { ColorPill } from "@/components/color-pill";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -34,6 +35,8 @@ type Props = Omit<ComponentProps<typeof SelectTrigger>, "children" | "defaultVal
   placeholder?: string;
   /** A hollow ColorDot on the none option, lined up with the options' dots. */
   colored?: boolean;
+  /** Colored options as a ColorPill instead of a dot (categories). */
+  pill?: boolean;
   /** A search box over the options (long lists, like categories); string labels are what it matches. */
   searchable?: boolean;
   name?: string;
@@ -45,7 +48,8 @@ export function OptionSelect({ searchable, ...props }: Props) {
   return searchable ? <SearchSelect {...props} /> : <PlainSelect {...props} />;
 }
 
-function OptionLabel({ option }: { option: SelectOption }) {
+function OptionLabel({ option, pill }: { option: SelectOption; pill?: boolean }) {
+  if (pill && option.color !== undefined) return <ColorPill color={option.color}>{option.label}</ColorPill>;
   return (
     <>
       {option.color !== undefined && <ColorDot color={option.color} />}
@@ -54,10 +58,10 @@ function OptionLabel({ option }: { option: SelectOption }) {
   );
 }
 
-function PlainSelect({ value, onValueChange, options = [], groups = [], noneLabel, placeholder, colored, name, required, disabled, ...triggerProps }: Props) {
+function PlainSelect({ value, onValueChange, options = [], groups = [], noneLabel, placeholder, colored, pill, name, required, disabled, ...triggerProps }: Props) {
   const item = (o: SelectOption) => (
     <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
-      <OptionLabel option={o} />
+      <OptionLabel option={o} pill={pill} />
     </SelectItem>
   );
   return (
@@ -102,6 +106,7 @@ function SearchSelect({
   noneLabel,
   placeholder,
   colored,
+  pill,
   name,
   disabled,
   size = "default",
@@ -126,7 +131,7 @@ function SearchSelect({
         setOpen(false);
       }}
     >
-      <OptionLabel option={o} />
+      <OptionLabel option={o} pill={pill} />
       <CheckIcon className={cn("ml-auto size-4", o === selected ? "opacity-100" : "opacity-0")} />
     </CommandItem>
   );
@@ -145,7 +150,7 @@ function SearchSelect({
           className={cn(selectTriggerClassName, className)}
           {...triggerProps}
         >
-          <span data-slot="select-value">{selected ? <OptionLabel option={selected} /> : placeholder}</span>
+          <span data-slot="select-value">{selected ? <OptionLabel option={selected} pill={pill} /> : placeholder}</span>
           <ChevronDownIcon className="size-4 opacity-50" />
         </button>
       </PopoverTrigger>
