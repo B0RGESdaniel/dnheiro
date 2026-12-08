@@ -86,7 +86,7 @@ function useAction() {
 /** The panel's title: the item's dot and name. */
 export function RecurringTitle({ item }: { item: Pick<RecurringListItem, "name" | "categoryColor"> }) {
   return (
-    <span className="flex min-w-0 items-center gap-2.5 text-lg font-normal">
+    <span className="flex min-w-0 items-center gap-2.5 t-title">
       <ColorDot color={item.categoryColor} className="size-2" />
       <span className="truncate">{item.name}</span>
     </span>
@@ -223,11 +223,11 @@ export function RecurringPanel({
   return (
     <div className={`flex flex-col gap-8 text-sm ${pending ? "opacity-60" : ""}`}>
       <div className="flex flex-col gap-2">
-        <p className="text-[40px] leading-[1.05] font-light tracking-[-0.03em] tabular-nums">
+        <p className="t-figure">
           <Money cents={item.expectedAmount} />
           <span className="ml-1.5 text-[15px] tracking-normal text-muted-foreground">/{monthly ? "mês" : "ano"}</span>
         </p>
-        <p className="text-[13px] text-muted-foreground">{facts.join(" · ")}</p>
+        <p className="t-caption text-soft">{facts.join(" · ")}</p>
       </div>
 
       {late.length > 0 && (
@@ -240,7 +240,7 @@ export function RecurringPanel({
 
       {timeline.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h3 className="flex justify-between text-[13px] text-muted-foreground">
+          <h3 className="t-section flex justify-between">
             {monthly ? "Meses" : "Anos"}
             {thisYear && (
               <span className="tabular-nums">
@@ -253,7 +253,7 @@ export function RecurringPanel({
       )}
 
       <section>
-        <h3 className="pb-2 text-[13px] text-muted-foreground">Transações</h3>
+        <h3 className="t-section pb-2">Transações</h3>
         {item.occurrences.length === 0 ? (
           <p className="border-t border-divider pt-2.5 text-muted-foreground">Nenhuma ocorrência reconhecida ainda.</p>
         ) : (

@@ -99,7 +99,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
 /** A summary figure, light, with its muted suffix ("de R$ 432,48", "/mês"). */
 function Figure({ cents, suffix }: { cents: number; suffix?: ReactNode }) {
   return (
-    <p className="text-[32px] leading-none font-light tracking-[-0.03em] tabular-nums">
+    <p className="t-figure">
       <Money cents={cents} />
       {suffix && <span className="text-[15px] tracking-normal text-muted-foreground"> {suffix}</span>}
     </p>
@@ -113,14 +113,14 @@ function Summary({ overview, plans, month }: { overview: ReturnType<typeof recur
   return (
     <section aria-label="Resumo do mês" className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2">
       <div className={cell}>
-        <h2 className="text-[13px] text-muted-foreground">Pago em {monthName(month)}</h2>
+        <h2 className="t-section">Pago em {monthName(month)}</h2>
         <Figure cents={overview.paid} suffix={<>de <Money cents={overview.expected} /></>} />
         <div aria-hidden className="h-[3px] rounded-full bg-bar-soft">
           <span className="block h-full rounded-full bg-positive" style={{ width: `${overview.expected > 0 ? Math.min(100, (overview.paid / overview.expected) * 100) : 0}%` }} />
         </div>
       </div>
       <div className={cell}>
-        <h2 className="text-[13px] text-muted-foreground">Parcelas</h2>
+        <h2 className="t-section">Parcelas</h2>
         <Figure cents={monthly} suffix="/mês" />
       </div>
     </section>
@@ -129,7 +129,7 @@ function Summary({ overview, plans, month }: { overview: ReturnType<typeof recur
 
 function SectionTitle({ id, title, count }: { id?: string; title: string; count: number }) {
   return (
-    <h2 id={id} className="mb-1.5 px-3 text-sm font-normal">
+    <h2 id={id} className="t-section mb-1.5 px-3">
       {title} <span className="text-muted-foreground tabular-nums">{count}</span>
     </h2>
   );
@@ -340,18 +340,18 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
   return (
     <div className="flex flex-col gap-8 text-sm">
       <div className="flex flex-col gap-2">
-        <p className="text-[40px] leading-[1.05] font-light tracking-[-0.03em] tabular-nums">
+        <p className="t-figure">
           <Money cents={plan.amount} />
           <span className="ml-1.5 text-[15px] tracking-normal text-muted-foreground">/mês · {plan.total}×</span>
         </p>
-        <p className="text-[13px] text-muted-foreground">{facts.join(" · ")}</p>
-        <p className="text-[13px] text-muted-foreground tabular-nums">
+        <p className="t-caption text-soft">{facts.join(" · ")}</p>
+        <p className="t-caption text-soft tabular-nums">
           total <Money cents={total} /> · falta <Money cents={plan.remainingAmount} /> · termina {shortMonth(plan.upcoming.at(-1)!.date)}
         </p>
       </div>
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-[13px] text-muted-foreground">Parcelas</h3>
+        <h3 className="t-section">Parcelas</h3>
         <ol className="grid grid-cols-6 gap-1.5">
           {numbers.map((n) => {
             const date = dateOf(n);
@@ -370,7 +370,7 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
       </section>
 
       <section>
-        <h3 className="flex items-baseline justify-between pb-2 text-[13px] text-muted-foreground">
+        <h3 className="t-section flex items-baseline justify-between pb-2">
           Já lançadas
           <Link href={`/accounts?card=${plan.accountId}`} className="hover:text-foreground">
             Ver faturas
