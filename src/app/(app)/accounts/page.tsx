@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { BigAmount, DetailPanel, PanelSection, LoadingWithPanel } from "@/components/detail-panel";
-import { AccountDialog } from "@/features/accounts/components/account-form";
+import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PropValue } from "@/components/detail-panel";
+import { AccountActions } from "@/features/accounts/components/account-actions";
 import { InvestmentToggle } from "@/features/accounts/components/investment-toggle";
 import { listAccountOverviews, listAccounts, listRecentTransactions, type AccountOverview } from "@/features/accounts/queries";
-import { BillCard, BillStatusBadge } from "@/features/bills/components/bill-card";
-import { listBills, listOpenBillItems } from "@/features/bills/queries";
+import { BillPayments, BillStatusBadge } from "@/features/bills/components/bill-card";
+import { listBillItems, listBills, listOpenBillItems } from "@/features/bills/queries";
 import type { BillParts } from "@/features/cash-flow/projection";
 import { getCardForecast } from "@/features/cash-flow/queries";
 import { listDayTotals } from "@/features/investments/queries";
@@ -31,7 +31,6 @@ import { OPEN_BILL } from "@/features/transactions/filters";
 import { addMonths, formatAgo, formatDateTime, formatShortDate, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
-import { Button } from "@/components/ui/button";
 
 export default function AccountsPage({ searchParams }: PageProps<"/accounts">) {
   return (
@@ -48,7 +47,8 @@ const OPEN_ITEMS = 8;
 /** Projected bills after the open one. */
 const UPCOMING = 3;
 
-type State = { range: Range; view: NetWorthView; hidden: string[]; account: string | null; card: string | null };
+/** `bill`: the card bill on screen in its panel (a closed bill's id, or `f:<due>` for a forecast one); null is the open one. */
+type State = { range: Range; view: NetWorthView; hidden: string[]; account: string | null; card: string | null; bill: string | null };
 
 function hrefFor(state: State, change: Partial<State> = {}): string {
   const next = { ...state, ...change };
@@ -58,6 +58,7 @@ function hrefFor(state: State, change: Partial<State> = {}): string {
   if (next.hidden.length > 0) params.set("hide", next.hidden.join(","));
   if (next.account) params.set("a", next.account);
   if (next.card) params.set("card", next.card);
+  if (next.card && next.bill) params.set("bill", next.bill);
   const query = params.toString();
   return query ? `/accounts?${query}` : "/accounts";
 }
@@ -89,6 +90,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
     hidden: (one(params.hide) ?? "").split(",").filter(Boolean),
     account: accounts.some((a) => a.id === one(params.a) && a.type === "checking") ? one(params.a)! : null,
     card: cards.some((c) => c.id === one(params.card)) ? one(params.card)! : null,
+    bill: one(params.bill) ?? null,
   };
 
   const checking = accounts.filter((a) => a.type === "checking");
@@ -195,7 +197,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
                     key={card.id}
                     card={card}
                     today={today}
-                    href={hrefFor(state, { card: state.card === card.id ? null : card.id, account: null })}
+                    href={hrefFor(state, { card: state.card === card.id ? null : card.id, account: null, bill: null })}
                     selected={state.card === card.id}
                   />
                 ))}
@@ -205,13 +207,13 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
         </div>
 
         <DetailPanel
-          title={selectedCard ? "Cartão" : "Conta"}
+          title={selectedCard ? "Cartão de crédito" : "Conta"}
           actions={selectedId && <EditAccount id={selectedId} />}
           closeHref={hrefFor(closed)} hint="Clique numa conta para ver o saldo ao longo do tempo, ou num cartão para ver as faturas.">
           {selectedAccount ? (
             <AccountDetail account={selectedAccount} points={history.get(selectedAccount.id) ?? []} />
           ) : selectedCard ? (
-            <CardDetail card={selectedCard} today={today} />
+            <CardDetail card={selectedCard} today={today} selected={state.bill} hrefOf={(bill) => hrefFor(state, { bill })} />
           ) : null}
         </DetailPanel>
       </div>
@@ -311,16 +313,29 @@ function CardRows({ card, today, href, selected }: { card: CardOverview; today: 
 async function EditAccount({ id }: { id: string }) {
   const account = (await listAccounts()).find((a) => a.id === id);
   if (!account) return null;
+  return <AccountActions type={account.type} account={account} />;
+}
+
+/** The panel's transaction rows: date, the bank's description, an optional subtitle, the amount. */
+function TxRows({ rows, empty }: { rows: { id: string; date: string; description: string; amount: number; sub?: ReactNode }[]; empty: string }) {
+  if (rows.length === 0) return <p className="text-[13px] text-muted-foreground">{empty}</p>;
   return (
-    <AccountDialog
-      type={account.type}
-      account={account}
-      trigger={
-        <Button variant="outline" size="sm">
-          Editar
-        </Button>
-      }
-    />
+    <ul className="text-[13px] tabular-nums">
+      {rows.map((t) => (
+        <li key={t.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-baseline gap-2.5 py-1.5">
+          <span className="text-muted-foreground">{formatShortDate(t.date)}</span>
+          <span className="min-w-0">
+            <span className="block truncate font-mono text-xs" title={t.description}>
+              {t.description}
+            </span>
+            {t.sub && <span className="block text-xs text-muted-foreground">{t.sub}</span>}
+          </span>
+          <span className={t.amount > 0 ? "text-positive" : ""}>
+            <Money cents={Math.abs(t.amount)} />
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -328,54 +343,48 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
   const recent = await listRecentTransactions(account.id);
   return (
     <div className="tabular-nums">
-      <h2 className="t-title flex items-center gap-2">
-        <ColorDot color={account.color} />
-        {account.name}
-      </h2>
-      <p className="t-caption mt-1 text-soft">
-        {account.institution} · conta corrente
-        {account.balanceUpdatedAt && ` · atualizado ${formatDateTime(account.balanceUpdatedAt)}`}
-      </p>
-      {account.balance === null ? (
-        <p className="mt-3 text-[13px] text-muted-foreground">Conta sem saldo do banco (importada por arquivo).</p>
-      ) : (
-        <BigAmount cents={account.balance} />
-      )}
-      {points.length > 1 ? (
-        <BalanceChart data={points} />
-      ) : (
-        <p className="text-xs text-muted-foreground">O gráfico do saldo aparece depois de duas sincronizações em dias diferentes.</p>
-      )}
-      {account.balance !== null && (
-        <PanelSection title="Investimento">
-          <InvestmentToggle accountId={account.id} value={account.countsAsInvestment} />
-        </PanelSection>
-      )}
+      <PanelTop
+        name={account.name}
+        dot={account.color}
+        label="Saldo"
+        figure={account.balance === null ? <span className="text-muted-foreground">—</span> : <PanelFigure cents={account.balance} />}
+        note={account.balance === null ? "importada por arquivo" : account.balanceUpdatedAt && `atualizado ${formatDateTime(account.balanceUpdatedAt)}`}
+      />
+      <PanelSection>
+        {points.length > 1 ? (
+          <BalanceChart data={points} />
+        ) : (
+          <p className="text-[13px] text-muted-foreground">O gráfico do saldo aparece depois de duas sincronizações em dias diferentes.</p>
+        )}
+      </PanelSection>
+      <PanelSection>
+        <PanelProps>
+          {account.balance !== null && (
+            <PanelProp label="Conta como investimento">
+              <InvestmentToggle accountId={account.id} value={account.countsAsInvestment} />
+            </PanelProp>
+          )}
+          <PanelProp label="Instituição">
+            <PropValue>{account.institution}</PropValue>
+          </PanelProp>
+        </PanelProps>
+      </PanelSection>
       <PanelSection
-        title="Últimas transações"
+        title="Transações"
         aside={
-          <Link href={`/transactions?account=${account.id}`} className="text-xs text-primary hover:underline">
+          <Link href={`/transactions?account=${account.id}`} className="text-[13px] text-primary hover:underline">
             Ver todas ›
           </Link>
         }
       >
-        {recent.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma.</p>
-        ) : (
-          <ul className="text-[13px]">
-            {recent.map((t) => (
-              <li key={t.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2 border-t border-divider py-1.5 first:border-t-0">
-                <span className="text-muted-foreground">{formatShortDate(t.date)}</span>
-                <span className="truncate">{t.description}</span>
-                <span className={t.amount > 0 ? "text-positive" : ""}><Money cents={t.amount} /></span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <TxRows rows={recent} empty="Nenhuma." />
       </PanelSection>
     </div>
   );
 }
+
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const monthOf = (date: string) => MONTHS[Number(date.slice(5, 7)) - 1]!;
 
 /** "parcelas R$ 340 · recorrentes R$ 55", leaving out what's zero. */
 function partsNote(parts: BillParts) {
@@ -395,111 +404,149 @@ function partsNote(parts: BillParts) {
     ));
 }
 
-async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate }) {
-  const [items, forecast, bills] = await Promise.all([
-    listOpenBillItems(card.id),
-    getCardForecast(card.id, addMonths(today, UPCOMING + 2)),
-    listBills(card.id),
-  ]);
+/** One bar of the card's chart: a closed bill, the open one or a forecast one. */
+type BillBar = { key: string | null; kind: "closed" | "open" | "forecast"; due: string | null; amount: number };
+
+/**
+ * The card's bills as bars, oldest to newest: the last closed ones, the open one, then the forecast ones
+ * (dashed). The selected bar is the bill on screen; clicking another switches the panel to it.
+ */
+function BillsChart({ bars, selected, hrefOf }: { bars: BillBar[]; selected: string | null; hrefOf: (bill: string | null) => string }) {
+  const max = Math.max(1, ...bars.map((b) => b.amount));
+  return (
+    <div>
+      <div className="flex h-24 items-end gap-1.5">
+        {bars.map((b) => {
+          const on = b.key === selected;
+          const fill = b.kind === "forecast" ? "border border-dashed border-input" : on ? "bg-primary" : b.kind === "open" ? "bg-bar-muted" : "bg-bar-soft";
+          return (
+            <Link
+              key={b.key ?? "open"}
+              href={hrefOf(b.key)}
+              scroll={false}
+              aria-label={`Fatura de ${b.due ? monthOf(b.due) : "agora"}`}
+              aria-current={on ? "true" : undefined}
+              className="flex h-full flex-1 items-end rounded-[4px] hover:bg-sunken"
+            >
+              <span
+                className={`w-full rounded-[4px] ${fill} ${on && b.kind === "forecast" ? "border-primary" : ""}`}
+                style={{ height: `${Math.max(4, (b.amount / max) * 100)}%` }}
+              />
+            </Link>
+          );
+        })}
+      </div>
+      <div className="mt-1.5 flex gap-1.5">
+        {bars.map((b) => (
+          <span key={b.key ?? "open"} className={`flex-1 text-center text-[11px] ${b.key === selected ? "text-foreground" : "text-muted-foreground"}`}>
+            {b.due ? monthOf(b.due) : "atual"}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const CLOSED_BARS = 4;
+
+async function CardDetail({
+  card,
+  today,
+  selected,
+  hrefOf,
+}: {
+  card: CardOverview;
+  today: IsoDate;
+  selected: string | null;
+  hrefOf: (bill: string | null) => string;
+}) {
+  const [forecast, bills] = await Promise.all([getCardForecast(card.id, addMonths(today, UPCOMING + 2)), listBills(card.id)]);
   const due = openBillDue(card, today);
   const upcoming = forecast?.slice(1, 1 + UPCOMING) ?? [];
+  // listBills is newest first.
+  const closed = bills.slice(0, CLOSED_BARS).reverse();
+  const bars: BillBar[] = [
+    ...closed.map((b) => ({ key: b.id, kind: "closed" as const, due: b.dueDate, amount: b.totalAmount })),
+    { key: null, kind: "open", due, amount: card.openAmount },
+    ...upcoming.map((f) => ({ key: `f:${f.cycle.due}`, kind: "forecast" as const, due: f.cycle.due, amount: f.total })),
+  ];
+  const current = bars.find((b) => b.key === selected) ?? bars.find((b) => b.kind === "open")!;
+  const bill = current.kind === "closed" ? bills.find((b) => b.id === current.key)! : null;
+  const ahead = current.kind === "forecast" ? upcoming.find((f) => `f:${f.cycle.due}` === current.key)! : null;
+  const items = current.kind === "open" ? await listOpenBillItems(card.id) : bill ? await listBillItems(bill.id) : [];
+  const month = current.due ? monthOf(current.due) : "agora";
+  const state =
+    current.kind === "open" ? "aberta" : current.kind === "forecast" ? "prevista" : bill!.status === "paid" ? "paga" : bill!.dueDate < today ? "vencida" : "fechada";
+
   return (
     <div className="tabular-nums">
-      <h2 className="t-title flex items-center gap-2">
-        <ColorDot color={card.color} />
-        {card.name}
-      </h2>
-      <p className="t-caption mt-1 text-soft">
-        {card.closingDay && card.dueDay ? `fecha dia ${card.closingDay} · vence dia ${card.dueDay}` : "sem dias de fechamento e vencimento"}
-      </p>
+      <PanelTop
+        name={card.name}
+        dot={card.color}
+        label={`Fatura de ${month} · ${state}`}
+        figure={<PanelFigure cents={current.amount} />}
+        note={
+          current.kind === "open"
+            ? [card.expectedClose && `fecha ${formatShortDate(card.expectedClose)}`, due && `vence ${formatShortDate(due)}`].filter(Boolean).join(" · ")
+            : current.due && `vence ${formatShortDate(current.due)}`
+        }
+      />
 
-      <p className="t-section mt-4 flex items-center gap-2">
-        Fatura atual <BillStatusBadge status="open" />
-      </p>
-      <BigAmount cents={card.openAmount} />
-      <p className="t-caption text-soft">
-        {[card.expectedClose && `fecha ${formatShortDate(card.expectedClose)}`, due && `vence ${formatShortDate(due)}`, `${card.purchaseCount} ${card.purchaseCount === 1 ? "compra" : "compras"}`, card.pendingCount > 0 && `${card.pendingCount} pendentes`]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {card.balance !== null && (
-        <div className="mt-3 rounded-lg border border-divider bg-sunken px-2.5 py-2">
-          <p className="text-xs text-muted-foreground">Saldo devedor (banco)</p>
-          <p className="font-medium"><Money cents={-card.balance} /></p>
-          <p className="text-xs text-muted-foreground">inclui as parcelas futuras; é o que entra no patrimônio</p>
-        </div>
+      <PanelSection>
+        <BillsChart bars={bars} selected={current.key} hrefOf={hrefOf} />
+        <PanelNote>
+          {forecast === null
+            ? "Defina os dias de fechamento e vencimento no ⋯ para prever as próximas faturas."
+            : card.balance !== null && (
+                <>
+                  Saldo devedor <Money cents={-card.balance} />, com as parcelas futuras.
+                </>
+              )}
+        </PanelNote>
+      </PanelSection>
+
+      {bill && (
+        <PanelSection title="Pagamento">
+          <BillPayments bill={bill} />
+        </PanelSection>
       )}
 
-      <PanelSection
-        title="Itens da fatura atual"
-        aside={
-          <Link href={`/transactions?account=${card.id}&bill=${OPEN_BILL}`} className="text-xs text-primary hover:underline">
-            Ver todos ›
-          </Link>
-        }
-      >
-        {items.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma compra ainda.</p>
-        ) : (
-          <ul className="text-[13px]">
-            {items.slice(0, OPEN_ITEMS).map((t) => (
-              <li key={t.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2 border-t border-divider py-1.5 first:border-t-0">
-                <span className="text-muted-foreground">{formatShortDate(t.date)}</span>
-                <span className="truncate">
-                  {t.description}
-                  {t.installmentNumber && t.installmentTotal && (
-                    <span className="ml-1.5 rounded bg-muted px-1.5 py-px text-[11px] text-soft">
-                      {t.installmentNumber}/{t.installmentTotal}
-                    </span>
-                  )}
-                </span>
-                <span className={t.amount > 0 ? "text-positive" : ""}><Money cents={-t.amount} /></span>
-              </li>
-            ))}
-            {items.length > OPEN_ITEMS && <li className="pt-1 text-xs text-muted-foreground">e mais {items.length - OPEN_ITEMS}</li>}
-          </ul>
-        )}
-      </PanelSection>
-
-      <PanelSection title="Próximas faturas">
-        {forecast === null ? (
-          <p className="text-[13px] text-muted-foreground">
-            Defina o dia de fechamento e de vencimento em Editar para prever as faturas.
+      {ahead ? (
+        <PanelSection title={`Fatura de ${month}`}>
+          <p className="t-caption text-soft">
+            Já comprometido: {partsNote(ahead.parts)}. Compras novas não entram.{" "}
+            <Link href="/recurring" className="text-primary hover:underline">
+              Parcelas ›
+            </Link>
           </p>
-        ) : (
-          <>
-            <ul className="text-[13px]">
-              {upcoming.map(({ cycle, parts, total }) => (
-                <li key={cycle.due} className="flex items-baseline gap-2 border-t border-divider py-1.5 first:border-t-0">
-                  <span className="min-w-0 flex-1">
-                    vence {formatShortDate(cycle.due)}
-                    {total > 0 && <span className="text-xs text-muted-foreground"> · {partsNote(parts)}</span>}
-                  </span>
-                  <span><Money cents={total} /></span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              O que já está comprometido: parcelas que faltam e recorrentes no cartão. Compras novas não entram.{" "}
-              <Link href="/recurring" className="text-primary hover:underline">
-                Parcelas em Recorrentes ›
-              </Link>
-            </p>
-          </>
-        )}
-      </PanelSection>
-
-      <PanelSection title="Histórico">
-        {bills.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma fatura fechada ainda.</p>
-        ) : (
-          <ul>
-            {bills.map((bill) => (
-              <BillCard key={bill.id} bill={bill} today={today} />
-            ))}
-          </ul>
-        )}
-      </PanelSection>
+        </PanelSection>
+      ) : (
+        <PanelSection
+          title={`Fatura de ${month}`}
+          count={items.length}
+          aside={
+            <Link
+              href={`/transactions?account=${card.id}&bill=${bill ? bill.id : OPEN_BILL}`}
+              className="text-[13px] text-primary hover:underline"
+            >
+              Ver todas ›
+            </Link>
+          }
+        >
+          <TxRows
+            rows={items.slice(0, OPEN_ITEMS).map((t) => ({
+              ...t,
+              amount: -t.amount,
+              sub:
+                [t.installmentNumber && t.installmentTotal && `parcela ${t.installmentNumber} de ${t.installmentTotal}`, t.isPending && "pendente"]
+                  .filter(Boolean)
+                  .join(" · ") || undefined,
+            }))}
+            empty="Nenhuma compra ainda."
+          />
+          {items.length > OPEN_ITEMS && <p className="pt-1 text-xs text-muted-foreground">e mais {items.length - OPEN_ITEMS}</p>}
+        </PanelSection>
+      )}
     </div>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { formatIsoDate } from "@/lib/dates";
@@ -29,8 +28,8 @@ export function BillStatusBadge({ status, overdue = false }: { status: BillStatu
   );
 }
 
-/** A past bill in the card's panel: total, status, its items, the linked payments and the link to one. */
-export function BillCard({ bill, today }: { bill: BillListItem; today: string }) {
+/** A closed bill's payments in the card's panel: the linked ones (each can be unlinked) and linking one. */
+export function BillPayments({ bill }: { bill: BillListItem }) {
   const [pending, startTransition] = useTransition();
   const [candidates, setCandidates] = useState<PaymentCandidate[] | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -69,19 +68,12 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
   const visible = showAll || exact.length === 0 ? (candidates ?? []) : exact;
 
   return (
-    <li className={`space-y-1.5 border-t border-divider py-2.5 text-[13px] first:border-t-0 ${pending ? "opacity-60" : ""}`}>
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <span>vence {formatIsoDate(bill.dueDate).slice(0, 5)}</span>
-        <BillStatusBadge status={bill.status} overdue={bill.dueDate < today} />
-        <Link href={`/transactions?bill=${bill.id}`} className="ml-auto tabular-nums hover:underline" title="Ver os lançamentos">
-          <Money cents={bill.totalAmount} />
-        </Link>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        fechou {formatIsoDate(bill.closeDate).slice(0, 5)} · {bill.transactionCount} {bill.transactionCount === 1 ? "lançamento" : "lançamentos"}
-        {bill.paidAmount > 0 && owed > 0 && <> · falta <Money cents={owed} /></>}
-      </p>
-
+    <div className={`space-y-1.5 text-[13px] ${pending ? "opacity-60" : ""}`}>
+      {bill.paidAmount > 0 && owed > 0 && (
+        <p className="text-xs text-warning">
+          Falta pagar <Money cents={owed} />
+        </p>
+      )}
       {bill.payments.length > 0 && (
         <ul className="space-y-0.5 text-xs text-muted-foreground">
           {bill.payments.map((p) => (
@@ -143,6 +135,6 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
           )}
         </div>
       )}
-    </li>
+    </div>
   );
 }

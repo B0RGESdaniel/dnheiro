@@ -1,30 +1,31 @@
 "use client";
 
+import { propTrigger } from "@/components/detail-panel";
+import { OptionSelect } from "@/components/option-select";
 import { useRun } from "@/lib/use-run";
 import { setCountsAsInvestment } from "../actions";
 
-/** "Tratar como investimento" for a checking account (brokerage cash). */
+/**
+ * "Conta como investimento", a property of a checking account (brokerage cash): its balance leaves Contas
+ * and goes to Investimentos; net worth doesn't change.
+ */
 export function InvestmentToggle({ accountId, value }: { accountId: string; value: boolean }) {
   const { pending, error, run } = useRun();
   return (
-    <div className={pending ? "opacity-60" : ""}>
-      <label className="flex cursor-pointer items-start justify-between gap-3 text-[13px]">
-        <span>
-          Tratar como investimento
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            Para contas de corretora: o saldo sai de Contas e entra em Investimentos. O patrimônio não muda.
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={value}
-          disabled={pending}
-          onChange={(e) => run(() => setCountsAsInvestment(accountId, e.target.checked))}
-          className="mt-0.5 size-4 shrink-0 accent-primary"
-        />
-      </label>
-      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
-    </div>
+    <span className="flex items-center gap-2">
+      {error && <span className="text-xs text-destructive">{error}</span>}
+      <OptionSelect
+        aria-label="Conta como investimento"
+        size="sm"
+        className={propTrigger}
+        value={value ? "yes" : "no"}
+        disabled={pending}
+        onValueChange={(next) => run(() => setCountsAsInvestment(accountId, next === "yes"))}
+        options={[
+          { value: "no", label: "Não" },
+          { value: "yes", label: "Sim, saldo vai para Investimentos" },
+        ]}
+      />
+    </span>
   );
 }

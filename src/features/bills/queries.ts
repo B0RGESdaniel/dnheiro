@@ -142,3 +142,20 @@ export async function listOpenBillItems(cardId: string): Promise<BillItem[]> {
     )
     .orderBy(desc(transactions.date), desc(transactions.amount));
 }
+
+/** A closed bill's items, newest first. */
+export async function listBillItems(billId: string): Promise<BillItem[]> {
+  return db
+    .select({
+      id: transactions.id,
+      date: transactions.date,
+      description: transactions.description,
+      amount: transactions.amount,
+      installmentNumber: transactions.installmentNumber,
+      installmentTotal: transactions.installmentTotal,
+      isPending: transactions.isPending,
+    })
+    .from(transactions)
+    .where(and(eq(transactions.billId, billId), ne(transactions.kind, "transfer")))
+    .orderBy(desc(transactions.date), desc(transactions.amount));
+}
