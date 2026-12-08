@@ -25,11 +25,24 @@ export type EditableGoal = {
 
 
 /** Create (no `goal`) or edit a goal. The form mounts fresh each time it opens. */
-export function GoalDialog({ goal, trigger }: { goal?: EditableGoal; trigger: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function GoalDialog({
+  goal,
+  trigger,
+  open: controlled,
+  onOpenChange,
+}: {
+  goal?: EditableGoal;
+  /** Without one, opened from outside (the panel's "⋯"). */
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{goal ? goal.name : "Nova meta"}</DialogTitle>

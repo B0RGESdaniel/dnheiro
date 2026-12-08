@@ -1,6 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { Ellipsis } from "lucide-react";
+import { useState, useTransition, type ReactNode } from "react";
+import { PropValue, propButton, propTrigger } from "@/components/detail-panel";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ColorDot } from "@/components/color-dot";
 import { OptionSelect } from "@/components/option-select";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -10,6 +14,7 @@ import {
   allocateHolding,
   assignSpending,
   completeGoal,
+  deleteGoal,
   dismissHolding,
   markWithdrawn,
   removeAllocation,
@@ -18,7 +23,6 @@ import {
 } from "../actions";
 import type { GoalOption, HoldingOption } from "../queries";
 import { GoalDialog, type EditableGoal } from "./goal-form";
-import { Money } from "@/features/privacy/components/money";
 import { Button } from "@/components/ui/button";
 
 type Result = { ok: boolean; message?: string; fieldErrors?: Partial<Record<string, string>> };
@@ -37,9 +41,6 @@ function useAction() {
   }
   return { pending, error, run };
 }
-
-const holdingLabel = (h: { name: string; investedAmount: number | null }) =>
-  `${shortInvestmentName(h.name)}${h.investedAmount ? ` · aplicado ${formatBRL(h.investedAmount)}` : ""}`;
 
 /** Whole or part of a holding: the fields shared by "alocar aplicação" and a new holding's choice. */
 function AmountChoice({ whole, setWhole, amount, setAmount, max }: { whole: boolean; setWhole: (v: boolean) => void; amount: string; setAmount: (v: string) => void; max: number | null }) {
@@ -65,62 +66,59 @@ function AmountChoice({ whole, setWhole, amount, setAmount, max }: { whole: bool
   );
 }
 
-/** "+ alocar aplicação": a holding with money, whole or a part. */
-export function AllocateHolding({ goalId, holdings }: { goalId: string; holdings: HoldingOption[] }) {
+/**
+ * The holding's "Meta" property, in its panel in Investimentos: shows the goals it is in and allocates it,
+ * whole or a part, to a goal. Removing an allocation is in the goal's panel.
+ */
+export function HoldingGoalProp({ holding, label, goals }: { holding: HoldingOption; label: string | null; goals: GoalOption[] }) {
   const [open, setOpen] = useState(false);
-  const free = holdings.filter((h) => h.wholeGoalId === null);
-  const [investmentId, setInvestmentId] = useState(free[0]?.id ?? "");
-  const [whole, setWhole] = useState(true);
+  const [goalId, setGoalId] = useState<string | null>(null);
+  const [whole, setWhole] = useState(holding.parts === 0 && holding.wholeGoalId === null);
   const [amount, setAmount] = useState("");
   const { pending, error, run } = useAction();
-  const holding = free.find((h) => h.id === investmentId);
-
-  if (!open) {
-    return (
-      <Button variant="link" onClick={() => setOpen(true)} className="text-xs font-normal">
-        + alocar aplicação
-      </Button>
-    );
-  }
+  const taken = holding.wholeGoalId !== null;
   return (
-    <div className="mt-2 grid w-full gap-2 rounded-lg border border-border bg-card p-3 text-sm font-normal shadow-md">
-      {free.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">Nenhuma aplicação livre: todas as que têm saldo já são inteiras de alguma meta.</p>
-      ) : (
-        <>
-          <OptionSelect
-            aria-label="Aplicação"
-            size="sm"
-            value={investmentId || null}
-            onValueChange={(v) => setInvestmentId(v ?? "")}
-            options={free.map((h) => ({
-              value: h.id,
-              label: (
-                <>
-                  {holdingLabel(h)} · saldo <Money cents={h.balance} />
-                </>
-              ),
-            }))}
-          />
-          <AmountChoice whole={whole} setWhole={setWhole} amount={amount} setAmount={setAmount} max={holding ? holding.balance - holding.parts : null} />
-        </>
-      )}
-      {error && <p className="text-xs text-destructive">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
-          Cancelar
-        </Button>
-        {free.length > 0 && (
-          <Button
-            size="sm"
-            disabled={pending || !investmentId}
-            onClick={() => run(() => allocateHolding(goalId, investmentId, whole ? null : amount), () => setOpen(false))}
-          >
-            Alocar
-          </Button>
-        )}
-      </div>
-    </div>
+    <>
+      <button type="button" className={propButton} onClick={() => setOpen(true)}>
+        <PropValue muted={!label} edit>
+          {label ?? "Sem meta"}
+        </PropValue>
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Alocar {shortInvestmentName(holding.name)}</DialogTitle>
+            <DialogDescription>A aplicação inteira acompanha o saldo e o rendimento; uma parte é um valor fixo. Para tirar de uma meta, abra a meta.</DialogDescription>
+          </DialogHeader>
+          {taken ? (
+            <p className="text-[13px] text-muted-foreground">Ela já é inteira de uma meta.</p>
+          ) : (
+            <div className="grid gap-2">
+              <OptionSelect
+                aria-label="Meta"
+                size="sm"
+                value={goalId}
+                onValueChange={setGoalId}
+                placeholder="Escolha a meta"
+                options={goals.map((g) => ({ value: g.id, label: g.name, color: g.color }))}
+              />
+              <AmountChoice whole={whole} setWhole={setWhole} amount={amount} setAmount={setAmount} max={holding.balance - holding.parts} />
+            </div>
+          )}
+          {error && <p className="text-xs text-destructive">{error}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+            {!taken && (
+              <Button disabled={pending || !goalId} onClick={() => run(() => allocateHolding(goalId!, holding.id, whole ? null : amount), () => setOpen(false))}>
+                Alocar
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -175,69 +173,102 @@ export function SpendingActions({ transactionId, description, goal, pending: toW
   );
 }
 
+/** "Se cair abaixo", a property: whether a goal that reached its value goes back to Ativa when the saved amount dips. */
 export function ReactivateToggle({ goalId, value }: { goalId: string; value: boolean }) {
   const [checked, setChecked] = useState(value);
-  const { run } = useAction();
+  const { error, run } = useAction();
   return (
-    <label className="flex items-start gap-2 text-[13px]">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => {
-          const next = e.target.checked;
+    <span className="flex items-center gap-2">
+      {error && <span className="text-xs text-destructive">{error}</span>}
+      <OptionSelect
+        aria-label="Se cair abaixo do valor"
+        size="sm"
+        className={propTrigger}
+        value={checked ? "yes" : "no"}
+        onValueChange={(v) => {
+          const next = v === "yes";
           setChecked(next);
           run(() => setReactivateOnDip(goalId, next));
         }}
-        className="mt-0.5 size-4 accent-[var(--primary)]"
+        options={[
+          { value: "yes", label: "Volta a Ativa" },
+          { value: "no", label: "Continua pronta" },
+        ]}
       />
-      <span>Voltar a Ativa se o guardado cair abaixo do valor</span>
-    </label>
+    </span>
   );
 }
 
-/** Editing (name, value, mode, deleting) opens from the panel bar. */
-export function GoalEditButton({ goal }: { goal: EditableGoal }) {
+/** A property that opens the goal's edit dialog (value, mode, final date or monthly amount). */
+export function GoalProp({ goal, muted = false, children }: { goal: EditableGoal; muted?: boolean; children: ReactNode }) {
   return (
     <GoalDialog
       goal={goal}
       trigger={
-        <Button variant="outline" size="sm">
-          Editar
-        </Button>
+        <button type="button" className={propButton}>
+          <PropValue muted={muted} edit>
+            {children}
+          </PropValue>
+        </button>
       }
     />
   );
 }
 
-export function GoalActions({ goal, archived, saved, canComplete }: { goal: EditableGoal; archived: boolean; saved: number; canComplete: boolean }) {
+/** The goal panel's "⋯": editing, completing now, archiving, deleting. */
+export function GoalMenu({ goal, archived, saved, canComplete }: { goal: EditableGoal; archived: boolean; saved: number; canComplete: boolean }) {
   const confirm = useConfirm();
   const { pending, error, run } = useAction();
+  const [editing, setEditing] = useState(false);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {canComplete && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={pending}
-          onClick={async () => {
-            if (
-              await confirm({
-                title: `Concluir "${goal.name}" com ${formatBRL(saved)}?`,
-                description: "O valor da meta passa a ser o que ela tem hoje, e ela fica pronta para gastar.",
-                action: "Concluir",
-              })
-            )
-              run(() => completeGoal(goal.id));
-          }}
-        >
-          Concluir agora
-        </Button>
-      )}
-      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => setGoalArchived(goal.id, !archived))}>
-        {archived ? "Desarquivar" : "Arquivar"}
-      </Button>
-      {error && <p className="w-full text-xs text-destructive">{error}</p>}
-    </div>
+    <>
+      {error && <span className="truncate text-xs text-destructive">{error}</span>}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-xs" aria-label="Mais ações" className="text-muted-foreground" disabled={pending}>
+            <Ellipsis aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem onSelect={() => setEditing(true)}>Renomear e cor</DropdownMenuItem>
+          {canComplete && (
+            <DropdownMenuItem
+              onSelect={async () => {
+                if (
+                  await confirm({
+                    title: `Concluir "${goal.name}" com ${formatBRL(saved)}?`,
+                    description: "O valor da meta passa a ser o que ela tem hoje, e ela fica pronta para gastar.",
+                    action: "Concluir",
+                  })
+                )
+                  run(() => completeGoal(goal.id));
+              }}
+            >
+              Concluir agora
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={() => run(() => setGoalArchived(goal.id, !archived))}>{archived ? "Desarquivar" : "Arquivar"}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={async () => {
+              if (
+                await confirm({
+                  title: `Excluir a meta "${goal.name}"?`,
+                  description: "As alocações saem (as aplicações continuam) e os gastos pagos por ela voltam ao orçamento.",
+                  action: "Excluir",
+                  destructive: true,
+                })
+              )
+                run(() => deleteGoal(goal.id));
+            }}
+          >
+            Excluir
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <GoalDialog goal={goal} open={editing} onOpenChange={setEditing} />
+    </>
   );
 }
 

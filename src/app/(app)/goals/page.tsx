@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { DetailPanel, LoadingWithPanel } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
 import { GoalChart } from "@/features/goals/components/goal-chart";
 import {
-  AllocateHolding,
-  GoalActions,
-  GoalEditButton,
+  GoalMenu,
+  GoalProp,
   NewHoldingChoice,
   ReactivateToggle,
   RemoveAllocation,
@@ -16,7 +15,6 @@ import { chartSeries } from "@/features/goals/goals";
 import {
   getGoalsOverview,
   listGoalOptions,
-  listHoldingOptions,
   listNewHoldings,
   type GoalView,
   type GoalsOverview,
@@ -61,7 +59,7 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
   await requireSession();
   const { view: viewParam, g, h } = await searchParams;
   const view: View = viewParam === "all" ? "all" : "month";
-  const [overview, newHoldings, holdings, goalOptions] = await Promise.all([getGoalsOverview(), listNewHoldings(), listHoldingOptions(), listGoalOptions()]);
+  const [overview, newHoldings, goalOptions] = await Promise.all([getGoalsOverview(), listNewHoldings(), listGoalOptions()]);
   const selection: Selection =
     typeof g === "string" && overview.goals.some((goal) => goal.id === g)
       ? { kind: "goal", id: g }
@@ -98,10 +96,10 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
             )}
           </section>
         </div>
-        <DetailPanel title={selection?.kind === "goal" ? "Meta" : "Aplicação"} actions={selectedGoal && <GoalEditButton goal={selectedGoal} />} closeHref={hrefFor(view)} hint="Clique numa meta para ver o caminho até o valor, as aplicações e os gastos pagos por ela.">
+        <DetailPanel title={selection?.kind === "goal" ? "Meta" : "Aplicação nova"} actions={selectedGoal && <GoalMenu goal={selectedGoal} archived={selectedGoal.state === "archived"} saved={selectedGoal.saved} canComplete={selectedGoal.state === "active" && selectedGoal.saved > 0} />} closeHref={hrefFor(view)} hint="Clique numa meta para ver o caminho até o valor, as aplicações e os gastos pagos por ela.">
           {selection &&
             (selection.kind === "goal" ? (
-              <GoalDetail goal={overview.goals.find((goal) => goal.id === selection.id)!} month={overview.month} holdings={holdings} />
+              <GoalDetail goal={overview.goals.find((goal) => goal.id === selection.id)!} month={overview.month} />
             ) : (
               <HoldingDetail holding={newHoldings.find((holding) => holding.id === selection.id)!} goals={goalOptions} />
             ))}
@@ -261,33 +259,6 @@ function GoalRow({ goal, view, selection }: { goal: GoalView; view: View; select
   );
 }
 
-function PanelSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="mt-4 border-t border-border pt-3.5">
-      <h3 className="t-section mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        {title}
-        {action}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-const STATE_BADGE: Record<GoalView["state"], { label: string; className: string }> = {
-  active: { label: "Ativa", className: "bg-positive-soft text-positive" },
-  ready: { label: "Pronta para gastar", className: "bg-brand-soft text-primary" },
-  archived: { label: "Arquivada", className: "bg-muted text-soft" },
-};
-
-function Stat({ label, cents, tone }: { label: string; cents: number; tone?: "warning" }) {
-  return (
-    <div className="rounded-lg border border-divider bg-sunken px-2.5 py-2">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={`font-medium ${tone === "warning" ? "text-warning" : ""}`}><Money cents={cents} /></p>
-    </div>
-  );
-}
-
 function holdingSubtitle(a: { firstBuy: IsoDate | null; investedAmount: number | null }) {
   const bought = a.firstBuy && `aplicado ${formatShortDate(a.firstBuy)}/${a.firstBuy.slice(0, 4)}`;
   return (
@@ -299,78 +270,117 @@ function holdingSubtitle(a: { firstBuy: IsoDate | null; investedAmount: number |
   );
 }
 
-function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMonth; holdings: Awaited<ReturnType<typeof listHoldingOptions>> }) {
-  const badge = STATE_BADGE[goal.state];
+function GoalDetail({ goal, month }: { goal: GoalView; month: YearMonth }) {
   const end = goal.progressMode === "monthly" ? goal.pace.arrival : goal.targetMonth;
   const series = chartSeries(goal.history, month, goal.state === "active" ? end : null, goal.targetAmount).map((p) => ({ ...p, label: shortMonth(p.month) }));
+  const missing = goal.targetAmount - goal.saved;
   return (
     <div className="tabular-nums">
-      <h2 className="t-title flex flex-wrap items-center gap-2">
-        <ColorDot color={goal.color} />
-        <span className="min-w-0 truncate">{goal.name}</span>
-        <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${badge.className}`}>{badge.label}</span>
-      </h2>
-      <p className="t-caption mt-1 text-soft">
-        {goal.progressMode === "monthly" ? <>aporte mensal de <Money cents={goal.monthlyAmount ?? 0} /></> : `data final ${goal.targetMonth ? monthYear(goal.targetMonth) : "—"}`} · valor{" "}
-        <Money cents={goal.targetAmount} />
-      </p>
+      <PanelTop
+        name={goal.name}
+        dot={goal.color}
+        label="Guardado"
+        figure={<PanelFigure cents={goal.saved} />}
+        note={
+          goal.state === "ready" ? (
+            <span className="text-primary">pronta para gastar</span>
+          ) : goal.state === "archived" ? (
+            "arquivada"
+          ) : missing > 0 ? (
+            <>
+              faltam <Money cents={missing} />
+            </>
+          ) : null
+        }
+      />
 
-      {goal.toWithdraw > 0 ? (
-        <div className="mt-3 grid grid-cols-3 gap-2 text-[13px]">
-          <Stat label="guardado" cents={goal.saved} />
-          <Stat label="a resgatar" cents={goal.toWithdraw} tone="warning" />
-          <Stat label="disponível" cents={goal.available} />
-        </div>
-      ) : (
-        <p className="mt-3 flex items-baseline gap-2">
-          <span className="t-figure"><Money cents={goal.saved} /></span>
-          <span className="text-[15px] text-muted-foreground">de <Money cents={goal.targetAmount} /></span>
+      {goal.toWithdraw > 0 && (
+        <p className="mt-4 rounded-lg border border-warning/35 bg-warning-soft/70 p-3 text-[13px]">
+          Resgate <b className="font-medium"><Money cents={goal.toWithdraw} /></b> das aplicações para cobrir o que a meta pagou (disponível <Money cents={goal.available} />). Zera
+          sozinho quando o Pluggy mostrar o resgate; se não mostrar, use &ldquo;Já resgatei&rdquo; no gasto.
         </p>
       )}
 
-      {goal.state === "active" && (
-        <p className="mt-2 text-[13px]">
-          {goal.progressMode === "monthly" ? (
-            goal.pace.arrival ? (
-              <>
-                Guardando <Money cents={goal.monthlyAmount ?? 0} /> por mês, chega em <b className="font-medium">{monthYear(goal.pace.arrival)}</b>.
-              </>
-            ) : (
-              "Sem aporte mensal definido."
-            )
-          ) : goal.pace.monthsLeft === 0 ? (
-            <>
-              A data final passou: faltam <b className="font-medium"><Money cents={goal.pace.ask} /></b>.
-            </>
-          ) : (
-            <>
-              Para chegar em {goal.targetMonth && monthYear(goal.targetMonth)}: <b className="font-medium"><Money cents={goal.pace.ask} />/mês</b> nos próximos{" "}
-              {count(goal.pace.monthsLeft ?? 0, "mês", "meses")}.
-            </>
-          )}{" "}
-          <span className="text-muted-foreground">Este mês: <Money cents={Math.max(0, goal.savedThisMonth)} /> guardado.</span>
-        </p>
-      )}
-      {goal.state === "ready" && <p className="mt-2 text-[13px]">Chegou ao valor: pode gastar. Atribua os gastos à meta no painel da transação.</p>}
-
-      <PanelSection title="Guardado por mês">
+      <PanelSection>
         <GoalChart data={series} target={goal.targetAmount} color={goal.color} />
+        <PanelNote>
+          {goal.state === "ready" ? (
+            "Chegou ao valor: pode gastar. Atribua os gastos à meta no painel da transação."
+          ) : goal.state === "active" ? (
+            <>
+              {goal.progressMode === "monthly" ? (
+                goal.pace.arrival ? (
+                  <>Nesse ritmo, chega em {monthYear(goal.pace.arrival)}.</>
+                ) : (
+                  "Sem aporte mensal definido."
+                )
+              ) : goal.pace.monthsLeft === 0 ? (
+                <>
+                  A data alvo passou: faltam <Money cents={goal.pace.ask} />.
+                </>
+              ) : (
+                <>
+                  Para chegar em {goal.targetMonth && monthYear(goal.targetMonth)}, guarde <Money cents={goal.pace.ask} /> por mês.
+                </>
+              )}{" "}
+              Este mês: <Money cents={Math.max(0, goal.savedThisMonth)} />.
+            </>
+          ) : null}
+        </PanelNote>
       </PanelSection>
 
-      <PanelSection title="Alocações" action={<AllocateHolding goalId={goal.id} holdings={holdings} />}>
+      <PanelSection>
+        <PanelProps>
+          <PanelProp label="Valor">
+            <GoalProp goal={goal}>
+              <Money cents={goal.targetAmount} />
+            </GoalProp>
+          </PanelProp>
+          <PanelProp label="Modo">
+            <GoalProp goal={goal}>{goal.progressMode === "monthly" ? "Por aporte mensal" : "Por data alvo"}</GoalProp>
+          </PanelProp>
+          {goal.progressMode === "monthly" ? (
+            <PanelProp label="Aporte">
+              <GoalProp goal={goal} muted={!goal.monthlyAmount}>
+                {goal.monthlyAmount ? (
+                  <>
+                    <Money cents={goal.monthlyAmount} /> por mês
+                  </>
+                ) : (
+                  "Nenhum"
+                )}
+              </GoalProp>
+            </PanelProp>
+          ) : (
+            <PanelProp label="Data alvo">
+              <GoalProp goal={goal} muted={!goal.targetMonth}>
+                {goal.targetMonth ? monthYear(goal.targetMonth) : "Nenhuma"}
+              </GoalProp>
+            </PanelProp>
+          )}
+          <PanelProp label="Se cair abaixo">
+            <ReactivateToggle goalId={goal.id} value={goal.reactivateOnDip} />
+          </PanelProp>
+        </PanelProps>
+      </PanelSection>
+
+      <PanelSection title="Aplicações" count={goal.allocations.length}>
         {goal.allocations.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma aplicação.</p>
+          <p className="text-[13px] text-muted-foreground">Nenhuma. Aloque pela propriedade Meta da aplicação, em Investimentos.</p>
         ) : (
-          <ul className="divide-y divide-divider text-[13px]">
+          <ul className="text-[13px]">
             {goal.allocations.map((a) => (
-              <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 py-1.5">
+              <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-1.5">
                 <span className="min-w-0">
                   <span className="block truncate" title={a.name}>
                     {shortInvestmentName(a.name)}
                   </span>
-                  <span className="block truncate text-xs text-muted-foreground">{holdingSubtitle(a)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {a.amount === null ? "inteira" : "parte"}
+                    {(a.firstBuy || a.investedAmount) && " · "}
+                    {holdingSubtitle(a)}
+                  </span>
                 </span>
-                <span className="rounded bg-muted px-1.5 text-[11px] text-soft">{a.amount === null ? "inteira" : "parte"}</span>
                 <span className="flex flex-col items-end">
                   <Money cents={a.value} />
                   <RemoveAllocation id={a.id} holding={shortInvestmentName(a.name)} goal={goal.name} />
@@ -381,48 +391,28 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
         )}
       </PanelSection>
 
-      <PanelSection title="Pago pela meta">
-        {goal.spending.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhum gasto. Atribua no painel da transação, em Transações.</p>
-        ) : (
-          <>
-            <ul className="divide-y divide-divider text-[13px]">
-              {goal.spending.map((s) => (
-                <li key={s.transactionId} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-x-2 gap-y-1 py-1.5">
-                  <span className="text-muted-foreground">{formatShortDate(s.date)}</span>
-                  <span className="truncate" title={s.description}>
-                    {s.description}
-                  </span>
-                  <span><Money cents={-s.amount} format="amount" /></span>
-                  <span className="col-span-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    {s.toWithdraw === null ? "tirado de uma parte" : s.toWithdraw > 0 ? <span className="text-warning"><Money cents={s.toWithdraw} /> a resgatar</span> : "resgatado"}
-                    <SpendingActions transactionId={s.transactionId} description={s.description} goal={goal.name} pending={s.toWithdraw} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {goal.toWithdraw > 0 && (
-              <p className="mt-2 rounded-lg border border-warning/35 bg-warning-soft/70 p-2.5 text-[13px]">
-                Resgate <b className="font-medium"><Money cents={goal.toWithdraw} /></b> das aplicações da meta para cobrir esses gastos. Zera sozinho quando o Pluggy mostrar o resgate;
-                se ele não mostrar, use &ldquo;Já resgatei&rdquo;.
-              </p>
-            )}
-          </>
-        )}
-      </PanelSection>
-
-      <PanelSection title="Depois de chegar ao valor">
-        <ReactivateToggle goalId={goal.id} value={goal.reactivateOnDip} />
-      </PanelSection>
-
-      <section className="mt-4 border-t border-border pt-3.5">
-        <GoalActions
-          goal={goal}
-          archived={goal.state === "archived"}
-          saved={goal.saved}
-          canComplete={goal.state === "active" && goal.saved > 0}
-        />
-      </section>
+      {goal.spending.length > 0 && (
+        <PanelSection title="Pago pela meta" count={goal.spending.length}>
+          <ul className="text-[13px]">
+            {goal.spending.map((s) => (
+              <li key={s.transactionId} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-x-2.5 gap-y-0.5 py-1.5">
+                <span className="text-muted-foreground">{formatShortDate(s.date)}</span>
+                <span className="truncate font-mono text-xs" title={s.description}>
+                  {s.description}
+                </span>
+                <span>
+                  <Money cents={-s.amount} format="amount" />
+                </span>
+                <span />
+                <span className="col-span-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  {s.toWithdraw === null ? "tirado de uma parte" : s.toWithdraw > 0 ? <span className="text-warning"><Money cents={s.toWithdraw} /> a resgatar</span> : "resgatado"}
+                  <SpendingActions transactionId={s.transactionId} description={s.description} goal={goal.name} pending={s.toWithdraw} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </PanelSection>
+      )}
     </div>
   );
 }
@@ -430,11 +420,12 @@ function GoalDetail({ goal, month, holdings }: { goal: GoalView; month: YearMont
 function HoldingDetail({ holding, goals }: { holding: NewHolding; goals: Awaited<ReturnType<typeof listGoalOptions>> }) {
   return (
     <div className="tabular-nums">
-      <h2 className="t-title pr-7">Aplicação nova</h2>
-      <p className="t-caption mt-1 truncate text-soft" title={holding.name}>
-        {shortInvestmentName(holding.name)} · chegou em {formatShortDate(todayInSaoPaulo(holding.firstSeen))}
-      </p>
-      <p className="t-figure mt-3.5"><Money cents={holding.balance} /></p>
+      <PanelTop
+        name={shortInvestmentName(holding.name)}
+        label="Saldo"
+        figure={<PanelFigure cents={holding.balance} />}
+        note={`chegou em ${formatShortDate(todayInSaoPaulo(holding.firstSeen))}`}
+      />
       <PanelSection title="De qual meta é?">
         <NewHoldingChoice investmentId={holding.id} balance={holding.balance} goals={goals} />
         <p className="mt-2 text-xs text-muted-foreground">Aplicações que chegam no sync aparecem aqui até você escolher. &ldquo;Deixar sem meta&rdquo; não pergunta de novo.</p>
