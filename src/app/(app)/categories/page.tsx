@@ -11,7 +11,7 @@ import { CategoryActions, GroupActions } from "@/features/categories/components/
 import { HistoryChart } from "@/features/categories/components/history-chart";
 import { CountsToggle } from "@/features/categories/components/organize";
 import { listCategories, type CategoryListItem } from "@/features/categories/queries";
-import { categoryBar } from "@/features/categories/bar";
+import { budgetStatus, categoryBar, type BudgetStatus } from "@/features/categories/bar";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
 import { RuleDialog } from "@/features/rules/components/rule-form";
 import { listRules, type RuleListItem } from "@/features/rules/queries";
@@ -138,10 +138,13 @@ function panelActions(
   return null;
 }
 
-function Bar({ fill, over, muted = false }: { fill: number; over: boolean; muted?: boolean }) {
+const STATUS_BG: Record<BudgetStatus, string> = { under: "bg-positive", near: "bg-warning", over: "bg-negative" };
+
+/** The month's spending against the budget in its status color; without a budget, muted. */
+function Bar({ fill, status }: { fill: number; status: BudgetStatus | null }) {
   return (
     <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-bar-soft">
-      <span className={`block h-full rounded-full ${over ? "bg-negative" : muted ? "bg-faint" : "bg-primary"}`} style={{ width: `${Math.min(100, fill)}%` }} />
+      <span className={`block h-full rounded-full ${status ? STATUS_BG[status] : "bg-faint"}`} style={{ width: `${Math.min(100, fill)}%` }} />
     </div>
   );
 }
@@ -263,7 +266,7 @@ function CategoryRow({ category, ctx, child = false }: { category: CategoryMonth
       <RowLink href={hrefFor(ctx.month, { kind: "category", id: category.id })} category={category} />
       <span className="text-right"><Money cents={category.spent} format="amount" /></span>
       <span className="max-sm:hidden">
-        <Bar fill={bar.fill} over={bar.over} muted={cap === null} />
+        <Bar fill={bar.fill} status={cap === null ? null : budgetStatus(category.spent, cap)} />
       </span>
       <BudgetCell value={category.budget} />
     </li>
@@ -272,7 +275,6 @@ function CategoryRow({ category, ctx, child = false }: { category: CategoryMonth
 
 /** A group: a header with its totals over its categories, then its own (unassigned) budget. */
 function GroupBlock({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
-  const over = group.left !== null && group.left < 0;
   return (
     <div className="mb-3">
       <div className={`${ROW} rounded-lg px-2 py-2.5 text-[15px] font-medium hover:bg-brand-soft ${ctx.selection?.id === group.id ? "bg-brand-soft" : "bg-sunken"}`}>
@@ -283,7 +285,7 @@ function GroupBlock({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
           </span>
         </Link>
         <span className="text-right"><Money cents={group.spent} format="amount" /></span>
-        <span className="max-sm:hidden">{group.budget !== null && <Bar fill={(group.spent / Math.max(1, group.budget)) * 100} over={over} />}</span>
+        <span className="max-sm:hidden">{group.budget !== null && <Bar fill={(group.spent / Math.max(1, group.budget)) * 100} status={budgetStatus(group.spent, group.budget)} />}</span>
         <span className="text-right">{group.budget === null ? <span className="font-normal text-muted-foreground">—</span> : <span className="font-normal text-soft"><Money cents={group.budget} format="amount" /></span>}</span>
       </div>
       <ul className="divide-y divide-divider">
