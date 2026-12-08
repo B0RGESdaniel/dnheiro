@@ -1,5 +1,6 @@
 "use client";
 
+import { PropValue, propButton } from "@/components/detail-panel";
 import { useState } from "react";
 import { useRun } from "@/lib/use-run";
 import { setLiquidityOverride } from "../actions";
@@ -15,11 +16,13 @@ export function LiquidityCell({ id, label, override }: { id: string; label: stri
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="text-left hover:underline max-sm:-my-2 max-sm:py-2"
+        className={propButton}
         title={override ? "Definida por você · clique para mudar" : "Calculada · clique para definir"}
       >
-        {label ?? <span className="text-muted-foreground">—</span>}
-        {override && <span className="text-muted-foreground">*</span>}
+        <PropValue muted={!label} edit>
+          {label ?? "—"}
+          {override && <span className="text-muted-foreground">*</span>}
+        </PropValue>
       </button>
     );
   }

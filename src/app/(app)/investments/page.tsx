@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
-import { BigAmount, DetailPanel, PanelSection, LoadingWithPanel } from "@/components/detail-panel";
+import { Suspense } from "react";
+import { BigAmount, DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PropValue } from "@/components/detail-panel";
 import { ColorDot } from "@/components/color-dot";
-import { listHoldingGoalLabels } from "@/features/goals/queries";
+import { HoldingGoalProp } from "@/features/goals/components/goal-controls";
+import { listGoalOptions, listHoldingGoalLabels, listHoldingOptions, type GoalOption, type HoldingOption } from "@/features/goals/queries";
 import { DistributionBar } from "@/features/investments/components/distribution-bar";
 import { LiquidityCell } from "@/features/investments/components/liquidity-cell";
 import { EarningsChart, InvestedChart, type PerformanceMode } from "@/features/investments/components/performance-chart";
@@ -80,12 +81,14 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   await requireSession();
   const params = await searchParams;
   const today = todayInSaoPaulo();
-  const [holdings, brokerage, movements, days, goalLabels] = await Promise.all([
+  const [holdings, brokerage, movements, days, goalLabels, holdingOptions, goalOptions] = await Promise.all([
     listInvestments(),
     listInvestmentAccounts(),
     listMovements(),
     listDayTotals(),
     listHoldingGoalLabels(),
+    listHoldingOptions(),
+    listGoalOptions(),
   ]);
   const active = holdings.filter(isActive).sort((a, b) => b.balance - a.balance);
   const state: State = {
@@ -217,6 +220,8 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
               holding={selected}
               liquidity={liquidity(selected)}
               goal={goalLabels.get(selected.id) ?? null}
+              option={holdingOptions.find((o) => o.id === selected.id) ?? null}
+              goals={goalOptions}
               income={income12.get(selected.externalId) ?? 0}
               movements={movements.filter((m) => m.investmentExternalId === selected.externalId)}
             />
@@ -274,87 +279,108 @@ async function HoldingDetail({
   holding,
   liquidity,
   goal,
+  option,
+  goals,
   income,
   movements,
 }: {
   holding: Investment;
   liquidity: string | null;
   goal: string | null;
+  /** Null when it has no money left to allocate. */
+  option: HoldingOption | null;
+  goals: GoalOption[];
   income: number;
   movements: Movement[];
 }) {
   const points = await listHoldingSnapshots(holding.externalId);
   const profit = yieldOf(holding);
-  const where = institutionLabel(holding);
   const firstBuy = movements.find((m) => movementKind(m) === "buy");
-  const stats: { label: string; value: ReactNode; note?: string }[] = [];
-  if (holding.investedAmount) stats.push({ label: "Aplicado", value: <Money cents={holding.investedAmount} /> });
-  if (profit !== null) {
-    const note = holding.investedAmount ? pctOf(profit, holding.investedAmount) : undefined;
-    stats.push({ label: "Rendimento", value: <span className={tone(profit)}>{signed(profit)}</span>, note });
-  }
-  if (income > 0) stats.push({ label: "Proventos 12 meses", value: <Money cents={income} /> });
-  stats.push({ label: "Liquidez", value: <LiquidityCell id={holding.id} label={liquidity} override={holding.liquidityOverride} /> });
-  if (holding.dueDate) stats.push({ label: "Vence", value: formatIsoDate(holding.dueDate) });
   return (
     <div className="tabular-nums">
-      <h2 className="t-title pr-6">{holdingTitle(holding)}</h2>
-      <p className="t-caption mt-1 text-soft">
-        {[assetClassLabel(holding), where, firstBuy && `aplicado em ${formatIsoDate(firstBuy.date)}`].filter(Boolean).join(" · ")}
-      </p>
-      <BigAmount cents={holding.balance} />
-      <p className="t-caption text-soft">
-        líquido de impostos{holding.grossAmount && holding.grossAmount !== holding.balance ? (
-          <>
-            {" "}
-            · bruto <Money cents={holding.grossAmount} />
-          </>
-        ) : (
-          ""
-        )}
-      </p>
-      <dl className="mt-3 grid grid-cols-2 gap-2">
-        {stats.map(({ label, value, note }) => (
-          <div key={label} className="rounded-lg border border-divider bg-sunken px-2.5 py-2">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="font-medium">{value}</dd>
-            {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
-          </div>
-        ))}
-      </dl>
-
-      <PanelSection
-        title="Meta"
-        aside={
-          <Link href="/goals" className="text-xs text-primary hover:underline">
-            {goal ? "Abrir em Metas ›" : "Alocar em Metas ›"}
-          </Link>
+      <PanelTop
+        name={holdingTitle(holding)}
+        label="Saldo líquido"
+        figure={<PanelFigure cents={holding.balance} />}
+        note={
+          profit !== null && (
+            <span className={tone(profit)}>
+              rendeu {signed(profit)}
+              {holding.investedAmount ? ` · ${pctOf(profit, holding.investedAmount)}` : ""}
+            </span>
+          )
         }
-      >
-        <p className="text-[13px]">{goal ?? <span className="text-muted-foreground">Sem meta</span>}</p>
-      </PanelSection>
+      />
 
-      <PanelSection title="Saldo">
+      <PanelSection>
         {points.length > 1 ? (
           <>
             <BalanceChart data={points} />
-            <p className="text-xs text-muted-foreground">desde a primeira foto ({formatShortDate(points[0]!.date)})</p>
+            <PanelNote>Desde a primeira foto, em {formatShortDate(points[0]!.date)}.</PanelNote>
           </>
         ) : (
           <p className="text-[13px] text-muted-foreground">O gráfico aparece depois de duas sincronizações em dias diferentes.</p>
         )}
       </PanelSection>
 
-      <PanelSection title="Movimentações">
+      <PanelSection>
+        <PanelProps>
+          <PanelProp label="Meta">
+            {option ? <HoldingGoalProp holding={option} label={goal} goals={goals} /> : <PropValue muted={!goal}>{goal ?? "Sem meta"}</PropValue>}
+          </PanelProp>
+          <PanelProp label="Liquidez">
+            <LiquidityCell id={holding.id} label={liquidity} override={holding.liquidityOverride} />
+          </PanelProp>
+          <PanelProp label="Tipo">
+            <PropValue>{assetClassLabel(holding)}</PropValue>
+          </PanelProp>
+          {institutionLabel(holding) && (
+            <PanelProp label="Instituição">
+              <PropValue>{institutionLabel(holding)}</PropValue>
+            </PanelProp>
+          )}
+          {holding.investedAmount ? (
+            <PanelProp label="Aplicado">
+              <PropValue>
+                <Money cents={holding.investedAmount} />
+                {firstBuy && ` em ${formatIsoDate(firstBuy.date)}`}
+              </PropValue>
+            </PanelProp>
+          ) : null}
+          {holding.grossAmount && holding.grossAmount !== holding.balance ? (
+            <PanelProp label="Bruto">
+              <PropValue>
+                <Money cents={holding.grossAmount} />
+              </PropValue>
+            </PanelProp>
+          ) : null}
+          {income > 0 && (
+            <PanelProp label="Proventos 12 meses">
+              <PropValue>
+                <Money cents={income} />
+              </PropValue>
+            </PanelProp>
+          )}
+          {holding.dueDate && (
+            <PanelProp label="Vence">
+              <PropValue>{formatIsoDate(holding.dueDate)}</PropValue>
+            </PanelProp>
+          )}
+        </PanelProps>
+      </PanelSection>
+
+      <PanelSection title="Movimentações" count={movements.length}>
         {movements.length === 0 ? (
           <p className="text-[13px] text-muted-foreground">Nenhuma informada pelo banco.</p>
         ) : (
           <ul className="text-[13px]">
             {[...movements].reverse().map((m, i) => (
-              <li key={`${m.date}-${i}`} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2 border-t border-divider py-1.5 first:border-t-0">
+              <li key={`${m.date}-${i}`} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2.5 py-1.5">
                 <span className="text-muted-foreground">{formatShortDate(m.date)}</span>
                 <span>{MOVEMENT_LABELS[movementKind(m)]}</span>
-                <span><Money cents={m.amount} /></span>
+                <span>
+                  <Money cents={m.amount} />
+                </span>
               </li>
             ))}
           </ul>
