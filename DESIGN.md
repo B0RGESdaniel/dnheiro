@@ -150,7 +150,7 @@ User colors (categories, accounts, tags, goals) appear only as a dot (`ColorDot`
 One family, **Geist**, with tabular figures on the body; Geist Mono only for raw bank descriptions and rule patterns.
 
 - **Headline** (400, 20px): page title.
-- **Hero** (300, 56px, tracking −0.035em): the one dominant figure of a screen ("Pode gastar ainda").
+- **Hero** (300, 56px, tracking −0.035em): the one dominant figure of a screen ("X restantes").
 - **Figure** (300, 32px): figures in a summary cell; 20px for the small stats beside the hero.
 - **Section title** (400, 15px): the title of a cell or list section, with the count in Text Muted ("Parcelas 4") and a plain link on the right ("Ver todas").
 - **Body** (14px): rows, forms, buttons.
@@ -165,7 +165,7 @@ One family, **Geist**, with tabular figures on the body; Geist Mono only for raw
 **App shell.** Sidebar on the left (232px, same color as the canvas, border on the right): wordmark, the seven screens with icons, then accounts (balance) and cards (bill, "vence 10/12" as muted subtitle), and at the bottom Ajustes, Ocultar valores and the last sync. Active item: Raised background, Ink text, no accent border. On phones: bottom tab bar (Início, Transações, Recorrentes, Contas, Mais).
 
 **Início (Polar).** Separate cards (`rounded-2xl`, 1px border, `bg-card`, 16px apart) in two columns: a wide one and a 360px one on the right, each stacking its cards at its own height.
-- Left: "Pode gastar ainda" at hero size, three small stats on the right (Gasto, Orçado, Entrou in green), the month's cumulative spending as a blue line with a light fill, against a dashed pace line; below it, A revisar (below) in its own card.
+- Left: Gasto do mês, with a link to Categorias: "X restantes" at hero size ("acima" in red when over) and "de Y orçados" below it, the month's cumulative spending as a blue line with a light fill, against a dashed pace line; below it, A revisar (below) in its own card.
 - Right: Categorias (top 5 with budget bars), then Próximas cobranças.
 - On the phone, one stack: the month, A revisar, Categorias, Próximas cobranças.
 A month switcher (segmented: out · nov · dez) sits on the right of the title.

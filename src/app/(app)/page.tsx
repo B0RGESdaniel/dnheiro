@@ -1,10 +1,11 @@
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { PageStyle } from "@/components/page-style";
 import { SpendChart } from "@/features/budget/components/spend-chart";
-import { categoryAverages, getCategoryMonth, getDailySpent, type CategoryMonthData } from "@/features/budget/queries";
+import { categoryAverages, getCategoryMonth, getDailySpent, listMonthIncome, type CategoryMonthData, type IncomeItem } from "@/features/budget/queries";
 import { categoryBar } from "@/features/categories/bar";
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { listGoalOptions } from "@/features/goals/queries";
@@ -29,6 +30,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 
 const UPCOMING_DAYS = 14;
 const TOP_CATEGORIES = 5;
+const INCOME_ROWS = 6;
 /** As many as markReviewed takes at once. */
 const MAX_PENDING_IDS = 1000;
 
@@ -44,12 +46,13 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   if (typeof m === "string" && isValidYearMonth(m) && m !== month) redirect(budgetHref(m));
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const [data, averages, daily, { questions }, flow] = await Promise.all([
+  const [data, averages, daily, { questions }, flow, income] = await Promise.all([
     getCategoryMonth(month),
     categoryAverages(),
     getDailySpent(month),
     getReview(),
     getCashFlow(until),
+    listMonthIncome(month, INCOME_ROWS),
   ]);
   const questionIds = Object.keys(questions);
   const pending = await countReviewTransactions(questionIds);
@@ -107,6 +110,7 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
             <CellTitle title="Próximas cobranças" link={{ href: "/recurring", label: "Recorrentes" }} />
             <UpcomingList items={upcoming} until={until} />
           </Cell>
+          <IncomeCell month={month} total={data.totals.income} items={income} />
         </div>
       </div>
     </div>
@@ -128,8 +132,9 @@ function CellTitle({ title, count, link, className }: { title: string; count?: n
         {count !== undefined && <span className="ml-1.5 text-muted-foreground tabular-nums">{count}</span>}
       </h2>
       {link && (
-        <Link href={link.href} className="text-[13px] text-muted-foreground hover:text-foreground">
+        <Link href={link.href} className="flex items-center gap-0.5 text-[13px] text-muted-foreground hover:text-foreground">
           {link.label}
+          <ChevronRight aria-hidden className="size-3.5" />
         </Link>
       )}
     </div>
@@ -145,42 +150,34 @@ function Figure({ cents, className }: { cents: number; className?: string }) {
   );
 }
 
-/** What is left of the month's budget, the month beside it, and the spending accumulated against the pace. */
+/** `X restantes de Y orçados` and the spending accumulated against the pace. */
 function SpentCell({ data, daily, days, className }: { data: CategoryMonthData; daily: number[]; days: number; className?: string }) {
-  const { budget, spent, left, income } = data.totals;
+  const { budget, spent, left } = data.totals;
   const over = left < 0;
-  const title = budget === 0 ? "Gasto do mês" : over ? "Acima do orçamento" : "Pode gastar ainda";
+  const link = { href: budgetHref(data.month), label: "Categorias" };
   return (
-    <section aria-label={title} className={`lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:px-7 lg:pt-7 lg:pb-6 ${className ?? ""}`}>
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="flex flex-col gap-1.5 lg:gap-3.5">
-          <h2 className="text-sm text-muted-foreground lg:text-[15px] lg:text-foreground">{title}</h2>
+    <section aria-label="Gasto do mês" className={`lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:px-7 lg:pt-6 lg:pb-6 ${className ?? ""}`}>
+      <CellTitle title="Gasto do mês" link={link} />
+      <div className="mt-3 flex flex-col gap-1.5 lg:mt-4">
+        <div className="flex items-baseline gap-2">
           <Figure cents={budget === 0 ? spent : Math.abs(left)} className={`text-[44px] leading-none tracking-[-0.035em] lg:text-[56px] ${over ? "text-negative" : ""}`} />
-          {budget === 0 && (
-            <Link href={budgetHref(data.month)} className="text-[13px] text-primary hover:underline">
+          {budget > 0 && <span className="text-xl text-muted-foreground">{over ? "acima" : "restantes"}</span>}
+        </div>
+        {budget === 0 ? (
+          <p className="text-[13px] text-muted-foreground">
+            gasto no mês ·{" "}
+            <Link href={link.href} className="text-primary hover:underline">
               Defina orçamentos em Categorias
             </Link>
-          )}
+          </p>
+        ) : (
+          <p className="text-[13px] text-muted-foreground tabular-nums">
+            de <Money cents={budget} /> orçados
+          </p>
+        )}
         </div>
-        <dl className="flex gap-6 lg:gap-8">
-          {budget > 0 && <Stat label="Gasto" cents={spent} />}
-          {budget > 0 && <Stat label="Orçado" cents={budget} />}
-          <Stat label="Entrou" cents={income} className="text-positive" />
-        </dl>
-      </div>
       <SpendChart daily={daily} days={days} budget={budget} monthShort={formatYearMonth(data.month).slice(0, 3)} />
     </section>
-  );
-}
-
-function Stat({ label, cents, className }: { label: string; cents: number; className?: string }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd>
-        <Figure cents={cents} className={`text-base lg:text-xl ${className ?? ""}`} />
-      </dd>
-    </div>
   );
 }
 
@@ -213,6 +210,32 @@ function UpcomingList({ items, until }: { items: UpcomingItem[]; until: IsoDate 
         );
       })}
     </ul>
+  );
+}
+
+/** The month's income (cash basis) and its latest entries; a dot for the tag, when there is one. */
+function IncomeCell({ month, total, items }: { month: YearMonth; total: number; items: IncomeItem[] }) {
+  return (
+    <Cell>
+      <CellTitle title="Entradas do mês" link={{ href: `/transactions?${new URLSearchParams({ m: month, kind: "income" })}`, label: "Transações" }} />
+      <Figure cents={total} className={`mt-4 block text-[36px] leading-none tracking-[-0.035em] ${total > 0 ? "text-positive" : "text-muted-foreground"}`} />
+      {items.length === 0 ? (
+        <p className="mt-3.5 pb-3 text-sm text-muted-foreground">Nenhuma entrada ainda.</p>
+      ) : (
+        <ul className="mt-3.5 text-sm tabular-nums">
+          {items.map((item) => (
+            <li key={item.id} className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-x-3 border-t border-divider py-2.5">
+              <span className="text-xs text-muted-foreground">{formatShortDate(item.date)}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                {item.tagColor && <ColorDot color={item.tagColor} className="size-[7px]" />}
+                <span className="truncate">{item.description}</span>
+              </span>
+              <span className="text-positive"><Money cents={item.amount} /></span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Cell>
   );
 }
 

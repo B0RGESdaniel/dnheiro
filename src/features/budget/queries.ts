@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gte, lt, notExists, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { budgetLines, categories, categoryGroups, goalSpending, goals, transactions } from "@/db/schema";
+import { budgetLines, categories, categoryGroups, goalSpending, goals, projects, transactions } from "@/db/schema";
 import { ownAmount } from "@/features/splits/split-sql";
 import { addDays, currentYearMonth, monthRange, shiftYearMonth, type IsoDate, type YearMonth } from "@/lib/dates";
 import type { BudgetLine } from "./budget";
@@ -81,6 +81,21 @@ const monthNets = cache(async (month: YearMonth) => {
     else uncategorized = Number(r.net);
   }
   return { nets, uncategorized, income: Number(incomeRow?.income ?? 0) };
+});
+
+export type IncomeItem = { id: string; date: IsoDate; description: string; amount: number; tagColor: string | null };
+
+/** The month's latest income transactions (the owner's part), with their tag's color. */
+export const listMonthIncome = cache(async (month: YearMonth, limit: number): Promise<IncomeItem[]> => {
+  const { start, end } = monthRange(month);
+  const rows = await db
+    .select({ id: transactions.id, date: transactions.date, description: transactions.description, amount: ownAmount, tagColor: projects.color })
+    .from(transactions)
+    .leftJoin(projects, eq(projects.id, transactions.projectId))
+    .where(and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.kind, "income")))
+    .orderBy(desc(transactions.date), desc(transactions.amount))
+    .limit(limit);
+  return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
 });
 
 export type CategoryMonthData = BudgetMonth & { month: YearMonth };
