@@ -37,14 +37,21 @@ type FormProps = {
   inline?: boolean;
 };
 
-type DialogProps = Omit<FormProps, "onDone" | "inline"> & { trigger: ReactNode };
+type DialogProps = Omit<FormProps, "onDone" | "inline"> & {
+  trigger?: ReactNode;
+  /** Without a trigger, opened from outside (a "⋯" menu). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
 
 /** Create (no `rule`) or edit a rule. The form mounts fresh each time it opens. */
-export function RuleDialog({ trigger, ...props }: DialogProps) {
-  const [open, setOpen] = useState(false);
+export function RuleDialog({ trigger, open: controlled, onOpenChange, ...props }: DialogProps) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{props.rule ? "Editar regra" : "Nova regra"}</DialogTitle>

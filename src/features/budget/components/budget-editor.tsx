@@ -1,7 +1,7 @@
 "use client";
 
 import { Money } from "@/features/privacy/components/money";
-import { Pencil } from "lucide-react";
+import { ChevronRight, Pencil } from "lucide-react";
 import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -177,12 +177,36 @@ export function CapEditor({
   name,
   value,
   hints,
-}: MonthOnScreen & { owner: BudgetOwner; name: string; value: BudgetValue | null; hints: Hints }) {
+  variant = "chip",
+}: MonthOnScreen & {
+  owner: BudgetOwner;
+  name: string;
+  value: BudgetValue | null;
+  hints: Hints;
+  /** In a panel: the legend of the chart's dashed budget line ("- - orçamento R$ 1.500 ›"), or a property's value. */
+  variant?: "chip" | "legend" | "prop";
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        {value ? (
+        {variant !== "chip" ? (
+          <button
+            type="button"
+            aria-label={value ? `Orçamento de ${name}: ${plain(value.amount)}. Editar` : `Criar orçamento para ${name}`}
+            className={`inline-flex items-center gap-1 rounded-md font-normal tabular-nums hover:text-foreground ${variant === "legend" ? "text-xs text-muted-foreground" : "text-[13px]"}`}
+          >
+            {value ? (
+              <>
+                {variant === "legend" && "- - orçamento "}
+                <Money cents={value.amount} format="amount" />
+              </>
+            ) : (
+              <span className="text-primary">+ orçamento</span>
+            )}
+            <ChevronRight aria-hidden className="size-3.5 text-faint" />
+          </button>
+        ) : value ? (
           <button
             type="button"
             aria-label={`Orçamento de ${name}: ${plain(value.amount)}. Editar`}

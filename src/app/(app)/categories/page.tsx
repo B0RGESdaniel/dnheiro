@@ -1,16 +1,14 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { DetailPanel, LoadingWithPanel } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
 import type { BudgetValue } from "@/features/budget/budget";
 import { CapEditor, MonthBadge } from "@/features/budget/components/budget-editor";
 import { averageSpent, historyOf, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
-import { getBudgetHistory, getCategoryMonth, listCategoryTransactions, type CategoryMonthData } from "@/features/budget/queries";
-import type { BudgetOwner } from "@/features/budget/schema";
-import { CategoryDialog } from "@/features/categories/components/category-form";
-import { GroupDialog } from "@/features/categories/components/group-form";
+import { getBudgetHistory, getCategoryMonth, listCategoryTransactions, type CategoryMonthData, type CategoryTransaction } from "@/features/budget/queries";
+import { CategoryActions, GroupActions } from "@/features/categories/components/panel-actions";
 import { HistoryChart } from "@/features/categories/components/history-chart";
-import { AddToGroup, OrganizeCategory } from "@/features/categories/components/organize";
+import { CountsToggle } from "@/features/categories/components/organize";
 import { listCategories, type CategoryListItem } from "@/features/categories/queries";
 import { categoryBar } from "@/features/categories/bar";
 import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
@@ -50,7 +48,7 @@ function hrefFor(month: YearMonth, selection: Selection = null): string {
   return `/categories?${params}`;
 }
 
-const transactionsHref = (month: YearMonth, categoryId: string) => `/transactions?${new URLSearchParams({ m: month, category: categoryId })}`;
+const transactionsHref = (month: YearMonth, categoryIds: string[]) => `/transactions?${new URLSearchParams({ m: month, category: categoryIds.join(",") })}`;
 
 /** What a budget editor offers in one click: the recent average and last month. */
 function hintsOf(points: HistoryPoint[], month: YearMonth, current: YearMonth) {
@@ -88,7 +86,7 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
           <KindRules title="Regras de transferência" rules={rules.filter((r) => r.action === "transfer")} options={categories} />
           <KindRules title="Regras de renda" rules={rules.filter((r) => r.action === "income")} options={categories} />
         </div>
-        <DetailPanel title={selection?.kind === "group" ? "Grupo" : "Categoria"} actions={panelActions(selection, data, categories, groupOptions)} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
+        <DetailPanel title={selection?.kind === "group" ? "Grupo de categorias" : "Categoria"} actions={panelActions(selection, data, categories, groupOptions)} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
           {selection && (
             <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
               {selection.kind === "category" ? (
@@ -100,7 +98,6 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
                   points={pointsOf({ categoryId: selection.id })}
                   rules={rules.filter((r) => r.categoryId === selection.id && r.action === "categorize")}
                   categories={categories}
-                  groups={groupOptions}
                 />
               ) : (
                 <GroupPanel
@@ -108,8 +105,6 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
                   current={current}
                   group={data.groups.find((gr) => gr.id === selection.id)!}
                   points={pointsOf({ groupId: selection.id })}
-                  ungrouped={data.ungrouped}
-                  categories={categories}
                 />
               )}
             </Suspense>
@@ -120,23 +115,15 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
   );
 }
 
-/** "R$ 3.270,40" with the cents smaller. */
-/** The panel bar's action: editing the selected category, renaming the selected group. */
+/** The panel bar's "⋯": the selected category's or group's actions. */
 function panelActions(selection: Selection, data: CategoryMonthData, categories: CategoryListItem[], groups: { id: string; name: string }[]): ReactNode {
   if (selection?.kind === "category") {
     const category = categories.find((k) => k.id === selection.id);
-    return category && <CategoryDialog category={category} groups={groups} trigger={<Button variant="outline" size="sm">Editar</Button>} />;
+    return category && <CategoryActions category={category} groups={groups} categories={categories} />;
   }
   if (selection?.kind === "group") {
     const group = data.groups.find((g) => g.id === selection.id);
-    return (
-      group && (
-        <GroupDialog
-          group={{ id: group.id, name: group.name, categoryCount: group.categories.length }}
-          trigger={<Button variant="outline" size="sm">Renomear</Button>}
-        />
-      )
-    );
+    return group && <GroupActions group={{ id: group.id, name: group.name, categoryCount: group.categories.length }} />;
   }
   return null;
 }
@@ -230,7 +217,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
         ))}
         {data.uncategorized.spent !== 0 && (
           <li className={`${ROW} py-2.5`}>
-            <Link href={transactionsHref(data.month, UNCATEGORIZED)} className="flex items-center gap-2 text-muted-foreground hover:underline">
+            <Link href={transactionsHref(data.month, [UNCATEGORIZED])} className="flex items-center gap-2 text-muted-foreground hover:underline">
               <ColorDot color={null} className="size-2" />
               Sem categoria
             </Link>
@@ -369,96 +356,105 @@ function RuleList({ rules, options }: { rules: RuleListItem[]; options: Category
   );
 }
 
-function PanelSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="mt-4 border-t border-divider pt-4">
-      <h3 className="t-section mb-2 flex items-baseline justify-between gap-2">
-        {title}
-        {action}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-/** Spent against the budget, with the budget editable. */
-function BudgetBlock({
+/** Spent per month, the budget as the dashed line (its legend edits it), and one sentence of totals. */
+function History({
+  points,
   month,
-  owner,
-  name,
-  spent,
+  current,
   budget,
-  value,
-  hints,
-  editable = true,
+  extra,
 }: {
+  points: HistoryPoint[];
   month: YearMonth;
-  owner: BudgetOwner;
-  name: string;
-  spent: number;
-  budget: number | null;
-  value: BudgetValue | null;
-  hints: { average: number; lastMonth: number };
-  editable?: boolean;
+  current: YearMonth;
+  budget: ReactNode;
+  extra?: ReactNode;
 }) {
-  const left = budget === null ? null : budget - spent;
-  return (
-    <div className="tabular-nums">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="t-figure"><Money cents={spent} /></span>
-        <span className="t-caption text-soft">
-          {budget !== null && !editable && <>de <Money cents={budget} format="amount" /></>}
-          {editable && (
-            <span className="inline-flex items-center gap-1.5">
-              {value ? "de" : null}
-              <CapEditor month={month} monthName={monthName(month)} owner={owner} name={name} value={value} hints={hints} />
-            </span>
-          )}
-        </span>
-      </div>
-      {budget !== null && (
-        <>
-          <div className="mt-2 mb-1.5">
-            <Bar fill={(spent / Math.max(1, budget)) * 100} over={left! < 0} />
-          </div>
-          <p className="t-caption flex flex-wrap justify-between gap-2 text-soft">
-            {left! < 0 ? <span className="text-negative"><Money cents={-left!} /> acima</span> : <span>restam <Money cents={left!} /></span>}
-            {value?.source === "month" && <MonthBadge month={month} monthShort={monthShort(month)} owner={owner} defaultAmount={value.defaultAmount} />}
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
-
-function History({ points, month, current }: { points: HistoryPoint[]; month: YearMonth; current: YearMonth }) {
   const shown = points.filter((p) => p.month <= (month > current ? month : current)).slice(-CHART_MONTHS);
   const average = averageSpent(points, current, 3);
-  const years = yearTotals(points);
+  const year = yearTotals(points)[0];
   return (
+    <PanelSection>
+      <div className="mb-1 flex justify-end">{budget}</div>
+      <HistoryChart data={shown.map((p) => ({ month: p.month, label: monthShort(p.month), spent: p.spent, budget: p.budget }))} selected={month} />
+      <PanelNote>
+        {average !== null && (
+          <>
+            Média de 3 meses <Money cents={average} />
+          </>
+        )}
+        {average !== null && year && " · "}
+        {year && (
+          <>
+            <Money cents={year.spent} /> em {year.year}
+          </>
+        )}
+        .{extra}
+      </PanelNote>
+    </PanelSection>
+  );
+}
+
+/** "restam R$ 266" or "R$ 34 acima" in red, under the month's spending. */
+function Left({ spent, budget }: { spent: number; budget: number | null }) {
+  if (budget === null) return null;
+  const left = budget - spent;
+  return left < 0 ? (
+    <span className="text-negative">
+      <Money cents={-left} /> acima
+    </span>
+  ) : (
     <>
-      <PanelSection title="Por mês" action={<span className="text-xs font-normal text-muted-foreground">- - orçamento</span>}>
-        <HistoryChart data={shown.map((p) => ({ month: p.month, label: monthShort(p.month), spent: p.spent, budget: p.budget }))} selected={month} />
-      </PanelSection>
-      <div className="mt-3 grid grid-cols-2 gap-2 text-[13px] tabular-nums">
-        <div className="rounded-lg bg-sunken px-2.5 py-2">
-          <span className="text-muted-foreground">Média 3 meses</span>
-          <b className="block text-[15px] font-medium">{average === null ? "—" : <Money cents={average} />}</b>
-        </div>
-        {years.slice(0, 1).map((y) => (
-          <div key={y.year} className="rounded-lg bg-sunken px-2.5 py-2">
-            <span className="text-muted-foreground">Total em {y.year}</span>
-            <b className="block text-[15px] font-medium"><Money cents={y.spent} /></b>
-          </div>
-        ))}
-        {years.slice(1).map((y) => (
-          <p key={y.year} className="col-span-2 flex justify-between text-xs text-muted-foreground">
-            <span>Total em {y.year}</span>
-            <Money cents={y.spent} />
-          </p>
-        ))}
-      </div>
+      restam <Money cents={left} />
     </>
+  );
+}
+
+function TransactionRows({ items, total, month, href }: { items: CategoryTransaction[]; total: number; month: YearMonth; href: string }) {
+  return (
+    <PanelSection
+      title="Transações"
+      count={total}
+      aside={
+        total > 0 && (
+          <Link href={href} className="text-[13px] text-primary hover:underline">
+            Ver todas ›
+          </Link>
+        )
+      }
+    >
+      {items.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">Nenhuma em {monthName(month)}.</p>
+      ) : (
+        <ul className="text-[13px] tabular-nums">
+          {items.map((t) => (
+            <li key={t.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-baseline gap-2.5 py-1.5">
+              <span className="text-muted-foreground">{formatShortDate(t.date)}</span>
+              <span className="min-w-0">
+                <span className="block truncate font-mono text-xs" title={t.description}>
+                  {t.description}
+                </span>
+                {(t.category || t.paidByGoal) && (
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    {t.category && (
+                      <>
+                        <ColorDot color={t.category.color} className="size-1.5" />
+                        {t.category.name}
+                      </>
+                    )}
+                    {t.category && t.paidByGoal && " · "}
+                    {t.paidByGoal && `pago pela meta ${t.paidByGoal}`}
+                  </span>
+                )}
+              </span>
+              <span className={t.amount > 0 ? "text-positive" : ""}>
+                <Money cents={Math.abs(t.amount)} format="amount" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PanelSection>
   );
 }
 
@@ -470,7 +466,6 @@ async function CategoryPanel({
   points,
   rules,
   categories,
-  groups,
 }: {
   month: YearMonth;
   current: YearMonth;
@@ -479,168 +474,108 @@ async function CategoryPanel({
   points: HistoryPoint[];
   rules: RuleListItem[];
   categories: CategoryListItem[];
-  groups: { id: string; name: string }[];
 }) {
   const row = [...data.groups.flatMap((g) => g.categories), ...data.ungrouped, ...data.excluded].find((k) => k.id === category.id);
-  const { items, total, paidByGoals } = await listCategoryTransactions(category.id, month, PANEL_TRANSACTIONS);
-  const groupName = data.groups.find((g) => g.id === category.groupId)?.name;
+  const { items, total, paidByGoals } = await listCategoryTransactions([category.id], month, PANEL_TRANSACTIONS);
+  const spent = row?.spent ?? 0;
+  const budget = row?.budget ?? null;
   return (
     <div className="tabular-nums">
-      <h2 className="t-title flex items-center gap-2">
-        <ColorDot color={category.color} />
-        <span className="min-w-0 truncate">{category.name}</span>
-      </h2>
-      <p className="t-caption mt-1 text-soft">
-        {total} {total === 1 ? "transação" : "transações"} em {monthName(month)} · {category.excluded ? "fora do gasto" : groupName ? `grupo ${groupName}` : "sem grupo"}
-      </p>
-
-      <div className="mt-3">
-        {category.excluded ? (
-          <p className="text-[13px] text-muted-foreground">
-            Fora do gasto: {row && row.net !== 0 && (
-              <>
-                <Money cents={Math.abs(row.net)} /> {row.net < 0 ? "saíram" : "entraram"} em {monthName(month)},{" "}
-              </>
-            )}sem contar no
-            gasto, na renda nem no orçamento.
-          </p>
-        ) : (
-          <BudgetBlock
-            month={month}
-            owner={{ categoryId: category.id }}
+      {category.excluded ? (
+        <PanelTop
+          name={category.name}
+          dot={category.color}
+          label={`${row && row.net > 0 ? "Entrou" : "Saiu"} em ${monthShort(month)}`}
+          figure={<PanelFigure cents={Math.abs(row?.net ?? 0)} />}
+          note="fora do gasto"
+        />
+      ) : (
+        <>
+          <PanelTop
             name={category.name}
-            spent={row?.spent ?? 0}
-            budget={row?.budget?.amount ?? null}
-            value={row?.budget ?? null}
-            hints={hintsOf(points, month, current)}
+            dot={category.color}
+            label={`Gasto em ${monthShort(month)}`}
+            figure={<PanelFigure cents={spent} className={budget && spent > budget.amount ? "text-negative" : ""} />}
+            note={<Left spent={spent} budget={budget?.amount ?? null} />}
           />
-        )}
-        {paidByGoals > 0 && (
-          <p className="mt-1.5 text-xs text-muted-foreground">+ <Money cents={paidByGoals} /> pago por metas em {monthName(month)}, fora do orçamento.</p>
-        )}
-      </div>
-
-      <History points={points} month={month} current={current} />
-
-      <PanelSection
-        title="Regras"
-        action={
-          <RuleDialog
-            categories={categories}
-            defaults={{ target: category.id }}
-            trigger={<Button variant="link" className="text-xs font-normal">+ Regra</Button>}
+          <History
+            points={points}
+            month={month}
+            current={current}
+            budget={
+              <span className="flex items-center gap-2">
+                {budget?.source === "month" && <MonthBadge month={month} monthShort={monthShort(month)} owner={{ categoryId: category.id }} defaultAmount={budget.defaultAmount} />}
+                <CapEditor month={month} monthName={monthName(month)} owner={{ categoryId: category.id }} name={category.name} value={budget} hints={hintsOf(points, month, current)} variant="legend" />
+              </span>
+            }
+            extra={
+              paidByGoals > 0 && (
+                <>
+                  {" "}
+                  Metas pagaram <Money cents={paidByGoals} /> em {monthName(month)}, fora do orçamento.
+                </>
+              )
+            }
           />
-        }
-      >
-        {rules.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma regra.</p>
-        ) : (
-          <>
-            <RuleList rules={rules} options={categories} />
-            <div className="mt-2">
-              <ApplyRulesButton compact />
-            </div>
-          </>
-        )}
+        </>
+      )}
+
+      <PanelSection>
+        <PanelProps>
+          <PanelProp label="Conta no gasto">
+            <CountsToggle categoryId={category.id} excluded={category.excluded} />
+          </PanelProp>
+        </PanelProps>
       </PanelSection>
 
-      <PanelSection title="Organizar">
-        <OrganizeCategory categoryId={category.id} groupId={category.groupId} excluded={category.excluded} groups={groups} />
-      </PanelSection>
+      {rules.length > 0 && (
+        <PanelSection title="Regras" count={rules.length} aside={<ApplyRulesButton compact />}>
+          <RuleList rules={rules} options={categories} />
+        </PanelSection>
+      )}
 
-      <PanelSection
-        title={`Transações de ${monthName(month)}`}
-        action={
-          total > 0 && (
-            <Link href={transactionsHref(month, category.id)} className="text-xs font-normal text-primary hover:underline">
-              Ver todas ›
-            </Link>
-          )
-        }
-      >
-        {items.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma.</p>
-        ) : (
-          <ul className="divide-y divide-divider text-[13px]">
-            {items.map((t) => (
-              <li key={t.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2 py-1.5">
-                <span className="text-muted-foreground">{formatShortDate(t.date)}</span>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate" title={t.description}>
-                    {t.description}
-                  </span>
-                  {t.paidByGoal && (
-                    <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] text-soft" title={`Pago pela meta ${t.paidByGoal}`}>
-                      pago pela meta
-                    </span>
-                  )}
-                </span>
-                <span className={t.amount > 0 ? "text-positive" : ""}>{t.amount > 0 ? <>+<Money cents={t.amount} format="amount" /></> : <Money cents={-t.amount} format="amount" />}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {total > items.length && <p className="mt-1.5 text-xs text-muted-foreground">+ {total - items.length} transações</p>}
-      </PanelSection>
+      <TransactionRows items={items} total={total} month={month} href={transactionsHref(month, [category.id])} />
     </div>
   );
 }
 
-function GroupPanel({
+async function GroupPanel({
   month,
   current,
   group,
   points,
-  ungrouped,
-  categories,
 }: {
   month: YearMonth;
   current: YearMonth;
   group: GroupMonth;
   points: HistoryPoint[];
-  ungrouped: CategoryMonth[];
-  categories: CategoryListItem[];
 }) {
-  const candidates = ungrouped.map(({ id, name }) => ({ id, name })).filter((k) => categories.some((c) => c.id === k.id));
+  const { items, total } = await listCategoryTransactions(group.categories.map((k) => k.id), month, PANEL_TRANSACTIONS);
   return (
     <div className="tabular-nums">
-      <h2 className="t-title flex items-center gap-2">
-        <span className="min-w-0 truncate">{group.name}</span>
-        <span className="text-xs font-normal text-muted-foreground">grupo</span>
-      </h2>
-      <p className="t-caption mt-1 text-soft">
-        Junta {group.categories.length} {group.categories.length === 1 ? "categoria" : "categorias"} · não recebe transações
-      </p>
+      <PanelTop
+        name={group.name}
+        label={`Gasto em ${monthShort(month)}`}
+        figure={<PanelFigure cents={group.spent} className={group.budget !== null && group.spent > group.budget ? "text-negative" : ""} />}
+        note={<Left spent={group.spent} budget={group.budget} />}
+      />
 
-      <div className="mt-3">
-        <BudgetBlock
-          month={month}
-          owner={{ groupId: group.id }}
-          name={group.name}
-          spent={group.spent}
-          budget={group.budget}
-          value={null}
-          hints={hintsOf(points, month, current)}
-          editable={false}
-        />
-      </div>
-
-      <PanelSection title="Orçamento do grupo">
-        <ul className="divide-y divide-divider text-[13px]">
-          {group.categories.map((k) => (
-            <li key={k.id} className="flex items-center justify-between gap-2 py-1.5">
-              <Link href={hrefFor(month, { kind: "category", id: k.id })} className="flex min-w-0 items-center gap-1.5 hover:underline">
-                <ColorDot color={k.color} className="size-2" />
-                <span className="truncate">{k.name}</span>
-              </Link>
-              {k.budget ? <Money cents={k.budget.amount} format="amount" /> : <span className="text-muted-foreground">—</span>}
-            </li>
-          ))}
-          <li className="flex items-center justify-between gap-2 py-1.5">
-            <span>
-              Não atribuído
-              <span className="block text-xs text-muted-foreground">para não orçar cada categoria, ou cobrir estouros</span>
+      <History
+        points={points}
+        month={month}
+        current={current}
+        budget={
+          group.budget !== null && (
+            <span className="text-xs text-muted-foreground">
+              - - orçamento <Money cents={group.budget} format="amount" />
             </span>
+          )
+        }
+      />
+
+      <PanelSection>
+        <PanelProps>
+          <PanelProp label="Não atribuído">
             <CapEditor
               month={month}
               monthName={monthName(month)}
@@ -648,21 +583,17 @@ function GroupPanel({
               name={`${group.name} (não atribuído)`}
               value={group.unassigned}
               hints={hintsOf(points, month, current)}
+              variant="prop"
             />
-          </li>
-          <li className="flex justify-between py-1.5 font-medium">
-            <span>Total</span>
-            {group.budget === null ? "—" : <Money cents={group.budget} format="amount" />}
-          </li>
-        </ul>
+          </PanelProp>
+        </PanelProps>
       </PanelSection>
 
-      <History points={points} month={month} current={current} />
-
-      <PanelSection title="Categorias">
-        <p className="mb-2 text-[13px] text-muted-foreground">Para tirar uma categoria do grupo, abra a categoria e escolha &quot;Sem grupo&quot;.</p>
-        <AddToGroup groupId={group.id} candidates={candidates} />
+      <PanelSection title="Categorias" count={group.categories.length}>
+        <PanelChips items={group.categories.map(({ id, name, color }) => ({ id, name, color }))} />
       </PanelSection>
+
+      <TransactionRows items={items} total={total} month={month} href={transactionsHref(month, group.categories.map((k) => k.id))} />
     </div>
   );
 }

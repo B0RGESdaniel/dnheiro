@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, lt, notExists, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lt, notExists, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { budgetLines, categories, categoryGroups, goalSpending, goals, projects, transactions } from "@/db/schema";
@@ -169,6 +169,8 @@ export type CategoryTransaction = {
   amount: number;
   /** The goal that paid it (out of the budget), if any. */
   paidByGoal: string | null;
+  /** Set for a group's list, where the rows come from several categories. */
+  category: { name: string; color: string } | null;
 };
 
 /**
@@ -176,13 +178,14 @@ export type CategoryTransaction = {
  * included; how many there are, and what goals paid (positive cents, out of the budget).
  */
 export async function listCategoryTransactions(
-  categoryId: string,
+  categoryIds: string[],
   month: YearMonth,
   limit: number,
 ): Promise<{ items: CategoryTransaction[]; total: number; paidByGoals: number }> {
   const { start, end } = monthRange(month);
-  const where = and(movedIn(start, end), eq(transactions.categoryId, categoryId));
-  const [items, [counted]] = await Promise.all([
+  const where = and(movedIn(start, end), categoryIds.length === 0 ? sql`false` : inArray(transactions.categoryId, categoryIds));
+  const several = categoryIds.length > 1;
+  const [rows, [counted]] = await Promise.all([
     db
       .select({
         id: transactions.id,
@@ -190,8 +193,11 @@ export async function listCategoryTransactions(
         description: transactions.description,
         amount: sql<number>`${ownAmount}`.mapWith(Number),
         paidByGoal: goals.name,
+        categoryName: categories.name,
+        categoryColor: categories.color,
       })
       .from(transactions)
+      .leftJoin(categories, eq(categories.id, transactions.categoryId))
       .leftJoin(goalSpending, eq(goalSpending.transactionId, transactions.id))
       .leftJoin(goals, eq(goals.id, goalSpending.goalId))
       .where(where)
@@ -206,5 +212,9 @@ export async function listCategoryTransactions(
       .leftJoin(goalSpending, eq(goalSpending.transactionId, transactions.id))
       .where(where),
   ]);
+  const items = rows.map(({ categoryName, categoryColor, ...row }) => ({
+    ...row,
+    category: several && categoryName !== null && categoryColor !== null ? { name: categoryName, color: categoryColor } : null,
+  }));
   return { items, total: counted?.n ?? 0, paidByGoals: Number(counted?.paid ?? 0) };
 }
