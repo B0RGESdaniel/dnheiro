@@ -112,9 +112,9 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
         <div className="flat">
           {[...byDay(table.getRowModel().rows)].map(([date, dayRows], i) => (
             <section key={date} aria-label={dayLabel(date)}>
-              <h4 className={`flex items-baseline justify-between px-4 ${i === 0 ? "pt-0" : "pt-7"} pb-2 text-sm font-medium tabular-nums`}>
+              <h4 className={`flex items-baseline justify-between px-4 ${i === 0 ? "pt-0" : "pt-7"} pb-2 text-sm font-medium text-muted-foreground tabular-nums`}>
                 <span className="first-letter:uppercase">{dayLabel(date)}</span>
-                <span className="text-[13px] font-normal text-muted-foreground"><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
+                <span className="text-[13px] font-normal"><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
               </h4>
               <ul className="divide-y divide-divider">
                 {dayRows.map((row) => (
@@ -197,7 +197,7 @@ function TransactionRow({
         onClick={onOpen}
         aria-expanded={open}
         // Beside the panel (from lg) the account column gives way.
-        className="grid min-w-0 flex-1 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-3 text-left text-sm md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem] lg:grid-cols-[0.5rem_minmax(0,1fr)_9rem_7rem]"
+        className="grid min-w-0 flex-1 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2.5 text-left text-sm md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem] lg:grid-cols-[0.5rem_minmax(0,1fr)_9rem_7rem]"
       >
         <span aria-label={tx.reviewed ? undefined : "A revisar"} className={`size-2 rounded-full ${tx.reviewed ? "" : "bg-primary"}`} />
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
