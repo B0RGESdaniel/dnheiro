@@ -1,11 +1,17 @@
 import { Suspense } from "react";
 import { signOut } from "@/auth";
+import { CardTabs } from "@/components/card-tabs";
 import { ColorDot } from "@/components/color-dot";
 import { listAccounts } from "@/features/accounts/queries";
+import { listCategories } from "@/features/categories/queries";
+import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
+import { RuleDialog } from "@/features/rules/components/rule-form";
+import { RuleList } from "@/features/rules/components/rule-list";
+import { listRules } from "@/features/rules/queries";
 import { ImportForm } from "@/features/import/components/import-form";
 import { ProjectDialog } from "@/features/projects/components/project-form";
 import { ProjectList } from "@/features/projects/components/project-list";
-import { listProjects } from "@/features/projects/queries";
+import { listProjects, type ProjectListItem } from "@/features/projects/queries";
 import { SyncPanel } from "@/features/sync/components/sync-panel";
 import { formatDateTime, todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
@@ -30,21 +36,15 @@ export default function SettingsPage() {
           </Suspense>
         </section>
       </div>
-      <section aria-label="Tags" className="card">
-        <h2 className="t-section flex items-center justify-between gap-3">
-          Tags
-          <ProjectDialog
-            trigger={
-              <Button variant="outline" size="sm">
-                + Nova tag
-              </Button>
-            }
-          />
-        </h2>
-        <Suspense fallback={<Loading />}>
-          <Tags />
-        </Suspense>
-      </section>
+      <Suspense
+        fallback={
+          <section className="card">
+            <Loading />
+          </section>
+        }
+      >
+        <RulesAndTags />
+      </Suspense>
       <section aria-label="Sessão" className="card flex flex-wrap items-center justify-between gap-3 py-3.5">
         <Suspense fallback={<span />}>
           <SignedIn />
@@ -75,9 +75,57 @@ function Loading() {
   return <p className="mt-3 text-sm text-muted-foreground">Carregando…</p>;
 }
 
-async function Tags() {
+/** Rules and tags share one card, a tab each. */
+async function RulesAndTags() {
   await requireSession();
-  const projects = await listProjects();
+  const [rules, categories, projects] = await Promise.all([listRules(), listCategories(), listProjects()]);
+  const count = (label: string, n: number) => (
+    <>
+      {label} <span className="text-muted-foreground">{n}</span>
+    </>
+  );
+  return (
+    <CardTabs
+      label="Regras e tags"
+      tabs={[
+        {
+          value: "rules",
+          label: count("Regras", rules.length),
+          actions: (
+            <>
+              <ApplyRulesButton compact />
+              <RuleDialog
+                categories={categories}
+                trigger={
+                  <Button variant="outline" size="sm">
+                    + Nova regra
+                  </Button>
+                }
+              />
+            </>
+          ),
+          content: rules.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Nenhuma regra.</p> : <RuleList rules={rules} categories={categories} />,
+        },
+        {
+          value: "tags",
+          label: count("Tags", projects.length),
+          actions: (
+            <ProjectDialog
+              trigger={
+                <Button variant="outline" size="sm">
+                  + Nova tag
+                </Button>
+              }
+            />
+          ),
+          content: <Tags projects={projects} />,
+        },
+      ]}
+    />
+  );
+}
+
+function Tags({ projects }: { projects: ProjectListItem[] }) {
   if (projects.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nenhuma tag.</p>;
   const today = todayInSaoPaulo();
   const active = projects.filter((p) => !p.completedOn);

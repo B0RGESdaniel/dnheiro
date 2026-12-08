@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { GaugeSummary } from "@/components/gauge-summary";
-import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, chipClass } from "@/components/detail-panel";
 import { averageSpent, historyOf, historyWindow, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
 import { getBudgetHistory, getCategoryMonth, listCategoryTransactions, type CategoryMonthData, type CategoryTransaction } from "@/features/budget/queries";
 import { CategoryActions, GroupActions } from "@/features/categories/components/panel-actions";
@@ -11,7 +11,6 @@ import { HistoryChart } from "@/features/categories/components/history-chart";
 import { CountsToggle } from "@/features/categories/components/organize";
 import { listCategories, type CategoryListItem } from "@/features/categories/queries";
 import { budgetStatus, categoryBar, type BudgetStatus } from "@/features/categories/bar";
-import { ApplyRulesButton } from "@/features/rules/components/apply-rules-button";
 import { RuleDialog } from "@/features/rules/components/rule-form";
 import { listRules, type RuleListItem } from "@/features/rules/queries";
 import { MATCH_TYPE_LABELS } from "@/features/rules/schema";
@@ -19,7 +18,6 @@ import { UNCATEGORIZED } from "@/features/transactions/filters";
 import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
-import { Button } from "@/components/ui/button";
 
 export default function CategoriesPage({ searchParams }: PageProps<"/categories">) {
   return (
@@ -81,8 +79,6 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
         <div className="grid min-w-0 grid-cols-1 gap-8">
           <Summary data={data} />
           <CategoryList data={data} ctx={ctx} />
-          <KindRules title="Regras de transferência" rules={rules.filter((r) => r.action === "transfer")} options={categories} />
-          <KindRules title="Regras de renda" rules={rules.filter((r) => r.action === "income")} options={categories} />
         </div>
         <DetailPanel title={selection?.kind === "group" ? "Grupo de categorias" : "Categoria"} actions={panelActions(selection, data, categories, groupOptions, { month, current, pointsOf })} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
           {selection && (
@@ -314,38 +310,27 @@ function GroupRows({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
 }
 
 /** Rules that set the kind (transfer, income) instead of a category. */
-function KindRules({ title, rules, options }: { title: string; rules: RuleListItem[]; options: CategoryListItem[] }) {
-  if (rules.length === 0) return null;
+/** The category's rules as chips ("contém UBER"), each opening its form. */
+function RuleChips({ rules, options }: { rules: RuleListItem[]; options: CategoryListItem[] }) {
   return (
-    <section aria-label={title} className="card">
-      <h2 className="t-section flex items-baseline justify-between">
-        {title}
-        <RuleDialog categories={options} trigger={<Button variant="link" className="text-xs font-normal">+ Regra</Button>} />
-      </h2>
-      <RuleList rules={rules} options={options} />
-    </section>
-  );
-}
-
-function RuleList({ rules, options }: { rules: RuleListItem[]; options: CategoryListItem[] }) {
-  return (
-    <ul className="mt-2 divide-y divide-divider text-sm">
+    <div className="flex flex-wrap gap-2">
       {rules.map((rule) => (
-        <li key={rule.id}>
-          <RuleDialog
-            rule={rule}
-            categories={options}
-            trigger={
-              <button type="button" className="flex w-full items-center gap-2 py-2 text-left hover:bg-sunken">
-                <span className="w-16 shrink-0 text-xs text-muted-foreground">{MATCH_TYPE_LABELS[rule.matchType]}</span>
-                <code className="min-w-0 flex-1 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{rule.pattern}</code>
-                <span className="text-xs text-muted-foreground tabular-nums">prioridade {rule.priority}</span>
-              </button>
-            }
-          />
-        </li>
+        <RuleDialog
+          key={rule.id}
+          rule={rule}
+          categories={options}
+          trigger={
+            <button type="button" className={chipClass()}>
+              <span className="flex min-w-0 items-center gap-1.5 truncate">
+                <span className="text-muted-foreground">{MATCH_TYPE_LABELS[rule.matchType].toLowerCase()}</span>
+                {rule.matchType === "regex" ? <code className="truncate font-mono text-xs">{rule.pattern}</code> : <span className="truncate">{rule.pattern}</span>}
+                {rule.priority !== 0 && <span className="text-muted-foreground">· prioridade {rule.priority}</span>}
+              </span>
+            </button>
+          }
+        />
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -487,8 +472,8 @@ async function CategoryPanel({
       </PanelSection>
 
       {rules.length > 0 && (
-        <PanelSection title="Regras" count={rules.length} aside={<ApplyRulesButton compact />}>
-          <RuleList rules={rules} options={categories} />
+        <PanelSection title="Regras" count={rules.length}>
+          <RuleChips rules={rules} options={categories} />
         </PanelSection>
       )}
 
