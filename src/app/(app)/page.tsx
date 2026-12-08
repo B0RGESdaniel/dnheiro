@@ -35,7 +35,7 @@ const MAX_PENDING_IDS = 1000;
 const budgetHref = (month: YearMonth) => `/categories?m=${month}`;
 
 
-/** One block of cells, each linking to its screen. Today only: other months live in Categorias. */
+/** Cards linking to their screens. Today only: other months live in Categorias. */
 async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await requireSession();
   const { m, revisar } = await searchParams;
@@ -88,22 +88,26 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   return (
     <div className="mx-auto max-w-[1120px]">
       <PageStyle css={`[data-slot="sidebar-inset"] > main { max-width: none; }`} />
-      {/* One block of cells split by 1px lines; on the phone the cells become separate blocks, the month first. */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-px lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border lg:bg-border">
-        <SpentCell data={data} daily={daily.slice(0, day)} days={days} className="order-1 lg:col-span-2" />
-        <section aria-label="A revisar" className="order-3 overflow-hidden rounded-2xl border border-border bg-card pt-5 lg:order-2 lg:col-span-2 lg:rounded-none lg:border-0 lg:pt-6">
-          <CellTitle title="A revisar" count={pending} link={{ href: "/transactions", label: "Transações" }} className="px-5 pb-3.5 lg:px-7" />
-          {pending > 0 ? (
-            <ReviewCard key={page} rows={reviewRows} questions={questions} options={options} page={page} total={pending} pendingIds={pendingIds} />
-          ) : (
-            <p className="px-5 pb-6 text-sm text-muted-foreground lg:px-7">Nenhuma transação para revisar.</p>
-          )}
-        </section>
-        <CategoriesCell data={data} averages={averages} className="order-2 lg:order-3" />
-        <Cell className="order-4">
-          <CellTitle title="Próximas cobranças" link={{ href: "/recurring", label: "Recorrentes" }} />
-          <UpcomingList items={upcoming} until={until} />
-        </Cell>
+      {/* Two columns of cards: the month and A revisar on the left, categories and upcoming on the right. On the phone the columns dissolve into one stack in that order. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
+          <SpentCell data={data} daily={daily.slice(0, day)} days={days} />
+          <section aria-label="A revisar" className="overflow-hidden rounded-2xl border border-border bg-card pt-5 lg:pt-6">
+            <CellTitle title="A revisar" count={pending} link={{ href: "/transactions", label: "Transações" }} className="px-5 pb-3.5 lg:px-7" />
+            {pending > 0 ? (
+              <ReviewCard key={page} rows={reviewRows} questions={questions} options={options} page={page} total={pending} pendingIds={pendingIds} />
+            ) : (
+              <p className="px-5 pb-6 text-sm text-muted-foreground lg:px-7">Nenhuma transação para revisar.</p>
+            )}
+          </section>
+        </div>
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
+          <CategoriesCell data={data} averages={averages} />
+          <Cell>
+            <CellTitle title="Próximas cobranças" link={{ href: "/recurring", label: "Recorrentes" }} />
+            <UpcomingList items={upcoming} until={until} />
+          </Cell>
+        </div>
       </div>
     </div>
   );
@@ -111,9 +115,9 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
 
 const daysIn = (month: YearMonth) => Number(addDays(monthRange(month).end, -1).slice(8, 10));
 
-/** A cell of the block (a block of its own on the phone). */
+/** A card of the page. */
 function Cell({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={`rounded-2xl border border-border bg-card p-5 lg:rounded-none lg:border-0 lg:px-7 lg:py-6 ${className ?? ""}`}>{children}</section>;
+  return <section className={`rounded-2xl border border-border bg-card p-5 lg:px-7 lg:py-6 ${className ?? ""}`}>{children}</section>;
 }
 
 function CellTitle({ title, count, link, className }: { title: string; count?: number; link?: { href: string; label: string }; className?: string }) {
@@ -147,7 +151,7 @@ function SpentCell({ data, daily, days, className }: { data: CategoryMonthData; 
   const over = left < 0;
   const title = budget === 0 ? "Gasto do mês" : over ? "Acima do orçamento" : "Pode gastar ainda";
   return (
-    <section aria-label={title} className={`lg:bg-card lg:px-7 lg:pt-7 lg:pb-6 ${className ?? ""}`}>
+    <section aria-label={title} className={`lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:px-7 lg:pt-7 lg:pb-6 ${className ?? ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="flex flex-col gap-1.5 lg:gap-3.5">
           <h2 className="text-sm text-muted-foreground lg:text-[15px] lg:text-foreground">{title}</h2>

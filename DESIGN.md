@@ -98,7 +98,7 @@ components:
 **North star: "Os números na frente".** Opening the app answers, without a click, how much is left to spend this month and what needs a decision. Everything else sits one step behind.
 
 Two references, one per kind of screen:
-- **Início follows Polar:** one bordered block split into cells by 1px lines, a dominant figure in light weight, a wide chart with room to breathe, little else.
+- **Início follows Polar:** separate bordered cards in two columns, a dominant figure in light weight, a wide chart with room to breathe, little else.
 - **List screens follow Copilot:** flat rows on the canvas, a detail panel on the right, no chips or labels that repeat what another element already says.
 
 **Dark only.** There is no light theme and no theme toggle; `dark` is fixed on `<html>` (`src/app/layout.tsx`) so shadcn's `dark:` variants apply. Tailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token in `src/app/globals.css` (`:root`); the hex values in the frontmatter are those tokens.
@@ -164,10 +164,10 @@ One family, **Geist**, with tabular figures on the body; Geist Mono only for raw
 
 **App shell.** Sidebar on the left (232px, same color as the canvas, border on the right): wordmark, the seven screens with icons, then accounts (balance) and cards (bill, "vence 10/12" as muted subtitle), and at the bottom Ajustes, Ocultar valores and the last sync. Active item: Raised background, Ink text, no accent border. On phones: bottom tab bar (Início, Transações, Recorrentes, Contas, Mais).
 
-**Início (Polar).** One block (`rounded-2xl`, 1px border) whose cells are split by 1px lines (grid with `gap-px` on a border-colored background, cells in `bg-card`). Order:
-1. Full width: "Pode gastar ainda" at hero size, three small stats on the right (Gasto, Orçado, Entrou in green), the month's cumulative spending as a blue line with a light fill, against a dashed pace line.
-2. Full width: A revisar (below).
-3. Two cells: Categorias (top 5 with budget bars) and Próximas cobranças.
+**Início (Polar).** Separate cards (`rounded-2xl`, 1px border, `bg-card`, 16px apart) in two columns: a wide one and a 360px one on the right, each stacking its cards at its own height.
+- Left: "Pode gastar ainda" at hero size, three small stats on the right (Gasto, Orçado, Entrou in green), the month's cumulative spending as a blue line with a light fill, against a dashed pace line; below it, A revisar (below) in its own card.
+- Right: Categorias (top 5 with budget bars), then Próximas cobranças.
+- On the phone, one stack: the month, A revisar, Categorias, Próximas cobranças.
 A month switcher (segmented: out · nov · dez) sits on the right of the title.
 
 **A revisar.** Rows grouped by day; the day header (muted, sunken background) shows the date and the day's total (green when it is income). Row: checkbox, the bank description as it arrives, the category select (dot + name + chevron; "Sem categoria" with a hollow dot), the amount right-aligned. Footer: pagination ("‹ 1–3 de 3 ›") and "Marcar todas como revisadas" (primary).
