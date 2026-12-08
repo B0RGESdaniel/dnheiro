@@ -66,7 +66,7 @@ export function NetWorthCard({
       {view === "net" ? (
         <>
           <BigAmount cents={current.netWorth} className={current.netWorth < 0 ? "text-negative" : ""} />
-          <p className="min-h-5 text-[13px] text-muted-foreground">
+          <p className="t-caption min-h-5 text-soft">
             {point && <span className="text-soft">{formatIsoDate(point.date)} · </span>}
             {first && data.length > 1 && (
               <>
@@ -89,7 +89,7 @@ export function NetWorthCard({
           </Figure>
           <div className="ml-auto text-right">
             <p className="text-[12.5px] text-muted-foreground">Líquido</p>
-            <p className="mt-1 text-lg font-medium text-soft"><Money cents={current.netWorth} /></p>
+            <p className="t-figure-sm mt-1.5 text-soft"><Money cents={current.netWorth} /></p>
             <p className="min-h-5 text-[13px] text-muted-foreground">{point ? formatIsoDate(point.date) : period}</p>
           </div>
         </div>
@@ -114,8 +114,8 @@ function Figure({ label, color, cents, children }: { label: string; color: strin
         <ColorDot color={color} className="size-2" />
         {label}
       </p>
-      <p className="mt-0.5 text-2xl font-medium tracking-tight"><Money cents={cents} /></p>
-      <p className="min-h-5 text-[13px]">{children}</p>
+      <p className="t-figure-sm mt-1.5"><Money cents={cents} /></p>
+      <p className="t-caption mt-1 min-h-5">{children}</p>
     </div>
   );
 }

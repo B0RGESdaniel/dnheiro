@@ -128,7 +128,7 @@ export function BillCard({ bill, today }: { bill: BillListItem; today: string })
                   <span className="min-w-0 flex-1 truncate">
                     {c.description} <span className="text-muted-foreground">· {c.accountName}</span>
                   </span>
-                  <span className={`tabular-nums ${c.exactAmount ? "font-semibold" : ""}`}><Money cents={-c.amount} /></span>
+                  <span className={`tabular-nums ${c.exactAmount ? "font-medium" : ""}`}><Money cents={-c.amount} /></span>
                   <Button variant="outline" size="xs" onClick={() => link(c.id)} disabled={pending}>
                     Vincular
                   </Button>

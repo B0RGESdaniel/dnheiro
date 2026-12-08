@@ -127,7 +127,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
         <div className="grid min-w-0 grid-cols-1 gap-8">
           <section aria-label="Patrimônio" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[13px] font-medium text-soft">Patrimônio</h2>
+              <h2 className="t-section">Patrimônio</h2>
               <nav aria-label="Período" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
                 {RANGES.map((range) => (
                   <Link
@@ -159,7 +159,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
           </section>
 
           <section aria-label="Contas" className="flat tabular-nums">
-            <h2 className="flex justify-between text-[13px] font-medium text-soft">
+            <h2 className="t-section flex justify-between">
               Contas <span><Money cents={cashAccounts.reduce((s, a) => s + (a.balance ?? 0), 0)} /></span>
             </h2>
             {cashAccounts.length === 0 ? (
@@ -183,7 +183,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
           </section>
 
           <section aria-label="Cartões" className="flat tabular-nums">
-            <h2 className="flex justify-between text-[13px] font-medium text-soft">
+            <h2 className="t-section flex justify-between">
               Cartões <span>a pagar <Money cents={toPay} /></span>
             </h2>
             {cards.length === 0 ? (
@@ -328,11 +328,11 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
   const recent = await listRecentTransactions(account.id);
   return (
     <div className="tabular-nums">
-      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+      <h2 className="t-title flex items-center gap-2">
         <ColorDot color={account.color} />
         {account.name}
       </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+      <p className="t-caption mt-1 text-soft">
         {account.institution} · conta corrente
         {account.balanceUpdatedAt && ` · atualizado ${formatDateTime(account.balanceUpdatedAt)}`}
       </p>
@@ -405,19 +405,19 @@ async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate 
   const upcoming = forecast?.slice(1, 1 + UPCOMING) ?? [];
   return (
     <div className="tabular-nums">
-      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+      <h2 className="t-title flex items-center gap-2">
         <ColorDot color={card.color} />
         {card.name}
       </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+      <p className="t-caption mt-1 text-soft">
         {card.closingDay && card.dueDay ? `fecha dia ${card.closingDay} · vence dia ${card.dueDay}` : "sem dias de fechamento e vencimento"}
       </p>
 
-      <p className="mt-3 flex items-center gap-2 text-[13px] text-soft">
+      <p className="t-section mt-4 flex items-center gap-2">
         Fatura atual <BillStatusBadge status="open" />
       </p>
       <BigAmount cents={card.openAmount} />
-      <p className="text-xs text-muted-foreground">
+      <p className="t-caption text-soft">
         {[card.expectedClose && `fecha ${formatShortDate(card.expectedClose)}`, due && `vence ${formatShortDate(due)}`, `${card.purchaseCount} ${card.purchaseCount === 1 ? "compra" : "compras"}`, card.pendingCount > 0 && `${card.pendingCount} pendentes`]
           .filter(Boolean)
           .join(" · ")}
@@ -425,7 +425,7 @@ async function CardDetail({ card, today }: { card: CardOverview; today: IsoDate 
       {card.balance !== null && (
         <div className="mt-3 rounded-lg border border-divider bg-sunken px-2.5 py-2">
           <p className="text-xs text-muted-foreground">Saldo devedor (banco)</p>
-          <p className="font-semibold"><Money cents={-card.balance} /></p>
+          <p className="font-medium"><Money cents={-card.balance} /></p>
           <p className="text-xs text-muted-foreground">inclui as parcelas futuras; é o que entra no patrimônio</p>
         </div>
       )}
