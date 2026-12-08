@@ -4,7 +4,7 @@ import { ColorDot } from "@/components/color-dot";
 import { GaugeSummary } from "@/components/gauge-summary";
 import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
 import type { BudgetValue } from "@/features/budget/budget";
-import { CapEditor, MonthBadge } from "@/features/budget/components/budget-editor";
+import { CapEditor } from "@/features/budget/components/budget-editor";
 import { averageSpent, historyOf, historyWindow, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
 import { getBudgetHistory, getCategoryMonth, listCategoryTransactions, type CategoryMonthData, type CategoryTransaction } from "@/features/budget/queries";
 import { CategoryActions, GroupActions } from "@/features/categories/components/panel-actions";
@@ -85,7 +85,7 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
           <KindRules title="Regras de transferência" rules={rules.filter((r) => r.action === "transfer")} options={categories} />
           <KindRules title="Regras de renda" rules={rules.filter((r) => r.action === "income")} options={categories} />
         </div>
-        <DetailPanel title={selection?.kind === "group" ? "Grupo de categorias" : "Categoria"} actions={panelActions(selection, data, categories, groupOptions)} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
+        <DetailPanel title={selection?.kind === "group" ? "Grupo de categorias" : "Categoria"} actions={panelActions(selection, data, categories, groupOptions, { month, current, pointsOf })} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
           {selection && (
             <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
               {selection.kind === "category" ? (
@@ -115,10 +115,21 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
 }
 
 /** The panel bar's "⋯": the selected category's or group's actions. */
-function panelActions(selection: Selection, data: CategoryMonthData, categories: CategoryListItem[], groups: { id: string; name: string }[]): ReactNode {
+function panelActions(
+  selection: Selection,
+  data: CategoryMonthData,
+  categories: CategoryListItem[],
+  groups: { id: string; name: string }[],
+  { month, current, pointsOf }: { month: YearMonth; current: YearMonth; pointsOf: (key: BudgetItemKey) => HistoryPoint[] },
+): ReactNode {
   if (selection?.kind === "category") {
     const category = categories.find((k) => k.id === selection.id);
-    return category && <CategoryActions category={category} groups={groups} categories={categories} />;
+    if (!category) return null;
+    const row = [...data.groups.flatMap((g) => g.categories), ...data.ungrouped].find((k) => k.id === category.id);
+    const budget = category.excluded
+      ? null
+      : { month, monthName: monthName(month), monthShort: monthShort(month), value: row?.budget ?? null, hints: hintsOf(pointsOf({ categoryId: category.id }), month, current) };
+    return <CategoryActions category={category} groups={groups} categories={categories} budget={budget} />;
   }
   if (selection?.kind === "group") {
     const group = data.groups.find((g) => g.id === selection.id);
@@ -483,14 +494,6 @@ async function CategoryPanel({
 
       <PanelSection>
         <PanelProps>
-          {!category.excluded && (
-            <PanelProp label="Orçamento">
-              <span className="flex items-center gap-2">
-                <CapEditor month={month} monthName={monthName(month)} owner={{ categoryId: category.id }} name={category.name} value={budget} hints={hintsOf(points, month, current)} variant="prop" />
-                {budget?.source === "month" && <MonthBadge month={month} monthShort={monthShort(month)} owner={{ categoryId: category.id }} defaultAmount={budget.defaultAmount} />}
-              </span>
-            </PanelProp>
-          )}
           <PanelProp label="Conta no gasto">
             <CountsToggle categoryId={category.id} excluded={category.excluded} />
           </PanelProp>

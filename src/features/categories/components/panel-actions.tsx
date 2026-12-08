@@ -16,6 +16,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { CapDialog, type CapDialogProps } from "@/features/budget/components/budget-editor";
 import { RuleDialog } from "@/features/rules/components/rule-form";
 import { deleteCategory, deleteGroup, moveToGroup } from "../actions";
 import type { CategoryListItem } from "../queries";
@@ -51,11 +52,24 @@ function MoreButton({ disabled }: { disabled: boolean }) {
   );
 }
 
-/** The category panel's "⋯": a new rule, editing, moving to a group, deleting. The dialogs live outside the menu, which unmounts on close. */
-export function CategoryActions({ category, groups, categories }: { category: CategoryListItem; groups: Option[]; categories: CategoryListItem[] }) {
+/**
+ * The category panel's "⋯": its budget, a new rule, editing, moving to a group, deleting. The
+ * dialogs live outside the menu, which unmounts on close. `budget` is null for an excluded category.
+ */
+export function CategoryActions({
+  category,
+  groups,
+  categories,
+  budget,
+}: {
+  category: CategoryListItem;
+  groups: Option[];
+  categories: CategoryListItem[];
+  budget: Omit<CapDialogProps, "owner" | "name"> | null;
+}) {
   const { pending, error, run } = useRun();
   const confirm = useConfirm();
-  const [dialog, setDialog] = useState<"rule" | "edit" | null>(null);
+  const [dialog, setDialog] = useState<"budget" | "rule" | "edit" | null>(null);
   const close = (open: boolean) => !open && setDialog(null);
 
   async function remove() {
@@ -72,6 +86,7 @@ export function CategoryActions({ category, groups, categories }: { category: Ca
       <DropdownMenu>
         <MoreButton disabled={pending} />
         <DropdownMenuContent align="end" className="w-52">
+          {budget && <DropdownMenuItem onSelect={() => setDialog("budget")}>{budget.value ? "Editar orçamento" : "Criar orçamento"}</DropdownMenuItem>}
           <DropdownMenuItem onSelect={() => setDialog("rule")}>Nova regra</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("edit")}>Renomear e cor</DropdownMenuItem>
           {!category.excluded && (
@@ -95,6 +110,7 @@ export function CategoryActions({ category, groups, categories }: { category: Ca
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {budget && <CapDialog {...budget} owner={{ categoryId: category.id }} name={category.name} open={dialog === "budget"} onOpenChange={close} />}
       <RuleDialog categories={categories} defaults={{ target: category.id }} open={dialog === "rule"} onOpenChange={close} />
       <CategoryDialog category={category} groups={groups} open={dialog === "edit"} onOpenChange={close} />
     </>

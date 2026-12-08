@@ -4,6 +4,7 @@ import { Money } from "@/features/privacy/components/money";
 import { ChevronRight, Pencil } from "lucide-react";
 import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { parseMoney, toReais } from "@/lib/money";
 import { removeBudgetLine, removeCap, saveCap, type ActionResult } from "../actions";
@@ -240,6 +241,42 @@ export function CapEditor({
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+export type CapDialogProps = MonthOnScreen & {
+  /** "nov". */
+  monthShort: string;
+  owner: BudgetOwner;
+  name: string;
+  value: BudgetValue | null;
+  hints: Hints;
+};
+
+/** The budget's editor in a dialog, opened from a panel's "⋯". */
+export function CapDialog({ month, monthName, monthShort, owner, name, value, hints, open, onOpenChange }: CapDialogProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Orçamento de {name}</DialogTitle>
+        </DialogHeader>
+        {open && (
+          <AmountForm
+            monthName={monthName}
+            title={`Orçamento de ${name}`}
+            top={value?.source === "month" && <MonthBadge month={month} monthShort={monthShort} owner={owner} defaultAmount={value.defaultAmount} />}
+            shortcuts={capShortcuts(hints)}
+            initial={value?.amount ?? roundUp(hints.average || hints.lastMonth)}
+            scope={value?.source === "month" ? "month" : "default"}
+            submitLabel={value ? "Salvar" : "Criar orçamento"}
+            onSave={(cents, scope) => saveCap({ month, owner, scope }, cents)}
+            onRemove={value ? { label: "Remover orçamento", action: () => removeCap({ month, owner }) } : undefined}
+            onDone={() => onOpenChange(false)}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
