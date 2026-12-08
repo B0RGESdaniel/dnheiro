@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryBar } from "./bar";
+import { budgetStatus, categoryBar } from "./bar";
 
 describe("categoryBar", () => {
   it("fills against the cap and flags spending past it", () => {
@@ -23,5 +23,14 @@ describe("categoryBar", () => {
 
   it("falls back to the biggest spending shown without a cap or an average", () => {
     expect(categoryBar({ spent: 5000, cap: null, average: 0 }, 20000)).toEqual({ fill: 25, tick: null, over: false, near: false });
+  });
+});
+
+describe("budgetStatus", () => {
+  it("is near from 85% of the cap up to it, over past it", () => {
+    expect(budgetStatus(42499, 50000)).toBe("under");
+    expect(budgetStatus(42500, 50000)).toBe("near");
+    expect(budgetStatus(50000, 50000)).toBe("near");
+    expect(budgetStatus(50001, 50000)).toBe("over");
   });
 });

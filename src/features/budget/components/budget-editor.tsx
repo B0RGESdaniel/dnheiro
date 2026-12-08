@@ -183,8 +183,8 @@ export function CapEditor({
   name: string;
   value: BudgetValue | null;
   hints: Hints;
-  /** In a panel: the legend of the chart's dashed budget line ("- - orçamento R$ 1.500 ›"), or a property's value. */
-  variant?: "chip" | "legend" | "prop";
+  /** In a panel: a property's value. */
+  variant?: "chip" | "prop";
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -194,11 +194,10 @@ export function CapEditor({
           <button
             type="button"
             aria-label={value ? `Orçamento de ${name}: ${plain(value.amount)}. Editar` : `Criar orçamento para ${name}`}
-            className={`inline-flex items-center gap-1 rounded-md font-normal tabular-nums hover:text-foreground ${variant === "legend" ? "text-xs text-muted-foreground" : "text-[13px]"}`}
+            className="inline-flex items-center gap-1 rounded-md text-[13px] font-normal tabular-nums hover:text-foreground"
           >
             {value ? (
               <>
-                {variant === "legend" && "- - orçamento "}
                 <Money cents={value.amount} format="amount" />
               </>
             ) : (

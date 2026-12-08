@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BudgetLine } from "./budget";
-import { averageSpent, averageWindow, budgetMonth, dailySpent, historyOf, yearTotals, type BudgetCategory, type BudgetGroup } from "./month";
+import { averageSpent, averageWindow, budgetMonth, dailySpent, historyOf, historyWindow, yearTotals, type BudgetCategory, type BudgetGroup } from "./month";
 
 const cat = (id: string, more: Partial<BudgetCategory> = {}): BudgetCategory => ({ id, name: id, color: "#000000", groupId: null, excluded: false, ...more });
 const line = (ownerId: string, amount: number, month: string | null = null): BudgetLine => ({ id: crypto.randomUUID(), month, ownerId, amount });
@@ -157,5 +157,20 @@ describe("history", () => {
     ]);
     expect(averageSpent(points, "2026-03", 2)).toBe(300);
     expect(averageSpent(points.slice(3), "2026-03", 3)).toBeNull();
+  });
+});
+
+describe("historyWindow", () => {
+  it("fills the months missing from the history up to the end", () => {
+    const points = [
+      { month: "2026-09" as const, spent: 100, budget: 200 },
+      { month: "2026-10" as const, spent: 300, budget: null },
+    ];
+    expect(historyWindow(points, "2026-11", 4)).toEqual([
+      { month: "2026-08", spent: 0, budget: null },
+      { month: "2026-09", spent: 100, budget: 200 },
+      { month: "2026-10", spent: 300, budget: null },
+      { month: "2026-11", spent: 0, budget: null },
+    ]);
   });
 });

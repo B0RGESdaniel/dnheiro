@@ -5,7 +5,7 @@ import { GaugeSummary } from "@/components/gauge-summary";
 import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
 import type { BudgetValue } from "@/features/budget/budget";
 import { CapEditor, MonthBadge } from "@/features/budget/components/budget-editor";
-import { averageSpent, historyOf, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
+import { averageSpent, historyOf, historyWindow, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
 import { getBudgetHistory, getCategoryMonth, listCategoryTransactions, type CategoryMonthData, type CategoryTransaction } from "@/features/budget/queries";
 import { CategoryActions, GroupActions } from "@/features/categories/components/panel-actions";
 import { HistoryChart } from "@/features/categories/components/history-chart";
@@ -31,7 +31,7 @@ export default function CategoriesPage({ searchParams }: PageProps<"/categories"
 }
 
 /** Months in the panel's chart. */
-const CHART_MONTHS = 6;
+const CHART_MONTHS = 12;
 /** Transactions listed in a category's panel. */
 const PANEL_TRANSACTIONS = 8;
 
@@ -331,22 +331,19 @@ function History({
   points,
   month,
   current,
-  budget,
   extra,
 }: {
   points: HistoryPoint[];
   month: YearMonth;
   current: YearMonth;
-  budget: ReactNode;
   extra?: ReactNode;
 }) {
-  const shown = points.filter((p) => p.month <= (month > current ? month : current)).slice(-CHART_MONTHS);
+  const shown = historyWindow(points, month > current ? month : current, CHART_MONTHS);
   const average = averageSpent(points, current, 3);
   const year = yearTotals(points)[0];
   return (
     <PanelSection>
-      <div className="mb-1 flex justify-end">{budget}</div>
-      <HistoryChart data={shown.map((p) => ({ month: p.month, label: monthShort(p.month), spent: p.spent, budget: p.budget }))} selected={month} />
+      <HistoryChart data={shown.map((p) => ({ month: p.month, label: monthShort(p.month).charAt(0).toUpperCase(), spent: p.spent, budget: p.budget }))} selected={month} />
       <PanelNote>
         {average !== null && (
           <>
@@ -472,12 +469,6 @@ async function CategoryPanel({
             points={points}
             month={month}
             current={current}
-            budget={
-              <span className="flex items-center gap-2">
-                {budget?.source === "month" && <MonthBadge month={month} monthShort={monthShort(month)} owner={{ categoryId: category.id }} defaultAmount={budget.defaultAmount} />}
-                <CapEditor month={month} monthName={monthName(month)} owner={{ categoryId: category.id }} name={category.name} value={budget} hints={hintsOf(points, month, current)} variant="legend" />
-              </span>
-            }
             extra={
               paidByGoals > 0 && (
                 <>
@@ -492,6 +483,14 @@ async function CategoryPanel({
 
       <PanelSection>
         <PanelProps>
+          {!category.excluded && (
+            <PanelProp label="Orçamento">
+              <span className="flex items-center gap-2">
+                <CapEditor month={month} monthName={monthName(month)} owner={{ categoryId: category.id }} name={category.name} value={budget} hints={hintsOf(points, month, current)} variant="prop" />
+                {budget?.source === "month" && <MonthBadge month={month} monthShort={monthShort(month)} owner={{ categoryId: category.id }} defaultAmount={budget.defaultAmount} />}
+              </span>
+            </PanelProp>
+          )}
           <PanelProp label="Conta no gasto">
             <CountsToggle categoryId={category.id} excluded={category.excluded} />
           </PanelProp>
@@ -534,13 +533,6 @@ async function GroupPanel({
         points={points}
         month={month}
         current={current}
-        budget={
-          group.budget !== null && (
-            <span className="text-xs text-muted-foreground">
-              - - orçamento <Money cents={group.budget} format="amount" />
-            </span>
-          )
-        }
       />
 
       <PanelSection>

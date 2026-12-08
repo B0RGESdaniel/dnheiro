@@ -3,6 +3,14 @@ const AVERAGE_HEADROOM = 1.25;
 /** From this share of the cap the bar warns (orange) before going over (red). */
 const NEAR_CAP = 0.85;
 
+export type BudgetStatus = "under" | "near" | "over";
+
+/** Spending against a cap: over it, from 85% up to it, or below. */
+export function budgetStatus(spent: number, cap: number): BudgetStatus {
+  if (spent > cap) return "over";
+  return spent >= cap * NEAR_CAP ? "near" : "under";
+}
+
 /**
  * A category's bar on the Início, in % of the track. A cap is the track's end; without one the
  * average is a tick, and the bar runs past it when the month already spent more than usual.
@@ -13,12 +21,12 @@ export function categoryBar(
   max: number,
 ): { fill: number; tick: number | null; over: boolean; near: boolean } {
   if (row.cap !== null) {
-    const over = row.spent > row.cap;
+    const status = budgetStatus(row.spent, row.cap);
     return {
       fill: row.cap > 0 ? Math.min(100, (row.spent / row.cap) * 100) : 100,
       tick: null,
-      over,
-      near: !over && row.spent >= row.cap * NEAR_CAP,
+      over: status === "over",
+      near: status === "near",
     };
   }
   if (row.average > 0) {

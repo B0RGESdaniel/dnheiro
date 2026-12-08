@@ -154,6 +154,15 @@ export function historyOf(months: readonly (BudgetMonth & { month: YearMonth })[
   });
 }
 
+/** The `count` months up to `end`, oldest first; a month missing from the history has no spending and no budget. */
+export function historyWindow(points: readonly HistoryPoint[], end: YearMonth, count: number): HistoryPoint[] {
+  const byMonth = new Map(points.map((p) => [p.month, p]));
+  return Array.from({ length: count }, (_, i) => {
+    const month = shiftYearMonth(end, i - count + 1);
+    return byMonth.get(month) ?? { month, spent: 0, budget: null };
+  });
+}
+
 /** Spending per calendar year, the latest first. */
 export function yearTotals(points: readonly HistoryPoint[]): { year: string; spent: number }[] {
   const totals = new Map<string, number>();
