@@ -144,13 +144,13 @@ function panelActions(selection: Selection, data: CategoryMonthData, categories:
 function Big({ cents, size = "hero" }: { cents: number; size?: "hero" | "small" }) {
   const text = formatBRL(cents);
   const comma = text.lastIndexOf(",");
-  const big = size === "hero" ? "text-[34px]" : "text-2xl";
-  const small = size === "hero" ? "text-xl" : "text-base";
+  const big = size === "hero" ? "t-figure" : "t-figure-sm";
+  const small = size === "hero" ? "text-[24px]" : "text-lg";
   return (
-    <p className={`mt-2 mb-1 ${big} leading-tight font-medium tracking-tight tabular-nums`}>
+    <p className={`mt-3.5 mb-1 ${big}`}>
       <span className="privacy:hidden">
         {text.slice(0, comma)}
-        <span className={`${small} font-normal text-muted-foreground`}>{text.slice(comma)}</span>
+        <span className={`${small} text-muted-foreground`}>{text.slice(comma)}</span>
       </span>
       <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
     </p>
@@ -171,24 +171,24 @@ function Summary({ data }: { data: CategoryMonthData }) {
   return (
     <section aria-label="Resumo do mês" className="card grid gap-5 tabular-nums md:grid-cols-[1.4fr_1fr]">
       <div>
-        <h2 className="text-[13px] font-medium text-soft">Gasto em {monthName(data.month)}</h2>
+        <h2 className="t-section">Gasto em {monthName(data.month)}</h2>
         <Big cents={spent} />
         {budget > 0 ? (
           <>
-            <div className="mt-2.5 mb-1.5">
+            <div className="mt-3.5 mb-2">
               <Bar fill={(spent / budget) * 100} over={left < 0} />
             </div>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="t-caption text-soft">
               de <span className="text-foreground"><Money cents={budget} /></span> orçados ·{" "}
-              {left < 0 ? <span className="text-negative"><Money cents={-left} /> acima</span> : <>restam <Money cents={left} /></>}
+              {left < 0 ? <span className="text-negative"><Money cents={-left} /> acima</span> : <>restam <span className="text-foreground"><Money cents={left} /></span></>}
             </p>
           </>
         ) : (
-          <p className="text-[13px] text-muted-foreground">Sem orçamento: defina um na categoria (ou no grupo).</p>
+          <p className="t-caption text-soft">Sem orçamento: defina um na categoria (ou no grupo).</p>
         )}
       </div>
       <div className="md:border-l md:border-divider md:pl-5 max-md:border-t max-md:border-divider max-md:pt-4">
-        <h2 className="text-[13px] font-medium text-soft">Renda do mês</h2>
+        <h2 className="t-section">Renda do mês</h2>
         <Big cents={income} size="small" />
       </div>
     </section>
@@ -203,7 +203,7 @@ type RowContext = {
 };
 
 const ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1fr)_6.5rem]";
-const HEADING = "pt-5 pb-1.5 text-[13px] font-medium text-soft";
+const HEADING = "t-section pt-6 pb-2";
 
 function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext }) {
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "pt-BR");
@@ -284,7 +284,7 @@ function RowLink({ href, category }: { href: string; category: { name: string; c
 
 /** The month's budget, as text: it is edited in the panel. */
 function BudgetCell({ value }: { value: BudgetValue | null }) {
-  return <span className="text-right">{value ? <Money cents={value.amount} format="amount" /> : <span className="text-muted-foreground">—</span>}</span>;
+  return <span className="text-right text-soft">{value ? <Money cents={value.amount} format="amount" /> : <span className="text-muted-foreground">—</span>}</span>;
 }
 
 function CategoryRow({ category, ctx, child = false }: { category: CategoryMonth; ctx: RowContext; child?: boolean }) {
@@ -307,16 +307,16 @@ function GroupBlock({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
   const over = group.left !== null && group.left < 0;
   return (
     <div className="mb-3">
-      <div className={`${ROW} rounded-lg px-2 py-2.5 font-semibold hover:bg-brand-soft ${ctx.selection?.id === group.id ? "bg-brand-soft" : "bg-sunken"}`}>
+      <div className={`${ROW} rounded-lg px-2 py-2.5 text-[15px] font-medium hover:bg-brand-soft ${ctx.selection?.id === group.id ? "bg-brand-soft" : "bg-sunken"}`}>
         <Link href={hrefFor(ctx.month, { kind: "group", id: group.id })} className="min-w-0 truncate after:absolute after:inset-0 after:content-['']">
           {group.name}{" "}
-          <span className="text-xs font-normal text-muted-foreground">
+          <span className="text-[13px] font-normal text-muted-foreground">
             · {group.categories.length} {group.categories.length === 1 ? "categoria" : "categorias"}
           </span>
         </Link>
         <span className="text-right"><Money cents={group.spent} format="amount" /></span>
         <span className="max-sm:hidden">{group.budget !== null && <Bar fill={(group.spent / Math.max(1, group.budget)) * 100} over={over} />}</span>
-        <span className="text-right">{group.budget === null ? <span className="font-normal text-muted-foreground">—</span> : <Money cents={group.budget} format="amount" />}</span>
+        <span className="text-right">{group.budget === null ? <span className="font-normal text-muted-foreground">—</span> : <span className="font-normal text-soft"><Money cents={group.budget} format="amount" /></span>}</span>
       </div>
       <ul className="divide-y divide-divider">
         {group.categories.map((k) => (
@@ -338,7 +338,7 @@ function KindRules({ title, rules, options }: { title: string; rules: RuleListIt
   if (rules.length === 0) return null;
   return (
     <section aria-label={title} className="card">
-      <h2 className="flex items-baseline justify-between text-[13px] font-medium text-soft">
+      <h2 className="t-section flex items-baseline justify-between">
         {title}
         <RuleDialog categories={options} trigger={<Button variant="link" className="text-xs font-normal">+ Regra</Button>} />
       </h2>
@@ -372,7 +372,7 @@ function RuleList({ rules, options }: { rules: RuleListItem[]; options: Category
 function PanelSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="mt-4 border-t border-divider pt-4">
-      <h3 className="mb-2 flex items-baseline justify-between gap-2 text-[13px] font-medium text-soft">
+      <h3 className="t-section mb-2 flex items-baseline justify-between gap-2">
         {title}
         {action}
       </h3>
@@ -405,8 +405,8 @@ function BudgetBlock({
   return (
     <div className="tabular-nums">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-[22px] font-medium"><Money cents={spent} /></span>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="t-figure"><Money cents={spent} /></span>
+        <span className="t-caption text-soft">
           {budget !== null && !editable && <>de <Money cents={budget} format="amount" /></>}
           {editable && (
             <span className="inline-flex items-center gap-1.5">
@@ -421,7 +421,7 @@ function BudgetBlock({
           <div className="mt-2 mb-1.5">
             <Bar fill={(spent / Math.max(1, budget)) * 100} over={left! < 0} />
           </div>
-          <p className="flex flex-wrap justify-between gap-2 text-[13px] text-muted-foreground">
+          <p className="t-caption flex flex-wrap justify-between gap-2 text-soft">
             {left! < 0 ? <span className="text-negative"><Money cents={-left!} /> acima</span> : <span>restam <Money cents={left!} /></span>}
             {value?.source === "month" && <MonthBadge month={month} monthShort={monthShort(month)} owner={owner} defaultAmount={value.defaultAmount} />}
           </p>
@@ -486,11 +486,11 @@ async function CategoryPanel({
   const groupName = data.groups.find((g) => g.id === category.groupId)?.name;
   return (
     <div className="tabular-nums">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
+      <h2 className="t-title flex items-center gap-2">
         <ColorDot color={category.color} />
         <span className="min-w-0 truncate">{category.name}</span>
       </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+      <p className="t-caption mt-1 text-soft">
         {total} {total === 1 ? "transação" : "transações"} em {monthName(month)} · {category.excluded ? "fora do gasto" : groupName ? `grupo ${groupName}` : "sem grupo"}
       </p>
 
@@ -604,11 +604,11 @@ function GroupPanel({
   const candidates = ungrouped.map(({ id, name }) => ({ id, name })).filter((k) => categories.some((c) => c.id === k.id));
   return (
     <div className="tabular-nums">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
+      <h2 className="t-title flex items-center gap-2">
         <span className="min-w-0 truncate">{group.name}</span>
         <span className="text-xs font-normal text-muted-foreground">grupo</span>
       </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+      <p className="t-caption mt-1 text-soft">
         Junta {group.categories.length} {group.categories.length === 1 ? "categoria" : "categorias"} · não recebe transações
       </p>
 
