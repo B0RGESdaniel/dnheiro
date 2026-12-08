@@ -126,7 +126,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
   return (
     <div className="space-y-4">
       <div className="grid items-start gap-4">
-        <div className="grid min-w-0 grid-cols-1 gap-8">
+        <div className="grid min-w-0 grid-cols-1 gap-11">
           <section aria-label="Patrimônio" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="t-section">Patrimônio</h2>
@@ -160,14 +160,14 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
             )}
           </section>
 
-          <section aria-label="Contas" className="flat tabular-nums">
+          <section aria-label="Contas" className="flat text-row tabular-nums">
             <h2 className="t-section flex justify-between">
               Contas <span><Money cents={cashAccounts.reduce((s, a) => s + (a.balance ?? 0), 0)} /></span>
             </h2>
             {cashAccounts.length === 0 ? (
               <p className="mt-2 text-[13px] text-muted-foreground">Nenhuma conta corrente.</p>
             ) : (
-              <ul className="mt-1.5">
+              <ul className="mt-3">
                 {cashAccounts.map((account) => (
                   <AccountRow
                     key={account.id}
@@ -184,14 +184,14 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
             )}
           </section>
 
-          <section aria-label="Cartões" className="flat tabular-nums">
+          <section aria-label="Cartões" className="flat text-row tabular-nums">
             <h2 className="t-section flex justify-between">
               Cartões <span>a pagar <Money cents={toPay} /></span>
             </h2>
             {cards.length === 0 ? (
               <p className="mt-2 text-[13px] text-muted-foreground">Nenhum cartão.</p>
             ) : (
-              <ul className="mt-1.5">
+              <ul className="mt-3">
                 {cards.map((card) => (
                   <CardRows
                     key={card.id}
@@ -225,7 +225,7 @@ type ChartItem = { key: string; name: string; color: string; now: number; points
 
 function RowLink({ href, selected, children }: { href: string; selected: boolean; children: ReactNode }) {
   return (
-    <li className="border-t border-divider first:border-t-0">
+    <li>
       <Link
         href={href}
         scroll={false}
@@ -241,7 +241,7 @@ function RowLink({ href, selected, children }: { href: string; selected: boolean
 function NameCell({ name, color, sub }: { name: string; color: string; sub: string }) {
   return (
     <span className="min-w-0">
-      <span className="flex items-center gap-1.5 font-medium">
+      <span className="flex items-center gap-1.5">
         <ColorDot color={color} className="size-2" />
         <span className="truncate">{name}</span>
       </span>
@@ -276,7 +276,7 @@ function AccountRow({
       <span className={`text-right text-xs max-sm:hidden ${change === null ? "text-muted-foreground" : tone(change)}`} title={`Variação ${period}`}>
         {change === null ? "—" : signed(change)}
       </span>
-      <span className="text-right font-medium">{account.balance === null ? "—" : <Money cents={account.balance} />}</span>
+      <span className="text-right font-semibold">{account.balance === null ? "—" : <Money cents={account.balance} />}</span>
     </RowLink>
   );
 }
@@ -293,7 +293,7 @@ function CardRows({ card, today, href, selected }: { card: CardOverview; today: 
         <span className="text-right max-sm:hidden">
           <BillStatusBadge status="open" />
         </span>
-        <span className="text-right font-medium"><Money cents={card.openAmount} /></span>
+        <span className="text-right font-semibold"><Money cents={card.openAmount} /></span>
       </RowLink>
       {card.unpaid.map((bill) => (
         <RowLink key={bill.id} href={href} selected={selected}>
@@ -302,7 +302,7 @@ function CardRows({ card, today, href, selected }: { card: CardOverview; today: 
           <span className="text-right max-sm:hidden">
             <BillStatusBadge status="closed" overdue={bill.overdue} />
           </span>
-          <span className={`text-right font-medium ${bill.overdue ? "text-negative" : ""}`}><Money cents={bill.owed} /></span>
+          <span className={`text-right font-semibold ${bill.overdue ? "text-negative" : ""}`}><Money cents={bill.owed} /></span>
         </RowLink>
       ))}
     </>

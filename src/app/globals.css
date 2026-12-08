@@ -47,6 +47,7 @@
   --color-canvas: var(--canvas);
   --color-brand-soft: var(--brand-soft);
   --color-soft: var(--soft);
+  --color-row: var(--row);
   --color-faint: var(--faint);
   --color-divider: var(--divider);
   --color-sunken: var(--sunken);
@@ -85,12 +86,12 @@ body {
   .card {
     @apply rounded-xl border border-border bg-card p-5 text-card-foreground;
   }
-  /* Type roles (DESIGN.md, Typography). Size, weight and tracking only; color stays with the element. */
+  /* Type roles (DESIGN.md, Typography). Size, weight and tracking only; color stays with the element, except the section title, always Ink above the rows. */
   .t-title {
     @apply text-xl leading-[1.3] font-medium tracking-[-0.01em];
   }
   .t-section {
-    @apply text-[15px] leading-[1.4] font-normal;
+    @apply text-[17px] leading-[1.35] font-semibold tracking-[-0.01em] text-foreground;
   }
   .t-figure {
     @apply text-[40px] leading-none font-light tracking-[-0.035em] tabular-nums;
@@ -142,6 +143,7 @@ body {
   --ring: #4c7dff;
   /* Extra neutral roles. */
   --soft: #b4b4bb;
+  --row: #d8d8dc; /* list rows: a hair under Ink so section titles stand above them */
   --faint: #5a5a62;
   --divider: #1a1a1d;
   --sunken: #141416;

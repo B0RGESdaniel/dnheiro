@@ -186,14 +186,14 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
   const idle = data.ungrouped.filter((k) => k.spent === 0 && k.budget === null);
 
   return (
-    <section aria-label="Categorias do mês" className="flat text-sm tabular-nums">
-      <div className={`${ROW} pb-2`}>
+    <section aria-label="Categorias do mês" className="flat text-row text-sm tabular-nums">
+      <div className={`${ROW} pb-3`}>
         <h3 className="t-section">Categorias</h3>
         <span className="text-right text-xs text-muted-foreground">Gasto</span>
         <span className="max-sm:hidden" />
         <span className="text-right sm:text-left text-xs text-muted-foreground">Orçado</span>
       </div>
-      <ul className="divide-y divide-divider border-t border-divider">
+      <ul>
         {items.map((item) =>
           item.kind === "group" ? <GroupRows key={item.group.id} group={item.group} ctx={ctx} /> : <CategoryRow key={item.category.id} category={item.category} ctx={ctx} />,
         )}
@@ -205,18 +205,18 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
               </span>
               Sem categoria
             </Link>
-            <span className="text-right font-medium"><Money cents={data.uncategorized.spent} format="amount" /></span>
+            <span className="text-right font-semibold"><Money cents={data.uncategorized.spent} format="amount" /></span>
             <span className="max-sm:hidden" />
             <span className="text-right sm:text-left text-muted-foreground">—</span>
           </li>
         )}
       </ul>
       {idle.length > 0 && (
-        <details className="group/idle border-t border-divider">
+        <details className="group/idle">
           <summary className="cursor-pointer py-2.5 text-[13px] text-muted-foreground marker:text-faint">
             {idle.length} sem gasto no mês
           </summary>
-          <ul className="divide-y divide-divider border-t border-divider">
+          <ul>
             {idle.map((k) => (
               <CategoryRow key={k.id} category={k} ctx={ctx} />
             ))}
@@ -224,15 +224,15 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
         </details>
       )}
 
-      <h3 className="t-section pt-8 pb-2">Fora do gasto</h3>
+      <h3 className="t-section pt-11 pb-3">Fora do gasto</h3>
       {data.excluded.length === 0 ? (
-        <p className="border-t border-divider pt-2.5 text-[13px] text-muted-foreground">Nenhuma.</p>
+        <p className="pt-2.5 text-[13px] text-muted-foreground">Nenhuma.</p>
       ) : (
-        <ul className="divide-y divide-divider border-t border-divider text-muted-foreground">
+        <ul className="text-muted-foreground">
           {data.excluded.map((k) => (
             <li key={k.id} className={`${ROW} py-2.5 hover:bg-sunken ${selectedClass(ctx, k.id)}`}>
               <RowLink href={hrefFor(ctx.month, { kind: "category", id: k.id })} category={k} />
-              <span className="text-right font-medium">{k.net === 0 ? "—" : <Money cents={-k.net} format="amount" />}</span>
+              <span className="text-right font-semibold">{k.net === 0 ? "—" : <Money cents={-k.net} format="amount" />}</span>
             </li>
           ))}
         </ul>
@@ -265,7 +265,7 @@ function Figures({ spent, cap, ctx }: { spent: number; cap: number | null; ctx: 
   const bar = categoryBar({ spent, cap, average: 0 }, ctx.max);
   return (
     <>
-      <span className="text-right font-medium"><Money cents={spent} format="amount" /></span>
+      <span className="text-right font-semibold"><Money cents={spent} format="amount" /></span>
       <span className="max-sm:hidden">
         <Bar fill={bar.fill} status={cap === null ? null : budgetStatus(spent, cap)} />
       </span>
@@ -299,7 +299,7 @@ function GroupRows({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
           </span>
           <Figures spent={group.spent} cap={group.budget} ctx={ctx} />
         </summary>
-        <ul className="divide-y divide-divider">
+        <ul>
           {group.categories.map((k) => (
             <CategoryRow key={k.id} category={k} ctx={ctx} child />
           ))}

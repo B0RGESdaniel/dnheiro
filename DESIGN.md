@@ -47,9 +47,10 @@ typography:
     fontFeature: "\"tnum\""
   section-title:
     fontFamily: "Geist, system-ui, sans-serif"
-    fontSize: "15px"
-    fontWeight: 400
-    lineHeight: 1.4
+    fontSize: "17px"
+    fontWeight: 600
+    lineHeight: 1.35
+    letterSpacing: "-0.01em"
   caption:
     fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "13px"
@@ -125,6 +126,7 @@ The approved mock (Início, Recorrentes, Início no celular, Fontes, Cores) is t
 - **Raised** (#1a1a1d, `bg-muted`/`bg-accent`): active nav item, selected segment, hover on rows.
 - **Popover** (#161618): menus, dialogs, popovers.
 - **Ink** (#ededef, `text-foreground`): figures, names, values.
+- **Row** (#d8d8dc, `text-row`): the rows of a list screen, a hair under Ink so the section title stands above them.
 - **Text Secondary** (#b4b4bb, `text-soft`): supporting text the user reads: the line under a figure ("de R$ 4.800 orçados · restam …"), a row's budget, sidebar balances, the category name in a select.
 - **Text Muted** (#9a9aa3, `text-muted-foreground`): labels, counts beside a title, dates, the cents of a figure. Not for a sentence the user has to read (that is Text Secondary).
 - **Text Faint** (#5a5a62, `text-faint`): decoration only (chevrons, the pace line). Never information.
@@ -157,17 +159,17 @@ One family, **Geist**, with tabular figures on the body; Geist Mono only for rul
 - **Headline** (500, 20px, `.t-title`): page title and the detail panel's title.
 - **Hero** (300, 56px, tracking −0.035em): the one dominant figure of the Início ("X restantes").
 - **Figure** (300, 40px, `.t-figure`): the main figure of a summary card or a detail panel; 28px (`.t-figure-sm`) for the figure beside it. Cents in Text Muted at 60% of the size.
-- **Section title** (400, 15px, `.t-section`, Ink): the title of a card, a list section or a panel section, with the count in Text Muted ("Transações 4") and a plain link on the right ("Ver todas"). A title is never smaller or fainter than the rows under it; a group row is 15px 500.
+- **Section title** (600, 17px, tracking −0.01em, `.t-section`, always Ink): the title of a card, a list section or a panel section, with the count in Text Muted ("Transações 4") and a plain link on the right ("Ver todas"). A title is always above the rows under it in size and weight; a group row is 15px 500, between the title and its 14px children. In a list screen the rows are a hair under Ink (`text-row`, #d8d8dc: name and amount; what is muted stays muted, income stays green), so the title stands above them; 12px from the title to its first row and 44px between sections; sections and rows are split by empty space only, never by a divider.
 - **Body** (14px): rows, forms, buttons, and the detail panel's properties and lists.
-- **Row amount** (14px, 500, Ink; income in green): the value on the right of a list row, in every list and panel.
+- **Row amount** (14px, 600, Ink; income in green): the value on the right of a list row, in every list and panel.
 - **Caption** (13px, `.t-caption`, Text Secondary): the line under a figure, a row's subtitle, a panel's line of facts.
 - **Label** (12px, Text Muted): dates, counts, metadata.
 
-Weights are 300 (figures), 400 and 500 (titles, group rows). No ad-hoc sizes: a new role goes here first.
+Weights are 300 (figures), 400, 500 (headlines, group rows) and 600 (section titles, row amounts, the day header in Transações). No ad-hoc sizes: a new role goes here first.
 
 **Suffixes are muted.** "/mês", "de R$ 432", "restantes" sit beside the figure at 15px in Text Muted.
 
-**No shouting.** No uppercase labels, no bold above 500 except the wordmark.
+**No shouting.** No uppercase labels, no bold above 500 except the wordmark and the 600 roles above.
 
 ## Layout
 
@@ -183,7 +185,7 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 
 **List screens (Copilot).** A summary block at the top (`GaugeSummary`: the month's figure on the left, a half-circle gauge in the middle, the total on the right, each with a lowercase label under it; no captions; when the card has more than one view, an icon in its top right corner opens a menu to pick it (`SummaryViewMenu`); on the phone the gauge goes on top and the figures under its ends), then the list flat on the canvas in sections titled with a count ("Mensais 8", "Anuais 2", "Parcelas 4"). The detail panel is on the right.
 
-**Row anatomy.** Status mark (if the item has one), dot + name, the category or a short subtitle in muted below the name, a muted date or period on the right, the amount right-aligned in a fixed-width column. The selected row gets a Raised background and 10px radius. Exceptions are shown as text only when they are exceptions ("atrasado" in orange).
+**Row anatomy.** Status mark (if the item has one), dot + name (400: the amount, at 600, is the heaviest thing in the row), the category or a short subtitle in muted below the name, a muted date or period on the right, the amount right-aligned in a fixed-width column. The selected row gets a Raised background and 10px radius. Exceptions are shown as text only when they are exceptions ("atrasado" in orange).
 
 **Recurring status.** Lives only in the "Quando" column, no leading mark: paid this period = a small green check before the day; not paid yet = the day alone; late = "atrasado" in orange.
 

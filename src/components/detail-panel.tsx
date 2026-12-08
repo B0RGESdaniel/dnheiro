@@ -195,7 +195,7 @@ export function PanelSection({ title, count, aside, children }: { title?: string
   return (
     <section aria-label={title} className="mt-6 border-t border-border pt-6">
       {title && (
-        <h3 className="t-section mb-2 flex items-baseline justify-between gap-3">
+        <h3 className="t-section mb-3 flex items-baseline justify-between gap-3">
           <span>
             {title} {count !== undefined && <span className="text-muted-foreground">{count}</span>}
           </span>
@@ -286,7 +286,7 @@ export function PanelTxRows({ rows, empty, format = "brl" }: { rows: PanelTxRow[
               </span>
             )}
             {t.action}
-            <span className={`shrink-0 font-medium whitespace-nowrap ${t.amountClassName ?? (t.amount > 0 ? "text-positive" : "")}`} title={t.amountTitle}>
+            <span className={`shrink-0 font-semibold whitespace-nowrap ${t.amountClassName ?? (t.amount > 0 ? "text-positive" : "")}`} title={t.amountTitle}>
               <Money cents={Math.abs(t.amount)} format={format} />
             </span>
           </div>

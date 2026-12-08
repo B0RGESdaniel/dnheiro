@@ -115,7 +115,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   return (
     <div className="space-y-4">
       <div className="grid items-start gap-4">
-        <div className="grid min-w-0 grid-cols-1 gap-8">
+        <div className="grid min-w-0 grid-cols-1 gap-11">
           <section aria-label="Investido" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="t-section">Investido</h2>
@@ -163,7 +163,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             )}
           </section>
 
-          <section aria-label="Alocação" className="flat tabular-nums">
+          <section aria-label="Alocação" className="flat text-row tabular-nums">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="t-section">Alocação</h2>
               <nav aria-label="Mostrar em" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-xs">
@@ -183,11 +183,11 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
             {slices.length === 0 ? <p className="text-[13px] text-muted-foreground">Nenhuma aplicação com saldo.</p> : <DistributionBar slices={slices} view={state.view} />}
           </section>
 
-          <section aria-label="Aplicações" className="flat tabular-nums">
+          <section aria-label="Aplicações" className="flat text-row tabular-nums">
             <h2 className="t-section flex justify-between">
               Aplicações <span>{active.length + brokerage.length}</span>
             </h2>
-            <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs text-muted-foreground sm:grid-cols-[minmax(0,1fr)_7rem_10rem]">
+            <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs text-muted-foreground sm:grid-cols-[minmax(0,1fr)_7rem_10rem]">
               <span>Aplicação</span>
               <span className="text-right max-sm:hidden" title="Saldo menos o valor aplicado, sem contar aportes">
                 Rendimento
@@ -245,13 +245,13 @@ function HoldingRow({
 }) {
   const profit = yieldOf(holding);
   return (
-    <li className="border-t border-divider first:border-t-0">
+    <li>
       <Link href={href} scroll={false} aria-current={selected ? "true" : undefined} className={`${ROW} ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}>
-        <span className="block min-w-0 truncate font-medium" title={holding.name}>
+        <span className="block min-w-0 truncate" title={holding.name}>
           {holdingTitle(holding)}
         </span>
         <span className={`text-right max-sm:hidden ${profit === null ? "text-muted-foreground" : tone(profit)}`}>{profit === null ? "—" : signed(profit)}</span>
-        <span className="text-right font-medium"><Money cents={holding.balance} /></span>
+        <span className="text-right font-semibold"><Money cents={holding.balance} /></span>
       </Link>
     </li>
   );
@@ -260,14 +260,14 @@ function HoldingRow({
 /** An account treated as an investment; its panel is in Contas. */
 function BrokerageRow({ account }: { account: InvestmentAccount }) {
   return (
-    <li className="border-t border-divider first:border-t-0">
+    <li>
       <Link href={`/accounts?a=${account.id}`} className={`${ROW} hover:bg-sunken`}>
-        <span className="flex min-w-0 items-center gap-1.5 font-medium">
+        <span className="flex min-w-0 items-center gap-1.5">
           <ColorDot color={account.color} className="size-2" />
           <span className="truncate">{account.name}</span>
         </span>
         <span className="text-right text-muted-foreground max-sm:hidden">—</span>
-        <span className="text-right font-medium"><Money cents={account.balance} /></span>
+        <span className="text-right font-semibold"><Money cents={account.balance} /></span>
       </Link>
     </li>
   );

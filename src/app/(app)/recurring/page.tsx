@@ -65,7 +65,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
   const options = { accounts: accounts.map(({ id, name }) => ({ id, name })), categories };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-11">
       <Summary overview={overview} plans={plans} month={today.slice(0, 7)} />
       <RecurringList overview={overview} selection={selection} />
       <InstallmentList plans={byEnd} categories={categories} selection={selection} />
@@ -133,12 +133,11 @@ function Summary({ overview, plans, month }: { overview: ReturnType<typeof recur
 /** Like Categorias: one line per item, columns labelled in the section's header row. */
 const REC_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_7rem_6.5rem]";
 const PLAN_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_9rem_5rem_6.5rem]";
-const LIST = "divide-y divide-divider border-t border-divider";
 const rowClass = (grid: string, selected: boolean) => `${grid} px-3 py-2.5 ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`;
 
 function SectionHead({ id, grid, title, count, columns }: { id?: string; grid: string; title: string; count: number; columns: { label: string; mobile?: boolean }[] }) {
   return (
-    <div className={`${grid} px-3 pb-2`}>
+    <div className={`${grid} px-3 pb-3`}>
       <h3 id={id} className="t-section">
         {title} <span className="text-muted-foreground">{count}</span>
       </h3>
@@ -191,7 +190,7 @@ function RecurringRow({
           {paid && <Check role="img" aria-label="pago" strokeWidth={2.5} className="size-3.5 shrink-0 text-positive" />}
           {when}
         </span>
-        <span className="text-right font-medium">
+        <span className="text-right font-semibold">
           <Money cents={item.expectedAmount} format="amount" />
         </span>
       </Link>
@@ -235,9 +234,9 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
   return (
     <>
       {monthly.length > 0 && (
-        <section aria-label="Mensais" className="flat text-sm tabular-nums">
+        <section aria-label="Mensais" className="flat text-row text-sm tabular-nums">
           <SectionHead grid={REC_ROW} title="Mensais" count={monthly.length} columns={REC_COLUMNS} />
-          <ul className={LIST}>
+          <ul>
             {monthly.map((r) => (
               <RecurringRow key={r.item.id} item={r.item} selection={selection} paid={r.paid} when={r.when} exception={r.exception} />
             ))}
@@ -245,9 +244,9 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
         </section>
       )}
       {yearlyCount > 0 && (
-        <section aria-label="Anuais" className="flat text-sm tabular-nums">
+        <section aria-label="Anuais" className="flat text-row text-sm tabular-nums">
           <SectionHead grid={REC_ROW} title="Anuais" count={yearlyCount} columns={REC_COLUMNS} />
-          <ul className={LIST}>
+          <ul>
             {yearlyNow.map((r) => (
               <RecurringRow key={r.item.id} item={r.item} selection={selection} paid={r.paid} when={r.when} exception={r.exception} />
             ))}
@@ -258,12 +257,12 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
         </section>
       )}
       {ended.length > 0 && (
-        <details className="group flat text-sm tabular-nums" open={selection?.kind === "recurring" && ended.some((i) => i.id === selection.id)}>
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 pb-2 t-section [&::-webkit-details-marker]:hidden">
+        <details className="group flat text-row text-sm tabular-nums" open={selection?.kind === "recurring" && ended.some((i) => i.id === selection.id)}>
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 pb-3 t-section [&::-webkit-details-marker]:hidden">
             Encerrados <span className="text-muted-foreground">{ended.length}</span>
             <span aria-hidden className="text-faint transition-transform group-open:rotate-90">›</span>
           </summary>
-          <ul className={`${LIST} text-muted-foreground`}>
+          <ul className="text-muted-foreground">
             {ended.map((item) => (
               <RecurringRow key={item.id} item={item} selection={selection} when={`até ${formatShortDate(item.endedAt!)}`} />
             ))}
@@ -278,7 +277,7 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
 function InstallmentList({ plans, categories, selection }: { plans: InstallmentPlanWithCard[]; categories: { id: string; name: string; color: string }[]; selection: Selection }) {
   const categoryOf = new Map(categories.map((c) => [c.id, c]));
   return (
-    <section aria-labelledby="parcelas-title" className="flat text-sm tabular-nums">
+    <section aria-labelledby="parcelas-title" className="flat text-row text-sm tabular-nums">
       <SectionHead
         id="parcelas-title"
         grid={PLAN_ROW}
@@ -287,9 +286,9 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
         columns={[{ label: "Progresso" }, { label: "Termina", mobile: false }, { label: "Parcela" }]}
       />
       {plans.length === 0 ? (
-        <p className="border-t border-divider px-3 pt-2.5 text-[13px] text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
+        <p className="px-3 pt-2.5 text-[13px] text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
       ) : (
-        <ul className={LIST}>
+        <ul>
           {plans.map((p) => {
             const selected = selection?.kind === "plan" && selection.key === p.key;
             const current = p.upcoming[0]!.number;
@@ -300,7 +299,7 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
                   <NameCell name={p.description} category={category ?? null} />
                   <Progress current={current} total={p.total} />
                   <span className="text-right text-[13px] text-muted-foreground max-sm:hidden">{shortMonth(p.upcoming.at(-1)!.date)}</span>
-                  <span className="text-right font-medium">
+                  <span className="text-right font-semibold">
                     <Money cents={p.amount} format="amount" />
                   </span>
                 </Link>

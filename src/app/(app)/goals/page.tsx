@@ -75,9 +75,9 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
   return (
     <div className="space-y-4">
       <div className="grid items-start gap-4">
-        <div className="grid min-w-0 grid-cols-1 gap-8">
+        <div className="grid min-w-0 grid-cols-1 gap-11">
           <Summary overview={overview} view={view} selection={selection} />
-          <section aria-label="Metas" className="flat tabular-nums">
+          <section aria-label="Metas" className="flat text-row tabular-nums">
             {newHoldings.length > 0 && <NewHoldingsNotice holdings={newHoldings} view={view} />}
             <ListHead title="Ativas" note={active.length > 0 ? <><Money cents={overview.totals.saved} /> de <Money cents={overview.totals.target} /></> : undefined} first />
             {active.length === 0 ? <Empty>Nenhuma. Crie uma meta e aloque aplicações nela.</Empty> : <ul>{active.map(row)}</ul>}
@@ -85,7 +85,7 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
             {ready.length === 0 ? <Empty>Nenhuma. Uma meta fica pronta quando o guardado chega ao valor dela.</Empty> : <ul>{ready.map(row)}</ul>}
             {archived.length > 0 ? (
               <details>
-                <summary className="mt-6 mb-1.5 flex cursor-pointer items-baseline gap-2 t-section">
+                <summary className="mt-11 mb-3 flex cursor-pointer items-baseline gap-2 t-section">
                   Arquivadas <span className="text-muted-foreground tabular-nums">{archived.length}</span>
                 </summary>
                 <ul>{archived.map(row)}</ul>
@@ -141,7 +141,7 @@ function Summary({ overview, view, selection }: { overview: GoalsOverview; view:
 
 function ListHead({ title, note, first }: { title: string; note?: ReactNode; first?: boolean }) {
   return (
-    <h3 className={`${first ? "mt-0" : "mt-6"} mb-1.5 flex items-baseline gap-2 t-section`}>
+    <h3 className={`${first ? "mt-0" : "mt-11"} mb-3 flex items-baseline gap-2 t-section`}>
       {title}
       {note !== undefined && <span className="ml-auto t-caption text-muted-foreground">{note}</span>}
     </h3>
@@ -180,14 +180,14 @@ function GoalRow({ goal, view, selection }: { goal: GoalView; view: View; select
   const solid = Math.min(100, percent(goal.available, goal.targetAmount));
   const hatched = Math.min(100 - solid, percent(goal.toWithdraw, goal.targetAmount));
   return (
-    <li className="border-t border-divider first:border-t-0">
+    <li>
       <Link
         href={hrefFor(view, selected ? null : { kind: "goal", id: goal.id })}
         scroll={false}
         aria-current={selected ? "true" : undefined}
         className={`-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem] ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}
       >
-        <span className="flex min-w-0 items-center gap-1.5 font-medium">
+        <span className="flex min-w-0 items-center gap-1.5">
           <ColorDot color={goal.color} className="size-2" />
           <span className="truncate">{goal.name}</span>
         </span>
@@ -199,7 +199,7 @@ function GoalRow({ goal, view, selection }: { goal: GoalView; view: View; select
           )}
         </span>
         <span className="text-right whitespace-nowrap">
-          <span className="font-medium"><Money cents={goal.saved} /></span> <span className="text-muted-foreground">/ <Money cents={goal.targetAmount} /></span>
+          <span className="font-semibold"><Money cents={goal.saved} /></span> <span className="text-muted-foreground">/ <Money cents={goal.targetAmount} /></span>
         </span>
       </Link>
     </li>
