@@ -195,7 +195,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
         <h3 className="t-section">Categorias</h3>
         <span className="text-right text-xs text-muted-foreground">Gasto</span>
         <span className="max-sm:hidden" />
-        <span className="text-right text-xs text-muted-foreground">Orçado</span>
+        <span className="text-right sm:text-left text-xs text-muted-foreground">Orçado</span>
       </div>
       <ul className="divide-y divide-divider border-t border-divider">
         {items.map((item) =>
@@ -211,7 +211,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
             </Link>
             <span className="text-right"><Money cents={data.uncategorized.spent} format="amount" /></span>
             <span className="max-sm:hidden" />
-            <span className="text-right text-muted-foreground">—</span>
+            <span className="text-right sm:text-left text-muted-foreground">—</span>
           </li>
         )}
       </ul>
@@ -261,7 +261,7 @@ function RowLink({ href, category }: { href: string; category: { name: string; c
 
 /** The month's budget, as text: it is edited in the panel. */
 function BudgetCell({ value }: { value: number | null }) {
-  return <span className="text-right text-soft">{value !== null ? <Money cents={value} format="amount" /> : <span className="text-muted-foreground">—</span>}</span>;
+  return <span className="text-right sm:text-left text-soft">{value !== null ? <Money cents={value} format="amount" /> : <span className="text-muted-foreground">—</span>}</span>;
 }
 
 /** Spent, the bar against the budget (muted without one) and the budget. */
