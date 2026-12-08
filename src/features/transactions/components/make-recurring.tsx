@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { createRecurring, draftRecurring } from "@/features/recurring/actions";
 import { RecurringForm } from "@/features/recurring/components/recurring-form";
 import type { RecurringInput } from "@/features/recurring/schema";
+import { draftToInput } from "@/features/recurring/suggest";
 import type { CategoryOption } from "./transaction-columns";
 
 /** "Tornar recorrente": drafts a recurring item from these occurrences and opens it to confirm. */
@@ -33,7 +34,7 @@ export function MakeRecurring({
     startTransition(async () => {
       const result = await draftRecurring(ids);
       if (!result.ok) return setError(result.message);
-      setDraft({ ...result.draft, charges: result.draft.charges.map((c) => ({ ...c, id: null })), windowDays: 2, categoryId });
+      setDraft(draftToInput(result.draft, categoryId));
     });
   }
 

@@ -2,6 +2,7 @@ import { normalizeDescription } from "@/features/import/normalize";
 import { suggestPattern } from "@/features/rules/suggest-pattern";
 import type { IsoDate } from "@/lib/dates";
 import type { Cadence } from "./schedule";
+import type { RecurringInput } from "./schema";
 
 export type OccurrenceLike = { date: IsoDate; amount: number; normalizedDescription: string; accountId: string };
 
@@ -87,4 +88,9 @@ export function draftFromOccurrences(occurrences: OccurrenceLike[]): RecurringDr
     month: cadence === "yearly" ? Number(latest.date.slice(5, 7)) : null,
     startDate: sorted[0]!.date,
   };
+}
+
+/** The form's starting values from a draft: new charges, a 2-day window, the category to suggest. */
+export function draftToInput(draft: RecurringDraft, categoryId: string | null): RecurringInput {
+  return { ...draft, charges: draft.charges.map((c) => ({ ...c, id: null })), windowDays: 2, categoryId };
 }

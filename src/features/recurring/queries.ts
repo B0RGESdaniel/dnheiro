@@ -108,3 +108,40 @@ export async function listOccurrenceCandidates(expected: IsoDate): Promise<Occur
     )
     .orderBy(transactions.date);
 }
+
+/** How far back the "Novo recorrente" list looks. */
+const RECENT_DAYS = 15;
+
+export type RecentOutflow = {
+  id: string;
+  date: IsoDate;
+  amount: number;
+  description: string;
+  accountName: string;
+  categoryId: string | null;
+};
+
+/** Recent regular outflows not yet in a recurring item, installments out: the starting point of a new one. Newest first. */
+export async function listRecentLooseOutflows(today: IsoDate): Promise<RecentOutflow[]> {
+  return db
+    .select({
+      id: transactions.id,
+      date: transactions.date,
+      amount: transactions.amount,
+      description: transactions.description,
+      accountName: accounts.name,
+      categoryId: transactions.categoryId,
+    })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        eq(transactions.kind, "regular"),
+        lt(transactions.amount, 0),
+        isNull(transactions.recurringExpenseId),
+        isNull(transactions.installmentTotal),
+        gte(transactions.date, addDays(today, -RECENT_DAYS)),
+      ),
+    )
+    .orderBy(desc(transactions.date), asc(transactions.description));
+}
