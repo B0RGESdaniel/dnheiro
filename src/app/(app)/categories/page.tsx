@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { GaugeSummary } from "@/components/gauge-summary";
 import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
 import type { BudgetValue } from "@/features/budget/budget";
 import { CapEditor, MonthBadge } from "@/features/budget/components/budget-editor";
@@ -17,10 +18,8 @@ import { listRules, type RuleListItem } from "@/features/rules/queries";
 import { MATCH_TYPE_LABELS } from "@/features/rules/schema";
 import { UNCATEGORIZED } from "@/features/transactions/filters";
 import { currentYearMonth, formatShortDate, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
-import { maskMoney } from "@/features/privacy/privacy";
 import { Button } from "@/components/ui/button";
 
 export default function CategoriesPage({ searchParams }: PageProps<"/categories">) {
@@ -128,22 +127,6 @@ function panelActions(selection: Selection, data: CategoryMonthData, categories:
   return null;
 }
 
-function Big({ cents, size = "hero" }: { cents: number; size?: "hero" | "small" }) {
-  const text = formatBRL(cents);
-  const comma = text.lastIndexOf(",");
-  const big = size === "hero" ? "t-figure" : "t-figure-sm";
-  const small = size === "hero" ? "text-[24px]" : "text-lg";
-  return (
-    <p className={`mt-3.5 mb-1 ${big}`}>
-      <span className="privacy:hidden">
-        {text.slice(0, comma)}
-        <span className={`${small} text-muted-foreground`}>{text.slice(comma)}</span>
-      </span>
-      <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
-    </p>
-  );
-}
-
 function Bar({ fill, over, muted = false }: { fill: number; over: boolean; muted?: boolean }) {
   return (
     <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-bar-soft">
@@ -152,32 +135,19 @@ function Bar({ fill, over, muted = false }: { fill: number; over: boolean; muted
   );
 }
 
-/** Spent against the month's budget, and the month's income beside it (only to compare). */
+/** Spent this month against the total budget, the gauge in the budget's colors. */
 function Summary({ data }: { data: CategoryMonthData }) {
-  const { spent, budget, income, left } = data.totals;
+  const { spent, budget } = data.totals;
+  const bar = categoryBar({ spent, cap: budget, average: 0 }, 0);
   return (
-    <section aria-label="Resumo do mês" className="card grid gap-5 tabular-nums md:grid-cols-[1.4fr_1fr]">
-      <div>
-        <h2 className="t-section">Gasto em {monthName(data.month)}</h2>
-        <Big cents={spent} />
-        {budget > 0 ? (
-          <>
-            <div className="mt-3.5 mb-2">
-              <Bar fill={(spent / budget) * 100} over={left < 0} />
-            </div>
-            <p className="t-caption text-soft">
-              de <span className="text-foreground"><Money cents={budget} /></span> orçados ·{" "}
-              {left < 0 ? <span className="text-negative"><Money cents={-left} /> acima</span> : <>restam <span className="text-foreground"><Money cents={left} /></span></>}
-            </p>
-          </>
-        ) : (
-          <p className="t-caption text-soft">Sem orçamento: defina um na categoria (ou no grupo).</p>
-        )}
-      </div>
-      <div className="md:border-l md:border-divider md:pl-5 max-md:border-t max-md:border-divider max-md:pt-4">
-        <h2 className="t-section">Renda do mês</h2>
-        <Big cents={income} size="small" />
-      </div>
+    <section aria-label="Resumo do mês" className="card">
+      <GaugeSummary
+        label="Gasto do orçamento"
+        left={{ cents: spent, label: `gasto em ${monthName(data.month)}` }}
+        right={budget > 0 ? { cents: budget, label: "orçamento total" } : { cents: null, label: "sem orçamento" }}
+        fill={budget > 0 ? bar.fill : 0}
+        tone={bar.over ? "negative" : bar.near ? "warning" : "positive"}
+      />
     </section>
   );
 }

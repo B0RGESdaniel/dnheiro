@@ -95,3 +95,20 @@ export function installmentsByCycle(plans: Pick<InstallmentPlan, "amount" | "las
   }
   return totals;
 }
+
+/** Across the active plans: this month's installments, what's already paid, and what's still to pay. */
+export function installmentProgress(plans: Pick<InstallmentPlan, "amount" | "lastNumber" | "remainingAmount">[]): {
+  monthly: number;
+  paid: number;
+  remaining: number;
+} {
+  let monthly = 0;
+  let paid = 0;
+  let remaining = 0;
+  for (const plan of plans) {
+    monthly += plan.amount;
+    paid += plan.amount * plan.lastNumber;
+    remaining += plan.remainingAmount;
+  }
+  return { monthly, paid, remaining };
+}

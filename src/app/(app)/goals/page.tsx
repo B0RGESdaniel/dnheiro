@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { GaugeSummary, SEGMENTED, segment } from "@/components/gauge-summary";
 import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
 import { GoalChart } from "@/features/goals/components/goal-chart";
 import {
@@ -22,10 +23,8 @@ import {
 } from "@/features/goals/queries";
 import { formatShortDate, formatYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
 import { shortInvestmentName } from "@/features/net-worth/net-worth";
-import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
-import { maskMoney } from "@/features/privacy/privacy";
 
 export default function GoalsPage({ searchParams }: PageProps<"/goals">) {
   return (
@@ -52,7 +51,6 @@ const monthYear = (ym: YearMonth) => `${monthName(ym).slice(0, 3)}/${ym.slice(0,
 /** "nov/26". */
 const shortMonth = (ym: YearMonth) => `${monthName(ym).slice(0, 3)}/${ym.slice(2, 4)}`;
 const percent = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
-const pct = (part: number, whole: number) => `${percent(part, whole).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchParams">) {
@@ -109,85 +107,35 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
   );
 }
 
-/** "R$ 1.589,41" with the cents smaller. */
-function Big({ cents, size = "hero" }: { cents: number; size?: "hero" | "small" }) {
-  const text = formatBRL(cents);
-  const comma = text.lastIndexOf(",");
-  return (
-    <p className={`mt-3.5 mb-1 ${size === "hero" ? "t-figure" : "t-figure-sm"}`}>
-      <span className="privacy:hidden">
-        {text.slice(0, comma)}
-        <span className={`${size === "hero" ? "text-[24px]" : "text-lg"} text-muted-foreground`}>{text.slice(comma)}</span>
-      </span>
-      <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
-    </p>
-  );
-}
-
-function Bar({ value, total, color = "var(--positive)" }: { value: number; total: number; color?: string }) {
-  return (
-    <div aria-hidden className="mt-2.5 mb-1.5 h-1.5 overflow-hidden rounded-full bg-bar-soft">
-      <span className="block h-full rounded-full" style={{ width: `${Math.min(100, percent(value, total))}%`, backgroundColor: color }} />
-    </div>
-  );
-}
-
-/** Este mês: saved × what the active goals ask. Desde o início: total saved × what's missing. */
+/** Este mês: saved × what the active goals expect this month. Desde o início: total saved × their targets. */
 function Summary({ overview, view, selection }: { overview: GoalsOverview; view: View; selection: Selection }) {
   const { totals, month } = overview;
-  const active = overview.goals.filter((g) => g.state === "active");
   const tab = (to: View, label: string) => (
-    <Link
-      href={hrefFor(to, selection)}
-      scroll={false}
-      aria-current={view === to ? "true" : undefined}
-      className={`rounded-md px-2.5 py-0.5 ${view === to ? "bg-card text-foreground shadow-sm" : "text-soft hover:text-foreground"}`}
-    >
+    <Link href={hrefFor(to, selection)} scroll={false} aria-current={view === to ? "true" : undefined} className={segment(view === to)}>
       {label}
     </Link>
   );
   return (
-    <section aria-label="Resumo" className="card tabular-nums">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="t-section">{view === "month" ? `Metas em ${monthName(month)}` : "Metas ativas, desde o início"}</h2>
-        <nav aria-label="Período" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
-          {tab("month", "Este mês")}
-          {tab("all", "Desde o início")}
-        </nav>
-      </div>
-      <div className="grid gap-5 md:grid-cols-[1.3fr_1fr]">
-        {view === "month" ? (
-          <>
-            <div>
-              <h3 className="t-section">Guardado este mês</h3>
-              <Big cents={totals.savedThisMonth} />
-              <Bar value={totals.savedThisMonth} total={totals.askedThisMonth} />
-              <p className="t-caption text-soft">
-                de <span className="text-foreground"><Money cents={totals.askedThisMonth} /></span> pedidos pelas metas ativas
-              </p>
-            </div>
-            <div className="md:border-l md:border-border md:pl-5 max-md:border-t max-md:border-border max-md:pt-4">
-              <h3 className="t-section">Falta este mês</h3>
-              <Big cents={totals.missingThisMonth} size="small" />
-            </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <h3 className="t-section">Guardado</h3>
-              <Big cents={totals.saved} />
-              <Bar value={totals.saved} total={totals.target} />
-              <p className="t-caption text-soft">
-                de <span className="text-foreground"><Money cents={totals.target} /></span> em {count(active.length, "meta", "metas")} · {pct(totals.saved, totals.target)}
-              </p>
-            </div>
-            <div className="md:border-l md:border-border md:pl-5 max-md:border-t max-md:border-border max-md:pt-4">
-              <h3 className="t-section">Falta</h3>
-              <Big cents={totals.missing} size="small" />
-            </div>
-          </>
-        )}
-      </div>
+    <section aria-label="Resumo" className="card relative pt-12">
+      <nav aria-label="Período" className={`absolute top-3 right-3 ${SEGMENTED}`}>
+        {tab("month", "Este mês")}
+        {tab("all", "Desde o início")}
+      </nav>
+      {view === "month" ? (
+        <GaugeSummary
+          label="Guardado do esperado no mês"
+          left={{ cents: totals.savedThisMonth, label: `guardado em ${monthName(month)}` }}
+          right={{ cents: totals.askedThisMonth, label: "esperado no mês" }}
+          fill={percent(totals.savedThisMonth, totals.askedThisMonth)}
+        />
+      ) : (
+        <GaugeSummary
+          label="Guardado do valor das metas"
+          left={{ cents: totals.saved, label: "guardado no total" }}
+          right={{ cents: totals.target, label: "pedido pelas metas" }}
+          fill={percent(totals.saved, totals.target)}
+        />
+      )}
     </section>
   );
 }

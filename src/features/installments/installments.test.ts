@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeInstallmentPlans, installmentsByCycle, type InstallmentTransaction } from "./installments";
+import { activeInstallmentPlans, installmentProgress, installmentsByCycle, type InstallmentTransaction } from "./installments";
 
 const inst = (
   date: string,
@@ -90,5 +90,19 @@ describe("installmentsByCycle", () => {
         4,
       ),
     ).toEqual([100, 110, 10, 10]);
+  });
+});
+
+describe("installmentProgress", () => {
+  it("sums the month's installments, the paid ones and the remaining ones", () => {
+    const plans = [
+      { amount: 10000, lastNumber: 3, remainingAmount: 30000 },
+      { amount: 5000, lastNumber: 1, remainingAmount: 5000 },
+    ];
+    expect(installmentProgress(plans)).toEqual({ monthly: 15000, paid: 35000, remaining: 35000 });
+  });
+
+  it("is zero without plans", () => {
+    expect(installmentProgress([])).toEqual({ monthly: 0, paid: 0, remaining: 0 });
   });
 });

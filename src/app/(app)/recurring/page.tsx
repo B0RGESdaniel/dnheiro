@@ -1,8 +1,11 @@
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { GaugeSummary } from "@/components/gauge-summary";
+import { SummarySwitch } from "@/components/summary-switch";
 import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PropValue } from "@/components/detail-panel";
 import { listAccounts } from "@/features/accounts/queries";
+import { installmentProgress } from "@/features/installments/installments";
 import { listInstallmentPlansWithCard, listPlanInstallments, type InstallmentPlanWithCard } from "@/features/installments/queries";
 import { RecurringActions, RecurringPanel } from "@/features/recurring/components/recurring-panel";
 import { recurringOverview, timeline, yearTotals, type LateEntry } from "@/features/recurring/overview";
@@ -91,34 +94,37 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
   );
 }
 
-/** A summary figure, light, with its muted suffix ("de R$ 432,48", "/mês"). */
-function Figure({ cents, suffix }: { cents: number; suffix?: ReactNode }) {
-  return (
-    <p className="t-figure">
-      <Money cents={cents} />
-      {suffix && <span className="text-[15px] tracking-normal text-muted-foreground"> {suffix}</span>}
-    </p>
-  );
-}
-
-/** This month's recurring items paid against what they add up to, and the month's installments beside them. */
+/** Recorrentes: paid this month against what's expected. Parcelas: this month's installments, and what's still to pay. */
 function Summary({ overview, plans, month }: { overview: ReturnType<typeof recurringOverview<RecurringListItem>>; plans: InstallmentPlanWithCard[]; month: YearMonth }) {
-  const monthly = plans.reduce((s, p) => s + p.amount, 0);
-  const cell = "flex flex-col gap-3.5 bg-card px-6 py-5";
+  const installments = installmentProgress(plans);
   return (
-    <section aria-label="Resumo do mês" className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2">
-      <div className={cell}>
-        <h2 className="t-section">Pago em {monthName(month)}</h2>
-        <Figure cents={overview.paid} suffix={<>de <Money cents={overview.expected} /></>} />
-        <div aria-hidden className="h-[3px] rounded-full bg-bar-soft">
-          <span className="block h-full rounded-full bg-positive" style={{ width: `${overview.expected > 0 ? Math.min(100, (overview.paid / overview.expected) * 100) : 0}%` }} />
-        </div>
-      </div>
-      <div className={cell}>
-        <h2 className="t-section">Parcelas</h2>
-        <Figure cents={monthly} suffix="/mês" />
-      </div>
-    </section>
+    <SummarySwitch
+      label="Resumo do mês"
+      views={[
+        {
+          label: "Recorrentes",
+          content: (
+            <GaugeSummary
+              label="Recorrentes pagos"
+              left={{ cents: overview.paid, label: `pago em ${monthName(month)}` }}
+              right={{ cents: overview.expected, label: "esperado no mês" }}
+              fill={overview.expected > 0 ? (overview.paid / overview.expected) * 100 : 0}
+            />
+          ),
+        },
+        {
+          label: "Parcelas",
+          content: (
+            <GaugeSummary
+              label="Parcelas pagas"
+              left={{ cents: installments.monthly, label: `parcelas de ${monthName(month)}` }}
+              right={{ cents: installments.remaining, label: "falta pagar" }}
+              fill={installments.paid + installments.remaining > 0 ? (installments.paid / (installments.paid + installments.remaining)) * 100 : 0}
+            />
+          ),
+        },
+      ]}
+    />
   );
 }
 
