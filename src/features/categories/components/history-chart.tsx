@@ -100,18 +100,17 @@ function BudgetLine({ data }: { data: HistoryBar[] }) {
   const hidden = usePrivacy();
   if (!area || !yScale) return null;
   const step = area.width / data.length;
+  // A month without a budget (before the history starts, or a gap) takes the nearest earlier one,
+  // and the months before the first budget take that first one, so the line spans the whole chart.
+  let carried = data.find((d) => d.budget !== null)?.budget ?? null;
   const segments: string[] = [];
-  let open = false;
-  data.forEach((d, i) => {
-    const y = d.budget === null ? undefined : yScale(d.budget);
-    if (y === undefined) {
-      open = false;
-      return;
-    }
+  for (const [i, d] of data.entries()) {
+    if (d.budget !== null) carried = d.budget;
+    const y = carried === null ? undefined : yScale(carried);
+    if (y === undefined) continue;
     const x0 = area.x + i * step;
-    segments.push(`${open ? "L" : "M"}${x0},${y} L${x0 + step},${y}`);
-    open = true;
-  });
+    segments.push(`${segments.length === 0 ? "M" : "L"}${x0},${y} L${x0 + step},${y}`);
+  }
   const last = data.findLast((d) => d.budget !== null)?.budget;
   const lastY = last == null ? undefined : yScale(last);
   const text = last == null ? "" : hidden ? maskMoney(last, "brl") : formatBRL(last);
