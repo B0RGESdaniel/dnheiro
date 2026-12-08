@@ -15,7 +15,7 @@ const frame = (open: boolean) =>
  * below lg over the list from the bottom. Its header holds the title, actions and the close button; the body scrolls.
  * Without `children` it shows the empty state, and on the phone it stays hidden.
  */
-export function DetailPanel({ title, actions, closeHref, hint, children }: { title?: string; actions?: ReactNode; closeHref: string; hint: string; children?: ReactNode }) {
+export function DetailPanel({ title, actions, closeHref, hint, children }: { title?: ReactNode; actions?: ReactNode; closeHref: string; hint: string; children?: ReactNode }) {
   return (
     <PanelFrame open={!!children}>
       {children ? (

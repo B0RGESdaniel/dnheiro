@@ -4,16 +4,14 @@ import { ColorDot } from "@/components/color-dot";
 import { DetailPanel, LoadingWithPanel } from "@/components/detail-panel";
 import { listAccounts } from "@/features/accounts/queries";
 import { listInstallmentPlansWithCard, listPlanInstallments, type InstallmentPlanWithCard } from "@/features/installments/queries";
-import { RecurringActions, RecurringPanel } from "@/features/recurring/components/recurring-panel";
-import { recurringOverview, timeline, yearTotals, type MonthStatus } from "@/features/recurring/overview";
+import { RecurringActions, RecurringPanel, RecurringTitle } from "@/features/recurring/components/recurring-panel";
+import { recurringOverview, timeline, yearTotals, type LateEntry } from "@/features/recurring/overview";
 import { listOccurrenceCandidates, listRecurringExpenses, listRecurringSkips, type RecurringListItem } from "@/features/recurring/queries";
 import { previewRecurringMatch } from "@/features/recurring/service";
 import { listCategoryOptions } from "@/features/transactions/queries";
 import { formatShortDate, formatYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
-import { formatBRL } from "@/lib/money";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
-import { maskMoney } from "@/features/privacy/privacy";
 
 export default function RecurringPage({ searchParams }: PageProps<"/recurring">) {
   return (
@@ -35,8 +33,6 @@ const monthName = (ym: YearMonth) => formatYearMonth(ym).split(" ")[0]!;
 
 /** "mai/27". */
 const shortMonth = (date: IsoDate) => `${monthName(date.slice(0, 7)).slice(0, 3)}/${date.slice(2, 4)}`;
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "searchParams">) {
   await requireSession();
@@ -61,325 +57,235 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
         ? { kind: "plan", key: p }
         : null;
   const selectedItem = selection?.kind === "recurring" ? items.find((i) => i.id === selection.id) : undefined;
-  // What the active monthly items add up to, late ones included.
-  const statusOf = new Map<string, MonthStatus>(overview.thisMonth.map((e) => [e.item.id, e.status]));
+  const selectedPlan = selection?.kind === "plan" ? plans.find((plan) => plan.key === selection.key) : undefined;
+  const options = { accounts: accounts.map(({ id, name }) => ({ id, name })), categories };
 
   return (
-    <div className="space-y-4">
-      <div className="grid items-start gap-4">
-        <div className="grid min-w-0 grid-cols-1 gap-8">
-          <Summary overview={overview} plans={plans} month={today.slice(0, 7)} />
-          <RecurringList overview={overview} selection={selection} />
-          <InstallmentList plans={byEnd} categories={categories} selection={selection} />
-        </div>
-        <DetailPanel title={selection?.kind === "plan" ? "Parcela" : "Recorrente"} actions={selectedItem && <RecurringActions item={{ id: selectedItem.id, name: selectedItem.name, endedAt: selectedItem.endedAt }} />} closeHref={hrefFor()} hint="Clique num recorrente para ver e editar os critérios, a linha do tempo e as transações; numa parcela para ver a compra.">
-          {selection && (
-            <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-              {selection.kind === "recurring" ? (
-                <RecurringDetail
-                  item={items.find((i) => i.id === selection.id)!}
-                  late={overview.late.filter((l) => l.item.id === selection.id)}
-                  status={statusOf.get(selection.id) ?? null}
-                  skipped={skipped.get(selection.id) ?? []}
-                  today={today}
-                  accounts={accounts.map(({ id, name }) => ({ id, name }))}
-                  categories={categories}
-                />
-              ) : (
-                <PlanDetail plan={plans.find((plan) => plan.key === selection.key)!} categories={categories} today={today} />
-              )}
-            </Suspense>
-          )}
-        </DetailPanel>
-      </div>
+    <div className="flex flex-col gap-8">
+      <Summary overview={overview} plans={plans} month={today.slice(0, 7)} />
+      <RecurringList overview={overview} selection={selection} />
+      <InstallmentList plans={byEnd} categories={categories} selection={selection} />
+      <DetailPanel
+        title={
+          selectedItem ? (
+            <RecurringTitle item={selectedItem} />
+          ) : (
+            selectedPlan && <RecurringTitle item={{ name: selectedPlan.description, categoryColor: categories.find((c) => c.id === selectedPlan.categoryId)?.color ?? null }} />
+          )
+        }
+        actions={selectedItem && <RecurringActions item={selectedItem} {...options} />}
+        closeHref={hrefFor()}
+        hint="Clique num recorrente para ver os meses e as transações; numa parcela para ver a compra."
+      >
+        {selection && (
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+            {selection.kind === "recurring" ? (
+              <RecurringDetail
+                item={items.find((i) => i.id === selection.id)!}
+                late={overview.late.filter((l) => l.item.id === selection.id)}
+                skipped={skipped.get(selection.id) ?? []}
+                today={today}
+              />
+            ) : (
+              <PlanDetail plan={selectedPlan!} categories={categories} today={today} />
+            )}
+          </Suspense>
+        )}
+      </DetailPanel>
     </div>
   );
 }
 
-/** "R$ 387,78" with the cents smaller. */
-function Big({ cents, suffix }: { cents: number; suffix?: string }) {
-  const text = formatBRL(cents);
-  const comma = text.lastIndexOf(",");
+/** A summary figure, light, with its muted suffix ("de R$ 432,48", "/mês"). */
+function Figure({ cents, suffix }: { cents: number; suffix?: ReactNode }) {
   return (
-    <p className="mt-2 mb-1 text-[34px] leading-tight font-medium tracking-tight tabular-nums">
-      <span className="privacy:hidden">
-        {text.slice(0, comma)}
-        <span className="text-xl font-normal text-muted-foreground">{text.slice(comma)}</span>
-      </span>
-      <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
-      {suffix && <span className="ml-1.5 text-xl font-normal text-muted-foreground">{suffix}</span>}
+    <p className="text-[32px] leading-none font-light tracking-[-0.03em] tabular-nums">
+      <Money cents={cents} />
+      {suffix && <span className="text-[15px] tracking-normal text-muted-foreground"> {suffix}</span>}
     </p>
   );
 }
 
 /** This month's recurring items paid against what they add up to, and the month's installments beside them. */
 function Summary({ overview, plans, month }: { overview: ReturnType<typeof recurringOverview<RecurringListItem>>; plans: InstallmentPlanWithCard[]; month: YearMonth }) {
-  const pending = overview.thisMonth.filter((e) => e.status.kind !== "paid" && e.status.kind !== "skipped").length;
   const monthly = plans.reduce((s, p) => s + p.amount, 0);
-  const remaining = plans.reduce((s, p) => s + p.remainingAmount, 0);
-  const last = plans.reduce<IsoDate | null>((max, p) => {
-    const end = p.upcoming.at(-1)!.date;
-    return !max || end > max ? end : max;
-  }, null);
+  const cell = "flex flex-col gap-3.5 bg-card px-6 py-5";
   return (
-    <section aria-label="Resumo do mês" className="card grid gap-5 tabular-nums md:grid-cols-[1.4fr_1fr]">
-      <div>
-        <h2 className="text-[13px] font-medium text-soft">Recorrentes em {monthName(month)}</h2>
-        <Big cents={overview.paid} suffix="pago" />
-        <div aria-hidden className="mt-2.5 mb-1.5 h-1.5 overflow-hidden rounded-full bg-bar-soft">
+    <section aria-label="Resumo do mês" className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2">
+      <div className={cell}>
+        <h2 className="text-[13px] text-muted-foreground">Pago em {monthName(month)}</h2>
+        <Figure cents={overview.paid} suffix={<>de <Money cents={overview.expected} /></>} />
+        <div aria-hidden className="h-[3px] rounded-full bg-bar-soft">
           <span className="block h-full rounded-full bg-positive" style={{ width: `${overview.expected > 0 ? Math.min(100, (overview.paid / overview.expected) * 100) : 0}%` }} />
         </div>
-        <p className="text-[13px] text-muted-foreground">
-          de <span className="text-foreground"><Money cents={overview.expected} /></span>
-          {pending > 0 && (
-            <>
-              {" "}
-              · faltam <Money cents={overview.remaining} /> em {count(pending, "recorrente", "recorrentes")}
-            </>
-          )}
-          {" · "}
-          {overview.late.length > 0 ? (
-            <span className="text-negative">
-              {count(overview.late.length, "atrasado", "atrasados")} (<Money cents={overview.lateAmount} />)
-            </span>
-          ) : (
-            "nenhum atrasado"
-          )}
-        </p>
       </div>
-      <div className="md:border-l md:border-border md:pl-5 max-md:border-t max-md:border-border max-md:pt-4">
-        <h2 className="text-[13px] font-medium text-soft">Parcelas em {monthName(month)}</h2>
-        <Big cents={monthly} />
-        <p className="mt-2.5 text-[13px] text-muted-foreground">
-          {plans.length === 0 ? (
-            "Nenhuma compra parcelada em andamento."
-          ) : (
-            <>
-              {count(plans.length, "compra", "compras")} · faltam <Money cents={remaining} />
-              {last && (
-                <>
-                  <br />a última termina em {shortMonth(last)}
-                </>
-              )}
-            </>
-          )}
-        </p>
+      <div className={cell}>
+        <h2 className="text-[13px] text-muted-foreground">Parcelas</h2>
+        <Figure cents={monthly} suffix="/mês" />
       </div>
     </section>
   );
 }
 
-function ListHead({ title, note, tone }: { title: string; note?: ReactNode; tone?: "negative" }) {
+function SectionTitle({ id, title, count }: { id?: string; title: string; count: number }) {
   return (
-    <h3 className={`mt-4 mb-1 flex first:mt-0 gap-2 text-xs font-medium tracking-wide uppercase ${tone === "negative" ? "text-negative" : "text-muted-foreground"}`}>
-      {title}
-      {note !== undefined && <span className="ml-auto tracking-normal normal-case tabular-nums">{note}</span>}
-    </h3>
+    <h2 id={id} className="mb-1.5 px-3 text-sm font-normal">
+      {title} <span className="text-muted-foreground tabular-nums">{count}</span>
+    </h2>
   );
 }
 
-function StatusBadge({ status }: { status: MonthStatus | { kind: "late"; expected: IsoDate } }) {
-  const base = "rounded px-1.5 py-0.5 text-xs whitespace-nowrap";
-  switch (status.kind) {
-    case "paid":
-      return <span className={`${base} bg-positive-soft text-positive`}>✓ pago {formatShortDate(status.date)}</span>;
-    case "upcoming":
-      return <span className={`${base} bg-muted text-soft`}>dia {formatShortDate(status.expected)}</span>;
-    case "due":
-      return <span className={`${base} bg-warning-soft text-warning`}>esperado {status.expected === todayInSaoPaulo() ? "hoje" : formatShortDate(status.expected)}</span>;
-    case "late":
-      return <span className={`${base} bg-negative-soft text-negative`}>não apareceu · {formatShortDate(status.expected)}</span>;
-    case "skipped":
-      return <span className={`${base} bg-muted text-muted-foreground`}>não teve</span>;
-  }
+type MarkKind = "paid" | "late" | "pending";
+
+/** 18px circle: filled green = paid this period; orange ring = didn't arrive; neutral ring = still to come. */
+function Mark({ kind }: { kind: MarkKind }) {
+  const style = kind === "paid" ? "border-[5px] border-positive-soft bg-positive" : kind === "late" ? "border-[1.5px] border-warning" : "border-[1.5px] border-input";
+  const label = kind === "paid" ? "pago" : kind === "late" ? "não veio" : "a vir";
+  return <span role="img" aria-label={label} className={`size-[18px] shrink-0 rounded-full ${style}`} />;
 }
 
-/** The round mark on the left of a row: ✓ paid, ! late, ring when expected now. */
-function Mark({ kind }: { kind: MonthStatus["kind"] | "late" | "future" | "ended" }) {
-  const style =
-    kind === "paid"
-      ? "border-positive bg-positive text-card font-bold"
-      : kind === "late"
-        ? "border-negative text-negative font-bold"
-        : kind === "due"
-          ? "border-warning"
-          : "border-border";
-  return (
-    <span aria-hidden className={`grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] text-[11px] ${style}`}>
-      {kind === "paid" ? "✓" : kind === "late" ? "!" : ""}
-    </span>
-  );
-}
+const rowClass = (selected: boolean) => `flex items-center gap-3.5 rounded-[10px] px-3 py-2.5 ${selected ? "bg-muted" : "hover:bg-muted"}`;
 
 function RecurringRow({
   item,
   selection,
   mark,
-  badge,
-  sub,
+  when,
+  exception = false,
 }: {
   item: RecurringListItem;
   selection: Selection;
-  mark: ReactNode;
-  badge?: ReactNode;
-  sub?: string;
+  mark?: MarkKind;
+  when: string;
+  /** Shown in orange: the row's state is the exception ("não veio dia 5"). */
+  exception?: boolean;
 }) {
   const selected = selection?.kind === "recurring" && selection.id === item.id;
-  const details = [
-    sub ?? (item.cadence === "monthly" ? `dia ${item.day}` : `todo ano em ${formatShortDate(`2000-${String(item.month ?? 1).padStart(2, "0")}-${String(item.day).padStart(2, "0")}`)}`),
-    item.charges.length > 1 && `${item.charges.length} cobranças`,
-    item.categoryName,
-    item.accountName,
-  ].filter(Boolean);
   return (
     <li>
-      <Link
-        href={hrefFor(selected ? null : { kind: "recurring", id: item.id })}
-        scroll={false}
-        aria-current={selected ? "true" : undefined}
-        className={`-mx-2 grid grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2 py-2 sm:grid-cols-[18px_minmax(0,1fr)_auto_6rem] ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}
-      >
-        {mark}
-        <span className="min-w-0">
-          <span className="flex items-center gap-1.5 font-medium">
-            <ColorDot color={item.categoryColor} className="size-2" />
+      <Link href={hrefFor(selected ? null : { kind: "recurring", id: item.id })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(selected)}>
+        {mark && <Mark kind={mark} />}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 items-center gap-2">
+            <ColorDot color={item.categoryColor} className="size-[7px]" />
             <span className="truncate">{item.name}</span>
           </span>
-          <span className="block truncate text-xs text-muted-foreground">{details.join(" · ")}</span>
-          {badge && <span className="mt-1 block sm:hidden">{badge}</span>}
+          <span className="truncate text-xs text-muted-foreground">{item.categoryName ?? item.accountName ?? "Sem categoria"}</span>
         </span>
-        <span className="max-sm:hidden">{badge}</span>
-        <span className="text-right tabular-nums"><Money cents={-item.expectedAmount} format="amount" /></span>
+        <span className={`shrink-0 text-right text-xs sm:w-28 ${exception ? "text-warning" : "text-muted-foreground"}`}>{when}</span>
+        <span className="w-24 shrink-0 text-right tabular-nums">
+          <Money cents={item.expectedAmount} />
+        </span>
       </Link>
     </li>
   );
 }
 
-function RecurringList({
-  overview,
-  selection,
-}: {
-  overview: ReturnType<typeof recurringOverview<RecurringListItem>>;
-  selection: Selection;
-}) {
-  const { late, thisMonth, future, ended } = overview;
-  const paidCount = thisMonth.filter((e) => e.status.kind === "paid").length;
-  const empty = late.length + thisMonth.length + future.length + ended.length === 0;
+type Row = { item: RecurringListItem; mark: MarkKind; when: string; exception: boolean; sort: string };
+
+const dayOf = (date: IsoDate) => `dia ${Number(date.slice(8, 10))}`;
+
+/** One row per item: late periods first decide the mark ("não veio dia 5"), else this month's status. */
+function rows(overview: ReturnType<typeof recurringOverview<RecurringListItem>>): Row[] {
+  const lateOf = new Map<string, LateEntry<RecurringListItem>>();
+  for (const l of overview.late) lateOf.set(l.item.id, l);
+  const out = new Map<string, Row>();
+  for (const l of lateOf.values()) {
+    const when = l.item.cadence === "monthly" ? `não veio ${dayOf(l.expected)}` : `não veio em ${shortMonth(l.expected)}`;
+    out.set(l.item.id, { item: l.item, mark: "late", when, exception: true, sort: l.expected.slice(8, 10) });
+  }
+  for (const { item, status } of overview.thisMonth) {
+    if (out.has(item.id)) continue;
+    const when =
+      status.kind === "paid" ? dayOf(status.date) : status.kind === "skipped" ? "não teve" : status.kind === "due" && status.expected === todayInSaoPaulo() ? "hoje" : dayOf(status.expected);
+    out.set(item.id, { item, mark: status.kind === "paid" ? "paid" : "pending", when, exception: false, sort: String(item.day).padStart(2, "0") });
+  }
+  return [...out.values()];
+}
+
+function RecurringList({ overview, selection }: { overview: ReturnType<typeof recurringOverview<RecurringListItem>>; selection: Selection }) {
+  const current = rows(overview);
+  const monthly = current.filter((r) => r.item.cadence === "monthly").sort((a, b) => a.sort.localeCompare(b.sort) || a.item.name.localeCompare(b.item.name));
+  // Yearly: the ones due now (or late) first, then by their next date.
+  const yearlyNow = current.filter((r) => r.item.cadence === "yearly");
+  // A yearly item late from a past year is also waiting for its next date: one row.
+  const future = overview.future.filter((f) => !yearlyNow.some((r) => r.item.id === f.item.id));
+  const yearlyCount = yearlyNow.length + future.length;
+  const { ended } = overview;
+  if (monthly.length + yearlyCount + ended.length === 0) return <p className="px-3 text-sm text-muted-foreground">Nenhum recorrente ainda.</p>;
   return (
-    <section aria-label="Recorrentes" className="flat">
-
-      {empty ? (
-        <p className="pt-3 text-sm text-muted-foreground">Nenhum recorrente ainda.</p>
-      ) : (
-        <>
-          <ListHead title="Atrasados" note={late.length > 0 ? late.length : undefined} tone={late.length > 0 ? "negative" : undefined} />
-          {late.length === 0 ? (
-            <p className="py-1 text-[13px] text-muted-foreground">Nada atrasado.</p>
-          ) : (
-            <ul>
-              {late.map((l) => (
-                <RecurringRow
-                  key={`${l.item.id}:${l.period}`}
-                  item={l.item}
-                  selection={selection}
-                  mark={<Mark kind="late" />}
-                  badge={<StatusBadge status={{ kind: "late", expected: l.expected }} />}
-                />
-              ))}
-            </ul>
-          )}
-
-          <ListHead title="Este mês" note={thisMonth.length > 0 ? `${paidCount} de ${thisMonth.length} pagos` : undefined} />
-          {thisMonth.length === 0 ? (
-            <p className="py-1 text-[13px] text-muted-foreground">Nada previsto para este mês.</p>
-          ) : (
-            <ul>
-              {thisMonth.map(({ item, status }) => (
-                <RecurringRow key={item.id} item={item} selection={selection} mark={<Mark kind={status.kind} />} badge={<StatusBadge status={status} />} />
-              ))}
-            </ul>
-          )}
-
-          <ListHead title="Anuais" />
-          {future.length === 0 ? (
-            <p className="py-1 text-[13px] text-muted-foreground">Nenhum.</p>
-          ) : (
-            <ul>
-              {future.map(({ item, next }) => (
-                <RecurringRow key={item.id} item={item} selection={selection} mark={<Mark kind="future" />} badge={<span className="text-xs text-muted-foreground">{shortMonth(next)}</span>} />
-              ))}
-            </ul>
-          )}
-
-          {ended.length > 0 && (
-            <details className="group mt-4" open={selection?.kind === "recurring" && ended.some((i) => i.id === selection.id)}>
-              <summary className="flex cursor-pointer list-none gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                <span className="transition-transform group-open:rotate-90">▸</span> Encerrados
-                <span className="ml-auto tracking-normal normal-case tabular-nums">{ended.length}</span>
-              </summary>
-              <ul className="mt-1 text-muted-foreground">
-                {ended.map((item) => (
-                  <RecurringRow key={item.id} item={item} selection={selection} mark={<Mark kind="ended" />} sub={`encerrado em ${formatShortDate(item.endedAt!)}`} />
-                ))}
-              </ul>
-            </details>
-          )}
-        </>
+    <>
+      {monthly.length > 0 && (
+        <section aria-label="Mensais">
+          <SectionTitle title="Mensais" count={monthly.length} />
+          <ul className="flex flex-col gap-1">
+            {monthly.map((r) => (
+              <RecurringRow key={r.item.id} item={r.item} selection={selection} mark={r.mark} when={r.when} exception={r.exception} />
+            ))}
+          </ul>
+        </section>
       )}
-    </section>
+      {yearlyCount > 0 && (
+        <section aria-label="Anuais">
+          <SectionTitle title="Anuais" count={yearlyCount} />
+          <ul className="flex flex-col gap-1">
+            {yearlyNow.map((r) => (
+              <RecurringRow key={r.item.id} item={r.item} selection={selection} mark={r.mark} when={r.when} exception={r.exception} />
+            ))}
+            {future.map(({ item, next }) => (
+              <RecurringRow key={item.id} item={item} selection={selection} mark="pending" when={shortMonth(next)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {ended.length > 0 && (
+        <details className="group" open={selection?.kind === "recurring" && ended.some((i) => i.id === selection.id)}>
+          <summary className="mb-1.5 flex cursor-pointer list-none items-center gap-1.5 px-3 text-sm">
+            Encerrados <span className="text-muted-foreground tabular-nums">{ended.length}</span>
+            <span aria-hidden className="text-faint transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <ul className="flex flex-col gap-1 text-muted-foreground">
+            {ended.map((item) => (
+              <RecurringRow key={item.id} item={item} selection={selection} when={`até ${formatShortDate(item.endedAt!)}`} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }
 
 /** Purchases still being paid in installments, ending soonest first: the only list of installments. */
-function InstallmentList({
-  plans,
-  categories,
-  selection,
-}: {
-  plans: InstallmentPlanWithCard[];
-  categories: { id: string; color: string }[];
-  selection: Selection;
-}) {
+function InstallmentList({ plans, categories, selection }: { plans: InstallmentPlanWithCard[]; categories: { id: string; color: string }[]; selection: Selection }) {
   const colorOf = new Map(categories.map((c) => [c.id, c.color]));
-  const monthly = plans.reduce((s, p) => s + p.amount, 0);
   return (
-    <section aria-labelledby="parcelas-title" className="flat">
-      <h2 id="parcelas-title" className="flex items-baseline gap-2 text-[15px] font-semibold">
-        Parcelas
-        {plans.length > 0 && <span className="ml-auto text-[13px] font-normal text-muted-foreground tabular-nums"><Money cents={monthly} />/mês</span>}
-      </h2>
+    <section aria-labelledby="parcelas-title">
+      <SectionTitle id="parcelas-title" title="Parcelas" count={plans.length} />
       {plans.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
+        <p className="px-3 text-sm text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
       ) : (
-        <ul>
+        <ul className="flex flex-col gap-1">
           {plans.map((p) => {
             const selected = selection?.kind === "plan" && selection.key === p.key;
-            const next = p.upcoming[0]!;
+            const current = p.upcoming[0]!.number;
             return (
               <li key={p.key}>
-                <Link
-                  href={hrefFor(selected ? null : { kind: "plan", key: p.key })}
-                  scroll={false}
-                  aria-current={selected ? "true" : undefined}
-                  className={`-mx-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-[13px] ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}
-                >
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <ColorDot color={p.categoryId ? colorOf.get(p.categoryId) : null} className="size-2" />
+                <Link href={hrefFor(selected ? null : { kind: "plan", key: p.key })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(selected)}>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <ColorDot color={p.categoryId ? colorOf.get(p.categoryId) : null} className="size-[7px]" />
                       <span className="truncate" title={p.description}>
                         {p.description}
                       </span>
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      próxima {next.number}/{p.total} em {shortMonth(next.date)} · termina {shortMonth(p.upcoming.at(-1)!.date)} · {p.account.name}
+                    <span className="truncate text-xs text-muted-foreground">
+                      {current} de {p.total} · até {shortMonth(p.upcoming.at(-1)!.date)}
                     </span>
                   </span>
-                  <span className="text-right tabular-nums">
-                    <Money cents={p.amount} format="amount" />
-                    <span className="text-xs text-muted-foreground">/mês</span>
-                    <span className="block text-xs text-muted-foreground">falta <Money cents={p.remainingAmount} format="amount" /></span>
+                  <Pills total={p.total} current={current} />
+                  <span className="w-24 shrink-0 text-right tabular-nums">
+                    <Money cents={p.amount} />
                   </span>
-                  <Segments plan={p} />
                 </Link>
               </li>
             );
@@ -390,15 +296,12 @@ function InstallmentList({
   );
 }
 
-/** One segment per installment: seen, the next one, still ahead. */
-function Segments({ plan }: { plan: InstallmentPlanWithCard }) {
+/** One pill per installment: paid, the current one in blue, the ones ahead. */
+function Pills({ total, current }: { total: number; current: number }) {
   return (
-    <span aria-hidden className="col-span-2 flex gap-0.5">
-      {Array.from({ length: plan.total }, (_, i) => (
-        <span
-          key={i}
-          className={`h-1 flex-1 rounded-sm ${i < plan.lastNumber ? "bg-[color-mix(in_oklch,var(--primary)_35%,var(--bar-soft))]" : i === plan.lastNumber ? "bg-primary" : "bg-bar-soft"}`}
-        />
+    <span role="img" aria-label={`parcela ${current} de ${total}`} className="flex shrink-0 gap-[3px] max-sm:hidden">
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={`h-3.5 w-[5px] rounded-[3px] ${i + 1 < current ? "bg-bar-muted" : i + 1 === current ? "bg-primary" : "bg-bar-soft"}`} />
       ))}
     </span>
   );
@@ -407,30 +310,21 @@ function Segments({ plan }: { plan: InstallmentPlanWithCard }) {
 async function RecurringDetail({
   item,
   late,
-  status,
   skipped,
   today,
-  accounts,
-  categories,
 }: {
   item: RecurringListItem;
   late: ReturnType<typeof recurringOverview<RecurringListItem>>["late"];
-  status: MonthStatus | null;
   skipped: string[];
   today: IsoDate;
-  accounts: { id: string; name: string }[];
-  categories: { id: string; name: string; color: string }[];
 }) {
   const candidates = await Promise.all(late.map((l) => listOccurrenceCandidates(l.expected)));
   return (
     <RecurringPanel
       item={item}
-      status={late.length > 0 ? <StatusBadge status={{ kind: "late", expected: late.at(-1)!.expected }} /> : status && <StatusBadge status={status} />}
       late={late.map(({ period, expected, amount, charges }, i) => ({ period, expected, amount, charges, candidates: candidates[i]! }))}
       timeline={timeline(item, new Set(late.map((l) => l.period)), skipped, today)}
       years={yearTotals(item.occurrences)}
-      accounts={accounts}
-      categories={categories}
       currentYear={today.slice(0, 4)}
     />
   );
@@ -442,68 +336,59 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
   const numbers = Array.from({ length: plan.total }, (_, i) => i + 1);
   const dateOf = (n: number) => plan.upcoming.find((u) => u.number === n)?.date ?? seen.find((s) => s.number === n)?.date ?? null;
   const total = seen.reduce((s, i) => s - i.amount, 0) + plan.remainingAmount;
+  const facts = [`Compra em ${formatShortDate(plan.purchaseDate)}/${plan.purchaseDate.slice(0, 4)}`, plan.account.name, category?.name].filter(Boolean);
   return (
-    <div className="text-sm">
-      <h2 className="flex items-center gap-2 pr-8 text-lg font-semibold">
-        <ColorDot color={category?.color ?? null} />
-        <span className="truncate" title={plan.description}>
-          {plan.description}
-        </span>
-      </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Compra em {formatShortDate(plan.purchaseDate)}/{plan.purchaseDate.slice(0, 4)} · {plan.account.name}
-        {category && ` · ${category.name}`}
-      </p>
-      <p className="mt-3 text-2xl font-medium tracking-tight tabular-nums">
-        <Money cents={plan.amount} />
-        <span className="ml-1 text-sm font-normal text-muted-foreground">/mês · {plan.total}×</span>
-      </p>
-      <p className="text-xs text-muted-foreground tabular-nums">
-        total <Money cents={total} /> · falta <Money cents={plan.remainingAmount} /> · termina {shortMonth(plan.upcoming.at(-1)!.date)}
-      </p>
+    <div className="flex flex-col gap-8 text-sm">
+      <div className="flex flex-col gap-2">
+        <p className="text-[40px] leading-[1.05] font-light tracking-[-0.03em] tabular-nums">
+          <Money cents={plan.amount} />
+          <span className="ml-1.5 text-[15px] tracking-normal text-muted-foreground">/mês · {plan.total}×</span>
+        </p>
+        <p className="text-[13px] text-muted-foreground">{facts.join(" · ")}</p>
+        <p className="text-[13px] text-muted-foreground tabular-nums">
+          total <Money cents={total} /> · falta <Money cents={plan.remainingAmount} /> · termina {shortMonth(plan.upcoming.at(-1)!.date)}
+        </p>
+      </div>
 
-      <section className="mt-4 border-t border-divider pt-4">
-        <h3 className="mb-2 text-[13px] font-medium text-soft">Parcelas</h3>
-        <ol className="flex overflow-x-auto pb-1">
-          {numbers.map((n, i) => {
+      <section className="flex flex-col gap-3">
+        <h3 className="text-[13px] text-muted-foreground">Parcelas</h3>
+        <ol className="grid grid-cols-6 gap-1.5">
+          {numbers.map((n) => {
             const date = dateOf(n);
             const state = n <= plan.lastNumber ? "seen" : n === plan.lastNumber + 1 ? "next" : "ahead";
             return (
-              <li key={n} className={`relative grid min-w-10 justify-items-center gap-0.5 text-[11px] ${state === "next" ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-                {i > 0 && <span aria-hidden className="absolute top-1.5 right-1/2 left-[-50%] h-px bg-border" />}
-                <span
-                  aria-hidden
-                  className={`relative z-[1] size-3 rounded-full border ${state === "seen" ? "border-positive bg-positive" : state === "next" ? "border-2 border-warning bg-card" : "border-border bg-card"}`}
-                />
-                {n}
-                {date && <span className="text-[10px]">{date.startsWith(today.slice(0, 4)) ? monthName(date.slice(0, 7)).slice(0, 3) : shortMonth(date)}</span>}
+              <li key={n} title={`parcela ${n}`} className="flex flex-col items-center gap-1.5">
+                <span aria-hidden className={`h-7 w-full rounded-md ${state === "seen" ? "bg-bar-muted" : state === "next" ? "bg-primary" : "border border-input bg-sunken"}`} />
+                <span className={`text-[11px] ${state === "next" ? "text-foreground" : "text-muted-foreground"}`}>
+                  {date ? (date.startsWith(today.slice(0, 4)) ? monthName(date.slice(0, 7)).slice(0, 3) : shortMonth(date)) : n}
+                </span>
               </li>
             );
           })}
         </ol>
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          Parcela n conta no mês da compra + (n − 1). As que ainda não chegaram são previstas no valor da última.
-        </p>
+        <p className="text-xs text-muted-foreground">Parcela n conta no mês da compra + (n − 1). As que ainda não chegaram são previstas no valor da última.</p>
       </section>
 
-      <section className="mt-4 border-t border-divider pt-4">
-        <h3 className="mb-2 flex items-baseline justify-between text-[13px] font-medium text-soft">
+      <section>
+        <h3 className="flex items-baseline justify-between pb-2 text-[13px] text-muted-foreground">
           Já lançadas
-          <Link href={`/accounts?card=${plan.accountId}`} className="text-xs font-normal text-primary hover:underline">
-            ver faturas ›
+          <Link href={`/accounts?card=${plan.accountId}`} className="hover:text-foreground">
+            Ver faturas
           </Link>
         </h3>
         {seen.length === 0 ? (
-          <p className="text-muted-foreground">Nenhuma parcela importada ainda.</p>
+          <p className="border-t border-divider pt-2.5 text-muted-foreground">Nenhuma parcela importada ainda.</p>
         ) : (
-          <ul className="divide-y divide-divider">
+          <ul>
             {seen.map((s) => (
-              <li key={s.id} className="flex items-center gap-2 py-1.5 text-[13px]">
-                <span className="w-11 shrink-0 text-muted-foreground tabular-nums">{formatShortDate(s.date)}</span>
+              <li key={s.id} className="flex items-center gap-3 border-t border-divider py-2.5 text-[13px]">
+                <span className="shrink-0 text-muted-foreground tabular-nums">{formatShortDate(s.date)}</span>
                 <span className="min-w-0 flex-1 truncate">
-                  parcela {s.number}/{plan.total}
+                  parcela {s.number} de {plan.total}
                 </span>
-                <span className="tabular-nums"><Money cents={s.amount} /></span>
+                <span className="tabular-nums">
+                  <Money cents={Math.abs(s.amount)} />
+                </span>
               </li>
             ))}
           </ul>
