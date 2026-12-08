@@ -10,7 +10,7 @@ export function ApplyRulesButton({ compact = false }: { compact?: boolean }) {
 
   return (
     <form action={apply} className="flex flex-wrap items-center gap-3">
-      <Button type="submit" variant="outline" size={compact ? "xs" : "default"} disabled={pending}>
+      <Button type="submit" variant="outline" size={compact ? "sm" : "default"} disabled={pending}>
         {pending ? "Aplicando…" : compact ? "Aplicar às sem categoria" : "Aplicar regras às transações sem categoria"}
       </Button>
       {result && !pending && (

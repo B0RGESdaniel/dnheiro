@@ -61,21 +61,21 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
             <span className="text-sm text-muted-foreground">
               {intent === "preview" ? "Consultando…" : "Sincronizando…"}
             </span>
-            <Button variant="outline" size="xs" onClick={() => controller.current?.abort()}>
+            <Button variant="outline" size="sm" onClick={() => controller.current?.abort()}>
               Cancelar
             </Button>
           </>
         ) : (
           <>
-            <Button variant="outline" size="xs" onClick={() => start("preview")}>
+            <Button variant="outline" size="sm" onClick={() => start("preview")}>
               Pré-visualizar
             </Button>
             {state.status === "preview" && (
               <>
-                <Button variant="outline" size="xs" onClick={() => setState({ status: "idle" })}>
+                <Button variant="outline" size="sm" onClick={() => setState({ status: "idle" })}>
                   Descartar prévia
                 </Button>
-                <Button size="xs" onClick={() => start("sync")}>
+                <Button size="sm" onClick={() => start("sync")}>
                   Sincronizar ({totalNew} novas)
                 </Button>
               </>

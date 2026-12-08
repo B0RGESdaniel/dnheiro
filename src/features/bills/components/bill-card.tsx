@@ -93,7 +93,7 @@ export function BillPayments({ bill }: { bill: BillListItem }) {
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {bill.status !== "paid" && candidates === null && (
-        <Button variant="outline" size="xs" onClick={openCandidates} disabled={pending}>
+        <Button variant="outline" size="sm" onClick={openCandidates} disabled={pending}>
           Vincular pagamento
         </Button>
       )}
@@ -121,7 +121,7 @@ export function BillPayments({ bill }: { bill: BillListItem }) {
                     {c.description} <span className="text-muted-foreground">· {c.accountName}</span>
                   </span>
                   <span className={`tabular-nums ${c.exactAmount ? "font-medium" : ""}`}><Money cents={-c.amount} /></span>
-                  <Button variant="outline" size="xs" onClick={() => link(c.id)} disabled={pending}>
+                  <Button variant="outline" size="sm" onClick={() => link(c.id)} disabled={pending}>
                     Vincular
                   </Button>
                 </li>

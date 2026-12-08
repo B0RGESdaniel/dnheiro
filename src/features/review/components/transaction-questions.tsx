@@ -99,19 +99,19 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
           <div className="flex flex-wrap gap-1.5">
             {q.reason === "amount" ? (
               <>
-                <Button disabled={pending} onClick={() => link(true)} size="xs" className="px-3">
+                <Button disabled={pending} onClick={() => link(true)} size="sm">
                   Sim, o valor mudou
                 </Button>
-                <Button disabled={pending} onClick={() => link()} variant="outline" size="xs" className="bg-card px-3">
+                <Button disabled={pending} onClick={() => link()} variant="outline" size="sm" className="bg-card">
                   Sim, só neste período
                 </Button>
               </>
             ) : (
-              <Button disabled={pending} onClick={() => link()} size="xs" className="px-3">
+              <Button disabled={pending} onClick={() => link()} size="sm">
                 Sim, é
               </Button>
             )}
-            <Button disabled={pending} onClick={reject} variant="outline" size="xs" className="bg-card px-3">
+            <Button disabled={pending} onClick={reject} variant="outline" size="sm" className="bg-card">
               Não, é avulsa
             </Button>
           </div>
@@ -135,7 +135,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                     {formatIsoDate(tx.date)} · <AccountName name={tx.accountName} color={tx.accountColor} />
                   </span>
                 </span>
-                <Button disabled={pending} onClick={() => answer(() => pairTransfer(id, tx.id))} variant="outline" size="xs" className="bg-card">
+                <Button disabled={pending} onClick={() => answer(() => pairTransfer(id, tx.id))} variant="outline" size="sm" className="bg-card">
                   É esta
                 </Button>
               </li>
@@ -145,7 +145,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
             disabled={pending}
             onClick={() => answer(() => rejectTransfer(id, q.inflows.map((t) => t.id)))}
             variant="outline"
-            size="xs"
+            size="sm"
             className="bg-card px-3"
           >
             Não é transferência
@@ -165,7 +165,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                 disabled={pending}
                 onClick={() => answer(() => acceptProjectSuggestion(id, p.id))}
                 variant={single ? "default" : "outline"}
-                size="xs"
+                size="sm"
                 className="px-3"
               >
                 <ColorDot color={p.color} className="size-1.5" />
@@ -176,7 +176,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
               disabled={pending}
               onClick={() => answer(() => rejectProjectSuggestion(id, q.projects.map((p) => p.id)))}
               variant="outline"
-              size="xs"
+              size="sm"
               className="bg-card px-3"
             >
               {single ? "Não é" : "Nenhuma"}
@@ -200,7 +200,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                 title={single ? undefined : settlementLine(s, amount, hidden)}
                 onClick={() => answer(() => linkSettlement(s.id, id))}
                 variant={single ? "default" : "outline"}
-                size="xs"
+                size="sm"
                 className="px-3"
               >
                 {single ? "Sim, é" : s.description}
@@ -210,7 +210,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
               disabled={pending}
               onClick={() => answer(() => rejectSettlement(id, q.splits.map((s) => s.id)))}
               variant="outline"
-              size="xs"
+              size="sm"
               className="bg-card px-3"
             >
               {single ? "Não é" : "Nenhuma"}
@@ -228,10 +228,10 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
           <p className="font-medium">É renda?</p>
           <p className="text-xs text-soft">Se for reembolso ou estorno, deixe como regular: ele abate o gasto da categoria.</p>
           <div className="flex flex-wrap gap-1.5">
-            <Button disabled={pending} onClick={() => answer(markIncome)} size="xs" className="px-3">
+            <Button disabled={pending} onClick={() => answer(markIncome)} size="sm">
               Sim, é renda
             </Button>
-            <Button disabled={pending} onClick={() => answer(async () => ({ ok: true }))} variant="outline" size="xs" className="bg-card px-3">
+            <Button disabled={pending} onClick={() => answer(async () => ({ ok: true }))} variant="outline" size="sm" className="bg-card">
               Não, é regular
             </Button>
           </div>

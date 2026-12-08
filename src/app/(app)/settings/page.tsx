@@ -35,7 +35,7 @@ export default function SettingsPage() {
           Tags
           <ProjectDialog
             trigger={
-              <Button variant="outline" size="xs">
+              <Button variant="outline" size="sm">
                 + Nova tag
               </Button>
             }
@@ -56,7 +56,7 @@ export default function SettingsPage() {
               await signOut({ redirectTo: "/login" });
             }}
           >
-            <Button type="submit" variant="outline" size="xs">
+            <Button type="submit" variant="outline" size="sm">
               Sair
             </Button>
           </form>

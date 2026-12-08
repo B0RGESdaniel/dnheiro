@@ -147,7 +147,7 @@ export function SpendingActions({ transactionId, description, goal, pending: toW
   return (
     <span className="flex items-center gap-2">
       {toWithdraw !== null && toWithdraw > 0 && (
-        <Button variant="outline" size="xs" disabled={pending} onClick={() => run(() => markWithdrawn(transactionId))}>
+        <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => markWithdrawn(transactionId))}>
           Já resgatei
         </Button>
       )}

@@ -197,7 +197,7 @@ function PeriodMenu({ filters, current, go }: { filters: TransactionFilters; cur
             <input name="to" type="date" required aria-label="Até" defaultValue={value === CUSTOM ? inclusiveTo(filters) : ""} className="input w-full py-1 text-xs" />
           </div>
           <div className="flex justify-end">
-            <Button type="submit" size="xs" className="px-3">
+            <Button type="submit" size="sm">
               Aplicar
             </Button>
           </div>
