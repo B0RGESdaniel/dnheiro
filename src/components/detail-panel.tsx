@@ -103,7 +103,8 @@ export function PanelEmpty({ hint }: { hint: string }) {
  * The top of every panel: the name on the left and the figure on the right, at one size. Above the name a
  * line of context (`kicker`: a transaction's date, a recurring item's category); above the figure its label
  * ("Gasto em dez"), below it one note. Under the name, `meta` chips (a transaction's tag and installment).
- * Nothing here repeats a property.
+ * Nothing here repeats a property. `aside` replaces the right column (label, figure, note) with a client
+ * component that draws those three rows itself on the grid's subgrid (the category's inline budget).
  */
 export function PanelTop({
   name,
@@ -113,16 +114,33 @@ export function PanelTop({
   figure,
   note,
   meta,
+  aside,
 }: {
   name: ReactNode;
   /** The item's color; null draws the hollow dot. */
   dot?: string | null;
   kicker?: ReactNode;
   label?: ReactNode;
-  figure: ReactNode;
+  figure?: ReactNode;
   note?: ReactNode;
   meta?: ReactNode;
+  aside?: ReactNode;
 }) {
+  const nameLine = (
+    <p className="t-panel-name col-start-1 flex min-w-0 items-center gap-2.5">
+      {dot !== undefined && <ColorDot color={dot} />}
+      <span className="min-w-0 break-words">{name}</span>
+    </p>
+  );
+  if (aside)
+    return (
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto_auto] items-start gap-x-6 gap-y-1.5">
+        <div className="col-start-1 mb-0.5 flex min-h-5 min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">{kicker}</div>
+        {nameLine}
+        <div className="col-start-1 mt-1.5 flex min-w-0 flex-wrap gap-2">{meta}</div>
+        {aside}
+      </div>
+    );
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-1.5">
       {(kicker || label) && (
@@ -131,10 +149,7 @@ export function PanelTop({
           <p className="mb-0.5 self-end text-right text-xs text-muted-foreground">{label}</p>
         </>
       )}
-      <p className="t-panel-name flex min-w-0 items-center gap-2.5">
-        {dot !== undefined && <ColorDot color={dot} />}
-        <span className="min-w-0 break-words">{name}</span>
-      </p>
+      {nameLine}
       <div className="t-panel-figure text-right whitespace-nowrap">{figure}</div>
       {(meta || note) && (
         <>

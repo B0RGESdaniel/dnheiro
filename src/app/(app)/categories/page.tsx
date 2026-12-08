@@ -3,12 +3,12 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { GaugeSummary } from "@/components/gauge-summary";
-import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, chipClass } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelSection, PanelTop, PanelTxRows, chipClass } from "@/components/detail-panel";
+import { BudgetEditActions, BudgetEditProvider, BudgetFigure } from "@/features/budget/components/budget-editor";
 import { averageSpent, historyOf, historyWindow, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
 import { getBudgetHistory, getCategoryMonth, listCategoryTransactions, type CategoryMonthData, type CategoryTransaction } from "@/features/budget/queries";
 import { CategoryActions, GroupActions } from "@/features/categories/components/panel-actions";
 import { HistoryChart } from "@/features/categories/components/history-chart";
-import { CountsToggle } from "@/features/categories/components/organize";
 import { listCategories, type CategoryListItem } from "@/features/categories/queries";
 import { budgetStatus, categoryBar, type BudgetStatus } from "@/features/categories/bar";
 import { RuleDialog } from "@/features/rules/components/rule-form";
@@ -46,12 +46,9 @@ function hrefFor(month: YearMonth, selection: Selection = null): string {
 
 const transactionsHref = (month: YearMonth, categoryIds: string[]) => `/transactions?${new URLSearchParams({ m: month, category: categoryIds.join(",") })}`;
 
-/** What a budget editor offers in one click: the recent average and last month. */
-function hintsOf(points: HistoryPoint[], month: YearMonth, current: YearMonth) {
-  return {
-    average: averageSpent(points, current, 3) ?? 0,
-    lastMonth: points.find((p) => p.month === shiftYearMonth(month, -1))?.spent ?? 0,
-  };
+/** The budget suggested when there is none: the recent average, or last month. */
+function suggestedBudget(points: HistoryPoint[], month: YearMonth, current: YearMonth): number {
+  return averageSpent(points, current, 3) || (points.find((p) => p.month === shiftYearMonth(month, -1))?.spent ?? 0);
 }
 
 async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "searchParams">) {
@@ -72,6 +69,39 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
   const max = Math.max(1, ...regular.map((k) => k.spent));
   const groupOptions = data.groups.map(({ id, name }) => ({ id, name }));
   const ctx: RowContext = { month, selection, max };
+  const budgeted = selection?.kind === "category" ? regular.find((k) => k.id === selection.id) : undefined;
+
+  const actions = panelActions(selection, data, categories, groupOptions);
+  const panel = (
+    <DetailPanel
+      title={selection?.kind === "group" ? "Grupo de categorias" : "Categoria"}
+      actions={budgeted ? <BudgetEditActions>{actions}</BudgetEditActions> : actions}
+      closeHref={hrefFor(month)}
+      hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
+      {selection && (
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+          {selection.kind === "category" ? (
+            <CategoryPanel
+              month={month}
+              current={current}
+              data={data}
+              category={categories.find((k) => k.id === selection.id)!}
+              points={pointsOf({ categoryId: selection.id })}
+              rules={rules.filter((r) => r.categoryId === selection.id && r.action === "categorize")}
+              categories={categories}
+            />
+          ) : (
+            <GroupPanel
+              month={month}
+              current={current}
+              group={data.groups.find((gr) => gr.id === selection.id)!}
+              points={pointsOf({ groupId: selection.id })}
+            />
+          )}
+        </Suspense>
+      )}
+    </DetailPanel>
+  );
 
   return (
     <div className="space-y-4">
@@ -80,51 +110,23 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
           <Summary data={data} />
           <CategoryList data={data} ctx={ctx} />
         </div>
-        <DetailPanel title={selection?.kind === "group" ? "Grupo de categorias" : "Categoria"} actions={panelActions(selection, data, categories, groupOptions, { month, current, pointsOf })} closeHref={hrefFor(month)} hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
-          {selection && (
-            <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
-              {selection.kind === "category" ? (
-                <CategoryPanel
-                  month={month}
-                  current={current}
-                  data={data}
-                  category={categories.find((k) => k.id === selection.id)!}
-                  points={pointsOf({ categoryId: selection.id })}
-                  rules={rules.filter((r) => r.categoryId === selection.id && r.action === "categorize")}
-                  categories={categories}
-                />
-              ) : (
-                <GroupPanel
-                  month={month}
-                  current={current}
-                  group={data.groups.find((gr) => gr.id === selection.id)!}
-                  points={pointsOf({ groupId: selection.id })}
-                />
-              )}
-            </Suspense>
-          )}
-        </DetailPanel>
+        {budgeted ? (
+          <BudgetEditProvider key={budgeted.id} month={month} owner={{ categoryId: budgeted.id }} value={budgeted.budget} suggestion={suggestedBudget(pointsOf({ categoryId: budgeted.id }), month, current)}>
+            {panel}
+          </BudgetEditProvider>
+        ) : (
+          panel
+        )}
       </div>
     </div>
   );
 }
 
 /** The panel bar's "⋯": the selected category's or group's actions. */
-function panelActions(
-  selection: Selection,
-  data: CategoryMonthData,
-  categories: CategoryListItem[],
-  groups: { id: string; name: string }[],
-  { month, current, pointsOf }: { month: YearMonth; current: YearMonth; pointsOf: (key: BudgetItemKey) => HistoryPoint[] },
-): ReactNode {
+function panelActions(selection: Selection, data: CategoryMonthData, categories: CategoryListItem[], groups: { id: string; name: string }[]): ReactNode {
   if (selection?.kind === "category") {
     const category = categories.find((k) => k.id === selection.id);
-    if (!category) return null;
-    const row = [...data.groups.flatMap((g) => g.categories), ...data.ungrouped].find((k) => k.id === category.id);
-    const budget = category.excluded
-      ? null
-      : { month, monthName: monthName(month), monthShort: monthShort(month), value: row?.budget ?? null, hints: hintsOf(pointsOf({ categoryId: category.id }), month, current) };
-    return <CategoryActions category={category} groups={groups} categories={categories} budget={budget} />;
+    return category && <CategoryActions category={category} groups={groups} categories={categories} />;
   }
   if (selection?.kind === "group") {
     const group = data.groups.find((g) => g.id === selection.id);
@@ -443,9 +445,14 @@ async function CategoryPanel({
           <PanelTop
             name={category.name}
             dot={category.color}
-            label={`Gasto em ${monthShort(month)}`}
-            figure={<PanelFigure cents={spent} className={budget && spent > budget.amount ? "text-negative" : ""} />}
-            note={<Left spent={spent} budget={budget?.amount ?? null} />}
+            aside={
+              <BudgetFigure
+                monthShort={monthShort(month)}
+                label={`Gasto em ${monthShort(month)}`}
+                figure={<PanelFigure cents={spent} className={budget && spent > budget.amount ? "text-negative" : ""} />}
+                note={budget ? <Left spent={spent} budget={budget.amount} /> : "sem orçamento"}
+              />
+            }
           />
           <History
             points={points}
@@ -462,14 +469,6 @@ async function CategoryPanel({
           />
         </>
       )}
-
-      <PanelSection>
-        <PanelProps>
-          <PanelProp label="Conta no gasto">
-            <CountsToggle categoryId={category.id} excluded={category.excluded} />
-          </PanelProp>
-        </PanelProps>
-      </PanelSection>
 
       {rules.length > 0 && (
         <PanelSection title="Regras" count={rules.length}>

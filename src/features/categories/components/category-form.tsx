@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
-import { useConfirm } from "@/components/confirm-dialog";
+import { useState, type ReactNode } from "react";
 import { Controller } from "react-hook-form";
 import { ColorField, SelectField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
@@ -19,10 +18,9 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { DEFAULT_COLOR } from "@/lib/palette";
 import { useActionForm } from "@/lib/use-action-form";
-import { deleteCategory, saveCategory } from "../actions";
+import { saveCategory } from "../actions";
 import type { CategoryListItem } from "../queries";
 import { categoryInputSchema } from "../schema";
-
 
 type Option = { id: string; name: string };
 
@@ -36,7 +34,10 @@ type Props = {
   onOpenChange?: (open: boolean) => void;
 };
 
-/** Create (no `category`) or edit a category. The form mounts fresh each time it opens. */
+/**
+ * Create (no `category`) or edit a category. Editing keeps to name and color: the kind, the group,
+ * the budget and deleting live in the panel. The form mounts fresh each time it opens.
+ */
 export function CategoryDialog({ category, groups, trigger, open: controlled, onOpenChange }: Props) {
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
@@ -55,10 +56,6 @@ export function CategoryDialog({ category, groups, trigger, open: controlled, on
   );
 }
 
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 function CategoryForm({ category, groups, onDone }: { category?: CategoryListItem; groups: Option[]; onDone: () => void }) {
   const { form, submit, pending } = useActionForm({
     schema: categoryInputSchema,
@@ -71,24 +68,7 @@ function CategoryForm({ category, groups, onDone }: { category?: CategoryListIte
     action: (values) => saveCategory(values, category?.id),
     onSuccess: onDone,
   });
-  const [deleting, startDelete] = useTransition();
-  const confirm = useConfirm();
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const rootError = form.formState.errors.root?.message ?? deleteError;
-
-  async function remove() {
-    if (!category) return;
-    const effects =
-      category.transactionCount + category.ruleCount > 0
-        ? `${plural(category.transactionCount, "transação ficará", "transações ficarão")} sem categoria e ${plural(category.ruleCount, "regra será excluída", "regras serão excluídas")}.`
-        : undefined;
-    if (!(await confirm({ title: `Excluir a categoria "${category.name}"?`, description: effects, action: "Excluir", destructive: true }))) return;
-    startDelete(async () => {
-      const result = await deleteCategory(category.id);
-      if (result.ok) onDone();
-      else setDeleteError(result.message ?? "Não deu certo");
-    });
-  }
+  const rootError = form.formState.errors.root?.message;
 
   return (
     <form onSubmit={submit} className="space-y-6">
@@ -105,7 +85,7 @@ function CategoryForm({ category, groups, onDone }: { category?: CategoryListIte
           )}
         />
         <ColorField control={form.control} name="color" />
-        {groups.length > 0 && (
+        {!category && groups.length > 0 && (
           <SelectField
             control={form.control}
             name="groupId"
@@ -115,6 +95,7 @@ function CategoryForm({ category, groups, onDone }: { category?: CategoryListIte
             options={groups.map((g) => ({ value: g.id, label: g.name }))}
           />
         )}
+        {!category && (
         <Controller
           name="excluded"
           control={form.control}
@@ -127,23 +108,11 @@ function CategoryForm({ category, groups, onDone }: { category?: CategoryListIte
             </Field>
           )}
         />
+        )}
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter className="sm:justify-between">
-        {category ? (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={remove}
-            disabled={deleting || pending}
-            className="text-destructive"
-          >
-            Excluir
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button type="submit" disabled={pending || deleting}>
+      <DialogFooter>
+        <Button type="submit" disabled={pending}>
           {category ? "Salvar" : "Criar categoria"}
         </Button>
       </DialogFooter>

@@ -1,249 +1,158 @@
 "use client";
 
-import { Money } from "@/features/privacy/components/money";
-import { useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { parseMoney, toReais } from "@/lib/money";
-import { removeBudgetLine, removeCap, saveCap, type ActionResult } from "../actions";
+import { removeCap, saveCap } from "../actions";
 import type { BudgetValue } from "../budget";
-import type { BudgetOwner, CapScope } from "../schema";
+import type { BudgetOwner } from "../schema";
 
-/** Rounds up to R$ 10, for suggested caps. */
+/** Rounds up to R$ 10, for the suggested budget. */
 const roundUp = (cents: number) => Math.ceil(cents / 1000) * 1000;
 
-/** "1.234,56" without the currency, for the compact amounts beside the bars. */
-const plain = (cents: number) => (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+type BudgetEdit = {
+  value: BudgetValue | null;
+  suggestion: number;
+  editing: boolean;
+  text: string;
+  error: string | null;
+  pending: boolean;
+  setText: (text: string) => void;
+  start: () => void;
+  cancel: () => void;
+  save: () => void;
+};
 
-function useRun() {
-  const [pending, startTransition] = useTransition();
+const BudgetEditContext = createContext<BudgetEdit | null>(null);
+
+function useBudgetEdit(): BudgetEdit {
+  const edit = useContext(BudgetEditContext);
+  if (!edit) throw new Error("BudgetEditProvider is missing");
+  return edit;
+}
+
+/**
+ * The category's budget being edited, shared by the panel bar (Editar orçamento, then Cancelar and
+ * Salvar) and the panel's top, where the figure turns into the input. Empty removes the budget. A
+ * month with its own budget keeps it to that month; otherwise the default changes.
+ */
+export function BudgetEditProvider({
+  month,
+  owner,
+  value,
+  suggestion,
+  children,
+}: {
+  month: string;
+  owner: BudgetOwner;
+  value: BudgetValue | null;
+  /** The recent average, suggested when there is no budget yet. */
+  suggestion: number;
+  children: ReactNode;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  function run(action: () => Promise<ActionResult>, onDone?: () => void) {
+  const [pending, startTransition] = useTransition();
+
+  function start() {
+    setText(value ? toReais(value.amount) : "");
     setError(null);
+    setEditing(true);
+  }
+
+  function save() {
+    let cents: number;
+    try {
+      cents = text.trim() ? Math.abs(parseMoney(text, ",")) : 0;
+    } catch {
+      return setError("Valor inválido");
+    }
+    if (cents === (value?.amount ?? 0)) return setEditing(false);
     startTransition(async () => {
-      const result = await action();
-      if (result.ok) onDone?.();
+      const result =
+        cents === 0 ? await removeCap({ month, owner }) : await saveCap({ month, owner, scope: value?.source === "month" ? "month" : "default" }, cents);
+      if (result.ok) setEditing(false);
       else setError(result.message);
     });
   }
-  return { pending, error, run };
+
+  return (
+    <BudgetEditContext value={{ value, suggestion, editing, text, error, pending, setText, start, cancel: () => setEditing(false), save }}>
+      {children}
+    </BudgetEditContext>
+  );
 }
 
-/** What a category spent before, to fill the cap in one click. */
-type Hints = { average: number; lastMonth: number };
-
-type MonthOnScreen = {
-  /** The month on screen. */
-  month: string;
-  /** "novembro". */
-  monthName: string;
-};
-
-/** A one-click amount beside the input. */
-type Shortcut = { label: string; cents: number };
+/** The panel bar: "Editar orçamento" beside `children` (the "⋯"); while editing, Cancelar and Salvar in its place. */
+export function BudgetEditActions({ children }: { children: ReactNode }) {
+  const { value, editing, pending, start, cancel, save } = useBudgetEdit();
+  if (!editing)
+    return (
+      <>
+        <Button variant="outline" size="sm" onClick={start}>
+          {value ? "Editar orçamento" : "Criar orçamento"}
+        </Button>
+        {children}
+      </>
+    );
+  return (
+    <>
+      <Button variant="outline" size="sm" disabled={pending} onClick={cancel}>
+        Cancelar
+      </Button>
+      <Button size="sm" disabled={pending} onClick={save}>
+        Salvar
+      </Button>
+      {children}
+    </>
+  );
+}
 
 /**
- * An amount in R$ with shortcuts and where it applies (every month or only this one), saved
- * through `onSave`.
+ * The right column of the panel's top (label, figure, note) on the grid's subgrid; while the budget
+ * is edited, the figure is its input. Enter saves, Esc cancels. Without the provider, just the figure.
  */
-function AmountForm({
-  monthName,
-  title,
-  top,
-  shortcuts,
-  initial,
-  scope: initialScope,
-  submitLabel,
-  canSubmit = true,
-  onSave,
-  onRemove,
-  onDone,
-}: {
-  monthName: string;
-  title: string;
-  /** Above the amount (the category to pick, for a new cap). */
-  top?: ReactNode;
-  shortcuts: Shortcut[];
-  initial: number;
-  scope: CapScope;
-  submitLabel: string;
-  canSubmit?: boolean;
-  onSave: (cents: number, scope: CapScope) => Promise<ActionResult>;
-  onRemove?: { label: string; action: () => Promise<ActionResult> };
-  onDone: () => void;
-}) {
-  const { pending, error, run } = useRun();
-  const [text, setText] = useState(initial > 0 ? toReais(initial) : "");
-  const [scope, setScope] = useState<CapScope>(initialScope);
-  const [invalid, setInvalid] = useState(false);
-
-  function submit() {
-    let cents: number;
-    try {
-      cents = Math.abs(parseMoney(text || "0", ","));
-    } catch {
-      return setInvalid(true);
-    }
-    setInvalid(false);
-    run(() => onSave(cents, scope), onDone);
-  }
-
+export function BudgetFigure({ monthShort, label, figure, note }: { monthShort: string; label: ReactNode; figure: ReactNode; note: ReactNode }) {
+  const edit = useContext(BudgetEditContext);
   return (
-    <form
-      className="space-y-3 text-sm"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
+    <div className="col-start-2 row-span-3 row-start-1 grid grid-rows-subgrid gap-y-1.5 text-right">
+      <span className="mb-0.5 self-end text-xs text-muted-foreground">
+        {edit?.editing ? `Orçamento em ${monthShort}${edit.value?.source === "month" ? " (só este mês)" : ""}` : label}
+      </span>
+      {edit?.editing ? (
+        <BudgetInput edit={edit} />
+      ) : (
+        <span className="t-panel-figure whitespace-nowrap">{figure}</span>
+      )}
+      <span className="text-xs whitespace-nowrap text-soft">
+        {!edit?.editing ? note : edit.error && <span className="text-destructive">{edit.error}</span>}
+      </span>
+    </div>
+  );
+}
+
+/** The amount as plain text at the figure's size, no box: only the caret shows it is being edited. */
+function BudgetInput({ edit: { suggestion, text, error, pending, setText, cancel, save } }: { edit: BudgetEdit }) {
+  const placeholder = suggestion > 0 ? toReais(roundUp(suggestion)) : "0,00";
+  return (
+    <input
+      inputMode="decimal"
+      aria-label="Orçamento"
+      aria-invalid={error !== null}
+      autoFocus
+      disabled={pending}
+      value={text}
+      placeholder={placeholder}
+      // As wide as its text, so the column doesn't grow into the name.
+      style={{ width: `${Math.max(text.length, placeholder.length) + 1}ch` }}
+      onChange={(e) => setText(e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") save();
+        if (e.key === "Escape") cancel();
       }}
-    >
-      <p className="font-medium">{title}</p>
-      {top}
-      <label
-        className={`flex items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1.5 text-base focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 ${invalid ? "border-destructive" : "border-input"}`}
-      >
-        <span className="text-muted-foreground">R$</span>
-        <input
-          inputMode="decimal"
-          aria-label="Valor"
-          aria-invalid={invalid}
-          autoFocus
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          className="w-full bg-transparent text-right tabular-nums outline-none"
-        />
-      </label>
-      {shortcuts.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {shortcuts.map((s) => (
-            <Hint key={s.label} onClick={() => setText(toReais(s.cents))}>
-              {s.label} · {plain(s.cents)}
-            </Hint>
-          ))}
-        </div>
-      )}
-      <div role="radiogroup" aria-label="Vale para" className="flex rounded-lg border border-border p-0.5 text-[13px]">
-        {(["default", "month"] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={scope === s}
-            onClick={() => setScope(s)}
-            className="flex-1 rounded-md px-2 py-1 text-muted-foreground aria-checked:bg-brand-soft aria-checked:font-medium aria-checked:text-primary"
-          >
-            {s === "default" ? "Todo mês" : `Só em ${monthName}`}
-          </button>
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {scope === "default" ? `Muda o padrão, a partir de ${monthName}.` : `Vale só para ${monthName}; os outros meses seguem o padrão.`}
-      </p>
-      {(error || invalid) && <p className="text-xs text-destructive">{invalid ? "Valor inválido" : error}</p>}
-      <div className="flex items-center justify-between gap-2 pt-1">
-        {onRemove ? (
-          <Button type="button" variant="ghost" size="sm" className="px-1 text-destructive" disabled={pending} onClick={() => run(onRemove.action, onDone)}>
-            {onRemove.label}
-          </Button>
-        ) : (
-          <span />
-        )}
-        <span className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onDone}>
-            Cancelar
-          </Button>
-          <Button type="submit" size="sm" disabled={pending || !canSubmit}>
-            {submitLabel}
-          </Button>
-        </span>
-      </div>
-    </form>
-  );
-}
-
-const capShortcuts = (h: Hints | null): Shortcut[] =>
-  h
-    ? [
-        ...(h.average > 0 ? [{ label: "média 3 meses", cents: h.average }] : []),
-        ...(h.lastMonth > 0 ? [{ label: "mês passado", cents: h.lastMonth }] : []),
-      ]
-    : [];
-
-export type CapDialogProps = MonthOnScreen & {
-  /** "nov". */
-  monthShort: string;
-  owner: BudgetOwner;
-  name: string;
-  value: BudgetValue | null;
-  hints: Hints;
-};
-
-/** The budget's editor in a dialog, opened from a panel's "⋯". */
-export function CapDialog({ month, monthName, monthShort, owner, name, value, hints, open, onOpenChange }: CapDialogProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader className="sr-only">
-          <DialogTitle>Orçamento de {name}</DialogTitle>
-        </DialogHeader>
-        {open && (
-          <AmountForm
-            monthName={monthName}
-            title={`Orçamento de ${name}`}
-            top={value?.source === "month" && <MonthBadge month={month} monthShort={monthShort} owner={owner} defaultAmount={value.defaultAmount} />}
-            shortcuts={capShortcuts(hints)}
-            initial={value?.amount ?? roundUp(hints.average || hints.lastMonth)}
-            scope={value?.source === "month" ? "month" : "default"}
-            submitLabel={value ? "Salvar" : "Criar orçamento"}
-            onSave={(cents, scope) => saveCap({ month, owner, scope }, cents)}
-            onRemove={value ? { label: "Remover orçamento", action: () => removeCap({ month, owner }) } : undefined}
-            onDone={() => onOpenChange(false)}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Hint({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="rounded-full border border-border bg-sunken px-2 py-0.5 text-xs text-soft tabular-nums hover:border-primary hover:text-primary"
-    >
-      {children}
-    </button>
-  );
-}
-
-/** "só em nov · padrão 200,00 · voltar" beside a budget the month adjusts. */
-export function MonthBadge({
-  month,
-  monthShort,
-  owner,
-  defaultAmount,
-}: {
-  month: string;
-  /** "nov". */
-  monthShort: string;
-  owner: BudgetOwner;
-  /** The default it replaces; null when the month has a budget of its own without a default. */
-  defaultAmount: number | null;
-}) {
-  const { pending, run } = useRun();
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-1 rounded-full bg-info-soft px-2 text-xs text-info">
-      só em {monthShort}
-      {defaultAmount !== null && (
-        <>
-          <span>
-            · padrão <Money cents={defaultAmount} format="amount" /> ·
-          </span>
-          <Button variant="link" disabled={pending} className="text-xs font-normal text-info underline" onClick={() => run(() => removeBudgetLine({ month, owner }))}>
-            voltar
-          </Button>
-        </>
-      )}
-    </span>
+      className={`t-panel-figure justify-self-end bg-transparent text-right tabular-nums outline-none placeholder:text-faint ${error ? "text-negative" : ""}`}
+    />
   );
 }

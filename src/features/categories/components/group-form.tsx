@@ -1,17 +1,16 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Controller } from "react-hook-form";
-import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useActionForm } from "@/lib/use-action-form";
-import { deleteGroup, saveGroup } from "../actions";
+import { saveGroup } from "../actions";
 import { groupInputSchema } from "../schema";
 
-type Group = { id: string; name: string; categoryCount: number };
+type Group = { id: string; name: string };
 
 type Props = {
   group?: Group;
@@ -21,7 +20,7 @@ type Props = {
   onOpenChange?: (open: boolean) => void;
 };
 
-/** Create (no `group`) or rename a group; undoing it lives in the same dialog. */
+/** Create (no `group`) or rename a group; undoing it lives in the panel's "⋯". */
 export function GroupDialog({ group, trigger, open: controlled, onOpenChange }: Props) {
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
@@ -47,29 +46,7 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
     action: (values) => saveGroup(values, group?.id),
     onSuccess: onDone,
   });
-  const [deleting, startDelete] = useTransition();
-  const confirm = useConfirm();
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const rootError = form.formState.errors.root?.message ?? deleteError;
-
-  async function remove() {
-    if (!group) return;
-    const ok = await confirm({
-      title: `Desfazer o grupo "${group.name}"?`,
-      description:
-        group.categoryCount > 0
-          ? `As ${group.categoryCount === 1 ? "1 categoria fica" : `${group.categoryCount} categorias ficam`} sem grupo, com os orçamentos delas.`
-          : "O grupo está vazio: nenhuma categoria muda.",
-      action: "Desfazer grupo",
-      destructive: true,
-    });
-    if (!ok) return;
-    startDelete(async () => {
-      const result = await deleteGroup(group.id);
-      if (result.ok) onDone();
-      else setDeleteError(result.message ?? "Não deu certo");
-    });
-  }
+  const rootError = form.formState.errors.root?.message;
 
   return (
     <form onSubmit={submit} className="space-y-6">
@@ -87,15 +64,8 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
         />
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter className="sm:justify-between">
-        {group ? (
-          <Button type="button" variant="ghost" onClick={remove} disabled={deleting || pending} className="text-destructive">
-            Desfazer grupo
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button type="submit" disabled={pending || deleting}>
+      <DialogFooter>
+        <Button type="submit" disabled={pending}>
           {group ? "Salvar" : "Criar grupo"}
         </Button>
       </DialogFooter>
