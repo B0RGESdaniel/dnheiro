@@ -49,48 +49,42 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-6">
       {note && <p className="text-sm text-soft">{note}</p>}
 
-      <FieldGroup className="gap-4">
+      <FieldGroup className="gap-6">
         <TextField control={control} name="name" label="Nome" />
 
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Cobranças por período</legend>
+        <fieldset className="space-y-3">
+          <legend className="mb-3 text-sm font-medium">Cobranças por período</legend>
           {charges.fields.map((field, i) => (
-            <div key={field.id} className="grid grid-cols-[6.5rem_1fr_7rem_5.5rem_auto] items-start gap-2">
-              <SelectField control={control} name={`charges.${i}.matchType`} label="Reconhecer" options={MATCH_TYPES} />
-              <TextField control={control} name={`charges.${i}.pattern`} label="Padrão na descrição" className="font-mono" />
-              <TextField control={control} name={`charges.${i}.expectedAmount`} label="Valor (R$)" inputMode="decimal" className="tabular-nums" />
-              <TextField control={control} name={`charges.${i}.tolerancePct`} label="Variação %" type="number" min={0} max={100} />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="mt-6 text-negative"
-                disabled={charges.fields.length === 1}
-                onClick={() => charges.remove(i)}
-                aria-label="Remover cobrança"
-              >
-                ×
-              </Button>
+            <div key={field.id} className={`space-y-3 ${i > 0 ? "border-t pt-4" : ""}`}>
+              <div className="grid grid-cols-[8rem_1fr] items-start gap-3">
+                <SelectField control={control} name={`charges.${i}.matchType`} label="Reconhecer" options={MATCH_TYPES} />
+                <TextField control={control} name={`charges.${i}.pattern`} label="Padrão na descrição" className="font-mono" />
+              </div>
+              <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
+                <TextField control={control} name={`charges.${i}.expectedAmount`} label="Valor (R$)" inputMode="decimal" className="tabular-nums" />
+                <TextField control={control} name={`charges.${i}.tolerancePct`} label="Variação %" type="number" min={0} max={100} />
+                {charges.fields.length > 1 ? (
+                  <Button type="button" variant="ghost" size="sm" className="text-negative" onClick={() => charges.remove(i)}>
+                    Remover
+                  </Button>
+                ) : (
+                  <span />
+                )}
+              </div>
             </div>
           ))}
           {chargesError && <FieldError>{chargesError}</FieldError>}
-          <p className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="flex-1">
-              Variação 0 para assinaturas; ~30 para contas como luz. Mais de uma cobrança quando o serviço cobra em partes
-              no mesmo mês (ex.: valor e IOF).
-            </span>
-            {charges.fields.length < MAX_CHARGES && (
-              <Button type="button" variant="outline" size="sm" onClick={addCharge}>
-                Adicionar cobrança
-              </Button>
-            )}
-          </p>
+          {charges.fields.length < MAX_CHARGES && (
+            <Button type="button" variant="outline" size="sm" onClick={addCharge}>
+              Adicionar cobrança
+            </Button>
+          )}
         </fieldset>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className={`grid gap-3 ${cadence === "yearly" ? "grid-cols-4" : "grid-cols-3"}`}>
           <SelectField
             control={control}
             name="cadence"
@@ -112,7 +106,6 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
             control={control}
             name="categoryId"
             label="Categoria"
-            description="Aplicada às ocorrências sem categoria."
             noneLabel="Nenhuma"
             colored
             searchable
@@ -125,16 +118,8 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
             noneLabel="Qualquer conta"
             options={accounts.map((a) => ({ value: a.id, label: a.name }))}
           />
+          <TextField control={control} name="startDate" label="Desde" type="date" />
         </div>
-
-        <TextField
-          control={control}
-          name="startDate"
-          label="Desde"
-          type="date"
-          className="w-44"
-          description="Meses antes disso não contam como faltando."
-        />
       </FieldGroup>
 
       {rootError && <FieldError>{rootError}</FieldError>}
