@@ -125,7 +125,7 @@ function PreviewPanel({ preview }: { preview: ImportPreview }) {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="text-lg font-semibold">
+        <h2 className="t-section">
           {KIND_LABELS[preview.kind]} {BANK_LABELS[preview.bank]} → {preview.accountName}
         </h2>
         <p className="text-sm text-soft">

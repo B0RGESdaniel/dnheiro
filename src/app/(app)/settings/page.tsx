@@ -21,7 +21,7 @@ export default function SettingsPage() {
           </Suspense>
         </SyncPanel>
         <section aria-label="Importar arquivo" className="card">
-          <h2 className="text-[13px] font-medium text-soft">Importar arquivo</h2>
+          <h2 className="t-section">Importar arquivo</h2>
           <p className="mt-1.5 mb-4 text-[13px] text-muted-foreground">
             Extratos e faturas do C6 e do Nubank (CSV) ou qualquer OFX. Reimportar o mesmo arquivo não duplica nada.
           </p>
@@ -31,7 +31,7 @@ export default function SettingsPage() {
         </section>
       </div>
       <section aria-label="Tags" className="card">
-        <h2 className="flex items-center justify-between gap-3 text-[13px] font-medium text-soft">
+        <h2 className="t-section flex items-center justify-between gap-3">
           Tags
           <ProjectDialog
             trigger={

@@ -51,7 +51,7 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
     <section aria-label="Open Finance" className="card space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-48 flex-1">
-          <h2 className="text-[13px] font-medium text-soft">Open Finance</h2>
+          <h2 className="t-section">Open Finance</h2>
           <p className="mt-1.5 text-[13px] text-muted-foreground">
             O Meu Pluggy relê os bancos a cada 24h. Sincronizar traz o que for novo; repetir não duplica.
           </p>
