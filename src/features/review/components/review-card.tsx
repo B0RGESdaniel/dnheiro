@@ -250,7 +250,7 @@ function ReviewRow({
             <span
               title={`Pergunta: ${question}`}
               aria-label="Tem pergunta"
-              className="grid size-4 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-semibold text-primary ring-1 ring-primary/30"
+              className="grid size-4 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-medium text-primary ring-1 ring-primary/30"
             >
               ?
             </span>

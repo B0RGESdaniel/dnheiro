@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { GaugeSummary } from "@/components/gauge-summary";
 import { SummaryViewMenu } from "@/components/summary-switch";
-import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows } from "@/components/detail-panel";
 import { GoalChart } from "@/features/goals/components/goal-chart";
 import {
   GoalMenu,
@@ -192,14 +192,14 @@ function GoalRow({ goal, view, selection }: { goal: GoalView; view: View; select
           <span className="truncate">{goal.name}</span>
         </span>
         {/* Name, bar, saved / target; on the phone the bar goes under them. */}
-        <span aria-hidden className="flex h-[5px] overflow-hidden rounded-full bg-bar-soft max-sm:order-last max-sm:col-span-2">
+        <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-bar-soft max-sm:order-last max-sm:col-span-2">
           <span className="h-full" style={{ width: `${Math.max(goal.saved > 0 ? 1.5 : 0, solid)}%`, backgroundColor: goal.color }} />
           {hatched > 0 && (
             <span className="h-full" style={{ width: `${hatched}%`, background: `repeating-linear-gradient(45deg, ${goal.color} 0 3px, transparent 3px 6px)` }} />
           )}
         </span>
         <span className="text-right whitespace-nowrap">
-          <Money cents={goal.saved} /> <span className="text-muted-foreground">/ <Money cents={goal.targetAmount} /></span>
+          <span className="font-medium"><Money cents={goal.saved} /></span> <span className="text-muted-foreground">/ <Money cents={goal.targetAmount} /></span>
         </span>
       </Link>
     </li>
@@ -313,11 +313,11 @@ function GoalDetail({ goal, month }: { goal: GoalView; month: YearMonth }) {
 
       <PanelSection title="Aplicações" count={goal.allocations.length}>
         {goal.allocations.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma. Aloque pela propriedade Meta da aplicação, em Investimentos.</p>
+          <p className="text-sm text-muted-foreground">Nenhuma. Aloque pela propriedade Meta da aplicação, em Investimentos.</p>
         ) : (
-          <ul className="text-[13px]">
+          <ul className="text-sm">
             {goal.allocations.map((a) => (
-              <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-1.5">
+              <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2.5">
                 <span className="min-w-0">
                   <span className="block truncate" title={a.name}>
                     {shortInvestmentName(a.name)}
@@ -329,7 +329,9 @@ function GoalDetail({ goal, month }: { goal: GoalView; month: YearMonth }) {
                   </span>
                 </span>
                 <span className="flex flex-col items-end">
-                  <Money cents={a.value} />
+                  <span className="font-medium">
+                    <Money cents={a.value} />
+                  </span>
                   <RemoveAllocation id={a.id} holding={shortInvestmentName(a.name)} goal={goal.name} />
                 </span>
               </li>
@@ -340,24 +342,23 @@ function GoalDetail({ goal, month }: { goal: GoalView; month: YearMonth }) {
 
       {goal.spending.length > 0 && (
         <PanelSection title="Pago pela meta" count={goal.spending.length}>
-          <ul className="text-[13px]">
-            {goal.spending.map((s) => (
-              <li key={s.transactionId} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-x-2.5 gap-y-0.5 py-1.5">
-                <span className="text-muted-foreground">{formatShortDate(s.date)}</span>
-                <span className="truncate font-mono text-xs" title={s.description}>
-                  {s.description}
-                </span>
-                <span>
-                  <Money cents={-s.amount} format="amount" />
-                </span>
-                <span />
-                <span className="col-span-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <PanelTxRows
+            rows={goal.spending.map((s) => ({
+              id: s.transactionId,
+              date: s.date,
+              description: s.description,
+              amount: s.amount,
+              amountClassName: "",
+              sub: (
+                <span className="flex items-center justify-between gap-2">
                   {s.toWithdraw === null ? "tirado de uma parte" : s.toWithdraw > 0 ? <span className="text-warning"><Money cents={s.toWithdraw} /> a resgatar</span> : "resgatado"}
                   <SpendingActions transactionId={s.transactionId} description={s.description} goal={goal.name} pending={s.toWithdraw} />
                 </span>
-              </li>
-            ))}
-          </ul>
+              ),
+            }))}
+            empty=""
+            format="amount"
+          />
         </PanelSection>
       )}
     </div>

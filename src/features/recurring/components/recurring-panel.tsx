@@ -4,7 +4,7 @@ import { usePrivacy } from "@/features/privacy/use-privacy";
 import { maskMoney } from "@/features/privacy/privacy";
 import { Ellipsis } from "lucide-react";
 import { useState, useTransition } from "react";
-import { PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PropValue, propButton } from "@/components/detail-panel";
+import { PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, PropValue, propButton } from "@/components/detail-panel";
 import { OptionSelect } from "@/components/option-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -270,47 +270,40 @@ export function RecurringPanel({
       </PanelSection>
 
       <PanelSection title="Transações" count={item.occurrences.length}>
-        {item.occurrences.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma ocorrência reconhecida ainda.</p>
-        ) : (
-          <ul>
-            {item.occurrences.map((o) => {
-              const expected = o.chargeId ? chargeAmount.get(o.chargeId) : undefined;
-              const differs = expected !== undefined && Math.abs(o.amount) !== expected;
-              return (
-                <li key={o.id} className="group flex items-center gap-2.5 py-1.5 text-[13px]">
-                  <span className="w-11 shrink-0 text-muted-foreground tabular-nums">{formatShortDate(o.date)}</span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs" title={o.description}>
-                    {o.description}
-                  </span>
-                  <Button
-                    variant="link"
-                    className="h-auto p-0 text-xs font-normal text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
-                    disabled={pending}
-                    title="Não é deste recorrente (não será reconhecida de novo)"
-                    onClick={async () => {
-                      const confirmed = await confirm({
-                        title: `Desvincular de "${item.name}"?`,
-                        description: `${o.description}, de ${formatIsoDate(o.date)}, deixa de ser ocorrência e não volta a ser reconhecida como "${item.name}".`,
-                        action: "Desvincular",
-                        destructive: true,
-                      });
-                      if (confirmed) run(() => unlinkOccurrence(o.id));
-                    }}
-                  >
-                    desvincular
-                  </Button>
-                  <span
-                    className={`shrink-0 tabular-nums ${differs ? "text-warning" : ""}`}
-                    title={differs ? `Diferente do valor esperado (${hidden ? maskMoney(expected, "brl") : formatBRL(expected)})` : undefined}
-                  >
-                    <Money cents={Math.abs(o.amount)} />
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <PanelTxRows
+          empty="Nenhuma ocorrência reconhecida ainda."
+          rows={item.occurrences.map((o) => {
+            const expected = o.chargeId ? chargeAmount.get(o.chargeId) : undefined;
+            const differs = expected !== undefined && Math.abs(o.amount) !== expected;
+            return {
+              id: o.id,
+              date: o.date,
+              description: o.description,
+              amount: o.amount,
+              amountClassName: differs ? "text-warning" : "",
+              amountTitle: differs ? `Diferente do valor esperado (${hidden ? maskMoney(expected, "brl") : formatBRL(expected)})` : undefined,
+              action: (
+                <Button
+                  variant="link"
+                  className="h-auto p-0 text-xs font-normal text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
+                  disabled={pending}
+                  title="Não é deste recorrente (não será reconhecida de novo)"
+                  onClick={async () => {
+                    const confirmed = await confirm({
+                      title: `Desvincular de "${item.name}"?`,
+                      description: `${o.description}, de ${formatIsoDate(o.date)}, deixa de ser ocorrência e não volta a ser reconhecida como "${item.name}".`,
+                      action: "Desvincular",
+                      destructive: true,
+                    });
+                    if (confirmed) run(() => unlinkOccurrence(o.id));
+                  }}
+                >
+                  desvincular
+                </Button>
+              ),
+            };
+          })}
+        />
       </PanelSection>
 
       {error && <p className="mt-4 text-destructive">{error}</p>}
@@ -410,7 +403,7 @@ function Timeline({ points, currentYear }: { points: TimelinePoint[]; currentYea
       {points.map((p) => (
         <li key={p.period} title={`${periodName(p.period)}: ${STATE_LABEL[p.state]}`} className="flex flex-col items-center gap-1.5">
           <span aria-hidden className={`h-7 w-full rounded-md ${BOX[p.state]}`} />
-          <span className={`text-[11px] ${p.state === "current" ? "text-foreground" : "text-muted-foreground"}`}>{periodShort(p.period, currentYear)}</span>
+          <span className={`text-xs ${p.state === "current" ? "text-foreground" : "text-muted-foreground"}`}>{periodShort(p.period, currentYear)}</span>
           <span className="sr-only">{STATE_LABEL[p.state]}</span>
         </li>
       ))}

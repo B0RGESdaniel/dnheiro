@@ -140,7 +140,7 @@ function ProjectRow({ project: p, today }: { project: ProjectListItem; today: Is
 function Amount({ label, value, className = "", signed = false }: { label: string; value: number; className?: string; signed?: boolean }) {
   return (
     <span className={className}>
-      <span className="block text-[11px] font-normal text-muted-foreground">{label}</span>
+      <span className="block text-xs font-normal text-muted-foreground">{label}</span>
       {signed && value > 0 ? "+" : ""}
       <Money cents={value} />
     </span>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { GaugeSummary } from "@/components/gauge-summary";
-import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows } from "@/components/detail-panel";
 import { averageSpent, historyOf, historyWindow, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
 import { getBudgetHistory, getCategoryMonth, listCategoryTransactions, type CategoryMonthData, type CategoryTransaction } from "@/features/budget/queries";
 import { CategoryActions, GroupActions } from "@/features/categories/components/panel-actions";
@@ -16,7 +16,7 @@ import { RuleDialog } from "@/features/rules/components/rule-form";
 import { listRules, type RuleListItem } from "@/features/rules/queries";
 import { MATCH_TYPE_LABELS } from "@/features/rules/schema";
 import { UNCATEGORIZED } from "@/features/transactions/filters";
-import { currentYearMonth, formatShortDate, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
+import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
 import { Button } from "@/components/ui/button";
@@ -209,7 +209,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
               </span>
               Sem categoria
             </Link>
-            <span className="text-right"><Money cents={data.uncategorized.spent} format="amount" /></span>
+            <span className="text-right font-medium"><Money cents={data.uncategorized.spent} format="amount" /></span>
             <span className="max-sm:hidden" />
             <span className="text-right sm:text-left text-muted-foreground">—</span>
           </li>
@@ -236,7 +236,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
           {data.excluded.map((k) => (
             <li key={k.id} className={`${ROW} py-2.5 hover:bg-sunken ${selectedClass(ctx, k.id)}`}>
               <RowLink href={hrefFor(ctx.month, { kind: "category", id: k.id })} category={k} />
-              <span className="text-right">{k.net === 0 ? "—" : <Money cents={-k.net} format="amount" />}</span>
+              <span className="text-right font-medium">{k.net === 0 ? "—" : <Money cents={-k.net} format="amount" />}</span>
             </li>
           ))}
         </ul>
@@ -269,7 +269,7 @@ function Figures({ spent, cap, ctx }: { spent: number; cap: number | null; ctx: 
   const bar = categoryBar({ spent, cap, average: 0 }, ctx.max);
   return (
     <>
-      <span className="text-right"><Money cents={spent} format="amount" /></span>
+      <span className="text-right font-medium"><Money cents={spent} format="amount" /></span>
       <span className="max-sm:hidden">
         <Bar fill={bar.fill} status={cap === null ? null : budgetStatus(spent, cap)} />
       </span>
@@ -413,37 +413,11 @@ function TransactionRows({ items, total, month, href }: { items: CategoryTransac
         )
       }
     >
-      {items.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">Nenhuma em {monthName(month)}.</p>
-      ) : (
-        <ul className="text-[13px] tabular-nums">
-          {items.map((t) => (
-            <li key={t.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-baseline gap-2.5 py-1.5">
-              <span className="text-muted-foreground">{formatShortDate(t.date)}</span>
-              <span className="min-w-0">
-                <span className="block truncate font-mono text-xs" title={t.description}>
-                  {t.description}
-                </span>
-                {(t.category || t.paidByGoal) && (
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    {t.category && (
-                      <>
-                        <ColorDot color={t.category.color} className="size-1.5" />
-                        {t.category.name}
-                      </>
-                    )}
-                    {t.category && t.paidByGoal && " · "}
-                    {t.paidByGoal && `pago pela meta ${t.paidByGoal}`}
-                  </span>
-                )}
-              </span>
-              <span className={t.amount > 0 ? "text-positive" : ""}>
-                <Money cents={Math.abs(t.amount)} format="amount" />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PanelTxRows
+        rows={items.map((t) => ({ ...t, detail: t.paidByGoal && `pago pela meta ${t.paidByGoal}` }))}
+        empty={`Nenhuma em ${monthName(month)}.`}
+        format="amount"
+      />
     </PanelSection>
   );
 }

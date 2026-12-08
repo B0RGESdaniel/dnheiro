@@ -141,7 +141,7 @@ The approved mock (Início, Recorrentes, Início no celular, Fontes, Cores) is t
 - Badges use the `-soft` background with the colored text (`bg-positive-soft text-positive`).
 
 ### Category colors
-Accounts, tags and goals appear as a dot (`ColorDot`) beside the name, in text color. A category on a transaction row, in a category select or filter, and in a group's panel list is a tinted pill (`ColorPill`): fill at 10% of its color, a 1px outline at 35%, the name in its color lightened toward white (62%), fully rounded, no dot. "Sem categoria" keeps the hollow dot and plain text; Renda and transfers stay plain muted text. Where the category is the item itself (the detail panel's top, the Categorias list), it stays dot + name. The category's own color is never used to show budget status.
+Accounts, tags and goals appear as a dot (`ColorDot`) beside the name, in text color. A category on a transaction row, in a category select or filter, under a recurring item or an installment plan, and in a group's panel list is a tinted pill (`ColorPill`): fill at 10% of its color, a 1px outline at 35%, the name in its color lightened toward white (62%), fully rounded, no dot. "Sem categoria" keeps the hollow dot and plain text; Renda and transfers stay plain muted text. Where the category is the item itself (the detail panel's top, the Categorias list), it stays dot + name. The category's own color is never used to show budget status.
 
 ### Rules
 **Amounts have no sign.** An expense is in text color with no "−"; income is green with no "+". Red is never "money going out".
@@ -152,13 +152,14 @@ Accounts, tags and goals appear as a dot (`ColorDot`) beside the name, in text c
 
 ## Typography
 
-One family, **Geist**, with tabular figures on the body; Geist Mono only for raw bank descriptions and rule patterns.
+One family, **Geist**, with tabular figures on the body; Geist Mono only for rule patterns (the pattern field and its examples). Bank descriptions are plain Geist.
 
 - **Headline** (500, 20px, `.t-title`): page title and the detail panel's title.
 - **Hero** (300, 56px, tracking −0.035em): the one dominant figure of the Início ("X restantes").
 - **Figure** (300, 40px, `.t-figure`): the main figure of a summary card or a detail panel; 28px (`.t-figure-sm`) for the figure beside it. Cents in Text Muted at 60% of the size.
 - **Section title** (400, 15px, `.t-section`, Ink): the title of a card, a list section or a panel section, with the count in Text Muted ("Transações 4") and a plain link on the right ("Ver todas"). A title is never smaller or fainter than the rows under it; a group row is 15px 500.
-- **Body** (14px): rows, forms, buttons.
+- **Body** (14px): rows, forms, buttons, and the detail panel's properties and lists.
+- **Row amount** (14px, 500, Ink; income in green): the value on the right of a list row, in every list and panel.
 - **Caption** (13px, `.t-caption`, Text Secondary): the line under a figure, a row's subtitle, a panel's line of facts.
 - **Label** (12px, Text Muted): dates, counts, metadata.
 
@@ -186,15 +187,16 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 
 **Recurring status mark.** 18px circle: filled green = paid this period; orange ring = expected and didn't arrive; neutral ring = still to come.
 
-**Installments.** Below the name, "7 de 12 · até mai/27"; on the right, one small pill per installment (5×14px, 3px gap): paid in `bar-muted`, current in Primary, remaining in `bar-soft`.
+**Installments.** Below the name, "7 de 12 · até mai/27" and the category pill; on the right, one small pill per installment (5×14px, 3px gap): paid in `bar-muted`, current in Primary, remaining in `bar-soft`.
 
 **Detail panel.** One skeleton for every use (`components/detail-panel.tsx`), and each piece of information appears once:
 - **Bar**: the item's type ("Categoria", "Recorrente mensal", "Cartão de crédito"; a transaction's type is a select styled as the title, and switching it changes the type), the obvious action as a button, "⋯" and X.
-- **Top** (`PanelTop`): the name (dot + name; raw bank descriptions in Geist Mono) on the left, centered on the figure on the right (28px light, `PanelFigure`), with its label above ("Gasto em dez") and one note below ("restam R$ 266"). Above the name only a transaction's date. No progress bar: the chart already shows the budget or the target. No line of facts: it always repeated a property.
+- **Top** (`PanelTop`): the name (dot + name, 20px 500 like the Headline) on the left, centered on the figure on the right (28px light, `PanelFigure`), with its label above ("Gasto em dez") and one note below ("restam R$ 266"). Above the name only a transaction's date. No progress bar: the chart already shows the budget or the target. No line of facts: it always repeated a property.
 - **Callout**: only when something asks for a decision, with the answer's buttons.
 - **Chart**: the item's history; totals and references live here (the budget as the dashed line, whose legend edits it; a card's bills as navigable bars). One sentence under it (`PanelNote`) only when it adds something.
 - **Properties** (`PanelProps`/`PanelProp`): label on the left, value on the right, a chevron when it edits. What the top shows doesn't come back here.
-- **Lists** (`PanelSection` with title and count): only what the list adds (a group's categories are just dot and name; its transactions say their category). Transactions last.
+- **Lists** (`PanelSection` with title and count): only what the list adds. Transactions last, one line each (`PanelTxRows`): date (12px muted), description, amount; the category pill only in a group's panel, where categories mix.
+- **Spacing**: sections 24px apart with a divider in the middle (24px above and below it); list rows 10px top and bottom (~40px), properties at least 36px tall.
 
 **Where actions live.** Create sits in the screen header. Every action on the selected item (Editar regra, Mudar categoria, Encerrar, Excluir) lives in the panel's "⋯" menu; Excluir last, after a separator, in red. If one action is the obvious next step, it can stay visible as a button beside the "⋯". Rarely used settings (a recurring item's match rule) are never laid out in the panel body. There are no inline "+ add" buttons in the body: a child joins its parent through its own property (a category's group, a holding's goal), and creating one with no other place (a category's new rule) is in the "⋯".
 
@@ -205,7 +207,7 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 - Blocks: 1px Border, 16px radius, no shadow. Rows: 10px radius on hover/selected.
 - Buttons and inputs: 8px radius. Badges: 6px radius, 12px text.
 - Shadows only on floating layers (menus, dialogs, the panel over the list on phones).
-- Progress bars: 3px tall, round ends, track in `bar-soft`.
+- Progress bars: 6px tall, round ends, track in `bar-soft`.
 
 ## Components
 

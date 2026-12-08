@@ -6,6 +6,9 @@ import type { ReactNode } from "react";
 import { PageStyle } from "@/components/page-style";
 import { maskMoney } from "@/features/privacy/privacy";
 import { formatBRL } from "@/lib/money";
+import { formatShortDate, type IsoDate } from "@/lib/dates";
+import { Money } from "@/features/privacy/components/money";
+import type { MoneyFormat } from "@/features/privacy/privacy";
 import { Button } from "@/components/ui/button";
 
 const frame = (open: boolean) =>
@@ -104,7 +107,6 @@ export function PanelEmpty({ hint }: { hint: string }) {
 export function PanelTop({
   name,
   dot,
-  mono = false,
   kicker,
   label,
   figure,
@@ -113,8 +115,6 @@ export function PanelTop({
   name: ReactNode;
   /** The item's color; null draws the hollow dot. */
   dot?: string | null;
-  /** A raw bank description. */
-  mono?: boolean;
   kicker?: ReactNode;
   label?: ReactNode;
   figure: ReactNode;
@@ -124,7 +124,7 @@ export function PanelTop({
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4">
       <p className="mb-0.5 text-xs text-muted-foreground">{kicker}</p>
       <p className="mb-0.5 text-right text-xs text-muted-foreground">{label}</p>
-      <p className={`flex min-w-0 items-center gap-2 font-medium ${mono ? "font-mono text-[15px]" : "text-lg"}`}>
+      <p className="t-title flex min-w-0 items-center gap-2">
         {dot !== undefined && <ColorDot color={dot} />}
         <span className="min-w-0 break-words">{name}</span>
       </p>
@@ -141,7 +141,7 @@ export function PanelTop({
  */
 export function PanelSection({ title, count, aside, children }: { title?: string; count?: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="mt-4 border-t border-border pt-4">
+    <section aria-label={title} className="mt-6 border-t border-border pt-6">
       {title && (
         <h3 className="t-section mb-2 flex items-baseline justify-between gap-3">
           <span>
@@ -162,7 +162,7 @@ export function PanelNote({ children }: { children: ReactNode }) {
 
 /** The item's attributes: label on the left, value on the right. */
 export function PanelProps({ children }: { children: ReactNode }) {
-  return <dl className="-my-1 text-[13px]">{children}</dl>;
+  return <dl className="-my-1 text-sm">{children}</dl>;
 }
 
 /**
@@ -171,7 +171,7 @@ export function PanelProps({ children }: { children: ReactNode }) {
  */
 export function PanelProp({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid min-h-8 grid-cols-[136px_minmax(0,1fr)] items-center">
+    <div className="grid min-h-9 grid-cols-[136px_minmax(0,1fr)] items-center">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="flex min-w-0 justify-end">{children}</dd>
     </div>
@@ -191,10 +191,59 @@ export function PropValue({ dot, muted = false, edit = false, children }: { dot?
 
 /** A select inside a property: no box, right-aligned, like a plain value. */
 export const propTrigger =
-  "h-8 w-auto max-w-full justify-end gap-1.5 border-0 bg-transparent px-0 text-[13px] shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent data-[size=sm]:h-8";
+  "h-8 w-auto max-w-full justify-end gap-1.5 border-0 bg-transparent px-0 text-sm shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent data-[size=sm]:h-8";
 
 /** A clickable property value (opens a dialog or a link). */
-export const propButton = "-mr-0 flex min-w-0 items-center rounded-md text-[13px] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 outline-none";
+export const propButton = "-mr-0 flex min-w-0 items-center rounded-md text-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 outline-none";
+
+export type PanelTxRow = {
+  id: string;
+  date: IsoDate;
+  description: string;
+  /** Signed cents: shown without sign, an income in green. */
+  amount: number;
+  /** Only where the list mixes categories (a group's panel). */
+  category?: { name: string; color: string | null } | null;
+  /** Muted text after the description ("3/10", "pendente"). */
+  detail?: ReactNode;
+  /** A control before the amount, e.g. shown on hover. */
+  action?: ReactNode;
+  /** Overrides the amount's color ("text-warning"). */
+  amountClassName?: string;
+  amountTitle?: string;
+  /** A second line, only when the row needs one (a goal's withdrawal state). */
+  sub?: ReactNode;
+};
+
+/** A panel's transactions, one line each: date, description, amount. */
+export function PanelTxRows({ rows, empty, format = "brl" }: { rows: PanelTxRow[]; empty: string; format?: MoneyFormat }) {
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  return (
+    <ul className="text-sm tabular-nums">
+      {rows.map((t) => (
+        <li key={t.id} className="group py-2.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="w-11 shrink-0 text-xs text-muted-foreground">{formatShortDate(t.date)}</span>
+            <span className="min-w-0 flex-1 truncate" title={t.description}>
+              {t.description}
+              {t.detail && <span className="ml-2 text-xs text-muted-foreground">{t.detail}</span>}
+            </span>
+            {t.category && (
+              <span className="flex min-w-0 shrink text-xs">
+                <ColorPill color={t.category.color}>{t.category.name}</ColorPill>
+              </span>
+            )}
+            {t.action}
+            <span className={`shrink-0 font-medium whitespace-nowrap ${t.amountClassName ?? (t.amount > 0 ? "text-positive" : "")}`} title={t.amountTitle}>
+              <Money cents={Math.abs(t.amount)} format={format} />
+            </span>
+          </div>
+          {t.sub && <div className="mt-1 pl-14 text-xs text-muted-foreground">{t.sub}</div>}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Members shown by name and color only, as pills (a group's categories). */
 export function PanelChips({ items }: { items: { id: string; name: string; color: string | null }[] }) {

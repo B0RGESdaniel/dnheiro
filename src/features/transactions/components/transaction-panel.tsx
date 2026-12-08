@@ -185,7 +185,6 @@ export function TransactionPanel({
         <PanelTop
           kicker={dayLabel(tx.date)}
           name={tx.description}
-          mono
           figure={<PanelFigure cents={tx.amount} className={tx.amount > 0 && !isTransfer ? "text-positive" : ""} />}
           note={tx.isPending && <span className="text-warning">pendente</span>}
         />

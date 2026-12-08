@@ -92,7 +92,7 @@ export function MoneyLinks({ links }: { links: MoneyLink[] }) {
             <ColorDot color={link.color} className="size-2" />
             <span className="min-w-0 flex-1">
               <span className="block truncate">{link.name}</span>
-              {link.sub && <span className={`block truncate text-[11px] ${link.negative ? "text-negative" : "text-muted-foreground"}`}>{link.sub}</span>}
+              {link.sub && <span className={`block truncate text-xs ${link.negative ? "text-negative" : "text-muted-foreground"}`}>{link.sub}</span>}
             </span>
             <span className={link.negative ? "text-negative" : ""}>{link.amount}</span>
           </Link>

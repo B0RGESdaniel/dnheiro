@@ -208,7 +208,7 @@ function UpcomingList({ items, until }: { items: UpcomingItem[]; until: IsoDate 
             ) : (
               label
             )}
-            <span><Money cents={item.amount} /></span>
+            <span className="font-medium"><Money cents={item.amount} /></span>
           </li>
         );
       })}
@@ -233,7 +233,7 @@ function IncomeCell({ month, total, items }: { month: YearMonth; total: number; 
                 {item.tagColor && <ColorDot color={item.tagColor} className="size-[7px]" />}
                 <span className="truncate">{item.description}</span>
               </span>
-              <span className="text-positive"><Money cents={item.amount} /></span>
+              <span className="font-medium text-positive"><Money cents={item.amount} /></span>
             </li>
           ))}
         </ul>
@@ -268,8 +268,8 @@ function CategoriesCell({ data, averages, className }: { data: CategoryMonthData
                     <ColorDot color={c.color} className="size-[7px]" />
                     <span className="truncate">{c.name}</span>
                   </Link>
-                  <span className="shrink-0 text-[13px]">
-                    <span className={bar.over ? "text-negative" : ""}>
+                  <span className="shrink-0 text-sm">
+                    <span className={`font-medium ${bar.over ? "text-negative" : ""}`}>
                       <Money cents={c.spent} />
                     </span>
                     {cap !== null ? (
@@ -279,10 +279,10 @@ function CategoriesCell({ data, averages, className }: { data: CategoryMonthData
                     )}
                   </span>
                 </div>
-                <div aria-hidden className="relative h-[3px] rounded-full bg-bar-soft">
+                <div aria-hidden className="relative h-1.5 rounded-full bg-bar-soft">
                   <span className={`block h-full rounded-full ${tone}`} style={{ width: `${bar.fill}%` }} />
                   {bar.tick !== null && (
-                    <span className="absolute -top-[3px] h-[9px] w-0.5 -translate-x-1/2 rounded-full bg-foreground/55" style={{ left: `${bar.tick}%` }} />
+                    <span className="absolute -top-[3px] h-3 w-0.5 -translate-x-1/2 rounded-full bg-foreground/55" style={{ left: `${bar.tick}%` }} />
                   )}
                 </div>
               </li>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
-import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PropValue } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, PropValue } from "@/components/detail-panel";
 import { AccountActions } from "@/features/accounts/components/account-actions";
 import { InvestmentToggle } from "@/features/accounts/components/investment-toggle";
 import { listAccountOverviews, listAccounts, listRecentTransactions, type AccountOverview } from "@/features/accounts/queries";
@@ -130,7 +130,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
           <section aria-label="Patrimônio" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="t-section">Patrimônio</h2>
-              <nav aria-label="Período" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
+              <nav aria-label="Período" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-xs">
                 {RANGES.map((range) => (
                   <Link
                     key={range}
@@ -151,7 +151,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
             </div>
             <NetWorthCard data={series} view={state.view} now={{ assets, debts }} period={RANGE_PHRASES[state.range]} />
             {hiddenItems.length > 0 && (
-              <p className="mt-3 text-[12.5px] text-muted-foreground">
+              <p className="mt-3 text-xs text-muted-foreground">
                 Fora do patrimônio: {hiddenItems.map((i) => i.name).join(", ")} ·{" "}
                 <Link href={hrefFor(state, { hidden: [] })} scroll={false} className="text-primary hover:underline">
                   incluir de volta
@@ -273,7 +273,7 @@ function AccountRow({
     <RowLink href={href} selected={selected}>
       <NameCell name={account.name} color={account.color} sub={sub} />
       <span className="max-sm:hidden">{points.length > 1 && <BalanceChart data={points} sparkline />}</span>
-      <span className={`text-right text-[12.5px] max-sm:hidden ${change === null ? "text-muted-foreground" : tone(change)}`} title={`Variação ${period}`}>
+      <span className={`text-right text-xs max-sm:hidden ${change === null ? "text-muted-foreground" : tone(change)}`} title={`Variação ${period}`}>
         {change === null ? "—" : signed(change)}
       </span>
       <span className="text-right font-medium">{account.balance === null ? "—" : <Money cents={account.balance} />}</span>
@@ -316,29 +316,6 @@ async function EditAccount({ id }: { id: string }) {
   return <AccountActions type={account.type} account={account} />;
 }
 
-/** The panel's transaction rows: date, the bank's description, an optional subtitle, the amount. */
-function TxRows({ rows, empty }: { rows: { id: string; date: string; description: string; amount: number; sub?: ReactNode }[]; empty: string }) {
-  if (rows.length === 0) return <p className="text-[13px] text-muted-foreground">{empty}</p>;
-  return (
-    <ul className="text-[13px] tabular-nums">
-      {rows.map((t) => (
-        <li key={t.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-baseline gap-2.5 py-1.5">
-          <span className="text-muted-foreground">{formatShortDate(t.date)}</span>
-          <span className="min-w-0">
-            <span className="block truncate font-mono text-xs" title={t.description}>
-              {t.description}
-            </span>
-            {t.sub && <span className="block text-xs text-muted-foreground">{t.sub}</span>}
-          </span>
-          <span className={t.amount > 0 ? "text-positive" : ""}>
-            <Money cents={Math.abs(t.amount)} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 async function AccountDetail({ account, points }: { account: AccountOverview; points: BalancePoint[] }) {
   const recent = await listRecentTransactions(account.id);
   return (
@@ -377,7 +354,7 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
           </Link>
         }
       >
-        <TxRows rows={recent} empty="Nenhuma." />
+        <PanelTxRows rows={recent} empty="Nenhuma." />
       </PanelSection>
     </div>
   );
@@ -438,7 +415,7 @@ function BillsChart({ bars, selected, hrefOf }: { bars: BillBar[]; selected: str
       </div>
       <div className="mt-1.5 flex gap-1.5">
         {bars.map((b) => (
-          <span key={b.key ?? "open"} className={`flex-1 text-center text-[11px] ${b.key === selected ? "text-foreground" : "text-muted-foreground"}`}>
+          <span key={b.key ?? "open"} className={`flex-1 text-center text-xs ${b.key === selected ? "text-foreground" : "text-muted-foreground"}`}>
             {b.due ? monthOf(b.due) : "atual"}
           </span>
         ))}
@@ -533,12 +510,12 @@ async function CardDetail({
             </Link>
           }
         >
-          <TxRows
+          <PanelTxRows
             rows={items.slice(0, OPEN_ITEMS).map((t) => ({
               ...t,
               amount: -t.amount,
-              sub:
-                [t.installmentNumber && t.installmentTotal && `parcela ${t.installmentNumber} de ${t.installmentTotal}`, t.isPending && "pendente"]
+              detail:
+                [t.installmentNumber && t.installmentTotal && `${t.installmentNumber}/${t.installmentTotal}`, t.isPending && "pendente"]
                   .filter(Boolean)
                   .join(" · ") || undefined,
             }))}

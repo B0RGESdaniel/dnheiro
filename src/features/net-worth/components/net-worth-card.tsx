@@ -88,7 +88,7 @@ export function NetWorthCard({
             {first && data.length > 1 && <span className={tone(first.debts - current.debts)}>{signed(current.debts - first.debts)}</span>}
           </Figure>
           <div className="ml-auto text-right">
-            <p className="text-[12.5px] text-muted-foreground">Líquido</p>
+            <p className="text-xs text-muted-foreground">Líquido</p>
             <p className="t-figure-sm mt-1.5 text-soft"><Money cents={current.netWorth} /></p>
             <p className="min-h-5 text-[13px] text-muted-foreground">{point ? formatIsoDate(point.date) : period}</p>
           </div>
@@ -110,7 +110,7 @@ export function NetWorthCard({
 function Figure({ label, color, cents, children }: { label: string; color: string; cents: number; children: ReactNode }) {
   return (
     <div>
-      <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <ColorDot color={color} className="size-2" />
         {label}
       </p>

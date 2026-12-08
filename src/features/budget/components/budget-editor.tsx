@@ -232,14 +232,14 @@ export function MonthBadge({
 }) {
   const { pending, run } = useRun();
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-1 rounded-full bg-info-soft px-2 text-[11px] text-info">
+    <span className="inline-flex flex-wrap items-center gap-x-1 rounded-full bg-info-soft px-2 text-xs text-info">
       só em {monthShort}
       {defaultAmount !== null && (
         <>
           <span>
             · padrão <Money cents={defaultAmount} format="amount" /> ·
           </span>
-          <Button variant="link" disabled={pending} className="text-[11px] font-normal text-info underline" onClick={() => run(() => removeBudgetLine({ month, owner }))}>
+          <Button variant="link" disabled={pending} className="text-xs font-normal text-info underline" onClick={() => run(() => removeBudgetLine({ month, owner }))}>
             voltar
           </Button>
         </>

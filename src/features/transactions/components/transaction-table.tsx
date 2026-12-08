@@ -112,7 +112,7 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
         <div className="flat">
           {[...byDay(table.getRowModel().rows)].map(([date, dayRows], i) => (
             <section key={date} aria-label={dayLabel(date)}>
-              <h4 className={`flex items-baseline justify-between px-4 ${i === 0 ? "pt-0" : "pt-7"} pb-2 text-sm font-semibold tabular-nums`}>
+              <h4 className={`flex items-baseline justify-between px-4 ${i === 0 ? "pt-0" : "pt-7"} pb-2 text-sm font-medium tabular-nums`}>
                 <span className="first-letter:uppercase">{dayLabel(date)}</span>
                 <span className="text-[13px] font-normal text-muted-foreground"><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
               </h4>
@@ -216,7 +216,7 @@ function TransactionRow({
           <span className="truncate">{tx.accountName}</span>
         </span>
         <span
-          className={`col-start-3 row-span-2 row-start-1 text-right font-semibold tabular-nums md:col-start-auto md:row-span-1 md:row-start-auto ${
+          className={`col-start-3 row-span-2 row-start-1 text-right font-medium tabular-nums md:col-start-auto md:row-span-1 md:row-start-auto ${
             muted ? "text-muted-foreground" : tx.amount > 0 ? "text-positive" : ""
           }`}
         >
@@ -232,7 +232,7 @@ function transferLabel(tx: TransactionListItem): string {
   return tx.peerAccountName ? `transferência ${tx.amount < 0 ? "→" : "←"} ${tx.peerAccountName}` : "transferência";
 }
 
-const badge = "shrink-0 rounded-md bg-muted px-1.5 text-[11px] whitespace-nowrap text-soft";
+const badge = "shrink-0 rounded-md bg-muted px-1.5 text-xs whitespace-nowrap text-soft";
 
 function Badges({ tx }: { tx: TransactionListItem }) {
   return (

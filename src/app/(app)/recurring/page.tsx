@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ColorDot } from "@/components/color-dot";
+import { ColorPill } from "@/components/color-pill";
 import { GaugeSummary } from "@/components/gauge-summary";
 import { SummarySwitch } from "@/components/summary-switch";
-import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PropValue } from "@/components/detail-panel";
+import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, PropValue } from "@/components/detail-panel";
 import { listAccounts } from "@/features/accounts/queries";
 import { installmentProgress } from "@/features/installments/installments";
 import { listInstallmentPlansWithCard, listPlanInstallments, type InstallmentPlanWithCard } from "@/features/installments/queries";
@@ -167,14 +167,13 @@ function RecurringRow({
       <Link href={hrefFor(selected ? null : { kind: "recurring", id: item.id })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(selected)}>
         {mark && <Mark kind={mark} />}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-2">
-            <ColorDot color={item.categoryColor} className="size-[7px]" />
-            <span className="truncate">{item.name}</span>
+          <span className="truncate">{item.name}</span>
+          <span className="flex min-w-0 text-xs text-muted-foreground">
+            {item.categoryName ? <ColorPill color={item.categoryColor}>{item.categoryName}</ColorPill> : <span className="truncate">{item.accountName ?? "Sem categoria"}</span>}
           </span>
-          <span className="truncate text-xs text-muted-foreground">{item.categoryName ?? item.accountName ?? "Sem categoria"}</span>
         </span>
         <span className={`shrink-0 text-right text-xs sm:w-28 ${exception ? "text-warning" : "text-muted-foreground"}`}>{when}</span>
-        <span className="w-24 shrink-0 text-right tabular-nums">
+        <span className="w-24 shrink-0 text-right font-medium tabular-nums">
           <Money cents={item.expectedAmount} />
         </span>
       </Link>
@@ -257,8 +256,8 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
 }
 
 /** Purchases still being paid in installments, ending soonest first: the only list of installments. */
-function InstallmentList({ plans, categories, selection }: { plans: InstallmentPlanWithCard[]; categories: { id: string; color: string }[]; selection: Selection }) {
-  const colorOf = new Map(categories.map((c) => [c.id, c.color]));
+function InstallmentList({ plans, categories, selection }: { plans: InstallmentPlanWithCard[]; categories: { id: string; name: string; color: string }[]; selection: Selection }) {
+  const categoryOf = new Map(categories.map((c) => [c.id, c]));
   return (
     <section aria-labelledby="parcelas-title">
       <SectionTitle id="parcelas-title" title="Parcelas" count={plans.length} />
@@ -269,22 +268,27 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
           {plans.map((p) => {
             const selected = selection?.kind === "plan" && selection.key === p.key;
             const current = p.upcoming[0]!.number;
+            const category = p.categoryId ? categoryOf.get(p.categoryId) : undefined;
             return (
               <li key={p.key}>
                 <Link href={hrefFor(selected ? null : { kind: "plan", key: p.key })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(selected)}>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <ColorDot color={p.categoryId ? colorOf.get(p.categoryId) : null} className="size-[7px]" />
-                      <span className="truncate" title={p.description}>
-                        {p.description}
-                      </span>
+                    <span className="truncate" title={p.description}>
+                      {p.description}
                     </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {current} de {p.total} · até {shortMonth(p.upcoming.at(-1)!.date)}
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="shrink-0">
+                        {current} de {p.total} · até {shortMonth(p.upcoming.at(-1)!.date)}
+                      </span>
+                      {category && (
+                        <>
+                          ·<ColorPill color={category.color}>{category.name}</ColorPill>
+                        </>
+                      )}
                     </span>
                   </span>
                   <Pills total={p.total} current={current} />
-                  <span className="w-24 shrink-0 text-right tabular-nums">
+                  <span className="w-24 shrink-0 text-right font-medium tabular-nums">
                     <Money cents={p.amount} />
                   </span>
                 </Link>
@@ -345,7 +349,6 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
     <div className="text-sm">
       <PanelTop
         name={plan.description}
-        mono
         dot={category?.color ?? null}
         label="Parcela"
         figure={<PanelFigure cents={plan.amount} />}
@@ -360,7 +363,7 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
             return (
               <li key={n} title={`parcela ${n}`} className="flex flex-col items-center gap-1.5">
                 <span aria-hidden className={`h-7 w-full rounded-md ${state === "seen" ? "bg-bar-muted" : state === "next" ? "bg-primary" : "border border-input bg-sunken"}`} />
-                <span className={`text-[11px] ${state === "next" ? "text-foreground" : "text-muted-foreground"}`}>
+                <span className={`text-xs ${state === "next" ? "text-foreground" : "text-muted-foreground"}`}>
                   {date ? (date.startsWith(today.slice(0, 4)) ? monthName(date.slice(0, 7)).slice(0, 3) : shortMonth(date)) : n}
                 </span>
               </li>
@@ -397,23 +400,10 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
           </Link>
         }
       >
-        {seen.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma parcela importada ainda.</p>
-        ) : (
-          <ul>
-            {seen.map((s) => (
-              <li key={s.id} className="flex items-center gap-2.5 py-1.5 text-[13px]">
-                <span className="w-11 shrink-0 text-muted-foreground tabular-nums">{formatShortDate(s.date)}</span>
-                <span className="min-w-0 flex-1 truncate">
-                  parcela {s.number} de {plan.total}
-                </span>
-                <span className="tabular-nums">
-                  <Money cents={Math.abs(s.amount)} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <PanelTxRows
+          rows={seen.map((s) => ({ id: s.id, date: s.date, description: `parcela ${s.number} de ${plan.total}`, amount: s.amount, amountClassName: "" }))}
+          empty="Nenhuma parcela importada ainda."
+        />
       </PanelSection>
     </div>
   );

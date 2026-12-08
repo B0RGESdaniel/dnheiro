@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { BigAmount, DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PropValue } from "@/components/detail-panel";
+import { BigAmount, DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, PropValue } from "@/components/detail-panel";
 import { ColorDot } from "@/components/color-dot";
 import { HoldingGoalProp } from "@/features/goals/components/goal-controls";
 import { listGoalOptions, listHoldingGoalLabels, listHoldingOptions, type GoalOption, type HoldingOption } from "@/features/goals/queries";
@@ -166,7 +166,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           <section aria-label="Alocação" className="flat tabular-nums">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="t-section">Alocação</h2>
-              <nav aria-label="Mostrar em" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
+              <nav aria-label="Mostrar em" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-xs">
                 {VIEWS.map((view) => (
                   <Link
                     key={view}
@@ -370,21 +370,10 @@ async function HoldingDetail({
       </PanelSection>
 
       <PanelSection title="Movimentações" count={movements.length}>
-        {movements.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">Nenhuma informada pelo banco.</p>
-        ) : (
-          <ul className="text-[13px]">
-            {[...movements].reverse().map((m, i) => (
-              <li key={`${m.date}-${i}`} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-2.5 py-1.5">
-                <span className="text-muted-foreground">{formatShortDate(m.date)}</span>
-                <span>{MOVEMENT_LABELS[movementKind(m)]}</span>
-                <span>
-                  <Money cents={m.amount} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <PanelTxRows
+          rows={[...movements].reverse().map((m, i) => ({ id: `${m.date}-${i}`, date: m.date, description: MOVEMENT_LABELS[movementKind(m)], amount: m.amount, amountClassName: "" }))}
+          empty="Nenhuma informada pelo banco."
+        />
       </PanelSection>
     </div>
   );
@@ -405,7 +394,7 @@ function Segmented<K extends string>({
   disabledTitle?: string;
 }) {
   return (
-    <nav aria-label={label} className="inline-flex rounded-lg border border-border bg-sunken p-0.5 text-[12.5px]">
+    <nav aria-label={label} className="inline-flex rounded-lg border border-border bg-sunken p-0.5 text-xs">
       {options.map((option) =>
         option.href === null ? (
           <span key={option.key} title={disabledTitle} className="rounded-md px-2.5 py-0.5 text-soft opacity-40">
