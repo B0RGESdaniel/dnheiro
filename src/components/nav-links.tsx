@@ -52,7 +52,9 @@ export function NavLinks({ menu, pathname, badges = {} }: { menu: NavMenu; pathn
               <span>{item.label}</span>
             </Link>
           </SidebarMenuButton>
-          {badges[item.href] && <SidebarMenuBadge>{badges[item.href]}</SidebarMenuBadge>}
+          {badges[item.href] && (
+            <SidebarMenuBadge className="peer-data-[active=true]/menu-button:text-primary">{badges[item.href]}</SidebarMenuBadge>
+          )}
         </SidebarMenuItem>
       ))}
     </SidebarMenu>
