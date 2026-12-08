@@ -1,4 +1,5 @@
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
+import { ColorDot } from "@/components/color-dot";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageStyle } from "@/components/page-style";
@@ -72,7 +73,7 @@ export function LoadingWithPanel() {
 export function PanelHeader({ title, actions, close }: { title?: ReactNode; actions?: ReactNode; close?: ReactNode }) {
   return (
     <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-5">
-      <p className="flex-1 truncate font-medium">{title}</p>
+      <div className="min-w-0 flex-1 truncate font-medium">{title}</div>
       {actions}
       {close}
     </div>
@@ -94,16 +95,132 @@ export function PanelEmpty({ hint }: { hint: string }) {
   );
 }
 
-/** A panel section under a divider, with its title and an optional link on the right. */
-export function PanelSection({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+/**
+ * The top of every panel: the name on the left, centered on the figure on the right. Above the name only
+ * the transaction's date (`kicker`); above the figure its label ("Gasto em dez"), below it one note. Nothing
+ * here repeats a property.
+ */
+export function PanelTop({
+  name,
+  dot,
+  mono = false,
+  kicker,
+  label,
+  figure,
+  note,
+}: {
+  name: ReactNode;
+  /** The item's color; null draws the hollow dot. */
+  dot?: string | null;
+  /** A raw bank description. */
+  mono?: boolean;
+  kicker?: ReactNode;
+  label?: ReactNode;
+  figure: ReactNode;
+  note?: ReactNode;
+}) {
   return (
-    <section aria-label={title} className="mt-4 border-t border-border pt-3.5">
-      <h3 className="t-section mb-2 flex items-baseline justify-between gap-3">
-        {title}
-        {aside}
-      </h3>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4">
+      <p className="mb-0.5 text-xs text-muted-foreground">{kicker}</p>
+      <p className="mb-0.5 text-right text-xs text-muted-foreground">{label}</p>
+      <p className={`flex min-w-0 items-center gap-2 font-medium ${mono ? "font-mono text-[15px]" : "text-lg"}`}>
+        {dot !== undefined && <ColorDot color={dot} />}
+        <span className="min-w-0 break-words">{name}</span>
+      </p>
+      <div className="t-figure-sm text-right whitespace-nowrap">{figure}</div>
+      <span />
+      <div className="mt-0.5 text-right text-xs whitespace-nowrap text-soft">{note}</div>
+    </div>
+  );
+}
+
+/**
+ * A block of the panel body under a divider: the chart, the properties, a list. The title is for lists
+ * ("Transações 14"), with a count and an optional link on the right.
+ */
+export function PanelSection({ title, count, aside, children }: { title?: string; count?: ReactNode; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="mt-4 border-t border-border pt-4">
+      {title && (
+        <h3 className="t-section mb-2 flex items-baseline justify-between gap-3">
+          <span>
+            {title} {count !== undefined && <span className="text-muted-foreground">{count}</span>}
+          </span>
+          {aside}
+        </h3>
+      )}
       {children}
     </section>
+  );
+}
+
+/** The sentence under a chart, only when it says something the chart doesn't. */
+export function PanelNote({ children }: { children: ReactNode }) {
+  return <p className="t-caption mt-2.5 text-soft">{children}</p>;
+}
+
+/** The item's attributes: label on the left, value on the right. */
+export function PanelProps({ children }: { children: ReactNode }) {
+  return <dl className="-my-1 text-[13px]">{children}</dl>;
+}
+
+/**
+ * One property. A value that edits is a select with `propTrigger`, or a button/link with `<PropValue edit>`;
+ * a read-only one is plain text.
+ */
+export function PanelProp({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid min-h-8 grid-cols-[136px_minmax(0,1fr)] items-center">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="flex min-w-0 justify-end">{children}</dd>
+    </div>
+  );
+}
+
+/** A property's value; `edit` adds the chevron of something that opens. */
+export function PropValue({ dot, muted = false, edit = false, children }: { dot?: string | null; muted?: boolean; edit?: boolean; children: ReactNode }) {
+  return (
+    <span className={`flex min-w-0 items-center gap-2 ${muted ? "text-muted-foreground" : ""}`}>
+      {dot !== undefined && <ColorDot color={dot} />}
+      <span className="truncate">{children}</span>
+      {edit && <ChevronRight className="size-3.5 shrink-0 text-faint" aria-hidden />}
+    </span>
+  );
+}
+
+/** A select inside a property: no box, right-aligned, like a plain value. */
+export const propTrigger =
+  "h-8 w-auto max-w-full justify-end gap-1.5 border-0 bg-transparent px-0 text-[13px] shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent data-[size=sm]:h-8";
+
+/** A clickable property value (opens a dialog or a link). */
+export const propButton = "-mr-0 flex min-w-0 items-center rounded-md text-[13px] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 outline-none";
+
+/** Members shown by name and color only (a group's categories). */
+export function PanelChips({ items }: { items: { id: string; name: string; color: string | null }[] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
+      {items.map((i) => (
+        <li key={i.id} className="flex items-center gap-1.5">
+          <ColorDot color={i.color} />
+          {i.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The figure at the top's size, with the cents smaller. */
+export function PanelFigure({ cents, className = "" }: { cents: number; className?: string }) {
+  const text = formatBRL(cents);
+  const comma = text.lastIndexOf(",");
+  return (
+    <span className={className}>
+      <span className="privacy:hidden">
+        {text.slice(0, comma)}
+        <span className="text-[17px] text-muted-foreground">{text.slice(comma)}</span>
+      </span>
+      <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
+    </span>
   );
 }
 

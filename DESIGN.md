@@ -188,9 +188,15 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 
 **Installments.** Below the name, "7 de 12 · até mai/27"; on the right, one small pill per installment (5×14px, 3px gap): paid in `bar-muted`, current in Primary, remaining in `bar-soft`.
 
-**Detail panel.** Header: dot + name, then "⋯" (actions menu) and X. Body, top to bottom: the figure (32–40px light) with its suffix, one muted line of facts ("Dia 2 · Cartão C6 · Serviços digitais"), then sections with a muted title (Meses, Transações). Raw bank descriptions in Geist Mono.
+**Detail panel.** One skeleton for every use (`components/detail-panel.tsx`), and each piece of information appears once:
+- **Bar**: the item's type ("Categoria", "Recorrente mensal", "Cartão de crédito"; a transaction's type is a select styled as the title, and switching it changes the type), the obvious action as a button, "⋯" and X.
+- **Top** (`PanelTop`): the name (dot + name; raw bank descriptions in Geist Mono) on the left, centered on the figure on the right (28px light, `PanelFigure`), with its label above ("Gasto em dez") and one note below ("restam R$ 266"). Above the name only a transaction's date. No progress bar: the chart already shows the budget or the target. No line of facts: it always repeated a property.
+- **Callout**: only when something asks for a decision, with the answer's buttons.
+- **Chart**: the item's history; totals and references live here (the budget as the dashed line, whose legend edits it; a card's bills as navigable bars). One sentence under it (`PanelNote`) only when it adds something.
+- **Properties** (`PanelProps`/`PanelProp`): label on the left, value on the right, a chevron when it edits. What the top shows doesn't come back here.
+- **Lists** (`PanelSection` with title and count): only what the list adds (a group's categories are just dot and name; its transactions say their category). Transactions last.
 
-**Where actions live.** Create sits in the screen header. Every action on the selected item (Editar regra, Mudar categoria, Encerrar, Excluir) lives in the panel's "⋯" menu; Excluir last, after a separator, in red. If one action is the obvious next step, it can stay visible as a button beside the "⋯". Rarely used settings (a recurring item's match rule) are never laid out in the panel body.
+**Where actions live.** Create sits in the screen header. Every action on the selected item (Editar regra, Mudar categoria, Encerrar, Excluir) lives in the panel's "⋯" menu; Excluir last, after a separator, in red. If one action is the obvious next step, it can stay visible as a button beside the "⋯". Rarely used settings (a recurring item's match rule) are never laid out in the panel body. There are no inline "+ add" buttons in the body: a child joins its parent through its own property (a category's group, a holding's goal), and creating one with no other place (a category's new rule) is in the "⋯".
 
 **Phone.** One column, the hero at 44px, the chart 100px tall, cells become separate blocks, A revisar rows put the category under the description. Touch targets at least 44px.
 
