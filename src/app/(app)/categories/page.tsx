@@ -1,9 +1,9 @@
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { GaugeSummary } from "@/components/gauge-summary";
 import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop } from "@/components/detail-panel";
-import type { BudgetValue } from "@/features/budget/budget";
 import { CapEditor } from "@/features/budget/components/budget-editor";
 import { averageSpent, historyOf, historyWindow, yearTotals, type BudgetItemKey, type CategoryMonth, type GroupMonth, type HistoryPoint } from "@/features/budget/month";
 import { getBudgetHistory, getCategoryMonth, listCategoryTransactions, type CategoryMonthData, type CategoryTransaction } from "@/features/budget/queries";
@@ -174,35 +174,40 @@ type RowContext = {
 };
 
 const ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1fr)_6.5rem]";
-const HEADING = "t-section pt-6 pb-2";
+/** The leading slot of a row, the color dot or a group's chevron, so names line up. */
+const LEAD = "flex w-3.5 shrink-0 justify-center";
 
+type Item = { kind: "group"; group: GroupMonth } | { kind: "category"; category: CategoryMonth };
+
+/** Two sections: the categories that count as spending (groups among them, by spending) and those outside it. */
 function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext }) {
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "pt-BR");
-  const listed = data.ungrouped.filter((k) => k.spent !== 0 || k.budget !== null).sort((a, b) => b.spent - a.spent || byName(a, b));
+  const spentOf = (item: Item) => (item.kind === "group" ? item.group.spent : item.category.spent);
+  const nameOf = (item: Item) => (item.kind === "group" ? item.group : item.category);
+  const items: Item[] = [
+    ...data.groups.map((group) => ({ kind: "group" as const, group })),
+    ...data.ungrouped.filter((k) => k.spent !== 0 || k.budget !== null).map((category) => ({ kind: "category" as const, category })),
+  ].sort((a, b) => spentOf(b) - spentOf(a) || byName(nameOf(a), nameOf(b)));
   const idle = data.ungrouped.filter((k) => k.spent === 0 && k.budget === null);
 
   return (
-    <section aria-label="Categorias do mês" className="flat tabular-nums">
-      <div className={`${ROW} pb-2 text-xs text-muted-foreground`}>
-        <span>Categoria</span>
-        <span className="text-right">Gasto</span>
+    <section aria-label="Categorias do mês" className="flat text-sm tabular-nums">
+      <div className={`${ROW} pb-2`}>
+        <h3 className="t-section">Categorias</h3>
+        <span className="text-right text-xs text-muted-foreground">Gasto</span>
         <span className="max-sm:hidden" />
-        <span className="text-right">Orçado</span>
+        <span className="text-right text-xs text-muted-foreground">Orçado</span>
       </div>
-
-      {data.groups.map((group) => (
-        <GroupBlock key={group.id} group={group} ctx={ctx} />
-      ))}
-
-      {data.groups.length > 0 && <h3 className={HEADING}>Sem grupo</h3>}
       <ul className="divide-y divide-divider border-t border-divider">
-        {listed.map((k) => (
-          <CategoryRow key={k.id} category={k} ctx={ctx} />
-        ))}
+        {items.map((item) =>
+          item.kind === "group" ? <GroupRows key={item.group.id} group={item.group} ctx={ctx} /> : <CategoryRow key={item.category.id} category={item.category} ctx={ctx} />,
+        )}
         {data.uncategorized.spent !== 0 && (
           <li className={`${ROW} py-2.5`}>
             <Link href={transactionsHref(data.month, [UNCATEGORIZED])} className="flex items-center gap-2 text-muted-foreground hover:underline">
-              <ColorDot color={null} className="size-2" />
+              <span className={LEAD}>
+                <ColorDot color={null} className="size-2" />
+              </span>
               Sem categoria
             </Link>
             <span className="text-right"><Money cents={data.uncategorized.spent} format="amount" /></span>
@@ -224,7 +229,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
         </details>
       )}
 
-      <h3 className={HEADING}>Fora do gasto</h3>
+      <h3 className="t-section pt-8 pb-2">Fora do gasto</h3>
       {data.excluded.length === 0 ? (
         <p className="border-t border-divider pt-2.5 text-[13px] text-muted-foreground">Nenhuma.</p>
       ) : (
@@ -247,59 +252,71 @@ const selectedClass = (ctx: RowContext, id: string) => (ctx.selection?.id === id
 function RowLink({ href, category }: { href: string; category: { name: string; color: string } }) {
   return (
     <Link href={href} className="flex min-w-0 items-center gap-2 after:absolute after:inset-0 after:content-['']">
-      <ColorDot color={category.color} className="size-2" />
+      <span className={LEAD}>
+        <ColorDot color={category.color} className="size-2" />
+      </span>
       <span className="truncate">{category.name}</span>
     </Link>
   );
 }
 
 /** The month's budget, as text: it is edited in the panel. */
-function BudgetCell({ value }: { value: BudgetValue | null }) {
-  return <span className="text-right text-soft">{value ? <Money cents={value.amount} format="amount" /> : <span className="text-muted-foreground">—</span>}</span>;
+function BudgetCell({ value }: { value: number | null }) {
+  return <span className="text-right text-soft">{value !== null ? <Money cents={value} format="amount" /> : <span className="text-muted-foreground">—</span>}</span>;
+}
+
+/** Spent, the bar against the budget (muted without one) and the budget. */
+function Figures({ spent, cap, ctx }: { spent: number; cap: number | null; ctx: RowContext }) {
+  const bar = categoryBar({ spent, cap, average: 0 }, ctx.max);
+  return (
+    <>
+      <span className="text-right"><Money cents={spent} format="amount" /></span>
+      <span className="max-sm:hidden">
+        <Bar fill={bar.fill} status={cap === null ? null : budgetStatus(spent, cap)} />
+      </span>
+      <BudgetCell value={cap} />
+    </>
+  );
 }
 
 function CategoryRow({ category, ctx, child = false }: { category: CategoryMonth; ctx: RowContext; child?: boolean }) {
-  const cap = category.budget?.amount ?? null;
-  const bar = categoryBar({ spent: category.spent, cap, average: 0 }, ctx.max);
   return (
     <li className={`${ROW} py-2.5 hover:bg-sunken ${child ? "pl-5" : ""} ${selectedClass(ctx, category.id)}`}>
       <RowLink href={hrefFor(ctx.month, { kind: "category", id: category.id })} category={category} />
-      <span className="text-right"><Money cents={category.spent} format="amount" /></span>
-      <span className="max-sm:hidden">
-        <Bar fill={bar.fill} status={cap === null ? null : budgetStatus(category.spent, cap)} />
-      </span>
-      <BudgetCell value={category.budget} />
+      <Figures spent={category.spent} cap={category.budget?.amount ?? null} ctx={ctx} />
     </li>
   );
 }
 
-/** A group: a header with its totals over its categories, then its own (unassigned) budget. */
-function GroupBlock({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
+/** A group among the categories: its row with the totals, collapsing its categories and its own (unassigned) budget. */
+function GroupRows({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
   return (
-    <div className="mb-3">
-      <div className={`${ROW} rounded-lg px-2 py-2.5 text-[15px] font-medium hover:bg-brand-soft ${ctx.selection?.id === group.id ? "bg-brand-soft" : "bg-sunken"}`}>
-        <Link href={hrefFor(ctx.month, { kind: "group", id: group.id })} className="min-w-0 truncate after:absolute after:inset-0 after:content-['']">
-          {group.name}{" "}
-          <span className="text-[13px] font-normal text-muted-foreground">
-            · {group.categories.length} {group.categories.length === 1 ? "categoria" : "categorias"}
+    <li>
+      <details open className="group/grp">
+        <summary className={`${ROW} cursor-pointer list-none py-2.5 font-medium hover:bg-sunken [&::-webkit-details-marker]:hidden ${selectedClass(ctx, group.id)}`}>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className={`${LEAD} relative z-10`}>
+              <ChevronRight aria-hidden className="size-3.5 text-muted-foreground transition-transform group-open/grp:rotate-90" />
+            </span>
+            <Link href={hrefFor(ctx.month, { kind: "group", id: group.id })} className="min-w-0 truncate after:absolute after:inset-0 after:content-['']">
+              {group.name} <span className="text-xs font-normal text-muted-foreground">{group.categories.length}</span>
+            </Link>
           </span>
-        </Link>
-        <span className="text-right"><Money cents={group.spent} format="amount" /></span>
-        <span className="max-sm:hidden">{group.budget !== null && <Bar fill={(group.spent / Math.max(1, group.budget)) * 100} status={budgetStatus(group.spent, group.budget)} />}</span>
-        <span className="text-right">{group.budget === null ? <span className="font-normal text-muted-foreground">—</span> : <span className="font-normal text-soft"><Money cents={group.budget} format="amount" /></span>}</span>
-      </div>
-      <ul className="divide-y divide-divider">
-        {group.categories.map((k) => (
-          <CategoryRow key={k.id} category={k} ctx={ctx} child />
-        ))}
-        <li className={`${ROW} py-2 pl-5 text-[13px] text-muted-foreground`}>
-          <span>Não atribuído do grupo</span>
-          <span />
-          <span className="max-sm:hidden" />
-          <BudgetCell value={group.unassigned} />
-        </li>
-      </ul>
-    </div>
+          <Figures spent={group.spent} cap={group.budget} ctx={ctx} />
+        </summary>
+        <ul className="divide-y divide-divider">
+          {group.categories.map((k) => (
+            <CategoryRow key={k.id} category={k} ctx={ctx} child />
+          ))}
+          <li className={`${ROW} py-2 pl-5 text-[13px] text-muted-foreground`}>
+            <span className="pl-5.5">Não atribuído do grupo</span>
+            <span />
+            <span className="max-sm:hidden" />
+            <BudgetCell value={group.unassigned?.amount ?? null} />
+          </li>
+        </ul>
+      </details>
+    </li>
   );
 }
 
