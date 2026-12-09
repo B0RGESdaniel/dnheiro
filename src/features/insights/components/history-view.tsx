@@ -337,7 +337,7 @@ function ResultCard({
   const short = result < 0;
   return (
     <InsightCard title="Resultado" basis="renda (caixa) − gasto (competência)" link={{ href, label: "Transações" }} className="lg:col-span-2">
-      <div className="mt-3 flex items-baseline gap-2 lg:mt-4">
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 lg:mt-4">
         <span className={`text-[44px] leading-none font-light tracking-[-0.035em] lg:text-[56px] ${short ? "text-negative" : ""}`}>
           <Money cents={Math.abs(result)} />
         </span>

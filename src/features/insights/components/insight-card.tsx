@@ -21,11 +21,15 @@ export function InsightCard({
 }) {
   return (
     <section aria-label={title} className={`min-w-0 rounded-2xl border border-border bg-card p-5 tabular-nums lg:px-7 lg:py-6 ${className ?? ""}`}>
-      <div className="flex items-baseline gap-2">
+      {/* On the phone the basis drops under the title, so the title and the link share one line. */}
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h2 className="t-section">{title}</h2>
-        {basis && <span className="text-xs text-muted-foreground">{basis}</span>}
+        {basis && <span className="text-xs text-muted-foreground max-sm:order-last max-sm:basis-full">{basis}</span>}
         {link && (
-          <Link href={link.href} className="ml-auto flex items-center gap-0.5 text-caption text-muted-foreground hover:text-foreground">
+          <Link
+            href={link.href}
+            className="relative ml-auto flex items-center gap-0.5 text-caption text-muted-foreground hover:text-foreground max-sm:after:absolute max-sm:after:-inset-x-2 max-sm:after:-inset-y-3.5"
+          >
             {link.label}
             <ChevronRight aria-hidden className="size-3.5" />
           </Link>

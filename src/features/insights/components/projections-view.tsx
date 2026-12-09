@@ -220,11 +220,14 @@ function CommitCard({ p, next, insights }: { p: P; next: YearMonth; insights: In
         <ul className="mt-4 text-sm">
           {p.freed.map((f) => (
             <li key={f.month} className="flex items-center gap-3 py-1.5">
-              <span className="w-10 text-xs text-muted-foreground">{short(f.month)}</span>
-              <span className="min-w-0 flex-1 truncate">fim de {f.names.length > 2 ? `${f.names.length} compras parceladas` : f.names.join(" e ")}</span>
-              <span className="font-medium text-positive">
-                libera <Money cents={f.amount} />
-                /mês
+              <span className="w-10 shrink-0 self-start text-xs leading-5 text-muted-foreground sm:self-auto">{short(f.month)}</span>
+              {/* On the phone the amount goes under the name, so the name isn't cut to a few letters. */}
+              <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+                <span className="min-w-0 truncate sm:flex-1">fim de {f.names.length > 2 ? `${f.names.length} compras parceladas` : f.names.join(" e ")}</span>
+                <span className="font-medium text-positive">
+                  libera <Money cents={f.amount} />
+                  /mês
+                </span>
               </span>
             </li>
           ))}
@@ -282,9 +285,11 @@ function PlanCard({ p, insights }: { p: P; insights: Insight[] }) {
               <ul className="mt-1 text-sm">
                 {plan.over.map((o) => (
                   <li key={o.categoryId ?? "none"} className="flex items-center gap-3 py-1.5">
-                    <span className="min-w-0 flex-1 truncate">{o.categoryId ? (plan.names.get(o.categoryId) ?? "Categoria") : "Sem categoria"}</span>
-                    <span className="text-xs text-muted-foreground">{o.budget === null ? "sem orçamento" : <>orçado <Money cents={o.budget} /></>}</span>
-                    <span className="w-24 text-right font-medium">
+                    <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+                      <span className="min-w-0 truncate sm:flex-1">{o.categoryId ? (plan.names.get(o.categoryId) ?? "Categoria") : "Sem categoria"}</span>
+                      <span className="text-xs text-muted-foreground">{o.budget === null ? "sem orçamento" : <>orçado <Money cents={o.budget} /></>}</span>
+                    </span>
+                    <span className="w-24 shrink-0 self-start text-right font-medium sm:self-auto">
                       <Money cents={o.commitments} />
                     </span>
                   </li>
