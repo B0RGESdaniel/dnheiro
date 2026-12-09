@@ -191,6 +191,8 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 
 **Installments.** Below the name, "7 de 12 · até mai/27" and the category pill; on the right, one small pill per installment (5×14px, 3px gap): paid in `bar-muted`, current in Primary, remaining in `bar-soft`.
 
+**Goal progress.** A goal row shows a bar (saved ÷ target, in the goal's color). An active goal by monthly contribution shows the same bar split into six pieces (4px gap), one per month: this month and the next ones up to the arrival, filled back with past months when it arrives sooner. A piece fills in the goal's color by that month's contribution; this month's track is a step lighter than `bar-soft`.
+
 **Detail panel.** One skeleton for every use (`components/detail-panel.tsx`), and each piece of information appears once:
 - **Bar**: the item's type ("Categoria", "Recorrente mensal", "Cartão de crédito"; a transaction's type is a select styled as the title, and switching it changes the type), the obvious action as a button, "⋯" and X.
 - **Top** (`PanelTop`): the name on the left and the figure on the right at the same size (26px; name 500, figure light, `PanelFigure` with smaller cents), the figure's label above ("Gasto em dez") and one note below ("restam R$ 266", "próxima em 5 jan"). Above the name one line of context: a transaction's date (calendar icon), a recurring item's category pill. Under the name, only on a transaction, the meta chips (`metaChip`, round, 26px): the tag (always there, dashed "Sem tag" when empty, opens the tag select) and the installment ("parcela 3 de 10") when it has one. No progress bar: the chart already shows the budget or the target. No line of facts: it always repeated a property.

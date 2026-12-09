@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartSeries, goalHistory, goalPace, goalSaved, goalState, netDeposits, partsFit, pickPartReduction, toWithdraw } from "./goals";
+import { chartSeries, goalHistory, goalPace, goalSaved, goalState, goalMonths, netDeposits, partsFit, pickPartReduction, toWithdraw } from "./goals";
 
 describe("goalState", () => {
   const base = { saved: 50000, targetAmount: 500000, reachedAt: null, reactivateOnDip: false, archivedAt: null };
@@ -168,5 +168,39 @@ describe("chartSeries", () => {
   it("has no path without an end ahead", () => {
     expect(chartSeries(history, "2026-12", null, 80000).every((p) => p.plan === null)).toBe(true);
     expect(chartSeries(history, "2026-12", "2026-12", 80000)).toHaveLength(2);
+  });
+});
+
+describe("goalMonths", () => {
+  const goal = {
+    monthlyAmount: 100000,
+    history: [
+      { month: "2026-09", saved: 100000 },
+      { month: "2026-10", saved: 140000 },
+      { month: "2026-11", saved: 260000 },
+      { month: "2026-12", saved: 320000 },
+    ],
+    savedThisMonth: 60000,
+    pace: { ask: 100000, monthsLeft: null, arrival: "2027-02" },
+  };
+
+  it("shows this month and the next ones up to the arrival, filled back with past months", () => {
+    const months = goalMonths(goal, "2026-12");
+    expect(months.map((r) => r.month)).toEqual(["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"]);
+    expect(months.map((r) => r.current)).toEqual([false, false, false, true, false, false]);
+  });
+
+  it("fills past months by growth over the contribution, this month by deposits over the ask", () => {
+    expect(goalMonths(goal, "2026-12").map((r) => r.fill)).toEqual([1, 0.4, 1, 0.6, 0, 0]);
+  });
+
+  it("shows only months ahead when the arrival is far", () => {
+    const months = goalMonths({ ...goal, pace: { ...goal.pace, arrival: "2028-01" } }, "2026-12");
+    expect(months.map((r) => r.month)).toEqual(["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"]);
+  });
+
+  it("leaves months before the history empty and never fills below zero", () => {
+    const months = goalMonths({ ...goal, history: [{ month: "2026-11", saved: 50000 }, { month: "2026-12", saved: 40000 }], savedThisMonth: -10000, pace: { ...goal.pace, arrival: "2026-12" } }, "2026-12");
+    expect(months.map((r) => r.fill)).toEqual([0, 0, 0, 0, 0.5, 0]);
   });
 });

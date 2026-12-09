@@ -13,7 +13,8 @@ import {
   RemoveAllocation,
   SpendingActions,
 } from "@/features/goals/components/goal-controls";
-import { chartSeries } from "@/features/goals/goals";
+import { chartSeries, goalMonths } from "@/features/goals/goals";
+import { GoalMonths } from "@/features/goals/components/goal-months";
 import {
   getGoalsOverview,
   listGoalOptions,
@@ -70,7 +71,7 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
   const active = byState("active");
   const ready = byState("ready");
   const archived = byState("archived");
-  const row = (goal: GoalView) => <GoalRow key={goal.id} goal={goal} view={view} selection={selection} />;
+  const row = (goal: GoalView) => <GoalRow key={goal.id} goal={goal} view={view} selection={selection} month={overview.month} />;
 
   return (
     <div className="space-y-4">
@@ -175,7 +176,7 @@ function NewHoldingsNotice({ holdings, view }: { holdings: NewHolding[]; view: V
   );
 }
 
-function GoalRow({ goal, view, selection }: { goal: GoalView; view: View; selection: Selection }) {
+function GoalRow({ goal, view, selection, month }: { goal: GoalView; view: View; selection: Selection; month: YearMonth }) {
   const selected = selection?.kind === "goal" && selection.id === goal.id;
   const solid = Math.min(100, percent(goal.available, goal.targetAmount));
   const hatched = Math.min(100 - solid, percent(goal.toWithdraw, goal.targetAmount));
@@ -185,19 +186,25 @@ function GoalRow({ goal, view, selection }: { goal: GoalView; view: View; select
         href={hrefFor(view, selected ? null : { kind: "goal", id: goal.id })}
         scroll={false}
         aria-current={selected ? "true" : undefined}
-        className={`-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem] ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}
+        className={`-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(12rem,1fr)] ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`}
       >
         <span className="flex min-w-0 items-center gap-1.5">
           <ColorDot color={goal.color} className="size-2" />
           <span className="truncate">{goal.name}</span>
         </span>
-        {/* Name, bar, saved / target; on the phone the bar goes under them. */}
-        <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-bar-soft max-sm:order-last max-sm:col-span-2">
-          <span className="h-full" style={{ width: `${Math.max(goal.saved > 0 ? 1.5 : 0, solid)}%`, backgroundColor: goal.color }} />
-          {hatched > 0 && (
-            <span className="h-full" style={{ width: `${hatched}%`, background: `repeating-linear-gradient(45deg, ${goal.color} 0 3px, transparent 3px 6px)` }} />
-          )}
-        </span>
+        {/* Name, progress, saved / target; on the phone the progress goes under them. An active monthly goal shows a bar split by month, the rest a single bar. */}
+        {goal.progressMode === "monthly" && goal.state === "active" ? (
+          <span className="max-sm:order-last max-sm:col-span-2 sm:mx-4">
+            <GoalMonths months={goalMonths(goal, month)} color={goal.color} />
+          </span>
+        ) : (
+          <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-bar-soft max-sm:order-last max-sm:col-span-2 sm:mx-4">
+            <span className="h-full" style={{ width: `${Math.max(goal.saved > 0 ? 1.5 : 0, solid)}%`, backgroundColor: goal.color }} />
+            {hatched > 0 && (
+              <span className="h-full" style={{ width: `${hatched}%`, background: `repeating-linear-gradient(45deg, ${goal.color} 0 3px, transparent 3px 6px)` }} />
+            )}
+          </span>
+        )}
         <span className="text-right whitespace-nowrap">
           <span className="font-semibold"><Money cents={goal.saved} /></span> <span className="text-muted-foreground">/ <Money cents={goal.targetAmount} /></span>
         </span>

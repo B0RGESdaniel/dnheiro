@@ -203,3 +203,30 @@ export function chartSeries(
   }
   return points;
 }
+
+/** How many months a monthly goal's split bar shows. */
+export const PROGRESS_MONTHS = 6;
+
+/**
+ * The months of a monthly goal's split bar: this month and the next ones up to the arrival, filled back with past
+ * months when it arrives sooner, `PROGRESS_MONTHS` in all. A past month fills by how much the goal grew
+ * in it (yield included) over the contribution; this month by its deposits over what it asks; the
+ * months ahead are empty. Fills go from 0 to 1.
+ */
+export function goalMonths(
+  goal: { monthlyAmount: number | null; history: readonly { month: YearMonth; saved: number }[]; savedThisMonth: number; pace: GoalPace },
+  current: YearMonth,
+): { month: YearMonth; fill: number; current: boolean }[] {
+  const ahead = goal.pace.arrival ? Math.min(PROGRESS_MONTHS - 1, Math.max(0, monthsBetween(current, goal.pace.arrival))) : PROGRESS_MONTHS - 1;
+  const first = shiftYearMonth(current, ahead - (PROGRESS_MONTHS - 1));
+  const savedAt = new Map(goal.history.map((h) => [h.month, h.saved]));
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  const monthly = goal.monthlyAmount ?? 0;
+  return Array.from({ length: PROGRESS_MONTHS }, (_, i) => {
+    const month = shiftYearMonth(first, i);
+    if (month > current) return { month, fill: 0, current: false };
+    if (month === current) return { month, fill: goal.pace.ask > 0 ? clamp(goal.savedThisMonth / goal.pace.ask) : 1, current: true };
+    const grew = (savedAt.get(month) ?? 0) - (savedAt.get(shiftYearMonth(month, -1)) ?? 0);
+    return { month, fill: monthly > 0 ? clamp(grew / monthly) : 0, current: false };
+  });
+}
