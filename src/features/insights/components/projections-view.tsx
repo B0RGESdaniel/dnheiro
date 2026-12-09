@@ -237,7 +237,7 @@ function CommitCard({ p, next, insights }: { p: P; next: YearMonth; insights: In
 function PlanCard({ p, insights }: { p: P; insights: Insight[] }) {
   const plan = p.plan;
   return (
-    <InsightCard title="Planejamento do mês" basis={plan ? `${monthName(plan.month)} · estimado` : "estimado"} link={{ href: "/categories", label: "Categorias" }}>
+    <InsightCard title="Panorama do próximo mês" basis={plan ? `${monthName(plan.month)} · estimado` : "estimado"} link={{ href: "/categories", label: "Categorias" }}>
       {!plan ? (
         <Limited>Sem renda no histórico para comparar com o plano.</Limited>
       ) : (
