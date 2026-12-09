@@ -164,7 +164,7 @@ function SpentCell({ data, daily, days, className }: { data: CategoryMonthData; 
       <CellTitle title="Gasto do mês" link={link} />
       <div className="mt-3 flex flex-col gap-1.5 lg:mt-4">
         <div className="flex items-baseline gap-2">
-          <Figure cents={budget === 0 ? spent : Math.abs(left)} className={`text-[44px] leading-none tracking-[-0.035em] lg:text-[56px] ${over ? "text-negative" : ""}`} />
+          <Figure cents={budget === 0 ? spent : Math.abs(left)} className={`t-hero ${over ? "text-negative" : ""}`} />
           {budget > 0 && <span className="text-xl text-muted-foreground">{over ? "acima" : "restantes"}</span>}
         </div>
         {budget === 0 ? (

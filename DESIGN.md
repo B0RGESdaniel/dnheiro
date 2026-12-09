@@ -193,7 +193,7 @@ Accounts, tags and goals appear as a dot (`ColorDot`) beside the name, in text c
 One family, **Geist**, with tabular figures on the body; Geist Mono only for rule patterns (the pattern field and its examples). Bank descriptions are plain Geist.
 
 - **Headline** (500, 20px, `.t-title`): page title and the detail panel's title.
-- **Hero** (300, 56px, tracking −0.035em): the one dominant figure of the Início ("X restantes").
+- **Hero** (300, 56px, 44px on the phone, tracking −0.035em, `.t-hero`): the one dominant figure of a screen (Início "X restantes", Insights Resultado and Saldo).
 - **Figure** (300, 40px, `.t-figure`): the main figure of a summary card or a detail panel; 28px (`.t-figure-sm`) for the figure beside it. Cents in Text Muted at 60% of the size.
 - **Section title** (600, 17px, tracking −0.01em, `.t-section`, always Ink): the title of a card, a list section or a panel section, with the count in Text Muted ("Transações 4") and a plain link on the right ("Ver todas"). A title is always above the rows under it in size and weight; a group row is 15px 500, between the title and its 14px children. In a list screen the rows are a hair under Ink (`text-row`, #d8d8dc: name and amount; what is muted stays muted, income stays green), so the title stands above them; 12px from the title to its first row and 44px between sections; sections and rows are split by empty space only, never by a divider.
 - **Body** (14px): rows, forms, buttons, and the detail panel's properties and lists.

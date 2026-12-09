@@ -140,7 +140,7 @@ function BalanceCard({ p, insights }: { p: P; insights: Insight[] }) {
       ) : (
         <>
           <div className="mt-3 flex items-baseline gap-2 lg:mt-4">
-            <span className={`text-[44px] leading-none font-light tracking-[-0.035em] lg:text-[56px] ${TONE_TEXT[lowest.tone]}`}>
+            <span className={`t-hero ${TONE_TEXT[lowest.tone]}`}>
               <Money cents={lowest.balance} />
             </span>
           </div>
@@ -200,7 +200,7 @@ function CommitCard({ p, next, insights }: { p: P; next: YearMonth; insights: In
           </p>
         </div>
         <div>
-          <span className="text-[28px] leading-none font-light tracking-[-0.035em]">
+          <span className="t-figure-sm">
             {monthly ? pctText(share(lastRow.total)!) : <Money cents={lastRow.total} />}
           </span>
           <p className="mt-2 text-caption text-soft">em {monthName(lastRow.month)}</p>
@@ -338,7 +338,7 @@ function GoalsCard({ p, insights }: { p: P; insights: Insight[] }) {
               <p className="mt-2 text-caption text-soft">dá para guardar em {monthName(months[0]!.month)}</p>
             </div>
             <div>
-              <span className="text-[28px] leading-none font-light tracking-[-0.035em]">
+              <span className="t-figure-sm">
                 <Money cents={first.need} />
               </span>
               <span className="ml-1.5 text-group text-muted-foreground">/mês</span>

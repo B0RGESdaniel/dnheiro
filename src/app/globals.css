@@ -98,6 +98,10 @@ body {
   .t-section {
     @apply text-[17px] leading-[1.35] font-semibold tracking-[-0.01em] text-foreground;
   }
+  /* The one dominant figure of a screen (DESIGN.md, Typography: Hero); 44px on the phone. */
+  .t-hero {
+    @apply text-[44px] leading-none font-light tracking-[-0.035em] tabular-nums lg:text-[56px];
+  }
   .t-figure {
     @apply text-[40px] leading-none font-light tracking-[-0.035em] tabular-nums;
   }

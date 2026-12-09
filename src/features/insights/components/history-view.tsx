@@ -268,7 +268,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
               </p>
             </div>
             <div>
-              <span className="text-[28px] leading-none font-light tracking-[-0.035em]">
+              <span className="t-figure-sm">
                 <Money cents={now.invested} />
               </span>
               <p className="mt-2 text-caption text-soft">aplicado de fato (compras − resgates)</p>
@@ -338,7 +338,7 @@ function ResultCard({
   return (
     <InsightCard title="Resultado" basis="renda (caixa) − gasto (competência)" link={{ href, label: "Transações" }} className="lg:col-span-2">
       <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 lg:mt-4">
-        <span className={`text-[44px] leading-none font-light tracking-[-0.035em] lg:text-[56px] ${short ? "text-negative" : ""}`}>
+        <span className={`t-hero ${short ? "text-negative" : ""}`}>
           <Money cents={Math.abs(result)} />
         </span>
         <span className="text-xl text-muted-foreground">{short ? "faltaram" : "sobraram"}</span>
