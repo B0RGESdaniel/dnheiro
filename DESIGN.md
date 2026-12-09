@@ -148,6 +148,8 @@ Accounts, tags and goals appear as a dot (`ColorDot`) beside the name, in text c
 ### Rules
 **Amounts have no sign.** An expense is in text color with no "−"; income is green with no "+". Red is never "money going out".
 
+**Comparisons color the change by whether it is good.** In Insights, "R$ X a mais (Y%) que…" is green when it is better and red when it is worse: up is better for income and result, down is better for spending. The amounts themselves keep the rule above.
+
 **Category budget bar.** The bar's color is the status, not the category: green up to 85% of the budget, orange from 85% to 100%, red above 100% (the bar stays full and the spent value turns red).
 
 **Semantic tokens only.** No raw palette classes (`zinc-*`, `red-*`), no `bg-white`/`bg-black`. A new role gets a new token in `globals.css`.

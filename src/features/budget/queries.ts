@@ -44,7 +44,7 @@ function movedIn(start: IsoDate, end: IsoDate) {
  * Regular transactions dated in [start, end) that count as spending: all but those paid by a goal.
  * Excluded categories are left out by the callers, which still show them apart.
  */
-function spendingIn(start: IsoDate, end: IsoDate) {
+export function spendingIn(start: IsoDate, end: IsoDate) {
   return and(
     movedIn(start, end),
     notExists(db.select({ one: sql`1` }).from(goalSpending).where(eq(goalSpending.transactionId, transactions.id))),

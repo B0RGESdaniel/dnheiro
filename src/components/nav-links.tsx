@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, ChartLine, Goal, House, Landmark, RotateCwClock, Settings, Shapes, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChartLine, Goal, House, Landmark, Lightbulb, RotateCwClock, Settings, Shapes, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -14,6 +14,7 @@ const MENUS: Record<"main" | "footer", NavItem[]> = {
   main: [
     // The badge counts what waits in A revisar.
     { href: "/", label: "Início", icon: House },
+    { href: "/insights", label: "Insights", icon: Lightbulb },
     { href: "/transactions", label: "Transações", icon: ArrowLeftRight },
     { href: "/categories", label: "Categorias", icon: Shapes },
     { href: "/recurring", label: "Recorrentes", icon: RotateCwClock },
