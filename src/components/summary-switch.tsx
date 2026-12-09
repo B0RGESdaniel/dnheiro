@@ -23,7 +23,7 @@ export function SummaryViewMenu({ value, options, onChange }: { value: string; o
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-xs" aria-label={`Ver: ${current?.label ?? ""}`} className="absolute top-3 right-3 text-muted-foreground">
+        <Button variant="ghost" size="icon-sm" aria-label={`Ver: ${current?.label ?? ""}`} className="absolute top-3 right-3 text-muted-foreground">
           <ArrowLeftRight aria-hidden />
         </Button>
       </DropdownMenuTrigger>

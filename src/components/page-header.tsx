@@ -22,13 +22,13 @@ export function MonthNav({
 }) {
   return (
     <div className="flex items-center gap-3">
-      <Button variant="outline" size="icon" className="max-sm:size-11" asChild>
+      <Button variant="outline" size="icon-sm" asChild>
         <Link href={prev} aria-label="Mês anterior">
           <ChevronLeft aria-hidden />
         </Link>
       </Button>
       <Title className={`t-title text-center first-letter:uppercase ${className ?? ""}`}>{children}</Title>
-      <Button variant="outline" size="icon" className="max-sm:size-11" asChild>
+      <Button variant="outline" size="icon-sm" asChild>
         <Link href={next} aria-label="Próximo mês">
           <ChevronRight aria-hidden />
         </Link>

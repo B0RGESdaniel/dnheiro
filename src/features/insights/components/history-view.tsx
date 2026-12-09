@@ -78,7 +78,7 @@ function Controls({ state, current, tabs }: { state: HistoryState; current: Year
           <input name="from" type="month" required aria-label="De" defaultValue={state.window?.from} max={current} className="input w-36 py-1 text-xs" />
           <span className="text-muted-foreground">até</span>
           <input name="to" type="month" required aria-label="Até" defaultValue={state.window?.to} max={current} className="input w-36 py-1 text-xs" />
-          <Button type="submit" variant="outline" size="xs">
+          <Button type="submit" variant="outline" size="sm">
             Aplicar
           </Button>
         </Form>

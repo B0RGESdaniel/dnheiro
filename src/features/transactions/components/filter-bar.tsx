@@ -163,7 +163,7 @@ export function FilterBar({ filters, current, ...options }: Props) {
       </form>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className={active ? "border-transparent bg-brand-soft text-primary hover:bg-brand-soft" : undefined}>
+          <Button variant="outline" size="sm" data-active={active > 0}>
             <ListFilter className="size-4" aria-hidden />
             <span className="hidden first-letter:uppercase sm:inline">{periodLabel(nav.shown)}</span>
             <span className="sm:hidden">Filtros</span>

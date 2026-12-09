@@ -186,7 +186,7 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
           />
         </label>
         {expectedText !== null && (
-          <Button variant="link" onClick={() => setExpectedText(null)} className="pb-2 text-xs font-normal text-foreground underline" disabled={pending}>
+          <Button variant="quiet" onClick={() => setExpectedText(null)} className="pb-2" disabled={pending}>
             Recalcular (<Money cents={computed} />)
           </Button>
         )}

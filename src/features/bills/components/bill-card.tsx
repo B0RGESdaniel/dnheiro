@@ -82,7 +82,7 @@ export function BillPayments({ bill }: { bill: BillListItem }) {
                 pago {formatIsoDate(p.date).slice(0, 5)} · {p.description} · {p.accountName}
                 {bill.payments.length > 1 && <span className="tabular-nums"> · <Money cents={-p.amount} /></span>}
               </span>
-              <Button variant="link" onClick={() => unlink(p)} disabled={pending} className="text-xs font-normal text-muted-foreground hover:text-foreground">
+              <Button variant="quiet" onClick={() => unlink(p)} disabled={pending}>
                 desvincular
               </Button>
             </li>
@@ -106,7 +106,7 @@ export function BillPayments({ bill }: { bill: BillListItem }) {
                 ? <>Saídas de <Money cents={bill.totalAmount} /> nas suas contas:</>
                 : "Saídas das suas contas no período:"}
             </p>
-            <Button variant="link" onClick={() => setCandidates(null)} className="text-xs font-normal text-muted-foreground underline">
+            <Button variant="quiet" onClick={() => setCandidates(null)}>
               cancelar
             </Button>
           </div>
@@ -129,7 +129,7 @@ export function BillPayments({ bill }: { bill: BillListItem }) {
             </ul>
           )}
           {exact.length > 0 && !showAll && (candidates?.length ?? 0) > exact.length && (
-            <Button variant="link" onClick={() => setShowAll(true)} className="text-xs font-normal whitespace-normal text-muted-foreground underline">
+            <Button variant="quiet" onClick={() => setShowAll(true)} className="whitespace-normal">
               Mostrar outras saídas do período (pagamento parcial ou com outro valor)
             </Button>
           )}

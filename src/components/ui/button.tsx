@@ -11,7 +11,9 @@ const buttonVariants = cva(
         default: "bg-primary text-primary-foreground hover:bg-primary-hover",
         destructive:
           "bg-destructive text-canvas hover:bg-destructive/90 focus-visible:ring-destructive/40",
-        outline: "border border-input hover:bg-sunken",
+        // data-active: a toggle that is on (the filter button with filters applied).
+        outline:
+          "border border-input hover:bg-sunken data-[active=true]:border-transparent data-[active=true]:bg-brand-soft data-[active=true]:text-primary data-[active=true]:hover:bg-brand-soft",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost:
@@ -22,14 +24,10 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
         // 32px everywhere; on the phone an invisible 44px touch area around it (DESIGN.md, Buttons).
         sm: "relative h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 max-sm:after:absolute max-sm:after:-inset-y-1.5 max-sm:after:inset-x-0",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
         icon: "size-9",
-        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "relative size-8 max-sm:after:absolute max-sm:after:-inset-1.5",
-        "icon-lg": "size-10",
       },
     },
     // A link reads as text: no box, whatever the size.

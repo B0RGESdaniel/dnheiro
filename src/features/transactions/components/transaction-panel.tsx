@@ -183,7 +183,7 @@ export function TransactionPanel({
         title={title}
         actions={actions}
         close={
-          <Button variant="ghost" size="icon-xs" onClick={onClose} aria-label="Fechar" className="text-muted-foreground">
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Fechar" className="text-muted-foreground">
             <X className="size-4" />
           </Button>
         }
@@ -191,7 +191,7 @@ export function TransactionPanel({
       {step && (
         <p className="flex items-center justify-between border-b border-border bg-background px-5 py-1.5 text-xs lg:px-7 text-muted-foreground tabular-nums">
           {step.position > 0 ? `${step.position} de ${step.total} para revisar` : `${step.total} para revisar`}
-          <Button variant="link" onClick={onNext} className="h-auto p-0 text-xs">
+          <Button variant="quiet" onClick={onNext}>
             Pular ›
           </Button>
         </p>
@@ -252,7 +252,7 @@ export function TransactionPanel({
                   <p>
                     Criar regra para <strong>{ruleTargetName(rule.suggestion.target)}</strong>?
                   </p>
-                  <Button variant="link" onClick={() => setRule(null)} className="text-xs font-normal text-muted-foreground hover:text-foreground">
+                  <Button variant="quiet" onClick={() => setRule(null)}>
                     Agora não
                   </Button>
                 </div>
@@ -262,7 +262,7 @@ export function TransactionPanel({
               <div className="flex flex-wrap items-center gap-3">
                 <span>Regra criada.</span>
                 <ApplyRulesButton />
-                <Button variant="link" onClick={() => setRule(null)} className="text-xs font-normal text-muted-foreground hover:text-foreground">
+                <Button variant="quiet" onClick={() => setRule(null)}>
                   Fechar
                 </Button>
               </div>

@@ -30,7 +30,7 @@ export function DetailPanel({ title, actions, closeHref, hint, children }: { tit
             title={title}
             actions={actions}
             close={
-              <Button variant="ghost" size="icon-xs" className="text-muted-foreground" asChild>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" asChild>
                 <Link href={closeHref} scroll={false} aria-label="Fechar">
                   <X className="size-4" aria-hidden />
                 </Link>
