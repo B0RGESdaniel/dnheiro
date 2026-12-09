@@ -2,9 +2,10 @@
 
 import { useTable, type RowSelectionState } from "@tanstack/react-table";
 import { useEffect, useState, useTransition } from "react";
-import { MoreHorizontal, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useConfirm } from "@/components/confirm-dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { MoreButton } from "@/components/more-button";
 import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/option-select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -353,12 +354,8 @@ function BulkBar({
   const more = (makeRecurring?: { onClick: () => void; disabled: boolean }) =>
     (makeRecurring || splittable) && (
       <DropdownMenu {...menu("more")}>
-        <DropdownMenuTrigger asChild>
-          <Button size="icon-sm" variant="ghost" aria-label="Mais ações" disabled={pending}>
-            <MoreHorizontal aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <MoreButton disabled={pending} />
+        <DropdownMenuContent align="end" className="min-w-48">
           {makeRecurring && (
             <DropdownMenuItem onSelect={makeRecurring.onClick} disabled={makeRecurring.disabled} title="Criar um recorrente (despesa ou entrada) a partir destas ocorrências">
               Tornar recorrente

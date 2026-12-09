@@ -2,9 +2,10 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
+import { DangerButton, FormFooter } from "@/components/form-footer";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate } from "@/lib/dates";
 import { parseMoney, toReais } from "@/lib/money";
@@ -138,9 +139,9 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
 
   async function remove() {
     const confirmed = await confirm({
-      title: "Desfazer a divisão?",
-      description: "As entradas vinculadas voltam a contar como receita, sem categoria.",
-      action: "Desfazer",
+      title: `Desfazer a divisão de "${expense.description}"?`,
+      description: "A despesa volta a contar inteira, e as entradas vinculadas voltam a contar como receita, sem categoria.",
+      action: "Desfazer divisão",
       destructive: true,
     });
     if (!confirmed) return;
@@ -260,41 +261,38 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
         )}
       </div>
 
-      {error && <p className="text-destructive">{error}</p>}
+      {error && <p className="text-negative">{error}</p>}
 
-      <DialogFooter className="gap-2 sm:justify-between">
-        {split ? (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={remove} disabled={pending}>
-              Desfazer divisão
-            </Button>
-            {split.closed ? (
-              <Button variant="outline" onClick={() => setClosed(false)} disabled={pending} title="Volta a esperar o que falta">
-                Reabrir
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                onClick={() => setClosed(true)}
-                disabled={pending}
-                title="Não vem mais nada: a sua parte passa a ser o total menos o que voltou. Salve antes se mudou algo."
-              >
-                Encerrar com o que recebi
-              </Button>
-            )}
-          </div>
-        ) : (
-          <span />
-        )}
-        <div className="flex gap-2">
-          <Button variant="ghost" onClick={onClose} disabled={pending}>
-            Cancelar
-          </Button>
-          <Button onClick={save} disabled={pending || expectedCents === null || invalidAmount}>
-            Salvar
-          </Button>
-        </div>
-      </DialogFooter>
+      <FormFooter
+        onCancel={onClose}
+        danger={
+          split && (
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <DangerButton onClick={remove} disabled={pending}>
+                Desfazer divisão
+              </DangerButton>
+              {split.closed ? (
+                <Button variant="outline" onClick={() => setClosed(false)} disabled={pending} title="Volta a esperar o que falta">
+                  Reabrir
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={() => setClosed(true)}
+                  disabled={pending}
+                  title="Não vem mais nada: a sua parte passa a ser o total menos o que voltou. Salve antes se mudou algo."
+                >
+                  Encerrar com o que recebi
+                </Button>
+              )}
+            </div>
+          )
+        }
+      >
+        <Button onClick={save} disabled={pending || expectedCents === null || invalidAmount}>
+          Salvar
+        </Button>
+      </FormFooter>
     </div>
   );
 }

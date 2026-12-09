@@ -141,7 +141,7 @@ export function TransactionPanel({
           {(props) => (
             <Button variant="outline" size="sm" title="Tornar recorrente" {...props}>
               <Repeat aria-hidden className="text-muted-foreground" />
-              <span className="lg:max-xl:sr-only">Recorrente</span>
+              <span className="lg:max-xl:sr-only">Tornar recorrente</span>
             </Button>
           )}
         </MakeRecurring>
