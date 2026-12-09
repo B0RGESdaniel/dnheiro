@@ -1,9 +1,8 @@
 "use client";
 
-import { Ellipsis } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
-import { Button } from "@/components/ui/button";
+import { MoreButton } from "@/components/more-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,9 +13,9 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { RuleDialog } from "@/features/rules/components/rule-form";
+import { useRun } from "@/lib/use-run";
 import { deleteCategory, deleteGroup, moveToGroup, setExcluded } from "../actions";
 import type { CategoryListItem } from "../queries";
 import { CategoryDialog } from "./category-form";
@@ -30,29 +29,8 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`;
 }
 
-function useRun() {
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const run = (action: () => Promise<{ ok: boolean; message?: string }>) =>
-    start(async () => {
-      const result = await action();
-      setError(result.ok ? null : (result.message ?? "Não deu certo"));
-    });
-  return { pending, error, run };
-}
-
-function MoreButton({ disabled }: { disabled: boolean }) {
-  return (
-    <DropdownMenuTrigger asChild>
-      <Button variant="ghost" size="icon-xs" aria-label="Mais ações" className="text-muted-foreground" disabled={disabled}>
-        <Ellipsis aria-hidden />
-      </Button>
-    </DropdownMenuTrigger>
-  );
-}
-
 /**
- * The category panel's "⋯": a new rule, renaming, its kind (counted in spending or not), moving to a
+ * The category panel's "⋯": Editar (name, color, group), a new rule, its kind (counted in spending or not), moving to a
  * group, deleting. The dialogs live outside the menu, which unmounts on close. The budget is edited
  * inline at the top of the panel.
  */
@@ -74,18 +52,18 @@ export function CategoryActions({
     const effects =
       category.transactionCount + category.ruleCount > 0
         ? `${plural(category.transactionCount, "transação ficará", "transações ficarão")} sem categoria e ${plural(category.ruleCount, "regra será excluída", "regras serão excluídas")}.`
-        : undefined;
+        : "Nenhuma transação nem regra usa a categoria.";
     if (await confirm({ title: `Excluir a categoria "${category.name}"?`, description: effects, action: "Excluir", destructive: true })) run(() => deleteCategory(category.id));
   }
 
   return (
     <>
-      {error && <span className="truncate text-xs text-destructive">{error}</span>}
+      {error && <span className="truncate text-xs text-negative">{error}</span>}
       <DropdownMenu>
         <MoreButton disabled={pending} />
-        <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuItem onSelect={() => setDialog("edit")}>Editar</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("rule")}>Nova regra</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog("edit")}>Renomear e cor</DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>Tipo</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
@@ -143,10 +121,10 @@ export function GroupActions({ group }: { group: { id: string; name: string; cat
 
   return (
     <>
-      {error && <span className="truncate text-xs text-destructive">{error}</span>}
+      {error && <span className="truncate text-xs text-negative">{error}</span>}
       <DropdownMenu>
         <MoreButton disabled={pending} />
-        <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuContent align="end" className="min-w-48">
           <DropdownMenuItem onSelect={() => setEditing(true)}>Renomear</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={remove}>

@@ -3,13 +3,13 @@
 import { useState, type ReactNode } from "react";
 import { Controller } from "react-hook-form";
 import { ColorField, SelectField } from "@/components/form-fields";
+import { FormFooter } from "@/components/form-footer";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -111,11 +111,11 @@ function CategoryForm({ category, groups, onDone }: { category?: CategoryListIte
         )}
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter>
+      <FormFooter>
         <Button type="submit" disabled={pending}>
           {category ? "Salvar" : "Criar categoria"}
         </Button>
-      </DialogFooter>
+      </FormFooter>
     </form>
   );
 }

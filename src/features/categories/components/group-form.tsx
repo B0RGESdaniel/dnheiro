@@ -2,8 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { Controller } from "react-hook-form";
+import { FormFooter } from "@/components/form-footer";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useActionForm } from "@/lib/use-action-form";
@@ -64,11 +65,11 @@ function GroupForm({ group, onDone }: { group?: Group; onDone: () => void }) {
         />
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter>
+      <FormFooter>
         <Button type="submit" disabled={pending}>
           {group ? "Salvar" : "Criar grupo"}
         </Button>
-      </DialogFooter>
+      </FormFooter>
     </form>
   );
 }

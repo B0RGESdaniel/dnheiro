@@ -3,12 +3,12 @@
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Controller, useWatch } from "react-hook-form";
+import { DangerButton, FormFooter } from "@/components/form-footer";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -83,7 +83,7 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
   const rootError = form.formState.errors.root?.message ?? deleteError;
 
   async function remove() {
-    if (!rule || !(await confirm({ title: `Excluir a regra "${rule.pattern}"?`, action: "Excluir", destructive: true }))) return;
+    if (!rule || !(await confirm({ title: `Excluir a regra "${rule.pattern}"?`, description: "As transações já categorizadas por ela continuam como estão.", action: "Excluir", destructive: true }))) return;
     startDelete(async () => {
       const result = await deleteRule(rule.id);
       if (result.ok) onDone();
@@ -193,16 +193,17 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
       {pattern.trim() !== "" && test && <PatternTest result={test} />}
       {rootError && <FieldError>{rootError}</FieldError>}
       {!inline && (
-        <DialogFooter className="sm:justify-between">
-          {rule ? (
-            <Button type="button" variant="ghost" onClick={remove} disabled={deleting || pending} className="text-destructive">
-              Excluir
-            </Button>
-          ) : (
-            <span />
-          )}
+        <FormFooter
+          danger={
+            rule && (
+              <DangerButton onClick={remove} disabled={deleting || pending}>
+                Excluir
+              </DangerButton>
+            )
+          }
+        >
           {submitButton}
-        </DialogFooter>
+        </FormFooter>
       )}
     </form>
   );
