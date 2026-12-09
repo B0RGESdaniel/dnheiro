@@ -162,7 +162,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
   const stacks = [
     ...groups.map((g, i) => ({ key: `g${i}`, id: g.id, name: g.name, color: GROUP_COLORS[i % GROUP_COLORS.length]! })),
     { key: "ungrouped", id: UNGROUPED, name: "Sem grupo", color: "var(--chart-2)" },
-    { key: "uncategorized", id: UNCATEGORIZED, name: "Sem categoria", color: "var(--chart-3)" },
+    { key: "uncategorized", id: UNCATEGORIZED, name: "Sem categoria", color: "var(--bar-muted)" },
   ].filter((s) => (now.byGroup.get(s.id) ?? 0) !== 0);
   const series: ChartSeries[] = stacks.map(({ key, name, color }) => ({ key, name, color }));
   const groupRows = facts.map((f) => ({ label: label(f.month), ...Object.fromEntries(stacks.map((s) => [s.key, f.byGroup.get(s.id) ?? 0])) }));

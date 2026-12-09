@@ -76,7 +76,7 @@ export function GroupChart({ data, series }: { data: (Row & Record<string, numbe
           }}
         />
         {series.map((s, i) => (
-          <Bar key={s.key} dataKey={s.key} stackId="spent" fill={`var(--color-${s.key})`} barSize={BAR} radius={i === series.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
+          <Bar key={s.key} dataKey={s.key} stackId="spent" fill={`var(--color-${s.key})`} stroke="var(--card)" strokeWidth={1} barSize={BAR} radius={i === series.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
         ))}
       </BarChart>
     </ChartContainer>
@@ -104,7 +104,7 @@ export function IncomeChart({ data }: { data: IncomePoint[] }) {
             return <Box title="Renda" rows={rows} />;
           }}
         />
-        {compared && <Bar dataKey="before" fill="var(--color-before)" fillOpacity={0.5} barSize={BAR / 2} radius={[3, 3, 0, 0]} isAnimationActive={false} />}
+        {compared && <Bar dataKey="before" fill="var(--color-before)" barSize={BAR / 2} radius={[3, 3, 0, 0]} isAnimationActive={false} />}
         <Bar dataKey="income" fill="var(--color-income)" barSize={compared ? BAR / 2 + 2 : BAR} radius={[3, 3, 0, 0]} isAnimationActive={false} />
       </BarChart>
     </ChartContainer>
@@ -122,7 +122,7 @@ export function RateChart({ data, period }: { data: RatePoint[]; period: number 
         <XAxis dataKey="label" {...AXIS} />
         <YAxis hide domain={["auto", "auto"]} />
         <ReferenceLine y={0} stroke="var(--border)" />
-        {period !== null && <ReferenceLine y={period} stroke="var(--chart-3)" strokeDasharray="3 4" />}
+        {period !== null && <ReferenceLine y={period} stroke="var(--soft)" strokeDasharray="3 4" />}
         <ChartTooltip
           cursor={{ stroke: "var(--border)" }}
           content={({ active, payload }: TooltipContentProps) => {

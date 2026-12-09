@@ -66,7 +66,7 @@ export function MonthlyChart({ data }: { data: MonthlyRow[] }) {
     incomeReal: { label: "Renda", color: "var(--positive)" },
     incomeEst: { label: "Renda estimada", color: "var(--positive)" },
     spentReal: { label: "Gasto realizado", color: "var(--soft)" },
-    spentKnown: { label: "Compromissos", color: "var(--soft)" },
+    spentKnown: { label: "Compromissos", color: "var(--bar-muted)" },
     spentEst: { label: "Gasto estimado", color: "var(--soft)" },
   } satisfies ChartConfig;
   return (
@@ -92,7 +92,7 @@ export function MonthlyChart({ data }: { data: MonthlyRow[] }) {
         <Bar dataKey="incomeReal" stackId="income" fill="var(--color-incomeReal)" barSize={BAR / 2} isAnimationActive={false} />
         <Bar dataKey="incomeEst" stackId="income" fill="var(--color-incomeEst)" fillOpacity={0.08} stroke="var(--color-incomeEst)" strokeDasharray="3 3" barSize={BAR / 2} isAnimationActive={false} />
         <Bar dataKey="spentReal" stackId="spent" fill="var(--color-spentReal)" barSize={BAR / 2} isAnimationActive={false} />
-        <Bar dataKey="spentKnown" stackId="spent" fill="var(--color-spentKnown)" fillOpacity={0.45} barSize={BAR / 2} isAnimationActive={false} />
+        <Bar dataKey="spentKnown" stackId="spent" fill="var(--color-spentKnown)" barSize={BAR / 2} isAnimationActive={false} />
         <Bar dataKey="spentEst" stackId="spent" fill="var(--color-spentEst)" fillOpacity={0.06} stroke="var(--color-spentEst)" strokeDasharray="3 3" barSize={BAR / 2} isAnimationActive={false} />
       </BarChart>
     </ChartContainer>
