@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BigAmount, DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, PropValue } from "@/components/detail-panel";
 import { ColorDot } from "@/components/color-dot";
+import { Segmented } from "@/components/segmented";
 import { HoldingGoalProp } from "@/features/goals/components/goal-controls";
 import { listGoalOptions, listHoldingGoalLabels, listHoldingOptions, type GoalOption, type HoldingOption } from "@/features/goals/queries";
 import { DistributionBar } from "@/features/investments/components/distribution-bar";
@@ -99,7 +100,8 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
   };
 
   const total = active.reduce((s, h) => s + h.balance, 0) + brokerage.reduce((s, a) => s + a.balance, 0);
-  const ranges = days[0] ? availableRanges(days[0].date, today) : [...RANGES];
+  const firstDay = days[0];
+  const ranges = firstDay ? availableRanges(firstDay.date, today) : [...RANGES];
   const range = ranges.includes(state.range) ? state.range : "all";
   const series = performanceSeries({ days, movements, from: rangeStart(range, today) });
   const first = series[0];
@@ -122,8 +124,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
               <div className="ml-auto">
                 <Segmented
                   label="Gráfico"
-                  options={(["balance", "earned"] as const).map((chart) => ({ key: chart, label: MODE_LABELS[chart], href: hrefFor(state, { chart }) }))}
-                  current={state.chart}
+                  items={(["balance", "earned"] as const).map((chart) => ({ key: chart, label: MODE_LABELS[chart], href: hrefFor(state, { chart }), selected: state.chart === chart }))}
                 />
               </div>
             </div>
@@ -155,13 +156,17 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
                 O saldo é gravado a cada sincronização. O gráfico aparece a partir do segundo dia gravado.
               </p>
             )}
-            {days[0] && (
+            {firstDay && (
               <div className="mt-3">
                 <Segmented
                   label="Período"
-                  options={RANGES.map((r) => ({ key: r, label: RANGE_LABELS[r], href: ranges.includes(r) ? hrefFor(state, { range: r }) : null }))}
-                  current={range}
-                  disabledTitle={`Histórico começa em ${formatShortDate(days[0].date)}`}
+                  items={RANGES.map((r) => ({
+                    key: r,
+                    label: RANGE_LABELS[r],
+                    href: ranges.includes(r) ? hrefFor(state, { range: r }) : null,
+                    selected: range === r,
+                    off: `Histórico começa em ${formatShortDate(firstDay.date)}`,
+                  }))}
                 />
               </div>
             )}
@@ -385,37 +390,3 @@ async function HoldingDetail({
 
 const pctOf = (part: number, whole: number) => `${((part / whole) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
-/** A segmented control of links; an option without href shows dimmed, not clickable. */
-function Segmented<K extends string>({
-  label,
-  options,
-  current,
-  disabledTitle,
-}: {
-  label: string;
-  options: { key: K; label: string; href: string | null }[];
-  current: K;
-  disabledTitle?: string;
-}) {
-  return (
-    <nav aria-label={label} className="inline-flex rounded-lg border border-border bg-sunken p-0.5 text-xs">
-      {options.map((option) =>
-        option.href === null ? (
-          <span key={option.key} title={disabledTitle} className="rounded-md px-2.5 py-0.5 text-soft opacity-40">
-            {option.label}
-          </span>
-        ) : (
-          <Link
-            key={option.key}
-            href={option.href}
-            scroll={false}
-            aria-current={current === option.key ? "true" : undefined}
-            className={`rounded-md px-2.5 py-0.5 ${current === option.key ? "bg-card text-foreground shadow-sm" : "text-soft hover:text-foreground"}`}
-          >
-            {option.label}
-          </Link>
-        ),
-      )}
-    </nav>
-  );
-}

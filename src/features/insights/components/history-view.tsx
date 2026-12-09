@@ -24,7 +24,7 @@ import { pick, spendingInsights } from "../rules";
 import { CompositionChart, GroupChart, IncomeChart, RateChart, ResultChart } from "./history-charts";
 import { COMPOSITION, type ChartSeries } from "./series";
 import { CardNote, InsightCard, Insights, Legend } from "./insight-card";
-import { Segmented } from "./segmented";
+import { Segmented } from "@/components/segmented";
 
 export type HistoryState = {
   preset: HistoryPreset | "custom";

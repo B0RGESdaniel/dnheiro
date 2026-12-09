@@ -29,6 +29,7 @@ import type { RecurringInput } from "../schema";
 import { expectedDate } from "../schedule";
 import { Money } from "@/features/privacy/components/money";
 import { RecurringForm } from "./recurring-form";
+import { Callout } from "@/components/callout";
 
 type Option = { id: string; name: string; color?: string };
 
@@ -390,7 +391,7 @@ function LateBlock({ item, entry }: { item: RecurringListItem; entry: PanelLate 
     entry.charges.reduce((best, c) => (Math.abs(Math.abs(amount) - c.expectedAmount) < Math.abs(Math.abs(amount) - best.expectedAmount) ? c : best));
 
   return (
-    <div className={`space-y-2.5 rounded-xl bg-warning-soft p-3.5 ${pending ? "opacity-60" : ""}`}>
+    <Callout tone="warning" className={pending ? "opacity-60" : ""}>
       <p>
         <span className="text-warning">Não veio em {name}</span>{" "}
         <span className="text-muted-foreground tabular-nums">(esperado {formatShortDate(entry.expected)}, <Money cents={entry.amount} />)</span>
@@ -442,7 +443,7 @@ function LateBlock({ item, entry }: { item: RecurringListItem; entry: PanelLate 
           </ul>
         ))}
       {error && <p className="text-destructive">{error}</p>}
-    </div>
+    </Callout>
   );
 }
 

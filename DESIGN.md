@@ -66,11 +66,36 @@ typography:
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.33
+  group:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 500
+    lineHeight: 1.35
+  figure-sm:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "28px"
+    fontWeight: 300
+    lineHeight: 1
+    letterSpacing: "-0.03em"
+    fontFeature: "\"tnum\""
+  panel-top:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "26px"
+    fontWeight: 500
+    lineHeight: 1.25
+    letterSpacing: "-0.015em"
+  hero-phone:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "44px"
+    fontWeight: 300
+    lineHeight: 1
+    letterSpacing: "-0.035em"
+    fontFeature: "\"tnum\""
 rounded:
   sm: "6px"
   md: "8px"
   row: "10px"
-  block: "16px"
+  block: "18px"
   full: "9999px"
 spacing:
   page-x: "48px"
@@ -81,20 +106,29 @@ components:
   block:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.block}"
-    padding: "{spacing.cell}"
+    padding: "24px 28px"
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.canvas}"
     rounded: "{rounded.md}"
-    padding: "8px 14px"
+    height: "36px"
+    padding: "8px 16px"
   button-secondary:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
-    padding: "8px 14px"
+    height: "36px"
+    padding: "8px 16px"
+  button-sm:
+    rounded: "{rounded.md}"
+    height: "32px"
+    padding: "0 12px"
+  button-icon:
+    rounded: "{rounded.md}"
+    size: "32px"
   nav-active:
-    backgroundColor: "{colors.surface-raised}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.brand-soft}"
+    textColor: "{colors.primary}"
 ---
 
 # Design System: dnheiro
@@ -164,7 +198,7 @@ One family, **Geist**, with tabular figures on the body; Geist Mono only for rul
 - **Section title** (600, 17px, tracking −0.01em, `.t-section`, always Ink): the title of a card, a list section or a panel section, with the count in Text Muted ("Transações 4") and a plain link on the right ("Ver todas"). A title is always above the rows under it in size and weight; a group row is 15px 500, between the title and its 14px children. In a list screen the rows are a hair under Ink (`text-row`, #d8d8dc: name and amount; what is muted stays muted, income stays green), so the title stands above them; 12px from the title to its first row and 44px between sections; sections and rows are split by empty space only, never by a divider.
 - **Body** (14px): rows, forms, buttons, and the detail panel's properties and lists.
 - **Row amount** (14px, 600, Ink; income in green): the value on the right of a list row, in every list and panel.
-- **Caption** (13px, `.t-caption`, Text Secondary): the line under a figure, a row's subtitle, a panel's line of facts.
+- **Caption** (13px, `.t-caption` or `text-caption`, Text Secondary): the line under a figure, a row's subtitle, a panel's line of facts.
 - **Label** (12px, Text Muted): dates, counts, metadata.
 
 Weights are 300 (figures), 400, 500 (headlines, group rows) and 600 (section titles, row amounts, the day header in Transações). No ad-hoc sizes: a new role goes here first.
@@ -175,7 +209,7 @@ Weights are 300 (figures), 400, 500 (headlines, group rows) and 600 (section tit
 
 ## Layout
 
-**App shell.** Sidebar on the left (232px, same color as the canvas, border on the right): wordmark, the seven screens with icons, then accounts (balance) and cards (bill, "vence 10/12" as muted subtitle), and at the bottom Ajustes, Ocultar valores and the last sync. Active item: Raised background, Ink text, no accent border. On phones: bottom tab bar (Início, Transações, Recorrentes, Contas, Mais).
+**App shell.** Sidebar on the left (232px, same color as the canvas, border on the right): wordmark, the seven screens with icons, then accounts (balance) and cards (bill, "vence 10/12" as muted subtitle), and at the bottom Ajustes, Ocultar valores and the last sync. Active item: Brand Soft background, Primary text, no accent border. On phones: bottom tab bar (Início, Transações, Recorrentes, Contas, Mais).
 
 **Início (Polar).** Separate cards (`rounded-2xl`, 1px border, `bg-card`, 16px apart) in two columns, up to 1600px wide: a wide one and one on the right (400px, 500px from xl, 620px from 2xl), each stacking its cards at its own height.
 - Left: Gasto do mês, with a link to Categorias: "X restantes" at hero size ("acima" in red when over) and "de Y orçados" below it, the month's cumulative spending as a blue line with a light fill, against a dashed pace line; below it, A revisar (below) in its own card.
@@ -210,18 +244,33 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 
 ## Elevation & Shape
 
-- Blocks: 1px Border, 16px radius, no shadow. Rows: 10px radius on hover/selected.
+- Blocks (`.card`): 1px Border, 18px radius (`rounded-2xl`), 20px padding (24px × 28px from `lg`), no shadow. Rows: 10px radius on hover/selected.
 - Buttons and inputs: 8px radius. Badges: 6px radius, 12px text.
 - Shadows only on floating layers (menus, dialogs, the panel over the list on phones).
 - Progress bars: 6px tall, round ends, track in `bar-soft`.
 
 ## Components
 
-- **Buttons**: always shadcn `<Button>`. Default = Primary fill with dark text (one per view); `outline` = secondary (Input border, Surface fill); `ghost` for icon buttons like "⋯" and X. Clickable rows, chips and inline-edit cells stay plain `<button>`.
-- **Menu** ("⋯"): shadcn `DropdownMenu` on Popover, Input border, 12px radius; destructive item in Negative after a separator.
-- **Segmented control**: Surface-sunken track, selected segment Raised with Ink text.
+- **Buttons**: always shadcn `<Button>`. Default = Primary fill with dark text (one per view); `outline` = secondary (Input border, Surface fill); `ghost` for icon buttons like "⋯" and X; `quiet` for a small action inside a line of text ("desvincular", "Agora não"). Clickable rows, chips and inline-edit cells stay plain `<button>`. Three sizes, by place:
+  - `default` (36px): a dialog's or form's footer.
+  - `sm` (32px): the screen header, the panel bar, callouts, the selection bar, actions inside a card.
+  - `icon-sm` (32px): every icon button (X, "⋯", "+", the month arrows, a chart's settings).
+  - On the phone `sm` and `icon-sm` get an invisible 44px touch area around them; the drawing doesn't grow. No `xs`, `lg` or ad-hoc heights.
+- **Create**: in the screen header, always the icon "+" (`outline icon-sm`): straight to the dialog when there is one kind (aria-label "Nova meta"), a menu when there are several (aria-label "Criar"). Ajustes, a configuration page, keeps "+ Nova regra" inside its card, at `sm`.
+- **Menu** ("⋯"): shadcn `DropdownMenu` on Popover, Input border, 12px radius; the trigger is always `MoreButton` (`components/more-button.tsx`). See Menus and dialogs.
+- **Segmented control** (`components/segmented.tsx`, and the `Tabs` in Ajustes): Surface-sunken track, 28px segments at 13px, selected segment Raised with Ink text, no shadow.
+- **Callout** (`components/callout.tsx`): a question or a warning inside a panel; Brand Soft or Warning Soft fill, 14px radius, 14px padding, no border; its buttons `sm`, default or `outline`, no overrides.
 - **Charts**: shadcn `chart` (Recharts) with the theme tokens; 1.75px line in Primary, fill at 10% opacity, dashed reference line in `chart-3`, a dot with a soft halo on today.
 - **Money**: always through `<Money cents>` (privacy mode). With values hidden, figures read "R$ ••••" at the same size, so the layout doesn't jump.
+
+## Menus and dialogs
+
+- **The "⋯" in order:** "Editar", then the actions on the item's state (Nova regra, Encerrar, Concluir, Arquivar, Conectar ao Open Finance…), then a separator and "Excluir" in red. No icons on the items; one width (`min-w-48`).
+- **The label matches the dialog.** "Editar" opens "Editar <tipo>" (conta, cartão, categoria, meta, recorrente, tag) with every editable field of the item and nothing else; a group, which has only a name, is "Renomear" → "Renomear grupo". A dialog never holds an action that has its own item (connecting, deleting).
+- **Excluir lives only in the "⋯".** An edit dialog doesn't delete. Where the item has no "⋯" (a category rule, a tag's rule), the dialog's footer has it on the left.
+- **Footer** (`FormFooter`, `components/form-footer.tsx`): "Cancelar" (outline) then the main action on the right, both `default`; the destructive one (`DangerButton`) on the left, ghost in red.
+- **Confirm** (`useConfirm`): the title is the question with the verb, the kind and the name (`Excluir a meta "Viagem"?`); the description always says the effect on the rest; the button is the verb. Red (`destructive`) only for what can't be undone in the same place: Excluir, Desconectar, Desfazer. A state change with effects on other data (Encerrar, Concluir, Arquivar, Tirar) confirms without red; its reverse (Reativar, Reabrir, Desarquivar) doesn't confirm.
+- **Inline actions** in a line of text are lowercase `quiet` links ("desvincular", "tirar"), and the confirm uses the same verb.
 
 ## Do's and Don'ts
 

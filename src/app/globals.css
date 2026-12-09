@@ -72,6 +72,11 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Type roles as sizes (DESIGN.md, Typography): text-caption for the 13px line, text-group for the 15px group row. */
+  --text-caption: 13px;
+  --text-caption--line-height: 1.4;
+  --text-group: 15px;
+  --text-group--line-height: 1.35;
 }
 
 body {
@@ -84,7 +89,7 @@ body {
   }
   /* The building block of every page: a surface one step above the canvas. */
   .card {
-    @apply rounded-xl border border-border bg-card p-5 text-card-foreground;
+    @apply rounded-2xl border border-border bg-card p-5 text-card-foreground lg:px-7 lg:py-6;
   }
   /* Type roles (DESIGN.md, Typography). Size, weight and tracking only; color stays with the element, except the section title, always Ink above the rows. */
   .t-title {
@@ -107,7 +112,7 @@ body {
     @apply text-[26px] leading-[1.25] font-light tracking-[-0.03em] tabular-nums;
   }
   .t-caption {
-    @apply text-[13px] leading-[1.4];
+    @apply text-caption;
   }
   /* A page's content outside its summary card: flat on the canvas, rows split by space, not lines. */
   .flat {

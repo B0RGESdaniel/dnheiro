@@ -24,6 +24,7 @@ import { AccountName } from "@/features/accounts/components/account-name";
 import { Money } from "@/features/privacy/components/money";
 import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/option-select";
+import { Callout } from "@/components/callout";
 
 export type PanelOptions = {
   categories: CategoryOption[];
@@ -244,7 +245,7 @@ export function TransactionPanel({
         )}
 
         {rule && (
-          <div className="mt-6 space-y-2 rounded-lg bg-brand-soft p-3 text-sm">
+          <Callout className="mt-6">
             {rule.stage === "suggest" ? (
               <>
                 <div className="flex items-start justify-between gap-2">
@@ -266,7 +267,7 @@ export function TransactionPanel({
                 </Button>
               </div>
             )}
-          </div>
+          </Callout>
         )}
 
         <PanelBlocks>

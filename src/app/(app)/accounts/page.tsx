@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
+import { Segmented } from "@/components/segmented";
 import { DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, PropValue } from "@/components/detail-panel";
 import { AccountActions } from "@/features/accounts/components/account-actions";
 import { InvestmentToggle } from "@/features/accounts/components/investment-toggle";
@@ -130,19 +131,11 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
           <section aria-label="Patrimônio" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="t-section">Patrimônio</h2>
-              <nav aria-label="Período" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-xs">
-                {RANGES.map((range) => (
-                  <Link
-                    key={range}
-                    href={hrefFor(state, { range })}
-                    scroll={false}
-                    aria-current={state.range === range ? "true" : undefined}
-                    className={`rounded-md px-2.5 py-0.5 ${state.range === range ? "bg-card text-foreground shadow-sm" : "text-soft hover:text-foreground"}`}
-                  >
-                    {RANGE_LABELS[range]}
-                  </Link>
-                ))}
-              </nav>
+              <Segmented
+                label="Período"
+                className="ml-auto"
+                items={RANGES.map((range) => ({ key: range, label: RANGE_LABELS[range], href: hrefFor(state, { range }), selected: state.range === range }))}
+              />
               <NetWorthSettings
                 view={state.view}
                 viewHrefs={{ net: hrefFor(state, { view: "net" }), split: hrefFor(state, { view: "split" }) }}

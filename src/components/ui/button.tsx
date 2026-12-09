@@ -10,27 +10,33 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary-hover",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "bg-destructive text-canvas hover:bg-destructive/90 focus-visible:ring-destructive/40",
         outline: "border border-input hover:bg-sunken",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // A small secondary action inside a line of text ("desvincular", "ver fatura").
+        quiet: "text-xs font-normal text-muted-foreground underline-offset-4 hover:text-foreground hover:underline",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
         xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
+        // 32px everywhere; on the phone an invisible 44px touch area around it (DESIGN.md, Buttons).
+        sm: "relative h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 max-sm:after:absolute max-sm:after:-inset-y-1.5 max-sm:after:inset-x-0",
         lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
         icon: "size-9",
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
+        "icon-sm": "relative size-8 max-sm:after:absolute max-sm:after:-inset-1.5",
         "icon-lg": "size-10",
       },
     },
     // A link reads as text: no box, whatever the size.
-    compoundVariants: [{ variant: "link", class: "h-auto p-0 has-[>svg]:p-0" }],
+    compoundVariants: [
+      { variant: "link", class: "h-auto p-0 has-[>svg]:p-0" },
+      { variant: "quiet", class: "h-auto p-0 has-[>svg]:p-0" },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",

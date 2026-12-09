@@ -125,7 +125,7 @@ const daysIn = (month: YearMonth) => Number(addDays(monthRange(month).end, -1).s
 
 /** A card of the page. */
 function Cell({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={`rounded-2xl border border-border bg-card p-5 lg:px-7 lg:py-6 ${className ?? ""}`}>{children}</section>;
+  return <section className={`card ${className ?? ""}`}>{children}</section>;
 }
 
 function CellTitle({ title, count, link, className }: { title: string; count?: number; link?: { href: string; label: string }; className?: string }) {

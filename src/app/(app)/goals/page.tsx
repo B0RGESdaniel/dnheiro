@@ -27,6 +27,7 @@ import { formatShortDate, formatYearMonth, todayInSaoPaulo, type IsoDate, type Y
 import { shortInvestmentName } from "@/features/net-worth/net-worth";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
+import { Callout } from "@/components/callout";
 
 export default function GoalsPage({ searchParams }: PageProps<"/goals">) {
   return (
@@ -249,10 +250,12 @@ function GoalDetail({ goal, month }: { goal: GoalView; month: YearMonth }) {
       />
 
       {goal.toWithdraw > 0 && (
-        <p className="mt-4 rounded-lg border border-warning/35 bg-warning-soft/70 p-3 text-[13px]">
+        <Callout tone="warning" className="mt-4">
+          <p>
           Resgate <b className="font-medium"><Money cents={goal.toWithdraw} /></b> das aplicações para cobrir o que a meta pagou (disponível <Money cents={goal.available} />). Zera
           sozinho quando o Pluggy mostrar o resgate; se não mostrar, use &ldquo;Já resgatei&rdquo; no gasto.
-        </p>
+          </p>
+        </Callout>
       )}
 
       <PanelSection>

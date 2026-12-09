@@ -14,6 +14,7 @@ import { pairTransfer, rejectTransfer } from "@/features/transfers/actions";
 import { formatIsoDate, formatYearMonth } from "@/lib/dates";
 import type { ReviewQuestion, ReviewSplit } from "../items";
 import { Money } from "@/features/privacy/components/money";
+import { Callout } from "@/components/callout";
 
 type Result = { ok: true } | { ok: false; message: string };
 
@@ -54,9 +55,9 @@ export function TransactionQuestions({
   return (
     <div className={`space-y-3 ${pending ? "opacity-60" : ""}`}>
       {open.map((q) => (
-        <div key={q.key} className="space-y-2.5 rounded-lg bg-brand-soft p-3 text-sm">
+        <Callout key={q.key}>
           <Question question={q} transactionId={transactionId} amount={amount} pending={pending} answer={(action) => answer(q.key, action)} />
-        </div>
+        </Callout>
       ))}
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
@@ -102,7 +103,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                 <Button disabled={pending} onClick={() => link(true)} size="sm">
                   Sim, o valor mudou
                 </Button>
-                <Button disabled={pending} onClick={() => link()} variant="outline" size="sm" className="bg-card">
+                <Button disabled={pending} onClick={() => link()} variant="outline" size="sm">
                   Sim, só neste período
                 </Button>
               </>
@@ -111,7 +112,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                 Sim, é
               </Button>
             )}
-            <Button disabled={pending} onClick={reject} variant="outline" size="sm" className="bg-card">
+            <Button disabled={pending} onClick={reject} variant="outline" size="sm">
               Não, é avulsa
             </Button>
           </div>
@@ -135,7 +136,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                     {formatIsoDate(tx.date)} · <AccountName name={tx.accountName} color={tx.accountColor} />
                   </span>
                 </span>
-                <Button disabled={pending} onClick={() => answer(() => pairTransfer(id, tx.id))} variant="outline" size="sm" className="bg-card">
+                <Button disabled={pending} onClick={() => answer(() => pairTransfer(id, tx.id))} variant="outline" size="sm">
                   É esta
                 </Button>
               </li>
@@ -146,7 +147,6 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
             onClick={() => answer(() => rejectTransfer(id, q.inflows.map((t) => t.id)))}
             variant="outline"
             size="sm"
-            className="bg-card px-3"
           >
             Não é transferência
           </Button>
@@ -166,7 +166,6 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                 onClick={() => answer(() => acceptProjectSuggestion(id, p.id))}
                 variant={single ? "default" : "outline"}
                 size="sm"
-                className="px-3"
               >
                 <ColorDot color={p.color} className="size-1.5" />
                 {single ? "Sim, é" : p.name}
@@ -177,7 +176,6 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
               onClick={() => answer(() => rejectProjectSuggestion(id, q.projects.map((p) => p.id)))}
               variant="outline"
               size="sm"
-              className="bg-card px-3"
             >
               {single ? "Não é" : "Nenhuma"}
             </Button>
@@ -201,7 +199,6 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
                 onClick={() => answer(() => linkSettlement(s.id, id))}
                 variant={single ? "default" : "outline"}
                 size="sm"
-                className="px-3"
               >
                 {single ? "Sim, é" : s.description}
               </Button>
@@ -211,7 +208,6 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
               onClick={() => answer(() => rejectSettlement(id, q.splits.map((s) => s.id)))}
               variant="outline"
               size="sm"
-              className="bg-card px-3"
             >
               {single ? "Não é" : "Nenhuma"}
             </Button>
@@ -231,7 +227,7 @@ function Question({ question: q, transactionId: id, amount, pending, answer }: Q
             <Button disabled={pending} onClick={() => answer(markIncome)} size="sm">
               Sim, é renda
             </Button>
-            <Button disabled={pending} onClick={() => answer(async () => ({ ok: true }))} variant="outline" size="sm" className="bg-card">
+            <Button disabled={pending} onClick={() => answer(async () => ({ ok: true }))} variant="outline" size="sm">
               Não, é regular
             </Button>
           </div>

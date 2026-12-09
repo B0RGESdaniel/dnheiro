@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { PageStyle } from "@/components/page-style";
 import { HistoryView, type HistoryState } from "@/features/insights/components/history-view";
 import { ProjectionsView } from "@/features/insights/components/projections-view";
-import { Segmented } from "@/features/insights/components/segmented";
+import { Segmented } from "@/components/segmented";
 import { comparisonWindow, customWindow, isHistoryPreset, presetWindow, type HistoryComparison } from "@/features/insights/history";
 import { getFirstMonth } from "@/features/insights/queries";
 import { currentYearMonth, isValidYearMonth } from "@/lib/dates";
