@@ -21,7 +21,7 @@ export function NewMenu({ groups }: { groups: Option[] }) {
             <Plus aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuContent align="end" className="min-w-48">
           <DropdownMenuItem onSelect={() => setDialog("category")}>Nova categoria</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("group")}>Novo grupo</DropdownMenuItem>
         </DropdownMenuContent>

@@ -19,7 +19,7 @@ export function NewAccountMenu() {
             <Plus aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuContent align="end" className="min-w-48">
           <DropdownMenuItem onSelect={() => setDialog("checking")}>Nova conta</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("credit")}>Novo cartão</DropdownMenuItem>
         </DropdownMenuContent>
