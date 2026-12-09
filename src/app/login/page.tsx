@@ -12,7 +12,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex flex-1 items-center justify-center p-8">
       <div className="w-full max-w-sm space-y-6 text-center">
-        <h1 className="text-2xl font-semibold">dnheiro</h1>
+        <h1 className="text-2xl font-semibold"><span className="text-primary">dn</span>heiro</h1>
         <Suspense>
           <LoginStatus searchParams={searchParams} />
         </Suspense>

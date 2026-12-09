@@ -44,7 +44,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <Link href="/" className="px-2 py-1 text-base font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
-          dnheiro<span className="text-primary">.</span>
+          <span className="text-primary">dn</span>heiro
         </Link>
       </SidebarHeader>
       <SidebarContent>
