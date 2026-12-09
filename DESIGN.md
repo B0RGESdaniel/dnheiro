@@ -145,7 +145,7 @@ Two references, one per kind of screen:
 
 **Key characteristics**
 - Near-black canvas, surfaces one step up, borders barely visible. Contrast comes from the figures, not from boxes.
-- Hero figures large and light (56px, weight 300); secondary figures at 32px or 20px, also light.
+- Hero figures large and light (56px, weight 300); a card's main figure at 40px and the one beside it at 28px, also light.
 - One accent (blue). Green only for money coming in, orange for "needs attention", red for alerts. Everything else is neutral.
 - Less text on screen: no legends that repeat what a mark already shows, rare actions in a "⋯" menu.
 - New screens and big changes start as an HTML mock in this language, approved before implementation.
@@ -242,11 +242,14 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 
 **Phone.** One column, the hero at 44px, the chart 100px tall, cells become separate blocks, A revisar rows put the category under the description. Touch targets at least 44px.
 
-## Elevation & Shape
+## Elevation & Depth
 
-- Blocks (`.card`): 1px Border, 18px radius (`rounded-2xl`), 20px padding (24px × 28px from `lg`), no shadow. Rows: 10px radius on hover/selected.
-- Buttons and inputs: 8px radius. Badges: 6px radius, 12px text.
-- Shadows only on floating layers (menus, dialogs, the panel over the list on phones).
+Flat. Depth comes from tonal steps (Canvas → Surface → Raised) and a 1px Border, never from shadows on in-page blocks. Shadows only on floating layers (menus, dialogs, chart tooltips, the panel over the list on phones).
+
+## Shapes
+
+- Blocks (`.card`): 1px Border, 18px radius (`rounded-2xl`), 20px padding (24px × 28px from `lg`). Rows: 10px radius on hover/selected.
+- Buttons and inputs: 8px radius. Badges: 6px radius, 12px text. Pills and chips fully rounded.
 - Progress bars: 6px tall, round ends, track in `bar-soft`.
 
 ## Components
@@ -257,13 +260,13 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
   - `icon-sm` (32px): every icon button (X, "⋯", "+", the month arrows, a chart's settings).
   - On the phone `sm` and `icon-sm` get an invisible 44px touch area around them; the drawing doesn't grow. No `xs`, `lg` or ad-hoc heights.
 - **Create**: in the screen header, always the icon "+" (`outline icon-sm`): straight to the dialog when there is one kind (aria-label "Nova meta"), a menu when there are several (aria-label "Criar"). Ajustes, a configuration page, keeps "+ Nova regra" inside its card, at `sm`.
-- **Menu** ("⋯"): shadcn `DropdownMenu` on Popover, Input border, 12px radius; the trigger is always `MoreButton` (`components/more-button.tsx`). See Menus and dialogs.
+- **Menu** ("⋯"): shadcn `DropdownMenu` on Popover, Input border, 12px radius; the trigger is always `MoreButton` (`components/more-button.tsx`). See Menus and dialogs below.
 - **Segmented control** (`components/segmented.tsx`, and the `Tabs` in Ajustes): Surface-sunken track, 28px segments at 13px, selected segment Raised with Ink text, no shadow.
 - **Callout** (`components/callout.tsx`): a question or a warning inside a panel; Brand Soft or Warning Soft fill, 14px radius, 14px padding, no border; its buttons `sm`, default or `outline`, no overrides.
 - **Charts**: shadcn `chart` (Recharts) with the theme tokens; 1.75px line in Primary, fill at 10% opacity, dashed reference line in `chart-3`, a dot with a soft halo on today.
 - **Money**: always through `<Money cents>` (privacy mode). With values hidden, figures read "R$ ••••" at the same size, so the layout doesn't jump.
 
-## Menus and dialogs
+### Menus and dialogs
 
 - **The "⋯" in order:** "Editar", then the actions on the item's state (Nova regra, Encerrar, Concluir, Arquivar, Conectar ao Open Finance…), then a separator and "Excluir" in red. No icons on the items; one width (`min-w-48`).
 - **The label matches the dialog.** "Editar" opens "Editar <tipo>" (conta, cartão, categoria, meta, recorrente, tag) with every editable field of the item and nothing else; a group, which has only a name, is "Renomear" → "Renomear grupo". A dialog never holds an action that has its own item (connecting, deleting).

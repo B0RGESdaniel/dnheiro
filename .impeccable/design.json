@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-09T17:00:28-03:00",
+  "generatedAt": "2026-12-09T17:02:31-03:00",
   "title": "Design System: dnheiro",
   "extensions": {
     "colorMeta": {
@@ -359,7 +359,7 @@
     "overview": "Opening the app answers, without a click, how much is left to spend this month and what needs a decision. Everything else sits one step behind.\n\nTwo references, one per kind of screen:\n- Início follows Polar: separate bordered cards in two columns, a dominant figure in light weight, a wide chart with room to breathe, little else.\n- List screens follow Copilot: flat rows on the canvas, a detail panel on the right, no chips or labels that repeat what another element already says.\n\nDark only. There is no light theme and no theme toggle; `dark` is fixed on `<html>` (`src/app/layout.tsx`) so shadcn's `dark:` variants apply. Tailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token in `src/app/globals.css` (`:root`); the hex values in the frontmatter are those tokens.",
     "keyCharacteristics": [
       "Near-black canvas, surfaces one step up, borders barely visible. Contrast comes from the figures, not from boxes.",
-      "Hero figures large and light (56px, weight 300); secondary figures at 32px or 20px, also light.",
+      "Hero figures large and light (56px, weight 300); a card's main figure at 40px and the one beside it at 28px, also light.",
       "One accent (blue). Green only for money coming in, orange for \"needs attention\", red for alerts. Everything else is neutral.",
       "Less text on screen: no legends that repeat what a mark already shows, rare actions in a \"⋯\" menu.",
       "New screens and big changes start as an HTML mock in this language, approved before implementation."

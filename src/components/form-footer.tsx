@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 
 /**
- * A dialog's footer (DESIGN.md, Menus and dialogs): "Cancelar" (outline) then the main action, both default
+ * A dialog's footer (DESIGN.md, Components > Menus and dialogs): "Cancelar" (outline) then the main action, both default
  * size, on the right; a destructive action, only where the item has no "⋯", on the left. Pass `onCancel` when
  * the form is not inside a Dialog (DialogClose needs one).
  */
