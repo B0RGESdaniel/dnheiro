@@ -2,6 +2,7 @@
 
 import { useFieldArray, useWatch } from "react-hook-form";
 import { SelectField, TextField } from "@/components/form-fields";
+import { FormFooter } from "@/components/form-footer";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/action-result";
@@ -123,14 +124,11 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
       </FieldGroup>
 
       {rootError && <FieldError>{rootError}</FieldError>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={pending}>
-          Cancelar
-        </Button>
+      <FormFooter onCancel={onCancel}>
         <Button type="submit" disabled={pending}>
           {pending ? "Salvando…" : submitLabel}
         </Button>
-      </div>
+      </FormFooter>
     </form>
   );
 }

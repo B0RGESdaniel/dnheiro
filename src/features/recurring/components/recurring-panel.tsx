@@ -2,15 +2,18 @@
 
 import { usePrivacy } from "@/features/privacy/use-privacy";
 import { maskMoney } from "@/features/privacy/privacy";
-import { ChevronDown, Ellipsis } from "lucide-react";
-import { useState, useTransition, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { PanelBlock, PanelBlocks, PanelFigure, PanelNote, PanelSection, PanelTop, PanelTxRows, chipClass } from "@/components/detail-panel";
 import { ColorPill } from "@/components/color-pill";
 import { OptionSelect } from "@/components/option-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { FormFooter } from "@/components/form-footer";
+import { MoreButton } from "@/components/more-button";
+import { useRun } from "@/lib/use-run";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { formatIsoDate, formatShortDate, formatYearMonth } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -68,90 +71,96 @@ function toInput(item: RecurringListItem): RecurringInput {
   };
 }
 
-type Result = { ok: true } | { ok: false; message?: string; fieldErrors?: Partial<Record<string, string>> };
-
-function useAction() {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  function run(action: () => Promise<Result>, onDone?: () => void) {
-    setError(null);
-    startTransition(async () => {
-      const result = await action();
-      if (result.ok) return onDone?.();
-      // Form actions answer per field; the chips show the first one.
-      const fieldError = result.fieldErrors ? Object.values(result.fieldErrors).find(Boolean) : undefined;
-      setError(result.message ?? fieldError ?? "Não foi possível salvar");
-    });
-  }
-  return { pending, error, run };
+/** "Editar recorrente": amount, day, identification, category, account and start; linked occurrences stay. */
+function EditRecurringDialog({
+  item,
+  accounts,
+  categories,
+  open,
+  onClose,
+}: {
+  item: RecurringListItem;
+  accounts: Option[];
+  categories: Option[];
+  open: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Editar recorrente</DialogTitle>
+          <DialogDescription>Valor, dia e como as transações são reconhecidas. As ocorrências já vinculadas continuam.</DialogDescription>
+        </DialogHeader>
+        {open && (
+          <RecurringForm
+            defaults={toInput(item)}
+            accounts={accounts}
+            categories={categories}
+            submitLabel="Salvar"
+            onSubmit={(input) => updateRecurring(item.id, input)}
+            onDone={onClose}
+            onCancel={onClose}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 /**
- * The panel's "⋯": editing the amount, day and identification rule, ending (or reactivating) and deleting.
- * The category is a property in the body. The dialogs live outside the menu, which unmounts on close.
+ * The panel's "⋯": Editar, Encerrar (or Reativar), Excluir. The category is a property in the body.
+ * The dialog lives outside the menu, which unmounts on close.
  */
 export function RecurringActions({ item, accounts, categories }: { item: RecurringListItem; accounts: Option[]; categories: Option[] }) {
-  const { pending, error, run } = useAction();
+  const { pending, error, run } = useRun();
   const confirm = useConfirm();
-  const [dialog, setDialog] = useState<"rule" | null>(null);
-  const close = () => setDialog(null);
+  const [editing, setEditing] = useState(false);
+
+  async function end() {
+    const confirmed = await confirm({
+      title: `Encerrar o recorrente "${item.name}"?`,
+      description: "Deixa de ser esperado a partir de hoje e sai das próximas cobranças. As ocorrências continuam; dá para reativar.",
+      action: "Encerrar",
+    });
+    if (confirmed) run(() => setRecurringEnded(item.id, true));
+  }
+
+  async function remove() {
+    const confirmed = await confirm({
+      title: `Excluir o recorrente "${item.name}"?`,
+      description: "As transações continuam, só deixam de ser ocorrências.",
+      action: "Excluir",
+      destructive: true,
+    });
+    if (confirmed) run(() => deleteRecurring(item.id));
+  }
+
   return (
     <>
-      {error && <span className="truncate text-xs text-destructive">{error}</span>}
+      {error && <span className="truncate text-xs text-negative">{error}</span>}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-xs" aria-label="Mais ações" disabled={pending}>
-            <Ellipsis aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuItem onSelect={() => setDialog("rule")}>Editar valor, dia e identificação</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => run(() => setRecurringEnded(item.id, !item.endedAt))}>
-            {item.endedAt ? "Reativar recorrente" : "Encerrar recorrente"}
-          </DropdownMenuItem>
+        <MoreButton disabled={pending} />
+        <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuItem onSelect={() => setEditing(true)}>Editar</DropdownMenuItem>
+          {item.endedAt ? (
+            <DropdownMenuItem onSelect={() => run(() => setRecurringEnded(item.id, false))}>Reativar</DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={end}>Encerrar</DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={async () => {
-              const confirmed = await confirm({
-                title: `Excluir "${item.name}"?`,
-                description: "As transações continuam, só deixam de ser ocorrências.",
-                action: "Excluir",
-                destructive: true,
-              });
-              if (confirmed) run(() => deleteRecurring(item.id));
-            }}
-          >
+          <DropdownMenuItem variant="destructive" onSelect={remove}>
             Excluir
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-
-      <Dialog open={dialog === "rule"} onOpenChange={(open) => !open && close()}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Editar &ldquo;{item.name}&rdquo;</DialogTitle>
-            <DialogDescription>Valor, dia e como as transações são reconhecidas. As ocorrências já vinculadas continuam.</DialogDescription>
-          </DialogHeader>
-          {dialog === "rule" && (
-            <RecurringForm
-              defaults={toInput(item)}
-              accounts={accounts}
-              categories={categories}
-              submitLabel="Salvar"
-              onSubmit={(input) => updateRecurring(item.id, input)}
-              onDone={close}
-              onCancel={close}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <EditRecurringDialog item={item} accounts={accounts} categories={categories} open={editing} onClose={() => setEditing(false)} />
     </>
   );
 }
 
 function CategoryDialog({ item, categories, onClose }: { item: RecurringListItem; categories: Option[]; onClose: () => void }) {
-  const { pending, error, run } = useAction();
+  const { pending, error, run } = useRun();
   const [categoryId, setCategoryId] = useState<string | null>(item.categoryId);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -169,15 +178,12 @@ function CategoryDialog({ item, categories, onClose }: { item: RecurringListItem
           searchable
           options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
         />
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        <DialogFooter>
-          <Button variant="outline" disabled={pending} onClick={onClose}>
-            Cancelar
-          </Button>
+        {error && <p className="text-sm text-negative">{error}</p>}
+        <FormFooter onCancel={onClose}>
           <Button disabled={pending} onClick={() => run(() => updateRecurring(item.id, { ...toInput(item), categoryId }), onClose)}>
             Salvar
           </Button>
-        </DialogFooter>
+        </FormFooter>
       </DialogContent>
     </Dialog>
   );
@@ -247,25 +253,7 @@ function RuleChips({ item, accounts, categories }: { item: RecurringListItem; ac
           )}
         </div>
       </div>
-      <Dialog open={open} onOpenChange={(o) => !o && close()}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Editar &ldquo;{item.name}&rdquo;</DialogTitle>
-            <DialogDescription>Valor, dia e como as transações são reconhecidas. As ocorrências já vinculadas continuam.</DialogDescription>
-          </DialogHeader>
-          {open && (
-            <RecurringForm
-              defaults={toInput(item)}
-              accounts={accounts}
-              categories={categories}
-              submitLabel="Salvar"
-              onSubmit={(input) => updateRecurring(item.id, input)}
-              onDone={close}
-              onCancel={close}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <EditRecurringDialog item={item} accounts={accounts} categories={categories} open={open} onClose={close} />
     </div>
   );
 }
@@ -288,7 +276,7 @@ export function RecurringPanel({
   categories: Option[];
   accounts: Option[];
 }) {
-  const { pending, error, run } = useAction();
+  const { pending, error, run } = useRun();
   const confirm = useConfirm();
   const hidden = usePrivacy();
   const chargeAmount = new Map(item.charges.map((c) => [c.id, c.expectedAmount]));
@@ -353,13 +341,13 @@ export function RecurringPanel({
               amountTitle: differs ? `Diferente do valor esperado (${hidden ? maskMoney(expected, "brl") : formatBRL(expected)})` : undefined,
               action: (
                 <Button
-                  variant="link"
-                  className="h-auto p-0 text-xs font-normal text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
+                  variant="quiet"
+                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                   disabled={pending}
                   title="Não é deste recorrente (não será reconhecida de novo)"
                   onClick={async () => {
                     const confirmed = await confirm({
-                      title: `Desvincular de "${item.name}"?`,
+                      title: `Desvincular a transação de "${item.name}"?`,
                       description: `${o.description}, de ${formatIsoDate(o.date)}, deixa de ser ocorrência e não volta a ser reconhecida como "${item.name}".`,
                       action: "Desvincular",
                       destructive: true,
@@ -375,14 +363,14 @@ export function RecurringPanel({
         />
       </PanelSection>
 
-      {error && <p className="mt-4 text-destructive">{error}</p>}
+      {error && <p className="mt-4 text-negative">{error}</p>}
     </div>
   );
 }
 
 /** A period that came and went with nothing: pick the transaction, skip it, or end the item. */
 function LateBlock({ item, entry }: { item: RecurringListItem; entry: PanelLate }) {
-  const { pending, error, run } = useAction();
+  const { pending, error, run } = useRun();
   const [picking, setPicking] = useState(false);
   const confirm = useConfirm();
   const name = periodName(entry.period);
@@ -409,7 +397,7 @@ function LateBlock({ item, entry }: { item: RecurringListItem; entry: PanelLate 
           disabled={pending}
           onClick={async () => {
             const confirmed = await confirm({
-              title: `Encerrar "${item.name}"?`,
+              title: `Encerrar o recorrente "${item.name}"?`,
               description: `Deixa de ser esperada a partir de ${name}.`,
               action: "Encerrar",
             });
@@ -442,7 +430,7 @@ function LateBlock({ item, entry }: { item: RecurringListItem; entry: PanelLate 
             ))}
           </ul>
         ))}
-      {error && <p className="text-destructive">{error}</p>}
+      {error && <p className="text-negative">{error}</p>}
     </Callout>
   );
 }

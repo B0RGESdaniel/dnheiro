@@ -137,14 +137,14 @@ export function NewRecurring({
                 )}
               </div>
               <div className="flex items-center justify-between gap-3 border-t pt-4">
-                <span className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`}>
+                <span className={`text-sm ${error ? "text-negative" : "text-muted-foreground"}`}>
                   {error ?? (selected.size === 0 ? "Nenhuma selecionada" : selected.size === 1 ? "1 selecionada" : `${selected.size} selecionadas`)}
                 </span>
                 <div className="flex gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+                  <Button variant="outline" onClick={() => onOpenChange(false)}>
                     Cancelar
                   </Button>
-                  <Button size="sm" disabled={selected.size === 0 || pending} onClick={proceed}>
+                  <Button disabled={selected.size === 0 || pending} onClick={proceed}>
                     Continuar
                   </Button>
                 </div>

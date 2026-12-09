@@ -13,7 +13,7 @@ export function useRun() {
     startTransition(async () => {
       const result = await action();
       if (result.ok) onSuccess?.();
-      else setError(result.message ?? Object.values(result.fieldErrors ?? {})[0] ?? "Não foi possível salvar");
+      else setError(result.message ?? Object.values(result.fieldErrors ?? {}).find(Boolean) ?? "Não foi possível salvar");
     });
   }
   return { pending, error, run };
