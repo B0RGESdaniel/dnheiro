@@ -23,9 +23,9 @@ import { formatIsoDate, formatYearMonth, shiftYearMonth, type YearMonth } from "
 import { activeFilterCount, ANY_RECURRING, filtersToSearch, UNCATEGORIZED, type PeriodPreset, type TransactionFilters } from "../filters";
 import { Button } from "@/components/ui/button";
 
-type Option = { id: string; name: string; color?: string };
+export type Option = { id: string; name: string; color?: string };
 
-type Props = { filters: TransactionFilters; current: YearMonth; accounts: Option[]; categories: Option[]; projects: Option[]; recurring: Option[] };
+type Props = FilterOptions & { filters: TransactionFilters; current: YearMonth };
 
 const PERIOD_PARAMS = ["m", "period", "from", "to"];
 
@@ -49,7 +49,7 @@ function inclusiveTo(filters: TransactionFilters): string {
   return d.toISOString().slice(0, 10);
 }
 
-function periodLabel(filters: TransactionFilters): string {
+export function periodLabel(filters: TransactionFilters): string {
   if (filters.month) return formatYearMonth(filters.month);
   const preset = PRESETS.find((p) => p.value === filters.period);
   if (preset) return preset.label;
@@ -60,23 +60,13 @@ const CUSTOM = "custom";
 
 type ListKey = "accountIds" | "categoryIds" | "projectIds" | "kinds" | "recurring" | "review";
 
-/** In the top bar: the search (on Enter) and a filter menu, one submenu per filter, applied as they change. */
-export function FilterBar({ filters, current, accounts, categories, projects, recurring }: Props) {
-  const router = useRouter();
-  // The menu stays open while the page reloads behind it: the checks follow the click right away.
-  const [shown, setShown] = useOptimistic(filters);
-  const go = (next: TransactionFilters) =>
-    startTransition(() => {
-      setShown(next);
-      router.push(`/transactions${filtersToSearch(next, { page: 1 })}`);
-    });
-  const toggle = (key: ListKey, value: string) => {
-    const values: string[] = shown[key];
-    go({ ...shown, [key]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
-  };
+export type FilterOptions = { accounts: Option[]; categories: Option[]; projects: Option[]; recurring: Option[] };
 
-  const active = activeFilterCount(shown);
-  const lists: { key: ListKey; label: string; icon: LucideIcon; options: Option[]; extra?: Option[]; pill?: boolean }[] = [
+export type FilterList = { key: ListKey; label: string; icon: LucideIcon; options: Option[]; extra?: Option[]; pill?: boolean };
+
+/** The list filters, in menu order. */
+export function filterLists({ accounts, categories, projects, recurring }: FilterOptions): FilterList[] {
+  return [
     { key: "accountIds", label: "Conta", icon: CreditCard, options: accounts },
     { key: "categoryIds", label: "Categoria", icon: Shapes, options: categories, extra: [{ id: UNCATEGORIZED, name: "Sem categoria" }], pill: true },
     { key: "recurring", label: "Recorrente", icon: CalendarRange, options: recurring, extra: [{ id: ANY_RECURRING, name: "Qualquer recorrente" }] },
@@ -101,6 +91,60 @@ export function FilterBar({ filters, current, accounts, categories, projects, re
       ],
     },
   ];
+}
+
+export const NO_LIST_FILTERS = { accountIds: [], categoryIds: [], projectIds: [], kinds: [], recurring: [], review: [] } satisfies Pick<TransactionFilters, ListKey>;
+
+/** Filters applied as they change, through the URL. */
+export function useFilterNav(filters: TransactionFilters) {
+  const router = useRouter();
+  // A menu stays open while the page reloads behind it: the checks follow the click right away.
+  const [shown, setShown] = useOptimistic(filters);
+  const go = (next: TransactionFilters) =>
+    startTransition(() => {
+      setShown(next);
+      router.push(`/transactions${filtersToSearch(next, { page: 1 })}`);
+    });
+  const toggle = (key: ListKey, value: string) => {
+    const values: string[] = shown[key];
+    go({ ...shown, [key]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
+  };
+  return { shown, go, toggle };
+}
+
+type MenuProps = FilterOptions & { current: YearMonth; nav: ReturnType<typeof useFilterNav> };
+
+/** The filter menu's items, one submenu per filter. */
+export function FilterMenuContent({ current, nav: { shown, go, toggle }, ...options }: MenuProps) {
+  return (
+    <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuLabel className="text-xs text-muted-foreground">Filtrar por</DropdownMenuLabel>
+      <PeriodMenu filters={shown} current={current} go={go} />
+      {filterLists(options).map((list) => (
+        <ListMenu key={list.key} label={list.label} icon={list.icon} options={list.options} extra={list.extra} pill={list.pill} selected={shown[list.key]} onToggle={(value) => toggle(list.key, value)} />
+      ))}
+      {activeFilterCount(shown) > 0 && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={(e) => {
+              e.preventDefault();
+              go({ ...shown, ...NO_LIST_FILTERS });
+            }}
+            className="text-primary focus:text-primary"
+          >
+            Limpar tudo
+          </DropdownMenuItem>
+        </>
+      )}
+    </DropdownMenuContent>
+  );
+}
+
+/** In the top bar: the search (on Enter) and the filter menu. */
+export function FilterBar({ filters, current, ...options }: Props) {
+  const nav = useFilterNav(filters);
+  const active = activeFilterCount(nav.shown);
 
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -121,32 +165,12 @@ export function FilterBar({ filters, current, accounts, categories, projects, re
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" className={active ? "border-transparent bg-brand-soft text-primary hover:bg-brand-soft" : undefined}>
             <ListFilter className="size-4" aria-hidden />
-            <span className="hidden first-letter:uppercase sm:inline">{periodLabel(shown)}</span>
+            <span className="hidden first-letter:uppercase sm:inline">{periodLabel(nav.shown)}</span>
             <span className="sm:hidden">Filtros</span>
             {active > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums">{active}</span>}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuLabel className="text-xs text-muted-foreground">Filtrar por</DropdownMenuLabel>
-          <PeriodMenu filters={shown} current={current} go={go} />
-          {lists.map((list) => (
-            <ListMenu key={list.key} label={list.label} icon={list.icon} options={list.options} extra={list.extra} pill={list.pill} selected={shown[list.key]} onToggle={(value) => toggle(list.key, value)} />
-          ))}
-          {active > 0 && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={(e) => {
-                  e.preventDefault();
-                  go({ ...shown, accountIds: [], categoryIds: [], projectIds: [], kinds: [], recurring: [], review: [] });
-                }}
-                className="text-primary focus:text-primary"
-              >
-                Limpar tudo
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
+        <FilterMenuContent current={current} nav={nav} {...options} />
       </DropdownMenu>
     </div>
   );

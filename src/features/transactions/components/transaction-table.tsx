@@ -2,7 +2,9 @@
 
 import { useTable, type RowSelectionState } from "@tanstack/react-table";
 import { useEffect, useState, useTransition } from "react";
+import { MoreHorizontal, X } from "lucide-react";
 import { useConfirm } from "@/components/confirm-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/option-select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -268,9 +270,6 @@ function Badges({ tx }: { tx: TransactionListItem }) {
   );
 }
 
-/** Select value for "leave this field as it is". */
-const KEEP = "keep";
-
 function BulkBar({
   count,
   target,
@@ -290,9 +289,6 @@ function BulkBar({
   onSplit: (transactionId: string) => void;
 }) {
   const { categories, projects, accounts } = options;
-  const [categoryId, setCategoryId] = useState(KEEP);
-  const [projectId, setProjectId] = useState(KEEP);
-  const [kind, setKind] = useState(KEEP);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   // It floats over the list: a success note goes away by itself, an error stays until the next try.
   useEffect(() => {
@@ -302,13 +298,13 @@ function BulkBar({
   }, [message]);
   const [pending, startTransition] = useTransition();
   const confirm = useConfirm();
+  // One menu at a time: the bar sits outside the modal layer, so opening another wouldn't close the first.
+  const [openMenu, setOpenMenu] = useState<"category" | "tag" | "kind" | "more" | null>(null);
+  const menu = (name: NonNullable<typeof openMenu>) => ({
+    open: openMenu === name,
+    onOpenChange: (open: boolean) => setOpenMenu((current) => (open ? name : current === name ? null : current)),
+  });
 
-  const change: BulkChange = {
-    ...(categoryId !== KEEP ? { categoryId: categoryId || null } : {}),
-    ...(projectId !== KEEP ? { projectId: projectId || null } : {}),
-    ...(isTransactionKind(kind) ? { kind } : {}),
-  };
-  const hasChange = Object.keys(change).length > 0;
   const [single] = selectedRows;
   const splittable = selectedRows.length === 1 && single && single.amount < 0 && single.kind === "regular" ? single : null;
   const unreviewed = selectedRows.filter((r) => !r.reviewed).map((r) => r.id);
@@ -317,14 +313,12 @@ function BulkBar({
   const [onlyCategory] = shared;
 
   function done(text: string) {
-    setCategoryId(KEEP);
-    setProjectId(KEEP);
-    setKind(KEEP);
     onDone();
     setMessage({ text, error: false });
   }
 
-  async function save() {
+  /** Picking in a select applies it right away. */
+  async function apply(change: BulkChange) {
     if (
       target.kind === "filters" &&
       !(await confirm({ title: `Aplicar a todas as ${total} transações do filtro?`, description: "Inclui as das outras páginas.", action: "Aplicar" }))
@@ -356,83 +350,103 @@ function BulkBar({
     });
   }
 
+  const more = (makeRecurring?: { onClick: () => void; disabled: boolean }) =>
+    (makeRecurring || splittable) && (
+      <DropdownMenu {...menu("more")}>
+        <DropdownMenuTrigger asChild>
+          <Button size="icon-sm" variant="ghost" aria-label="Mais ações" disabled={pending}>
+            <MoreHorizontal aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {makeRecurring && (
+            <DropdownMenuItem onSelect={makeRecurring.onClick} disabled={makeRecurring.disabled} title="Criar um recorrente (despesa ou entrada) a partir destas ocorrências">
+              Tornar recorrente
+            </DropdownMenuItem>
+          )}
+          {splittable && (
+            <DropdownMenuItem onSelect={() => onSplit(splittable.id)} title="Rateio, reembolso ou estorno: conta só a sua parte">
+              {splittable.split ? "Editar divisão" : "Dividir"}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+
   return (
     <div className="pointer-events-none sticky bottom-6 z-20 flex flex-col items-center gap-2">
       {count > 0 && (
-        <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-xl border border-border bg-popover px-3 py-2 text-sm shadow-lg">
-          <span className="font-medium">
+        <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border border-border bg-popover py-2 pr-2 pl-3 text-sm shadow-lg">
+          <span className="mr-1 font-medium">
             {count} {count === 1 ? "selecionada" : "selecionadas"}
           </span>
-          {/* "" is "Sem categoria"/"Sem tag" (null inside the select). */}
+          {/* Always "": the trigger shows its name, and picking applies. null is "Sem categoria"/"Sem tag". */}
           <OptionSelect
             aria-label="Categoria para as selecionadas"
             size="sm"
-            className="w-48"
-            value={categoryId || null}
-            onValueChange={(v) => setCategoryId(v ?? "")}
+            className="w-40"
+            value=""
+            placeholder="Categoria"
+            {...menu("category")}
+            onValueChange={(v) => apply({ categoryId: v })}
             disabled={pending}
             noneLabel="Sem categoria"
             colored
             pill
             searchable
-            options={[{ value: KEEP, label: "Categoria: manter" }, ...categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))]}
+            options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
           />
           <OptionSelect
             aria-label="Tag para as selecionadas"
             size="sm"
-            className="w-40"
-            value={projectId || null}
-            onValueChange={(v) => setProjectId(v ?? "")}
+            className="w-32"
+            value=""
+            placeholder="Tag"
+            {...menu("tag")}
+            onValueChange={(v) => apply({ projectId: v })}
             disabled={pending}
             noneLabel="Sem tag"
             colored
-            options={[{ value: KEEP, label: "Tag: manter" }, ...projects.map((p) => ({ value: p.id, label: p.name, color: p.color }))]}
+            options={projects.map((p) => ({ value: p.id, label: p.name, color: p.color }))}
           />
           <OptionSelect
             aria-label="Tipo para as selecionadas"
             title="Renda só vale para entradas e tira a categoria; pagamentos de fatura não são alterados."
             size="sm"
-            className="w-40"
-            value={kind}
-            onValueChange={(v) => v && setKind(v)}
+            className="w-32"
+            value=""
+            placeholder="Tipo"
+            {...menu("kind")}
+            onValueChange={(v) => v && isTransactionKind(v) && apply({ kind: v })}
             disabled={pending}
-            options={[{ value: KEEP, label: "Tipo: manter" }, ...TRANSACTION_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))]}
+            options={TRANSACTION_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))}
           />
-          <Button size="sm" onClick={save} disabled={pending || !hasChange}>
-            Salvar
-          </Button>
-          {unreviewed.length > 0 && (
+          {unreviewed.length > 0 ? (
             <Button size="sm" variant="outline" onClick={review} disabled={pending}>
-              Marcar como revisadas
+              Revisar
             </Button>
+          ) : (
+            reviewed.length > 0 && (
+              <Button size="sm" variant="outline" onClick={reopen} disabled={pending}>
+                Desfazer revisão
+              </Button>
+            )
           )}
-          {reviewed.length > 0 && (
-            <Button size="sm" variant="outline" onClick={reopen} disabled={pending}>
-              Marcar como não revisadas
-            </Button>
-          )}
-          {target.kind === "ids" && (
+          {target.kind === "ids" ? (
             <MakeRecurring
               ids={target.ids}
-              categoryId={categoryId !== KEEP ? categoryId || null : shared.size === 1 ? (onlyCategory ?? null) : null}
+              categoryId={shared.size === 1 ? (onlyCategory ?? null) : null}
               accounts={accounts}
               categories={categories}
               onDone={() => done("Recorrente criado. Veja em Recorrentes.")}
             >
-              {(props) => (
-                <Button size="sm" variant="outline" title="Criar um recorrente (despesa ou entrada) a partir destas ocorrências" {...props}>
-                  Tornar recorrente
-                </Button>
-              )}
+              {more}
             </MakeRecurring>
+          ) : (
+            more()
           )}
-          {target.kind === "ids" && splittable && (
-            <Button size="sm" variant="outline" onClick={() => onSplit(splittable.id)} disabled={pending} title="Rateio, reembolso ou estorno: conta só a sua parte">
-              {splittable.split ? "Editar divisão" : "Dividir"}
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" onClick={onDone} disabled={pending} className="ml-auto">
-            Limpar seleção
+          <Button size="icon-sm" variant="ghost" onClick={onDone} disabled={pending} aria-label="Limpar seleção" title="Limpar seleção">
+            <X aria-hidden />
           </Button>
         </div>
       )}

@@ -41,6 +41,9 @@ type Props = Omit<ComponentProps<typeof SelectTrigger>, "children" | "defaultVal
   searchable?: boolean;
   name?: string;
   required?: boolean;
+  /** Controlled open state, for a bar where only one menu may be open at a time. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 /** A shadcn Select over plain options, with null for "none" and color dots; a Combobox when `searchable`. */
@@ -58,7 +61,7 @@ function OptionLabel({ option, pill }: { option: SelectOption; pill?: boolean })
   );
 }
 
-function PlainSelect({ value, onValueChange, options = [], groups = [], noneLabel, placeholder, colored, pill, name, required, disabled, ...triggerProps }: Props) {
+function PlainSelect({ value, onValueChange, options = [], groups = [], noneLabel, placeholder, colored, pill, name, required, disabled, open, onOpenChange, ...triggerProps }: Props) {
   const item = (o: SelectOption) => (
     <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
       <OptionLabel option={o} pill={pill} />
@@ -71,6 +74,8 @@ function PlainSelect({ value, onValueChange, options = [], groups = [], noneLabe
       name={name}
       required={required}
       disabled={disabled}
+      open={open}
+      onOpenChange={onOpenChange}
     >
       <SelectTrigger {...triggerProps}>
         <SelectValue placeholder={placeholder} />
@@ -111,9 +116,16 @@ function SearchSelect({
   disabled,
   size = "default",
   className,
+  open: openProp,
+  onOpenChange,
   ...triggerProps
 }: Omit<Props, "searchable">) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   const contentId = useId();
   const none: SelectOption | null = noneLabel ? { value: NONE, label: noneLabel, color: colored ? null : undefined } : null;
   const all = [...(none ? [none] : []), ...options, ...groups.flatMap((g) => g.options)];
