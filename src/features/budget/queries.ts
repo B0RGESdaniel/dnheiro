@@ -51,28 +51,45 @@ export function spendingIn(start: IsoDate, end: IsoDate) {
   );
 }
 
-/** The month's regular money by category and without one (signed cents, the owner's part), and its income. */
-const monthNets = cache(async (month: YearMonth) => {
-  const { start, end } = monthRange(month);
-  const [rows, [incomeRow]] = await Promise.all([
+type MonthNets = { nets: Map<string, number>; uncategorized: number; income: number };
+
+/**
+ * Each month's regular money by category and without one (signed cents, the owner's part), and its
+ * income, for the months from `from` to `to`: one query per kind, grouped by month.
+ */
+const netsByMonth = cache(async (from: YearMonth, to: YearMonth): Promise<Map<YearMonth, MonthNets>> => {
+  const start = monthRange(from).start;
+  const end = monthRange(to).end;
+  const month = sql<YearMonth>`to_char(${transactions.date}, 'YYYY-MM')`;
+  const [rows, incomeRows] = await Promise.all([
     db
-      .select({ categoryId: transactions.categoryId, net: sql<string>`coalesce(sum(${ownAmount}), 0)` })
+      .select({ month, categoryId: transactions.categoryId, net: sql<string>`coalesce(sum(${ownAmount}), 0)` })
       .from(transactions)
       .where(spendingIn(start, end))
-      .groupBy(transactions.categoryId),
+      .groupBy(month, transactions.categoryId),
     db
-      .select({ income: sql<string>`coalesce(sum(${ownAmount}), 0)` })
+      .select({ month, income: sql<string>`coalesce(sum(${ownAmount}), 0)` })
       .from(transactions)
-      .where(and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.kind, "income"))),
+      .where(and(gte(transactions.date, start), lt(transactions.date, end), eq(transactions.kind, "income")))
+      .groupBy(month),
   ]);
-  const nets = new Map<string, number>();
-  let uncategorized = 0;
+  const byMonth = new Map<YearMonth, MonthNets>();
+  for (let m = from; m <= to; m = shiftYearMonth(m, 1)) byMonth.set(m, { nets: new Map(), uncategorized: 0, income: 0 });
   for (const r of rows) {
-    if (r.categoryId) nets.set(r.categoryId, Number(r.net));
-    else uncategorized = Number(r.net);
+    const entry = byMonth.get(r.month);
+    if (!entry) continue;
+    if (r.categoryId) entry.nets.set(r.categoryId, Number(r.net));
+    else entry.uncategorized = Number(r.net);
   }
-  return { nets, uncategorized, income: Number(incomeRow?.income ?? 0) };
+  for (const r of incomeRows) {
+    const entry = byMonth.get(r.month);
+    if (entry) entry.income = Number(r.income);
+  }
+  return byMonth;
 });
+
+/** The categories, groups and budgets every month is read against. */
+const budgetSetup = () => Promise.all([listBudgetCategories(), listCategoryGroups(), listBudgetLines()]);
 
 export type IncomeItem = { id: string; date: IsoDate; description: string; amount: number; tagColor: string | null };
 
@@ -93,12 +110,8 @@ export type CategoryMonthData = BudgetMonth & { month: YearMonth };
 
 /** The month by category and group, against the budgets in force (see `budgetMonth`). */
 export const getCategoryMonth = cache(async (month: YearMonth): Promise<CategoryMonthData> => {
-  const [{ nets, uncategorized, income }, cats, groups, categoryLines] = await Promise.all([
-    monthNets(month),
-    listBudgetCategories(),
-    listCategoryGroups(),
-    listBudgetLines(),
-  ]);
+  const [byMonth, [cats, groups, categoryLines]] = await Promise.all([netsByMonth(month, month), budgetSetup()]);
+  const { nets, uncategorized, income } = byMonth.get(month)!;
   return { month, ...budgetMonth({ categories: cats, groups, nets, uncategorized, income, categoryLines, month }) };
 });
 
@@ -148,9 +161,12 @@ export const categoryAverages = cache(async (): Promise<Map<string | null, numbe
 export const getBudgetHistory = cache(async (): Promise<CategoryMonthData[]> => {
   const current = currentYearMonth();
   const lastYear = `${Number(current.slice(0, 4)) - 1}-01` as YearMonth;
-  const months: YearMonth[] = [];
-  for (let m = CATEGORIZED_SINCE > lastYear ? CATEGORIZED_SINCE : lastYear; m <= current; m = shiftYearMonth(m, 1)) months.push(m);
-  return Promise.all(months.map((m) => getCategoryMonth(m)));
+  const from = CATEGORIZED_SINCE > lastYear ? CATEGORIZED_SINCE : lastYear;
+  const [byMonth, [cats, groups, categoryLines]] = await Promise.all([netsByMonth(from, current), budgetSetup()]);
+  return [...byMonth].map(([month, { nets, uncategorized, income }]) => ({
+    month,
+    ...budgetMonth({ categories: cats, groups, nets, uncategorized, income, categoryLines, month }),
+  }));
 });
 
 export type CategoryTransaction = {

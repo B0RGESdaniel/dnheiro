@@ -1,9 +1,9 @@
 import "server-only";
-import { and, asc, eq, gt, isNull, max, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, bills, transactions } from "@/db/schema";
-import { listBills } from "@/features/bills/queries";
+import { billStatus } from "@/features/bills/status";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { nextOnDayOfMonth, type UnpaidBill } from "./overview";
 
@@ -45,67 +45,88 @@ export type CardOverview = {
   unpaid: UnpaidBill[];
 };
 
-/** Deduped per request: the month page and the cash-flow projection both read it. */
+const isCard = eq(accounts.type, "credit");
+/** What was paid of each bill: its payments are outflows. */
+const paid = db
+  .select({ billId: transactions.paymentForBillId, amount: sql<string>`-sum(${transactions.amount})`.as("paid_amount") })
+  .from(transactions)
+  .where(isNotNull(transactions.paymentForBillId))
+  .groupBy(transactions.paymentForBillId)
+  .as("paid");
+
+/**
+ * Deduped per request: the month page and the cash-flow projection both read it. One trip for
+ * every card: the open bill per card (after its last close, a subquery) and the bills with what was paid.
+ */
 export const listCardOverviews = cache(async (): Promise<CardOverview[]> => {
   const today = todayInSaoPaulo();
-  const cards = await db
-    .select({
-      id: accounts.id,
-      name: accounts.name,
-      color: accounts.color,
-      closingDay: accounts.closingDay,
-      dueDay: accounts.dueDay,
-      balance: accounts.balance,
-    })
-    .from(accounts)
-    .where(eq(accounts.type, "credit"))
-    .orderBy(asc(accounts.name));
+  const [cards, openRows, billRows] = await Promise.all([
+    db
+      .select({
+        id: accounts.id,
+        name: accounts.name,
+        color: accounts.color,
+        closingDay: accounts.closingDay,
+        dueDay: accounts.dueDay,
+        balance: accounts.balance,
+      })
+      .from(accounts)
+      .where(isCard)
+      .orderBy(asc(accounts.name)),
+    db
+      .select({
+        accountId: transactions.accountId,
+        total: sql<string>`coalesce(sum(${transactions.amount}), 0)`,
+        pending: sql<number>`count(*) filter (where ${transactions.isPending})::int`,
+        purchases: sql<number>`count(*) filter (where ${transactions.amount} < 0)::int`,
+      })
+      .from(transactions)
+      .innerJoin(accounts, and(eq(accounts.id, transactions.accountId), isCard))
+      .where(
+        and(
+          isNull(transactions.billId),
+          ne(transactions.kind, "transfer"),
+          sql`${transactions.date} > coalesce((select max(${bills.closeDate}) from ${bills} where ${bills.accountId} = ${transactions.accountId}), '-infinity'::date)`,
+        ),
+      )
+      .groupBy(transactions.accountId),
+    db
+      .select({
+        id: bills.id,
+        accountId: bills.accountId,
+        closeDate: bills.closeDate,
+        dueDate: bills.dueDate,
+        totalAmount: bills.totalAmount,
+        paidAmount: sql<number>`coalesce(${paid.amount}, 0)`.mapWith(Number),
+      })
+      .from(bills)
+      .innerJoin(accounts, and(eq(accounts.id, bills.accountId), isCard))
+      .leftJoin(paid, eq(paid.billId, bills.id)),
+  ]);
+  const openOf = new Map(openRows.map((r) => [r.accountId, r]));
 
-  return Promise.all(
-    cards.map(async (card) => {
-      const [lastClose] = await db
-        .select({ date: max(bills.closeDate) })
-        .from(bills)
-        .where(eq(bills.accountId, card.id));
-      const [open] = await db
-        .select({
-          total: sql<string>`coalesce(sum(${transactions.amount}), 0)`,
-          pending: sql<number>`count(*) filter (where ${transactions.isPending})::int`,
-          purchases: sql<number>`count(*) filter (where ${transactions.amount} < 0)::int`,
-        })
-        .from(transactions)
-        .where(
-          and(
-            eq(transactions.accountId, card.id),
-            isNull(transactions.billId),
-            ne(transactions.kind, "transfer"),
-            lastClose?.date ? gt(transactions.date, lastClose.date) : undefined,
-          ),
-        );
-
-      const unpaid = (await listBills(card.id))
-        .filter((b) => b.status === "closed" || b.status === "partial")
-        .map((b) => ({
-          id: b.id,
-          dueDate: b.dueDate,
-          owed: b.totalAmount - b.paidAmount,
-          overdue: b.dueDate < today,
-        }))
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-
-      return {
-        id: card.id,
-        name: card.name,
-        color: card.color,
-        closingDay: card.closingDay,
-        dueDay: card.dueDay,
-        balance: card.balance,
-        openAmount: -Number(open?.total ?? 0),
-        purchaseCount: open?.purchases ?? 0,
-        pendingCount: open?.pending ?? 0,
-        expectedClose: card.closingDay ? nextOnDayOfMonth(today, card.closingDay) : null,
-        unpaid,
-      };
-    }),
-  );
+  return cards.map((card) => {
+    const open = openOf.get(card.id);
+    const unpaid = billRows
+      .filter((b) => b.accountId === card.id)
+      .filter((b) => {
+        const status = billStatus(b, today);
+        return status === "closed" || status === "partial";
+      })
+      .map((b) => ({ id: b.id, dueDate: b.dueDate, owed: b.totalAmount - b.paidAmount, overdue: b.dueDate < today }))
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    return {
+      id: card.id,
+      name: card.name,
+      color: card.color,
+      closingDay: card.closingDay,
+      dueDay: card.dueDay,
+      balance: card.balance,
+      openAmount: -Number(open?.total ?? 0),
+      purchaseCount: open?.purchases ?? 0,
+      pendingCount: open?.pending ?? 0,
+      expectedClose: card.closingDay ? nextOnDayOfMonth(today, card.closingDay) : null,
+      unpaid,
+    };
+  });
 });
