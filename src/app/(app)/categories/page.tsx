@@ -18,6 +18,7 @@ import { UNCATEGORIZED } from "@/features/transactions/filters";
 import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
+import { RowsSkeleton } from "@/components/page-skeleton";
 
 export default function CategoriesPage({ searchParams }: PageProps<"/categories">) {
   return (
@@ -79,7 +80,7 @@ async function CategoriesView({ searchParams }: Pick<PageProps<"/categories">, "
       closeHref={hrefFor(month)}
       hint="Clique numa categoria ou grupo para ver o histórico, o orçamento, as regras e as transações.">
       {selection && (
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+        <Suspense fallback={<RowsSkeleton count={4} />}>
           {selection.kind === "category" ? (
             <CategoryPanel
               month={month}

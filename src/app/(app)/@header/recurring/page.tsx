@@ -5,10 +5,11 @@ import { listRecentLooseOutflows } from "@/features/recurring/queries";
 import { listCategoryOptions } from "@/features/transactions/queries";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function RecurringHeader() {
   return (
-    <Suspense fallback={<div aria-hidden className="size-8 rounded-lg bg-muted" />}>
+    <Suspense fallback={<Skeleton aria-hidden className="size-8 rounded-lg" />}>
       <RecurringActions />
     </Suspense>
   );

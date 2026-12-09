@@ -20,13 +20,14 @@ import { countReviewTransactions, listCategoryOptions, listReviewPage, listUnrev
 import { addDays, currentYearMonth, isValidYearMonth, monthRange, todayInSaoPaulo, formatShortDate, formatYearMonth, type IsoDate, type YearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
+import { HomeSkeleton } from "@/components/page-skeleton";
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
   // The frame stays outside Suspense: the loading state already sits where the cards will.
   return (
     <div className="mx-auto max-w-[1600px]">
       <PageStyle css={`[data-slot="sidebar-inset"] > main { max-width: none; }`} />
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+      <Suspense fallback={<HomeSkeleton />}>
         <HomeView searchParams={searchParams} />
       </Suspense>
     </div>

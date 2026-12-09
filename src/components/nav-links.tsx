@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, ChartLine, Goal, House, Landmark, Lightbulb, RotateCwClock, Settings, Shapes, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
@@ -39,18 +39,19 @@ export type NavBadges = Partial<Record<string, ReactNode>>;
 export function NavLinks({ menu, pathname, badges = {} }: { menu: NavMenu; pathname: string | null; badges?: NavBadges }) {
   const { isMobile, setOpenMobile } = useSidebar();
   return (
-    <SidebarMenu>
+    // While a click waits for its screen, the clicked item takes the highlight off the current one.
+    <SidebarMenu className="group/nav">
       {MENUS[menu].map((item) => (
         <SidebarMenuItem key={item.href}>
           <SidebarMenuButton
             asChild
             isActive={inArea(pathname, item.href)}
             tooltip={item.label}
-            className="data-[active=true]:bg-brand-soft data-[active=true]:text-primary"
+            className="has-data-pending:bg-brand-soft has-data-pending:text-primary data-[active=true]:bg-brand-soft data-[active=true]:text-primary group-has-data-pending/nav:data-[active=true]:not-has-data-pending:bg-transparent group-has-data-pending/nav:data-[active=true]:not-has-data-pending:text-sidebar-foreground"
           >
             <Link href={item.href} onClick={() => isMobile && setOpenMobile(false)}>
               <item.icon />
-              <span>{item.label}</span>
+              <NavLabel label={item.label} />
             </Link>
           </SidebarMenuButton>
           {badges[item.href] && (
@@ -59,6 +60,16 @@ export function NavLinks({ menu, pathname, badges = {} }: { menu: NavMenu; pathn
         </SidebarMenuItem>
       ))}
     </SidebarMenu>
+  );
+}
+
+/** The item's label; pulses from the click until the screen arrives (useLinkStatus reads the enclosing Link). */
+function NavLabel({ label }: { label: string }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span data-pending={pending || undefined} className="data-pending:animate-pulse motion-reduce:animate-none">
+      {label}
+    </span>
   );
 }
 

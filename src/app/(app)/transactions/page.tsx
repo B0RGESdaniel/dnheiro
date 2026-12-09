@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 
 export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   return (
-    <Suspense fallback={<LoadingWithPanel />}>
+    <Suspense fallback={<LoadingWithPanel summary={false} />}>
       <TransactionsView searchParams={searchParams} />
     </Suspense>
   );

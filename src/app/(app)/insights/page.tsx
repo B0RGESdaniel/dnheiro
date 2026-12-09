@@ -7,12 +7,13 @@ import { comparisonWindow, customWindow, isHistoryPreset, presetWindow, type His
 import { getFirstMonth } from "@/features/insights/queries";
 import { currentYearMonth, isValidYearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
+import { InsightsSkeleton } from "@/components/page-skeleton";
 
 export default function InsightsPage({ searchParams }: PageProps<"/insights">) {
   return (
     <div className="mx-auto max-w-[1600px]">
       <PageStyle css={`[data-slot="sidebar-inset"] > main { max-width: none; }`} />
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+      <Suspense fallback={<InsightsSkeleton />}>
         <InsightsView searchParams={searchParams} />
       </Suspense>
     </div>

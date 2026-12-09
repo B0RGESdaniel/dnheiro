@@ -16,6 +16,7 @@ import { SyncPanel } from "@/features/sync/components/sync-panel";
 import { formatDateTime, todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Button } from "@/components/ui/button";
+import { RowsSkeleton } from "@/components/page-skeleton";
 
 export default function SettingsPage() {
   return (
@@ -72,7 +73,7 @@ async function SignedIn() {
 }
 
 function Loading() {
-  return <p className="mt-3 text-sm text-muted-foreground">Carregando…</p>;
+  return <RowsSkeleton count={3} />;
 }
 
 /** Rules and tags share one card, a tab each. */

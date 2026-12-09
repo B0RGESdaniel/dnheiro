@@ -17,6 +17,7 @@ import { listCategoryOptions } from "@/features/transactions/queries";
 import { formatShortDate, formatYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
+import { RowsSkeleton } from "@/components/page-skeleton";
 
 export default function RecurringPage({ searchParams }: PageProps<"/recurring">) {
   return (
@@ -77,7 +78,7 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
         hint="Clique num recorrente para ver os meses e as transações; numa parcela para ver a compra."
       >
         {selection && (
-          <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+          <Suspense fallback={<RowsSkeleton count={4} />}>
             {selection.kind === "recurring" ? (
               <RecurringDetail
                 item={items.find((i) => i.id === selection.id)!}

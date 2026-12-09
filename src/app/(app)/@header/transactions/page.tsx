@@ -7,13 +7,14 @@ import { parseFilters } from "@/features/transactions/filters";
 import { listCategoryOptions } from "@/features/transactions/queries";
 import { currentYearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default function TransactionsHeader({ searchParams }: Props) {
   return (
     // A placeholder the size of the search and the filter button, so the bar doesn't jump.
-    <Suspense fallback={<div aria-hidden className="h-8 w-56 rounded-lg bg-muted sm:w-96" />}>
+    <Suspense fallback={<Skeleton aria-hidden className="h-8 w-56 rounded-lg sm:w-96" />}>
       <TransactionsFilters searchParams={searchParams} />
     </Suspense>
   );

@@ -10,6 +10,7 @@ import { formatShortDate, type IsoDate } from "@/lib/dates";
 import { Money } from "@/features/privacy/components/money";
 import type { MoneyFormat } from "@/features/privacy/privacy";
 import { Button } from "@/components/ui/button";
+import { PageSkeleton } from "@/components/page-skeleton";
 
 const frame = (open: boolean) =>
   `flex flex-col bg-card max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[85vh] max-lg:rounded-t-xl max-lg:border max-lg:border-border max-lg:shadow-lg lg:fixed lg:inset-y-0 lg:right-0 lg:z-20 lg:w-(--detail-panel) lg:border-l lg:border-border ${open ? "" : "max-lg:hidden"}`;
@@ -64,10 +65,10 @@ export function PanelFrame({ open, label = "Detalhes", overlay = false, children
  * A page's loading state: the panel column stays in place while the data streams in, so it never
  * appears late like a drawer opening.
  */
-export function LoadingWithPanel() {
+export function LoadingWithPanel({ summary = true }: { summary?: boolean }) {
   return (
     <>
-      <p className="text-sm text-muted-foreground">Carregando…</p>
+      <PageSkeleton summary={summary} />
       <PanelFrame open={false}>{null}</PanelFrame>
     </>
   );
