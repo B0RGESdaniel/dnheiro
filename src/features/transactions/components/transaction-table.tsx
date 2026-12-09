@@ -14,6 +14,8 @@ import { bulkUpdateTransactions, markReviewed, markUnreviewed, type BulkChange, 
 import { KIND_LABELS, TRANSACTION_KINDS, isTransactionKind } from "../kind";
 import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
+import { toastWithUndo } from "./undo-toast";
+import { toast } from "sonner";
 import { columns, dayLabel, features, type CategoryOption, type TransactionTableRow } from "./transaction-columns";
 import { TransactionPanel, type PanelOptions } from "./transaction-panel";
 import { ColorDot } from "@/components/color-dot";
@@ -290,13 +292,6 @@ function BulkBar({
   onSplit: (transactionId: string) => void;
 }) {
   const { categories, projects, accounts } = options;
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  // It floats over the list: a success note goes away by itself, an error stays until the next try.
-  useEffect(() => {
-    if (!message || message.error) return;
-    const timer = setTimeout(() => setMessage(null), 4000);
-    return () => clearTimeout(timer);
-  }, [message]);
   const [pending, startTransition] = useTransition();
   const confirm = useConfirm();
   // One menu at a time: the bar sits outside the modal layer, so opening another wouldn't close the first.
@@ -315,7 +310,25 @@ function BulkBar({
 
   function done(text: string) {
     onDone();
-    setMessage({ text, error: false });
+    toast(text);
+  }
+
+  /** The toast's title for a bulk change: what it set when it set one thing. */
+  function bulkTitle(change: BulkChange, updated: number): string {
+    if (updated === 0) return "Nenhuma transação alterada";
+    const n = `${updated} ${updated === 1 ? "transação" : "transações"}`;
+    const fields = [change.categoryId, change.projectId, change.kind].filter((v) => v !== undefined).length;
+    if (fields > 1) return `${n} ${updated === 1 ? "alterada" : "alteradas"}`;
+    if (change.categoryId !== undefined) {
+      const name = categories.find((c) => c.id === change.categoryId)?.name;
+      return name ? `${n} em ${name}` : `${n} sem categoria`;
+    }
+    if (change.projectId !== undefined) {
+      const name = projects.find((p) => p.id === change.projectId)?.name;
+      return name ? `${n} com a tag ${name}` : `${n} sem tag`;
+    }
+    const marked = updated === 1 ? "marcada" : "marcadas";
+    return `${n} ${marked} como ${change.kind ? KIND_LABELS[change.kind].toLowerCase() : ""}`.trimEnd();
   }
 
   /** Picking in a select applies it right away. */
@@ -325,29 +338,27 @@ function BulkBar({
       !(await confirm({ title: `Aplicar a todas as ${total} transações do filtro?`, description: "Inclui as das outras páginas.", action: "Aplicar" }))
     )
       return;
-    setMessage(null);
     startTransition(async () => {
       const result = await bulkUpdateTransactions(target, change);
-      if (!result.ok) return setMessage({ text: result.message, error: true });
-      done(`${result.updated} ${result.updated === 1 ? "transação atualizada" : "transações atualizadas"}.`);
+      if (!result.ok) return void toast.error(result.message);
+      onDone();
+      toastWithUndo({ title: bulkTitle(change, result.updated), undo: result.undo });
     });
   }
 
   function review() {
-    setMessage(null);
     startTransition(async () => {
       const result = await markReviewed(unreviewed);
-      if (!result.ok) return setMessage({ text: result.message, error: true });
-      done(`${result.confirmed} ${result.confirmed === 1 ? "revisada" : "revisadas"}.`);
+      if (!result.ok) return void toast.error(result.message);
+      done(`${result.confirmed} ${result.confirmed === 1 ? "revisada" : "revisadas"}`);
     });
   }
 
   function reopen() {
-    setMessage(null);
     startTransition(async () => {
       const result = await markUnreviewed(reviewed);
-      if (!result.ok) return setMessage({ text: result.message, error: true });
-      done(`${result.reopened} ${result.reopened === 1 ? "voltou" : "voltaram"} para A revisar.`);
+      if (!result.ok) return void toast.error(result.message);
+      done(`${result.reopened} ${result.reopened === 1 ? "voltou" : "voltaram"} para A revisar`);
     });
   }
 
@@ -438,7 +449,7 @@ function BulkBar({
               categoryId={shared.size === 1 ? (onlyCategory ?? null) : null}
               accounts={accounts}
               categories={categories}
-              onDone={() => done("Recorrente criado. Veja em Recorrentes.")}
+              onDone={() => done("Recorrente criado em Recorrentes")}
             >
               {more}
             </MakeRecurring>
@@ -447,7 +458,6 @@ function BulkBar({
           )}
         </div>
       )}
-      {message && <p className={`pointer-events-auto rounded-lg border border-border bg-popover px-3 py-1.5 text-sm shadow-lg ${message.error ? "text-negative" : "text-positive"}`}>{message.text}</p>}
     </div>
   );
 }

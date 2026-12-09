@@ -94,6 +94,7 @@ Recorrentes: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), gara
 - Lista de transações: agrupada por dia, com painel lateral; **TanStack Table v9** só para a seleção de linhas (com shift) — API diferente da v8, consulte `node_modules/@tanstack/react-table/skills/`. Paginação e filtros são no servidor via URL.
 - Cor (conta, meta, tag) = bolinha `ColorDot` (`components/color-dot.tsx`) ao lado do nome, com contorno fino; o texto fica na cor normal. Categoria em linha de transação, recorrente e parcela, seletor, filtro e lista do painel do grupo é a pill tingida `ColorPill` (`components/color-pill.tsx`; `OptionSelect pill`); no topo do painel do recorrente é a pill acima do nome; no topo dos outros painéis e na lista de Categorias continua bolinha + nome.
 - Gráficos com o componente `chart` do shadcn (Recharts), cores pelos tokens do tema. Não adicionar outra lib de gráfico sem decisão do usuário.
+- Feedback depois de uma ação é toast (`sonner`, embaixo no centro, um por vez). Edição em lote e mudança de tipo da transação levam "Desfazer" (`toastWithUndo` em `features/transactions/components/undo-toast.ts`): a action devolve o retrato antes/depois (`features/transactions/undo.ts`) e o desfazer é tudo ou nada.
 - Confirmação antes de apagar, desvincular ou encerrar: `useConfirm()` (`components/confirm-dialog.tsx`), nunca `window.confirm`. Título é a pergunta com o que é afetado, descrição o efeito no resto, botão com o verbo; `destructive` (vermelho) para o que não se desfaz no mesmo lugar.
 
 ## Ambiente

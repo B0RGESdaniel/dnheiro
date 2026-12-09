@@ -19,6 +19,7 @@ import {
 import { KIND_LABELS, TRANSACTION_KINDS, type TransactionKind } from "../kind";
 import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
+import { toastWithUndo } from "./undo-toast";
 import { dayLabel, type CategoryOption } from "./transaction-columns";
 import { AccountName } from "@/features/accounts/components/account-name";
 import { Money } from "@/features/privacy/components/money";
@@ -165,8 +166,28 @@ export function TransactionPanel({
             if (next === "income") setCategoryId(null);
           },
           async () => {
+            const previous = { kind, categoryId, reviewed, rule };
             const result = await setTransactionKind(tx.id, next);
             setRule(result.suggestion ? { stage: "suggest", suggestion: result.suggestion } : null);
+            if (result.ok) {
+              const dropped = options.categories.find((c) => c.id === result.droppedCategoryId)?.name;
+              const peerAccount = options.accounts.find((a) => a.id === result.unpairedAccountId)?.name;
+              toastWithUndo({
+                title: `Marcada como ${kindLabel(next).toLowerCase()}`,
+                description: peerAccount
+                  ? `O par com ${peerAccount} também foi desfeito.`
+                  : dropped
+                    ? `A categoria ${dropped} foi retirada.`
+                    : undefined,
+                undo: result.undo,
+                onUndone: () => {
+                  setKind(previous.kind);
+                  setCategoryId(previous.categoryId);
+                  setReviewed(previous.reviewed);
+                  setRule(previous.rule);
+                },
+              });
+            }
             return result;
           },
         );

@@ -270,6 +270,7 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 - **Excluir lives only in the "⋯".** An edit dialog doesn't delete. Where the item has no "⋯" (a category rule, a tag's rule), the dialog's footer has it on the left.
 - **Footer** (`FormFooter`, `components/form-footer.tsx`): "Cancelar" (outline) then the main action on the right, both `default`; the destructive one (`DangerButton`) on the left, ghost in red.
 - **Confirm** (`useConfirm`): the title is the question with the verb, the kind and the name (`Excluir a meta "Viagem"?`); the description always says the effect on the rest; the button is the verb. Red (`destructive`) only for what can't be undone in the same place: Excluir, Desconectar, Desfazer. A state change with effects on other data (Encerrar, Concluir, Arquivar, Tirar) confirms without red; its reverse (Reativar, Reabrir, Desarquivar) doesn't confirm.
+- **Toast** (`sonner`, `<Toaster>` in the root layout): the feedback after an action, bottom center (clear of the detail panel), one at a time. The title says what changed ("12 transações em Mercado"); a second line only for an effect elsewhere ("O par com Nubank também foi desfeito."). A change that can be undone in place (bulk edits and the transaction's kind, `toastWithUndo`) carries "Desfazer" for 8 s; undo is all or nothing and says so if rows changed since. Errors use `toast.error`.
 - **Inline actions** in a line of text are lowercase `quiet` links ("desvincular", "tirar"), and the confirm uses the same verb.
 
 ## Do's and Don'ts

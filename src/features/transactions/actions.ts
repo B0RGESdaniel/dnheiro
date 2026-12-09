@@ -14,6 +14,8 @@ import { unpairTransfers } from "@/features/transfers/service";
 import { parseFilters } from "./filters";
 import { TRANSACTION_KINDS, type TransactionKind } from "./kind";
 import { transactionsWhere } from "./queries";
+import { UNDO_MAX_ROWS, buildSnapshot, type UndoSnapshot } from "./undo";
+import { readUndoStates, readUndoStatesWithPeers, restoreSnapshot } from "./undo-service";
 
 /** A rule to offer after a manual edit: the pattern and the rule form's target (a category id, "transfer" or "income"). */
 export type RuleSuggestion = { pattern: string; target: string };
@@ -65,11 +67,28 @@ function kindChange(kind: TransactionKind): { set: { kind: TransactionKind; cate
   };
 }
 
+export type SetKindResult = {
+  ok: boolean;
+  suggestion: RuleSuggestion | null;
+  /** To put it back from the toast; null when nothing changed. */
+  undo: UndoSnapshot | null;
+  /** The category income took away. */
+  droppedCategoryId: string | null;
+  /** The account of the transfer leg unpaired along. */
+  unpairedAccountId: string | null;
+};
+
 /** Sets the kind by hand. Marking transfer or income suggests a rule unless one already does it, as with the category. */
-export async function setTransactionKind(id: string, kind: TransactionKind): Promise<{ ok: boolean; suggestion: RuleSuggestion | null }> {
+export async function setTransactionKind(id: string, kind: TransactionKind): Promise<SetKindResult> {
   await requireSession();
+  const failed: SetKindResult = { ok: false, suggestion: null, undo: null, droppedCategoryId: null, unpairedAccountId: null };
   const input = z.object({ id: z.uuid(), kind: z.enum(TRANSACTION_KINDS) }).safeParse({ id, kind });
-  if (!input.success) return { ok: false, suggestion: null };
+  if (!input.success) return failed;
+
+  const before = await readUndoStatesWithPeers([input.data.id]);
+  const self = before.find((r) => r.id === input.data.id);
+  const peer = self?.transferPeerId && input.data.kind !== "transfer" ? self.transferPeerId : null;
+  const [peerRow] = peer ? await db.select({ accountId: transactions.accountId }).from(transactions).where(eq(transactions.id, peer)) : [];
 
   // A detected pair is undone on both legs and not detected again.
   if (input.data.kind !== "transfer") await unpairTransfers([input.data.id]);
@@ -82,13 +101,20 @@ export async function setTransactionKind(id: string, kind: TransactionKind): Pro
   invalidate(FINANCE);
   refresh();
   const [row] = updated;
-  if (!row) return { ok: false, suggestion: null };
-  if (input.data.kind === "regular") return { ok: true, suggestion: null };
+  if (!row) return failed;
+  const undo = buildSnapshot(before, await readUndoStates(before.map((r) => r.id)));
+  const done = {
+    ok: true,
+    undo,
+    droppedCategoryId: input.data.kind === "income" ? (self?.categoryId ?? null) : null,
+    unpairedAccountId: peerRow?.accountId ?? null,
+  };
+  if (input.data.kind === "regular") return { ...done, suggestion: null };
   const current = matchRule(row.normalizedDescription, await loadCompiledRules());
-  if (current?.action === input.data.kind) return { ok: true, suggestion: null };
+  if (current?.action === input.data.kind) return { ...done, suggestion: null };
 
   const pattern = suggestPattern(row.normalizedDescription);
-  return { ok: true, suggestion: pattern ? { pattern, target: input.data.kind } : null };
+  return { ...done, suggestion: pattern ? { pattern, target: input.data.kind } : null };
 }
 
 export async function setTransactionProject(id: string, projectId: string | null): Promise<{ ok: boolean }> {
@@ -156,7 +182,9 @@ const bulkSchema = z.object({
 
 export type BulkTarget = z.infer<typeof bulkSchema>["target"];
 export type BulkChange = z.infer<typeof bulkSchema>["change"];
-export type BulkResult = { ok: true; updated: number } | { ok: false; message: string };
+export type BulkResult =
+  | { ok: true; updated: number; /** Null when nothing changed or too many rows to undo. */ undo: UndoSnapshot | null }
+  | { ok: false; message: string };
 
 /**
  * Applies the selection bar's changes (category, project, kind) to many transactions in one save.
@@ -179,7 +207,9 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
             .from(transactions)
             .where(transactionsWhere(parseFilters(Object.fromEntries(new URLSearchParams(t.search)))))
         ).map((r) => r.id);
-  if (ids.length === 0) return { ok: true, updated: 0 };
+  if (ids.length === 0) return { ok: true, updated: 0, undo: null };
+  // Past the undo limit the snapshot isn't kept, so it isn't read either.
+  const before = ids.length <= UNDO_MAX_ROWS ? await readUndoStatesWithPeers(ids) : [];
   const scope = inArray(transactions.id, ids);
   const touched = new Set<string>();
 
@@ -212,8 +242,39 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
     rows.forEach((r) => touched.add(r.id));
   }
 
+  const undo = before.length ? buildSnapshot(before, await readUndoStates(before.map((r) => r.id))) : null;
   invalidate(FINANCE);
-
   refresh();
-  return { ok: true, updated: touched.size };
+  return { ok: true, updated: touched.size, undo };
+}
+
+const undoStateSchema = z.object({
+  kind: z.enum(TRANSACTION_KINDS),
+  categoryId: z.uuid().nullable(),
+  projectId: z.uuid().nullable(),
+  transferPeerId: z.uuid().nullable(),
+  reviewedAt: z.iso.datetime().nullable(),
+});
+
+const undoSchema = z.object({
+  rows: z.array(z.object({ id: z.uuid(), before: undoStateSchema, after: undoStateSchema })).min(1).max(UNDO_MAX_ROWS),
+});
+
+/** The toast's "Desfazer": all rows back as they were, or none if any changed since. */
+export async function undoTransactionChange(snapshot: UndoSnapshot): Promise<{ ok: true } | { ok: false; message: string; description?: string }> {
+  await requireSession();
+  const input = undoSchema.safeParse(snapshot);
+  if (!input.success) return { ok: false, message: "Não deu para desfazer" };
+  const result = await restoreSnapshot(input.data);
+  if (!result.ok) {
+    const n = result.conflicts;
+    return {
+      ok: false,
+      message: "Não deu para desfazer",
+      description: `${n} ${n === 1 ? "transação mudou" : "transações mudaram"} depois. Nada foi alterado.`,
+    };
+  }
+  invalidate(FINANCE);
+  refresh();
+  return { ok: true };
 }
