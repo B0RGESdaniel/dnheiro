@@ -1,229 +1,243 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-29T20:10:00-03:00",
+  "generatedAt": "2026-12-09T17:00:28-03:00",
   "title": "Design System: dnheiro",
   "extensions": {
     "colorMeta": {
       "canvas": {
         "role": "neutral",
         "displayName": "Canvas",
-        "canonical": "oklch(0.972 0.003 264.5) · dark oklch(0.21 0.006 285.885)"
+        "canonical": "#0b0b0c"
       },
       "surface": {
         "role": "neutral",
         "displayName": "Surface",
-        "canonical": "oklch(1 0 0) · dark oklch(0.244 0.006 286)"
+        "canonical": "#0f0f11"
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#1a1a1d"
+      },
+      "popover": {
+        "role": "neutral",
+        "displayName": "Popover",
+        "canonical": "#161618"
       },
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "oklch(0.141 0.005 285.823) · dark oklch(0.985 0 0)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#a1a1aa",
-          "#e4e4e7"
-        ]
+        "canonical": "#ededef"
       },
       "text-secondary": {
         "role": "neutral",
-        "displayName": "Text Secondary (soft)",
-        "canonical": "oklch(0.442 0.017 285.786) · dark oklch(0.871 0.006 286.286)"
+        "displayName": "Text Secondary",
+        "canonical": "#b4b4bb"
       },
       "text-muted": {
         "role": "neutral",
         "displayName": "Text Muted",
-        "canonical": "oklch(0.54 0.016 285.938) · dark oklch(0.705 0.015 286.067)",
+        "canonical": "#9a9aa3",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#a1a1aa",
-          "#e4e4e7"
+          "#262629",
+          "#454549",
+          "#64646a",
+          "#83838b",
+          "#a9a9b1",
+          "#bdbdc3",
+          "#d2d2d6",
+          "#ebebed"
         ]
       },
       "text-faint": {
         "role": "neutral",
         "displayName": "Text Faint",
-        "canonical": "oklch(0.705 0.015 286.067) · dark oklch(0.552 0.016 285.938)"
+        "canonical": "#5a5a62"
       },
       "border": {
         "role": "neutral",
         "displayName": "Border",
-        "canonical": "oklch(0.92 0.004 286.32) · dark oklch(0.294 0.008 286)"
+        "canonical": "#1c1c1f"
       },
       "border-input": {
         "role": "neutral",
-        "displayName": "Border Input",
-        "canonical": "oklch(0.871 0.006 286.286) · dark oklch(0.37 0.013 285.805)"
+        "displayName": "Input",
+        "canonical": "#2a2a2f"
       },
       "divider": {
         "role": "neutral",
         "displayName": "Divider",
-        "canonical": "oklch(0.967 0.001 286.375) · dark oklch(0.27 0.007 286)"
+        "canonical": "#1a1a1d"
       },
       "surface-sunken": {
         "role": "neutral",
         "displayName": "Sunken",
-        "canonical": "oklch(0.985 0 0) · dark oklch(0.228 0.006 286)"
+        "canonical": "#141416"
       },
       "primary": {
         "role": "primary",
-        "displayName": "Primary Blue",
-        "canonical": "oklch(0.546 0.215 262.881) · dark oklch(0.714 0.143 254.624)",
+        "displayName": "Cobalt",
+        "canonical": "#4c7dff",
         "tonalRamp": [
-          "#172554",
-          "#1e3a8a",
-          "#1e40af",
-          "#1d4ed8",
-          "#2563eb",
-          "#60a5fa",
-          "#bfdbfe",
-          "#eef3ff"
+          "#131f40",
+          "#223873",
+          "#3151a6",
+          "#416ad9",
+          "#6790ff",
+          "#8baaff",
+          "#aec4ff",
+          "#dbe5ff"
         ]
       },
       "primary-hover": {
         "role": "primary",
-        "displayName": "Primary Hover",
-        "canonical": "oklch(0.488 0.217 264.376) · dark oklch(0.809 0.105 251.813)"
+        "displayName": "Cobalt Hover",
+        "canonical": "#6b93ff"
       },
       "brand-soft": {
         "role": "primary",
         "displayName": "Brand Soft",
-        "canonical": "oklch(0.962 0.02 268) · dark oklch(0.29 0.05 264)"
-      },
-      "negative": {
-        "role": "semantic",
-        "displayName": "Negative",
-        "canonical": "oklch(0.505 0.213 27.518) · dark oklch(0.75 0.15 22)",
-        "tonalRamp": [
-          "#450a0a",
-          "#7f1d1d",
-          "#991b1b",
-          "#b91c1c",
-          "#dc2626",
-          "#f87171",
-          "#fecaca",
-          "#fef2f2"
-        ]
-      },
-      "negative-bg": {
-        "role": "semantic",
-        "displayName": "Negative Soft",
-        "canonical": "oklch(0.971 0.013 17.38) · dark oklch(0.26 0.07 24)"
+        "canonical": "#16203a"
       },
       "positive": {
         "role": "semantic",
         "displayName": "Positive",
-        "canonical": "oklch(0.527 0.154 150.069) · dark oklch(0.8 0.15 152)",
+        "canonical": "#2bd67b",
         "tonalRamp": [
-          "#052e16",
-          "#14532d",
-          "#166534",
-          "#15803d",
-          "#16a34a",
-          "#4ade80",
-          "#bbf7d0",
-          "#f0fdf4"
+          "#0b361f",
+          "#136037",
+          "#1c8b50",
+          "#25b669",
+          "#4bdc8f",
+          "#75e4a9",
+          "#a0edc4",
+          "#d5f7e5"
         ]
       },
       "positive-bg": {
         "role": "semantic",
         "displayName": "Positive Soft",
-        "canonical": "oklch(0.982 0.018 155.826) · dark oklch(0.26 0.05 152)"
+        "canonical": "#0f2a1c"
       },
       "warning": {
         "role": "semantic",
         "displayName": "Warning",
-        "canonical": "oklch(0.473 0.137 46.201) · dark oklch(0.84 0.14 80)",
+        "canonical": "#ff9a3c",
         "tonalRamp": [
-          "#451a03",
-          "#78350f",
-          "#92400e",
-          "#b45309",
-          "#d97706",
-          "#fbbf24",
-          "#fde68a",
-          "#fffbeb"
+          "#40260f",
+          "#73451b",
+          "#a66427",
+          "#d98333",
+          "#ffa959",
+          "#ffbd80",
+          "#ffd2a7",
+          "#ffebd8"
         ]
       },
       "warning-bg": {
         "role": "semantic",
         "displayName": "Warning Soft",
-        "canonical": "oklch(0.987 0.022 95.277) · dark oklch(0.27 0.06 55)"
+        "canonical": "#2a1c10"
+      },
+      "negative": {
+        "role": "semantic",
+        "displayName": "Negative",
+        "canonical": "#ff5a5f",
+        "tonalRamp": [
+          "#401618",
+          "#73282b",
+          "#a63a3e",
+          "#d94c51",
+          "#ff7377",
+          "#ff9497",
+          "#ffb5b7",
+          "#ffdedf"
+        ]
+      },
+      "negative-bg": {
+        "role": "semantic",
+        "displayName": "Negative Soft",
+        "canonical": "#2a1416"
       },
       "info": {
         "role": "semantic",
         "displayName": "Info",
-        "canonical": "oklch(0.443 0.11 240.79) · dark oklch(0.8 0.11 233)",
+        "canonical": "#7aa2ff",
         "tonalRamp": [
-          "#082f49",
-          "#0c4a6e",
-          "#075985",
-          "#0369a1",
-          "#0284c7",
-          "#38bdf8",
-          "#bae6fd",
-          "#f0f9ff"
+          "#1e2840",
+          "#374973",
+          "#4f69a6",
+          "#688ad9",
+          "#8eb0ff",
+          "#a9c3ff",
+          "#c3d5ff",
+          "#e4ecff"
         ]
       },
       "info-bg": {
         "role": "semantic",
         "displayName": "Info Soft",
-        "canonical": "oklch(0.977 0.013 236.62) · dark oklch(0.27 0.05 240)"
+        "canonical": "#141c2e"
       }
     },
     "typographyMeta": {
       "headline": {
         "displayName": "Headline",
-        "purpose": "Page title or the month between arrows."
+        "purpose": "Page title and the detail panel's title."
       },
       "hero": {
         "displayName": "Hero",
-        "purpose": "The dominant figure of an area; cents at 20px in Text Muted."
+        "purpose": "The one dominant figure of a screen (Início \"X restantes\", Insights Resultado and Saldo)."
       },
-      "card-title": {
-        "displayName": "Card title",
-        "purpose": "Small heading at the top-left of a card, with actions or a link on the right."
+      "hero-phone": {
+        "displayName": "Hero Phone",
+        "purpose": "The hero on the phone."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Main figure of a summary card or a detail panel (.t-figure)."
+      },
+      "figure-sm": {
+        "displayName": "Figure Sm",
+        "purpose": "The figure beside the main one (.t-figure-sm)."
+      },
+      "panel-top": {
+        "displayName": "Panel Top",
+        "purpose": "Name and figure at the top of the detail panel."
+      },
+      "section-title": {
+        "displayName": "Section Title",
+        "purpose": "Title of a card, list section or panel section (.t-section), always Ink."
+      },
+      "group": {
+        "displayName": "Group",
+        "purpose": "Group row between a section title and its 14px rows; suffixes like /mês beside a figure."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Rows, forms, buttons; font-medium marks the key value in a row."
+        "purpose": "Rows, forms, buttons, panel properties."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "The line under a figure, a row's subtitle (Text Secondary)."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Captions, metadata, chips."
+        "purpose": "Dates, counts, metadata (Text Muted)."
       }
     },
     "shadows": [
       {
         "name": "floating",
-        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
-        "purpose": "Floating layers only: dialogs, popovers, the sticky transaction side panel, and the drawn credit cards in Ajustes."
-      },
-      {
-        "name": "overlay",
-        "value": "rgb(0 0 0 / 0.5)",
-        "purpose": "Backdrop behind modals and sheets."
+        "value": "shadow-xl (Tailwind)",
+        "purpose": "Only floating layers: menus, dialogs, chart tooltips, the panel over the list on phones. In-page blocks have none."
       }
     ],
     "motion": [
       {
-        "name": "tw-animate",
-        "value": "tw-animate-css defaults",
-        "purpose": "Enter/exit of dialogs, sheets and tooltips only."
-      },
-      {
-        "name": "color-transition",
-        "value": "150ms",
-        "purpose": "Hover background/color changes on buttons and rows."
+        "name": "state",
+        "value": "transition-all (Tailwind default, 150ms)",
+        "purpose": "Hover and focus on buttons and rows. Charts are not animated."
       }
     ],
     "breakpoints": [
@@ -233,137 +247,166 @@
       },
       {
         "name": "md",
-        "value": "768px",
-        "purpose": "Heroes go side by side."
+        "value": "768px"
       },
       {
         "name": "lg",
-        "value": "1024px",
-        "purpose": "Wide + narrow card columns."
+        "value": "1024px"
       },
       {
-        "name": "content-max",
+        "name": "xl",
         "value": "1280px"
+      },
+      {
+        "name": "2xl",
+        "value": "1536px"
       }
-    ]
+    ],
+    "chartPalette": {
+      "chart-1": "#ededef",
+      "chart-2": "#8b8b93",
+      "chart-3": "#3a3a40",
+      "chart-4": "#4c7dff",
+      "chart-5": "#ff9a3c",
+      "chart-6": "#34d3c0",
+      "chart-7": "#f07fc1",
+      "chart-8": "#a78bfa",
+      "bar": "#4c7dff",
+      "bar-muted": "#6b6b73",
+      "bar-soft": "#1f1f23",
+      "row": "#d8d8dc"
+    }
   },
   "components": [
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Blue fill; one per form or dialog.",
+      "description": "The one main action of a view: Primary fill, dark text.",
       "html": "<button class=\"ds-btn-primary\">Salvar</button>",
-      "css": ".ds-btn-primary { background: var(--primary, #2563eb); color: var(--primary-foreground, #fafafa); border: 1px solid transparent; border-radius: 8px; padding: 8px 16px; font: 500 14px/20px Inter, system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-primary:hover { background: var(--primary-hover, #1d4ed8); } .ds-btn-primary:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: .5; cursor: not-allowed; }"
+      "css": ".ds-btn-primary{background:var(--primary,#4c7dff);color:var(--primary-foreground,#0b0b0c);height:36px;padding:0 16px;border:none;border-radius:8px;font:500 14px/1 Geist,system-ui,sans-serif;cursor:pointer;transition:background .15s}.ds-btn-primary:hover{background:var(--primary-hover,#6b93ff)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(76,125,255,.5)}"
     },
     {
-      "name": "Secondary Button",
+      "name": "Outline Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Outlined; most actions. Shrinks to px-2.5 py-1 text-xs in card headers.",
-      "html": "<button class=\"ds-btn-secondary\">Editar</button>",
-      "css": ".ds-btn-secondary { background: transparent; color: var(--foreground, #09090b); border: 1px solid var(--input, #d4d4d8); border-radius: 8px; padding: 8px 12px; font: 400 14px/20px Inter, system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-secondary:hover { background: var(--sunken, #fafafa); } .ds-btn-secondary:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-btn-secondary:disabled { opacity: .5; cursor: not-allowed; }"
+      "description": "Secondary action: Input border on Surface; 32px (sm) in headers, panels and cards.",
+      "html": "<button class=\"ds-btn-outline\">Aplicar</button>",
+      "css": ".ds-btn-outline{background:var(--card,#0f0f11);color:var(--foreground,#ededef);height:32px;padding:0 12px;border:1px solid var(--input,#2a2a2f);border-radius:8px;font:500 14px/1 Geist,system-ui,sans-serif;cursor:pointer;transition:background .15s}.ds-btn-outline:hover{background:var(--muted,#1a1a1d)}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(76,125,255,.5)}"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "button-icon",
+      "description": "Ghost 32px square for ⋯, X, + and month arrows; 44px touch area on the phone.",
+      "html": "<button class=\"ds-btn-icon\" aria-label=\"Mais ações\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><circle cx=\"5\" cy=\"12\" r=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\"/><circle cx=\"19\" cy=\"12\" r=\"1.6\"/></svg></button>",
+      "css": ".ds-btn-icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:none;border-radius:8px;background:transparent;color:var(--muted-foreground,#9a9aa3);cursor:pointer;transition:background .15s,color .15s}.ds-btn-icon:hover{background:var(--muted,#1a1a1d);color:var(--foreground,#ededef)}.ds-btn-icon:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(76,125,255,.5)}"
     },
     {
       "name": "Input",
       "kind": "input",
-      "refersTo": "input",
-      "description": "Text and money fields.",
-      "html": "<input class=\"ds-input\" placeholder=\"0,00\" />",
-      "css": ".ds-input { width: 100%; background: var(--background, #ffffff); color: var(--foreground, #09090b); border: 1px solid var(--input, #d4d4d8); border-radius: 8px; padding: 8px 12px; font: 400 14px/20px Inter, system-ui, sans-serif; outline: none; } .ds-input::placeholder { color: var(--muted-foreground, #71717a); } .ds-input:focus { border-color: var(--ring, #3b82f6); box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring, #3b82f6) 30%, transparent); }"
+      "description": "Text field (.input): Input border, 8px radius, ring on focus.",
+      "html": "<input class=\"ds-input\" placeholder=\"Buscar\" />",
+      "css": ".ds-input{height:36px;padding:0 12px;background:var(--card,#0f0f11);color:var(--foreground,#ededef);border:1px solid var(--input,#2a2a2f);border-radius:8px;font:400 14px Geist,system-ui,sans-serif}.ds-input::placeholder{color:var(--muted-foreground,#9a9aa3)}.ds-input:focus-visible{outline:none;border-color:var(--ring,#4c7dff);box-shadow:0 0 0 3px rgba(76,125,255,.3)}"
     },
     {
-      "name": "Card",
+      "name": "Segmented",
+      "kind": "nav",
+      "description": "Links as a segmented control: sunken track, 28px segments at 13px, selected Raised with Ink.",
+      "html": "<nav class=\"ds-seg\"><a class=\"ds-seg-item\" aria-current=\"true\">6M</a><a class=\"ds-seg-item\">12M</a><a class=\"ds-seg-item\">Ano</a></nav>",
+      "css": ".ds-seg{display:inline-flex;padding:2px;background:var(--sunken,#141416);border:1px solid var(--border,#1c1c1f);border-radius:8px}.ds-seg-item{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:6px;font:400 13px Geist,system-ui,sans-serif;color:var(--soft,#b4b4bb);cursor:pointer;text-decoration:none}.ds-seg-item:hover{color:var(--foreground,#ededef)}.ds-seg-item[aria-current]{background:var(--muted,#1a1a1d);color:var(--foreground,#ededef)}"
+    },
+    {
+      "name": "Summary Card",
       "kind": "card",
-      "refersTo": "card",
-      "description": "The building block of every page: title row (13px Text Secondary, 'Link ›' on the right), then content.",
-      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Faturas <a href=\"#\">Detalhes ›</a></h2><p class=\"ds-card-body\">Nada vence até 13/12.</p></section>",
-      "css": ".ds-card { background: var(--card, #ffffff); color: var(--foreground, #09090b); border: 1px solid var(--border, #e4e4e7); border-radius: 12px; padding: 20px; font-family: Inter, system-ui, sans-serif; } .ds-card-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; font: 500 13px/1.43 Inter, system-ui, sans-serif; color: var(--soft, #52525b); } .ds-card-title a { font-size: 12px; font-weight: 400; color: var(--muted-foreground, #71717a); text-decoration: none; } .ds-card-title a:hover { color: var(--primary, #2563eb); } .ds-card-title a:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-card-body { margin: 12px 0 0; font-size: 14px; color: var(--muted-foreground, #71717a); }"
+      "refersTo": "block",
+      "description": "The one block of a screen: 1px Border, 18px radius, no shadow; light hero figure, caption under it.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Gasto do mês</h2><div class=\"ds-hero\">R$ 1.240<span class=\"ds-cents\">,50</span> <span class=\"ds-suffix\">restantes</span></div><p class=\"ds-caption\">de R$ 4.800 orçados</p></section>",
+      "css": ".ds-card{background:var(--card,#0f0f11);border:1px solid var(--border,#1c1c1f);border-radius:18px;padding:24px 28px;font-family:Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--foreground,#ededef)}.ds-card-title{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}.ds-hero{margin-top:16px;font-size:56px;font-weight:300;line-height:1;letter-spacing:-.035em}.ds-cents{font-size:.6em;color:var(--muted-foreground,#9a9aa3)}.ds-suffix{font-size:15px;letter-spacing:0;color:var(--muted-foreground,#9a9aa3)}.ds-caption{margin:8px 0 0;font-size:13px;color:var(--soft,#b4b4bb)}"
     },
     {
-      "name": "Hero",
+      "name": "List Row",
       "kind": "custom",
-      "refersTo": null,
-      "description": "Card title, 34px tabular figure with smaller muted cents, one muted line, and a footer row separated by a Divider.",
-      "html": "<section class=\"ds-card ds-hero\"><h2 class=\"ds-hero-title\">Saldo nas contas</h2><p class=\"ds-hero-fig\">R$ 4.218<span>,37</span></p><p class=\"ds-hero-sub\">só contas correntes · atualizado 29/11 08:12</p><dl class=\"ds-hero-flow\"><div><dt>Renda</dt><dd>6.000,00</dd></div><div><dt>Fixos</dt><dd>2.140,00</dd></div><div><dt>Guardar</dt><dd>1.000,00</dd></div></dl></section>",
-      "css": ".ds-hero { background: var(--card, #ffffff); color: var(--foreground, #09090b); border: 1px solid var(--border, #e4e4e7); border-radius: 12px; padding: 20px; font-family: Inter, system-ui, sans-serif; } .ds-hero-title { margin: 0; font: 500 13px/1.43 Inter, system-ui, sans-serif; color: var(--soft, #52525b); } .ds-hero-fig { margin: 10px 0 4px; font: 500 34px/1.25 Inter, system-ui, sans-serif; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--foreground, #09090b); } .ds-hero-fig span { font-size: 20px; font-weight: 400; color: var(--muted-foreground, #71717a); } .ds-hero-sub { margin: 0; font-size: 13px; color: var(--muted-foreground, #71717a); } .ds-hero-flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--divider, #f4f4f5); font-size: 12px; color: var(--muted-foreground, #71717a); font-variant-numeric: tabular-nums; } .ds-hero-flow dd { margin: 2px 0 0; font-size: 14px; font-weight: 500; color: var(--foreground, #09090b); }"
+      "description": "Flat Copilot row on the canvas: dot + name, muted subtitle, 600 amount right; Raised + 10px radius on hover/selected.",
+      "html": "<button class=\"ds-row\"><span class=\"ds-dot\"></span><span class=\"ds-row-name\">Mercado<small>Alimentação</small></span><span class=\"ds-row-amt\">R$ 312,40</span></button>",
+      "css": ".ds-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:none;border-radius:10px;background:transparent;color:var(--row,#d8d8dc);font:400 14px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:left;cursor:pointer}.ds-row:hover,.ds-row[aria-selected=true]{background:var(--muted,#1a1a1d)}.ds-row:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(76,125,255,.5)}.ds-dot{width:8px;height:8px;border-radius:50%;background:#34d3c0;box-shadow:0 0 0 1px rgba(255,255,255,.15)}.ds-row-name{flex:1;display:flex;flex-direction:column}.ds-row-name small{font-size:12px;color:var(--muted-foreground,#9a9aa3)}.ds-row-amt{font-weight:600}"
     },
     {
-      "name": "Row List",
+      "name": "Budget Bar",
       "kind": "custom",
-      "refersTo": null,
-      "description": "Rows inside a card separated by Divider; date, label with user-color dot, right-aligned tabular amount.",
-      "html": "<ul class=\"ds-rows\"><li><span class=\"ds-d\">05/12</span><span class=\"ds-l\"><i style=\"background:#8b5cf6\"></i>Nubank</span><b>R$ 1.204,90</b></li><li><span class=\"ds-d\">10/12</span><span class=\"ds-l\">Internet</span><span>R$ 99,90</span></li></ul>",
-      "css": ".ds-rows { list-style: none; margin: 0; padding: 0; font: 400 14px/20px Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--foreground, #09090b); } .ds-rows li { display: grid; grid-template-columns: 3.25rem 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--divider, #f4f4f5); } .ds-rows li:first-child { border-top: 0; } .ds-rows li:hover { background: var(--sunken, #fafafa); } .ds-d { font-size: 12px; color: var(--muted-foreground, #71717a); } .ds-l { display: flex; align-items: center; gap: 6px; } .ds-l i { width: 8px; height: 8px; border-radius: 9999px; } .ds-rows b { font-weight: 500; }"
+      "description": "6px bar on bar-soft track; status color: green to 85%, orange to 100%, red above.",
+      "html": "<div class=\"ds-bar\"><span style=\"width:62%\"></span></div><div class=\"ds-bar\"><span class=\"warn\" style=\"width:92%\"></span></div><div class=\"ds-bar\"><span class=\"over\" style=\"width:100%\"></span></div>",
+      "css": ".ds-bar{height:6px;margin:8px 0;border-radius:9999px;background:var(--bar-soft,#1f1f23);overflow:hidden;width:240px}.ds-bar span{display:block;height:100%;border-radius:9999px;background:var(--positive,#2bd67b)}.ds-bar span.warn{background:var(--warning,#ff9a3c)}.ds-bar span.over{background:var(--negative,#ff5a5f)}"
     },
     {
-      "name": "Progress Bar",
-      "kind": "custom",
-      "refersTo": null,
-      "description": "6px, round ends, track in bar-soft; primary fill, negative when a cap is exceeded. Used by categories and Guardado no mês.",
-      "html": "<div class=\"ds-prog\"><div class=\"ds-prog-row\"><span>Guardado no mês</span><span><b>R$ 600,00</b> de R$ 1.000,00</span></div><div class=\"ds-prog-track\"><span style=\"width:60%\"></span></div></div>",
-      "css": ".ds-prog { font: 400 13px/1.4 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--foreground, #09090b); } .ds-prog-row { display: flex; justify-content: space-between; gap: 12px; } .ds-prog-row > span:first-child { color: var(--muted-foreground, #71717a); } .ds-prog-row b { font-weight: 500; } .ds-prog-track { margin-top: 6px; height: 6px; border-radius: 9999px; background: var(--bar-soft, #e4e4e7); overflow: hidden; } .ds-prog-track span { display: block; height: 100%; border-radius: 9999px; background: var(--primary, #2563eb); }"
-    },
-    {
-      "name": "Status Badges",
+      "name": "Color Pill",
       "kind": "chip",
-      "refersTo": null,
-      "description": "Small pills; color only when it changes what the reader should do.",
-      "html": "<span class=\"ds-badge ds-neg\">atrasado</span> <span class=\"ds-badge ds-warn\">pendente</span> <span class=\"ds-badge ds-pos\">recebido</span> <span class=\"ds-badge ds-info\">previsto</span> <span class=\"ds-pill\">aberta</span>",
-      "css": ".ds-badge { display: inline-block; border-radius: 4px; padding: 2px 6px; font: 400 12px/16px Inter, system-ui, sans-serif; } .ds-neg { background: var(--negative-soft, #fef2f2); color: var(--negative, #b91c1c); } .ds-warn { background: var(--warning-soft, #fffbeb); color: var(--warning, #92400e); } .ds-pos { background: var(--positive-soft, #f0fdf4); color: var(--positive, #15803d); } .ds-info { background: var(--info-soft, #f0f9ff); color: var(--info, #075985); } .ds-pill { display: inline-block; border-radius: 9999px; padding: 0 8px; font: 400 11px/16px Inter, system-ui, sans-serif; background: var(--brand-soft, #eef3ff); color: var(--primary, #2563eb); }"
+      "description": "Category pill: fill at 10% of its color, 1px outline at 35%, name lightened toward white.",
+      "html": "<span class=\"ds-pill\">Alimentação</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:9999px;font:500 12px Geist,system-ui,sans-serif;color:#a8ece4;background:rgba(52,211,192,.10);box-shadow:inset 0 0 0 1px rgba(52,211,192,.35)}"
     },
     {
       "name": "Sidebar Nav",
       "kind": "nav",
       "refersTo": "nav-active",
-      "description": "White sidebar; active item in Brand Soft with Primary text.",
-      "html": "<nav class=\"ds-nav\"><a class=\"ds-on\" href=\"#\">Início</a><a href=\"#\">Transações</a><a href=\"#\">Planejamento</a><a href=\"#\">Patrimônio</a></nav>",
-      "css": ".ds-nav { display: flex; flex-direction: column; gap: 2px; width: 200px; padding: 8px; background: var(--sidebar, #ffffff); font: 400 14px/20px Inter, system-ui, sans-serif; } .ds-nav a { padding: 6px 10px; border-radius: 8px; color: var(--sidebar-foreground, #3f3f46); text-decoration: none; } .ds-nav a:hover { background: var(--sidebar-accent, #f4f4f5); } .ds-nav a:focus-visible { outline: 2px solid color-mix(in oklch, var(--ring, #3b82f6) 50%, transparent); outline-offset: 2px; } .ds-nav a.ds-on { background: var(--brand-soft, #eef3ff); color: var(--primary, #2563eb); font-weight: 500; }"
+      "description": "Flat sidebar on the canvas color; active item Brand Soft with Primary text, no accent border.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" aria-current=\"page\">Início</a><a class=\"ds-nav-item\">Insights</a><a class=\"ds-nav-item\">Transações</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;width:216px;padding:8px;background:var(--sidebar,#0b0b0c)}.ds-nav-item{display:flex;align-items:center;height:32px;padding:0 10px;border-radius:8px;font:400 14px Geist,system-ui,sans-serif;color:var(--sidebar-foreground,#b4b4bb);text-decoration:none;cursor:pointer}.ds-nav-item:hover{background:var(--muted,#1a1a1d);color:var(--foreground,#ededef)}.ds-nav-item[aria-current]{background:var(--brand-soft,#16203a);color:var(--primary,#4c7dff)}"
     }
   ],
   "narrative": {
     "northStar": "Os números na frente",
-    "overview": "Opening the app answers three questions without a click: how much is in the accounts, how much is left to spend this month, how much is being saved. Everything else sits one step behind, reachable by a link on the figure that raised the question.\n\nThe look follows Copilot: a light-gray canvas, white cards with a thin border, big tabular figures, one accent color (blue). Color is withheld from ordinary values and spent only where a number needs attention. Light and dark themes are both first-class.\n\nTailwind v4 + shadcn/ui (new-york) with Inter. Every color is a semantic token in `src/app/globals.css` with a light value (`:root`) and a composed dark value (`.dark`); `next-themes` follows the system and a sidebar toggle overrides it. The hex values in the frontmatter are the light theme.",
+    "overview": "Opening the app answers, without a click, how much is left to spend this month and what needs a decision. Everything else sits one step behind.\n\nTwo references, one per kind of screen:\n- Início follows Polar: separate bordered cards in two columns, a dominant figure in light weight, a wide chart with room to breathe, little else.\n- List screens follow Copilot: flat rows on the canvas, a detail panel on the right, no chips or labels that repeat what another element already says.\n\nDark only. There is no light theme and no theme toggle; `dark` is fixed on `<html>` (`src/app/layout.tsx`) so shadcn's `dark:` variants apply. Tailwind v4 + shadcn/ui (new-york) with Geist. Every color is a semantic token in `src/app/globals.css` (`:root`); the hex values in the frontmatter are those tokens.",
     "keyCharacteristics": [
-      "Pages are stacks and grids of cards (`.card`) on the canvas (`bg-canvas`).",
-      "Hero figures at 34px with the cents smaller and muted; one or two heroes side by side at the top of an area.",
-      "One accent (blue): primary buttons, the active nav item, links, the current bar of a chart. Green and red only as signs of value.",
-      "New screens and big changes start as an HTML mock in the same language, approved before implementation."
+      "Near-black canvas, surfaces one step up, borders barely visible. Contrast comes from the figures, not from boxes.",
+      "Hero figures large and light (56px, weight 300); secondary figures at 32px or 20px, also light.",
+      "One accent (blue). Green only for money coming in, orange for \"needs attention\", red for alerts. Everything else is neutral.",
+      "Less text on screen: no legends that repeat what a mark already shows, rare actions in a \"⋯\" menu.",
+      "New screens and big changes start as an HTML mock in this language, approved before implementation."
     ],
     "rules": [
       {
-        "name": "Color means something",
-        "body": "A value is colored only when the color changes what the reader should do. Ordinary incomes and expenses in lists stay in text color, except inflows in green in the transaction list.",
+        "name": "Amounts have no sign",
+        "body": "An expense is in text color with no \"−\"; income is green with no \"+\". Red is never \"money going out\".",
+        "section": "colors"
+      },
+      {
+        "name": "Comparisons color the change by whether it is good",
+        "body": "In Insights, \"R$ X a mais (Y%) que…\" is green when it is better and red when it is worse: up is better for income and result, down is better for spending. The amounts themselves keep the rule above.",
+        "section": "colors"
+      },
+      {
+        "name": "Category budget bar",
+        "body": "The bar's color is the status, not the category: green up to 85% of the budget, orange from 85% to 100%, red above 100% (the bar stays full and the spent value turns red).",
         "section": "colors"
       },
       {
         "name": "Semantic tokens only",
-        "body": "No raw `zinc-*`, `red-*`, `bg-white`, `bg-black` or per-element `dark:` overrides. Neutral: `bg-canvas`, `bg-card`, `bg-sunken`, `bg-muted`, `text-foreground`, `text-soft`, `text-muted-foreground`, `text-faint`, `border-border`, `border-input`, `divide-divider`. Accent: `bg-primary`, `text-primary`, `bg-brand-soft`. Status: `text-negative`/`-positive`/`-warning`/`-info` with `bg-*-soft` for badges and `bg-*-strong` for bars. Charts: `bg-bar`, `bg-bar-muted`, `bg-bar-soft`, `bg-chart-1..8`. A new role gets a new token in both themes.",
+        "body": "No raw palette classes (`zinc-*`, `red-*`), no `bg-white`/`bg-black`. A new role gets a new token in `globals.css`.",
         "section": "colors"
       },
       {
-        "name": "Tabular figures",
-        "body": "Every amount uses `tabular-nums` and `formatBRL`; columns of numbers are right-aligned.",
+        "name": "Suffixes are muted",
+        "body": "\"/mês\", \"de R$ 432\", \"restantes\" sit beside the figure at 15px in Text Muted.",
         "section": "typography"
       },
       {
         "name": "No shouting",
-        "body": "No uppercase labels, no letter-spacing tricks, nothing bolder than 600.",
+        "body": "No uppercase labels, no bold above 500 except the wordmark and the 600 roles above.",
         "section": "typography"
       }
     ],
     "dos": [
-      "Put the answer to the area's main question in the first viewport, at hero size.",
-      "Link a figure to the list that composes it.",
-      "Check every screen in both themes and at phone width.",
-      "Show user colors as dots beside names."
+      "Put the screen's main answer in the first viewport, at hero size and light weight.",
+      "Show state with a mark (dot, circle, bar color) instead of a sentence.",
+      "Check every screen at phone width and with values hidden."
     ],
     "donts": [
-      "Color ordinary values red or green in lists.",
-      "Use raw palette classes or `dark:` color overrides.",
-      "Add shadows to in-page cards.",
-      "Use sliders for money, or a charting library.",
-      "Color the category name itself."
+      "Color expenses red, or add \"+\"/\"−\" signs to amounts.",
+      "Use the category color to show budget status.",
+      "Repeat information in the same row (a chip plus a subtitle plus a status text saying the same).",
+      "Lay out rare actions or settings in the panel body: they go in the \"⋯\" menu.",
+      "Add a light theme, raw palette classes, or shadows to in-page blocks."
     ]
   }
 }
