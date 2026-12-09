@@ -4,6 +4,7 @@ import { Bar, BarChart, ComposedChart, Line, ReferenceDot, ReferenceLine, XAxis,
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Money } from "@/features/privacy/components/money";
 import { Box } from "./chart-box";
+import { ChartTable } from "./chart-table";
 
 const AXIS = { tickLine: false, axisLine: { stroke: "var(--border)" }, tickMargin: 8, fontSize: 12 } as const;
 const BAR = 22;
@@ -70,32 +71,35 @@ export function MonthlyChart({ data }: { data: MonthlyRow[] }) {
     spentEst: { label: "Gasto estimado", color: "var(--soft)" },
   } satisfies ChartConfig;
   return (
-    <ChartContainer config={config} className="aspect-auto h-[200px] w-full" initialDimension={{ width: 600, height: 200 }}>
-      <BarChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: 6 }} barGap={3}>
-        <XAxis dataKey="label" {...AXIS} interval={0} />
-        <YAxis hide />
-        <ChartTooltip
-          cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-          content={({ active, payload, label }: TooltipContentProps) => {
-            const p = active ? (payload?.[0]?.payload as MonthlyRow | undefined) : undefined;
-            if (!p) return null;
-            const rows = [
-              { color: "var(--positive)", name: "Renda", value: <Money cents={p.incomeReal} /> },
-              { color: "var(--positive)", dashed: true, name: "Renda estimada", value: <Money cents={p.incomeEst} /> },
-              { color: "var(--soft)", name: "Gasto realizado", value: <Money cents={p.spentReal} /> },
-              { color: "var(--bar-muted)", name: "Compromissos", value: <Money cents={p.spentKnown} /> },
-              { color: "var(--soft)", dashed: true, name: "Gasto estimado", value: <Money cents={p.spentEst} /> },
-            ].filter((_, i) => [p.incomeReal, p.incomeEst, p.spentReal, p.spentKnown, p.spentEst][i]! > 0);
-            return <Box title={label} rows={rows} />;
-          }}
-        />
-        <Bar dataKey="incomeReal" stackId="income" fill="var(--color-incomeReal)" barSize={BAR / 2} isAnimationActive={false} />
-        <Bar dataKey="incomeEst" stackId="income" fill="var(--color-incomeEst)" fillOpacity={0.08} stroke="var(--color-incomeEst)" strokeDasharray="3 3" barSize={BAR / 2} isAnimationActive={false} />
-        <Bar dataKey="spentReal" stackId="spent" fill="var(--color-spentReal)" barSize={BAR / 2} isAnimationActive={false} />
-        <Bar dataKey="spentKnown" stackId="spent" fill="var(--color-spentKnown)" barSize={BAR / 2} isAnimationActive={false} />
-        <Bar dataKey="spentEst" stackId="spent" fill="var(--color-spentEst)" fillOpacity={0.06} stroke="var(--color-spentEst)" strokeDasharray="3 3" barSize={BAR / 2} isAnimationActive={false} />
-      </BarChart>
-    </ChartContainer>
+    <>
+      <ChartContainer config={config} className="aspect-auto h-[200px] w-full" initialDimension={{ width: 600, height: 200 }}>
+        <BarChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: 6 }} barGap={3}>
+          <XAxis dataKey="label" {...AXIS} interval={0} />
+          <YAxis hide />
+          <ChartTooltip
+            cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+            content={({ active, payload, label }: TooltipContentProps) => {
+              const p = active ? (payload?.[0]?.payload as MonthlyRow | undefined) : undefined;
+              if (!p) return null;
+              const rows = [
+                { color: "var(--positive)", name: "Renda", value: <Money cents={p.incomeReal} /> },
+                { color: "var(--positive)", dashed: true, name: "Renda estimada", value: <Money cents={p.incomeEst} /> },
+                { color: "var(--soft)", name: "Gasto realizado", value: <Money cents={p.spentReal} /> },
+                { color: "var(--bar-muted)", name: "Compromissos", value: <Money cents={p.spentKnown} /> },
+                { color: "var(--soft)", dashed: true, name: "Gasto estimado", value: <Money cents={p.spentEst} /> },
+              ].filter((_, i) => [p.incomeReal, p.incomeEst, p.spentReal, p.spentKnown, p.spentEst][i]! > 0);
+              return <Box title={label} rows={rows} />;
+            }}
+          />
+          <Bar dataKey="incomeReal" stackId="income" fill="var(--color-incomeReal)" barSize={BAR / 2} isAnimationActive={false} />
+          <Bar dataKey="incomeEst" stackId="income" fill="var(--color-incomeEst)" fillOpacity={0.08} stroke="var(--color-incomeEst)" strokeDasharray="3 3" barSize={BAR / 2} isAnimationActive={false} />
+          <Bar dataKey="spentReal" stackId="spent" fill="var(--color-spentReal)" barSize={BAR / 2} isAnimationActive={false} />
+          <Bar dataKey="spentKnown" stackId="spent" fill="var(--color-spentKnown)" barSize={BAR / 2} isAnimationActive={false} />
+          <Bar dataKey="spentEst" stackId="spent" fill="var(--color-spentEst)" fillOpacity={0.06} stroke="var(--color-spentEst)" strokeDasharray="3 3" barSize={BAR / 2} isAnimationActive={false} />
+        </BarChart>
+      </ChartContainer>
+      <ChartTable caption="Renda e gasto por mês" rows={data} columns={[{ label: "Renda", value: (d) => <Money cents={d.incomeReal} /> }, { label: "Renda estimada", value: (d) => <Money cents={d.incomeEst} /> }, { label: "Gasto realizado", value: (d) => <Money cents={d.spentReal} /> }, { label: "Compromissos", value: (d) => <Money cents={d.spentKnown} /> }, { label: "Gasto estimado", value: (d) => <Money cents={d.spentEst} /> }]} />
+    </>
   );
 }
 
@@ -105,31 +109,34 @@ export type CommitRow = { label: string; recurring: number; installments: number
 export function CommitChart({ data }: { data: CommitRow[] }) {
   const config = { recurring: { label: "Recorrentes", color: "var(--chart-4)" }, installments: { label: "Parcelas", color: "var(--chart-5)" } } satisfies ChartConfig;
   return (
-    <ChartContainer config={config} className="aspect-auto h-[170px] w-full" initialDimension={{ width: 600, height: 170 }}>
-      <BarChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: 6 }}>
-        <XAxis dataKey="label" {...AXIS} interval={0} />
-        <YAxis hide />
-        <ChartTooltip
-          cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-          content={({ active, payload, label }: TooltipContentProps) => {
-            const p = active ? (payload?.[0]?.payload as CommitRow | undefined) : undefined;
-            if (!p) return null;
-            return (
-              <Box
-                title={label}
-                rows={[
-                  { color: "var(--chart-5)", name: "Parcelas", value: <Money cents={p.installments} /> },
-                  { color: "var(--chart-4)", name: "Recorrentes", value: <Money cents={p.recurring} /> },
-                  { name: "Da renda estimada", value: p.share === null ? "—" : `${Math.round(p.share)}%` },
-                ]}
-              />
-            );
-          }}
-        />
-        <Bar dataKey="recurring" stackId="c" fill="var(--color-recurring)" barSize={BAR} isAnimationActive={false} />
-        <Bar dataKey="installments" stackId="c" fill="var(--color-installments)" barSize={BAR} radius={[4, 4, 0, 0]} isAnimationActive={false} />
-      </BarChart>
-    </ChartContainer>
+    <>
+      <ChartContainer config={config} className="aspect-auto h-[170px] w-full" initialDimension={{ width: 600, height: 170 }}>
+        <BarChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: 6 }}>
+          <XAxis dataKey="label" {...AXIS} interval={0} />
+          <YAxis hide />
+          <ChartTooltip
+            cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+            content={({ active, payload, label }: TooltipContentProps) => {
+              const p = active ? (payload?.[0]?.payload as CommitRow | undefined) : undefined;
+              if (!p) return null;
+              return (
+                <Box
+                  title={label}
+                  rows={[
+                    { color: "var(--chart-5)", name: "Parcelas", value: <Money cents={p.installments} /> },
+                    { color: "var(--chart-4)", name: "Recorrentes", value: <Money cents={p.recurring} /> },
+                    { name: "Da renda estimada", value: p.share === null ? "—" : `${Math.round(p.share)}%` },
+                  ]}
+                />
+              );
+            }}
+          />
+          <Bar dataKey="recurring" stackId="c" fill="var(--color-recurring)" barSize={BAR} isAnimationActive={false} />
+          <Bar dataKey="installments" stackId="c" fill="var(--color-installments)" barSize={BAR} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ChartContainer>
+      <ChartTable caption="Renda comprometida por mês" rows={data} columns={[{ label: "Recorrentes", value: (d) => <Money cents={d.recurring} /> }, { label: "Parcelas", value: (d) => <Money cents={d.installments} /> }, { label: "Da renda estimada", value: (d) => (d.share === null ? "—" : `${Math.round(d.share)}%`) }]} />
+    </>
   );
 }
 
@@ -139,32 +146,35 @@ export type CapacityRow = { label: string; capacity: number; need: number };
 export function CapacityChart({ data }: { data: CapacityRow[] }) {
   const config = { capacity: { label: "Capacidade", color: "var(--primary)" }, need: { label: "Metas", color: "var(--soft)" } } satisfies ChartConfig;
   return (
-    <ChartContainer config={config} className="aspect-auto h-[170px] w-full" initialDimension={{ width: 600, height: 170 }}>
-      <ComposedChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: 6 }}>
-        <XAxis dataKey="label" {...AXIS} interval={0} />
-        <YAxis hide domain={[(min: number) => Math.min(0, min), "auto"]} />
-        <ReferenceLine y={0} stroke="var(--border)" />
-        <ChartTooltip
-          cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-          content={({ active, payload, label }: TooltipContentProps) => {
-            const p = active ? (payload?.[0]?.payload as CapacityRow | undefined) : undefined;
-            if (!p) return null;
-            const gap = p.capacity - p.need;
-            return (
-              <Box
-                title={label}
-                rows={[
-                  { color: "var(--primary)", name: "Capacidade", value: <Money cents={p.capacity} /> },
-                  { color: "var(--soft)", dashed: true, name: "Metas pedem", value: <Money cents={p.need} /> },
-                  { name: gap < 0 ? "Falta" : "Sobra", value: <span className={gap < 0 ? "text-negative" : "text-positive"}><Money cents={Math.abs(gap)} /></span> },
-                ]}
-              />
-            );
-          }}
-        />
-        <Bar dataKey="capacity" fill="var(--color-capacity)" barSize={BAR} radius={4} isAnimationActive={false} />
-        <Line dataKey="need" type="step" stroke="var(--color-need)" strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
-      </ComposedChart>
-    </ChartContainer>
+    <>
+      <ChartContainer config={config} className="aspect-auto h-[170px] w-full" initialDimension={{ width: 600, height: 170 }}>
+        <ComposedChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: 6 }}>
+          <XAxis dataKey="label" {...AXIS} interval={0} />
+          <YAxis hide domain={[(min: number) => Math.min(0, min), "auto"]} />
+          <ReferenceLine y={0} stroke="var(--border)" />
+          <ChartTooltip
+            cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+            content={({ active, payload, label }: TooltipContentProps) => {
+              const p = active ? (payload?.[0]?.payload as CapacityRow | undefined) : undefined;
+              if (!p) return null;
+              const gap = p.capacity - p.need;
+              return (
+                <Box
+                  title={label}
+                  rows={[
+                    { color: "var(--primary)", name: "Capacidade", value: <Money cents={p.capacity} /> },
+                    { color: "var(--soft)", dashed: true, name: "Metas pedem", value: <Money cents={p.need} /> },
+                    { name: gap < 0 ? "Falta" : "Sobra", value: <span className={gap < 0 ? "text-negative" : "text-positive"}><Money cents={Math.abs(gap)} /></span> },
+                  ]}
+                />
+              );
+            }}
+          />
+          <Bar dataKey="capacity" fill="var(--color-capacity)" barSize={BAR} radius={4} isAnimationActive={false} />
+          <Line dataKey="need" type="step" stroke="var(--color-need)" strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
+        </ComposedChart>
+      </ChartContainer>
+      <ChartTable caption="Capacidade e metas por mês" rows={data} columns={[{ label: "Capacidade", value: (d) => <Money cents={d.capacity} /> }, { label: "Metas pedem", value: (d) => <Money cents={d.need} /> }]} />
+    </>
   );
 }

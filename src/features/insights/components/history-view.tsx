@@ -73,9 +73,9 @@ function Controls({ state, current, tabs }: { state: HistoryState; current: Year
         <Form action="/insights" scroll={false} className="flex items-center gap-1.5 text-xs">
           <input type="hidden" name="p" value="custom" />
           {state.comparison?.kind === "yoy" && <input type="hidden" name="cmp" value="yoy" />}
-          <input name="from" type="month" required aria-label="De" defaultValue={state.window?.from} max={current} className="input w-36 py-1 text-xs" />
+          <input name="from" type="month" required aria-label="De" pattern="\d{4}-\d{2}" placeholder="AAAA-MM" title="Mês no formato AAAA-MM" defaultValue={state.window?.from} max={current} className="input w-36 py-1 text-xs" />
           <span className="text-muted-foreground">até</span>
-          <input name="to" type="month" required aria-label="Até" defaultValue={state.window?.to} max={current} className="input w-36 py-1 text-xs" />
+          <input name="to" type="month" required aria-label="Até" pattern="\d{4}-\d{2}" placeholder="AAAA-MM" title="Mês no formato AAAA-MM" defaultValue={state.window?.to} max={current} className="input w-36 py-1 text-xs" />
           <Button type="submit" variant="outline" size="sm">
             Aplicar
           </Button>
