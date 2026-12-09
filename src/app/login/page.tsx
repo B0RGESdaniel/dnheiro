@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { auth, signIn } from "@/auth";
@@ -31,6 +32,8 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 }
 
 async function LoginStatus({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
+  // auth() draws random values before reading the cookie: suspend first so it runs at request time.
+  await io();
   if (await auth()) redirect("/");
 
   const { error } = await searchParams;
