@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { CATEGORIZED_SINCE, listBudgetCategories, listCategoryGroups } from "@/features/budget/queries";
 import { Money } from "@/features/privacy/components/money";
-import { addDays, formatYearMonth, monthRange, shiftYearMonth, type YearMonth } from "@/lib/dates";
+import { addDays, formatYearMonth, monthRange, type YearMonth } from "@/lib/dates";
 import {
   UNCATEGORIZED,
   UNGROUPED,
@@ -20,7 +20,7 @@ import {
   type MonthFacts,
 } from "../history";
 import { getHistory, getSpendingDetail } from "../queries";
-import { pick, spendingInsights } from "../rules";
+import { compositionInsights, pick, resultInsights, savingsInsights, spendingInsights, type Insight } from "../rules";
 import { CompositionChart, GroupChart, IncomeChart, RateChart, ResultChart } from "./history-charts";
 import { COMPOSITION, type ChartSeries } from "./series";
 import { CardNote, InsightCard, Insights, Legend } from "./insight-card";
@@ -38,8 +38,6 @@ export type HistoryState = {
 const PRESET_LABELS: Record<HistoryPreset | "custom", string> = { "3m": "3M", "6m": "6M", "12m": "12M", ytd: "Ano", custom: "Personalizado" };
 const GROUP_COLORS = ["var(--chart-4)", "var(--chart-8)", "var(--chart-6)", "var(--chart-5)", "var(--chart-7)"];
 const DRIVERS = 3;
-/** Spending insights read the window's last month against up to this many categorized months before it. */
-const BASELINE = 3;
 
 const short = (m: YearMonth) => formatYearMonth(m).slice(0, 3);
 const lastDay = (m: YearMonth) => addDays(monthRange(m).end, -1);
@@ -136,12 +134,14 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
     );
   }
   const window = state.window;
-  const baseline = monthsOf({ from: shiftYearMonth(window.to, -BASELINE), to: shiftYearMonth(window.to, -1) }).filter((m) => m >= CATEGORIZED_SINCE);
+  const comparison = state.comparison?.window ?? null;
+  // Category insights compare two categorized windows: one grouped query over both, cached.
+  const categorizedBefore = !!comparison && comparison.from >= CATEGORIZED_SINCE;
   const [{ facts, before }, groups, categories, detail] = await Promise.all([
-    getHistory(window, state.comparison?.window ?? null),
+    getHistory(window, comparison),
     listCategoryGroups(),
     listBudgetCategories(),
-    baseline.length >= 2 ? getSpendingDetail(baseline[0]!, window.to) : Promise.resolve([]),
+    categorizedBefore ? getSpendingDetail(comparison.from, window.to) : Promise.resolve([]),
   ]);
   const now = summarize(facts);
   const prev = before ? summarize(before) : null;
@@ -167,23 +167,29 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
   const series: ChartSeries[] = stacks.map(({ key, name, color }) => ({ key, name, color }));
   const groupRows = facts.map((f) => ({ label: label(f.month), ...Object.fromEntries(stacks.map((s) => [s.key, f.byGroup.get(s.id) ?? 0])) }));
 
-  const categorizedBefore = state.comparison && state.comparison.window.from >= CATEGORIZED_SINCE;
   const drivers = prev && categorizedBefore ? groupDrivers(now.byGroup, prev.byGroup, DRIVERS) : [];
   const driverName = (key: string) => (key === UNGROUPED ? "Sem grupo" : (groupName.get(key) ?? "Grupo"));
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
-  const insights = spendingInsights({
-    month: window.to,
-    baseline,
-    detail,
-    categoryName: (id) => categoryName.get(id) ?? "Categoria",
-    excluded: new Set(categories.filter((c) => c.excluded).map((c) => c.id)),
-  });
+  const insights: Insight[] = [
+    ...resultInsights(now, prev),
+    ...(comparison && categorizedBefore
+      ? spendingInsights({
+          months: monthsOf(window),
+          before: monthsOf(comparison),
+          detail,
+          categoryName: (id) => categoryName.get(id) ?? "Categoria",
+          excluded: new Set(categories.filter((c) => c.excluded).map((c) => c.id)),
+        })
+      : []),
+    ...compositionInsights({ months, now: { ...now.composition, income: now.income }, before: prev?.composition ?? null }),
+    ...savingsInsights({ months, result: now.result, invested: now.invested }),
+  ];
 
   return (
     <div className="space-y-6">
       <Controls state={state} current={current} tabs={tabs} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ResultCard facts={facts} label={label} result={now.result} prevResult={prev?.result ?? null} against={against} href={`/transactions?${new URLSearchParams(range)}`} />
+        <ResultCard facts={facts} label={label} result={now.result} prevResult={prev?.result ?? null} against={against} href={`/transactions?${new URLSearchParams(range)}`} insights={pick(insights, "result")} />
 
         <InsightCard title="Gasto" basis="competência" link={{ href: "/categories", label: "Categorias" }}>
           <Figure cents={now.spent} />
@@ -271,6 +277,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
           <div className="mt-5">
             <RateChart data={facts.map((f) => ({ label: label(f.month), rate: savingsRate(f.income - f.spent, f.income) }))} period={now.savingsRate} />
           </div>
+          <Insights items={pick(insights, "savings")} />
           <CardNote>A taxa do período é o resultado acumulado dividido pela renda acumulada (a linha tracejada), não a média dos meses. O aplicado não conta como gasto.</CardNote>
         </InsightCard>
 
@@ -290,6 +297,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
               );
             })}
           </ul>
+          <Insights items={pick(insights, "composition")} />
           <div className="mt-4">
             <CompositionChart data={facts.map((f) => ({ label: label(f.month), ...f.composition }))} />
           </div>
@@ -316,6 +324,7 @@ function ResultCard({
   prevResult,
   against,
   href,
+  insights,
 }: {
   facts: MonthFacts[];
   label: (m: YearMonth) => string;
@@ -323,6 +332,7 @@ function ResultCard({
   prevResult: number | null;
   against: string;
   href: string;
+  insights: Insight[];
 }) {
   const short = result < 0;
   return (
@@ -338,6 +348,7 @@ function ResultCard({
           <Change change={delta(result, prevResult)} against={against} goodWhen="up" more="melhor" less="pior" /> (<Money cents={prevResult} />)
         </p>
       )}
+      <Insights items={insights} />
       <div className="mt-5">
         <ResultChart data={resultSeries(facts).map((p) => ({ ...p, label: label(p.month) }))} />
       </div>

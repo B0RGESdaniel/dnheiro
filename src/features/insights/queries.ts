@@ -25,6 +25,8 @@ import {
   goalAsks,
   planMonth,
   planVsUsual,
+  balanceCut,
+  type BalanceInput,
   projectBalance,
   restOfMonth,
   usualIncomeDay,
@@ -124,7 +126,17 @@ export type Projections = {
   /** Null without history. */
   income: { monthly: number; day: number } | null;
   variable: { monthly: number; debitShare: number } | null;
-  balance: { today: number; past: BalancePoint[]; points: BalancePoint[]; lows: MonthLow[]; known: { date: IsoDate; amount: number; label: string }[] };
+  balance: {
+    today: number;
+    past: BalancePoint[];
+    points: BalancePoint[];
+    lows: MonthLow[];
+    known: { date: IsoDate; amount: number; label: string }[];
+    /** Less variable spending per month that keeps the scenario above zero (0 = it already is); null when even none wouldn't. */
+    cut: number | null;
+    /** The scenario's lowest point with no variable spending at all: what the known commitments alone do. */
+    fixedLow: number;
+  };
   /** Closed basis months, the current one and the ones ahead. */
   months: ProjectedMonth[];
   /** The current month and the ones ahead: whole months (the current one counts what already happened). */
@@ -221,7 +233,7 @@ export const getProjections = cache(async (): Promise<Projections> => {
   );
 
   const balanceToday = balances.reduce((sum, b) => sum + b.balance, 0);
-  const { points, lows } = projectBalance({
+  const scenario: BalanceInput = {
     today,
     end,
     balance: balanceToday,
@@ -229,7 +241,10 @@ export const getProjections = cache(async (): Promise<Projections> => {
     income: income && { ...income, receivedThisMonth: now.income },
     variable: variable && { ...variable, spentThisMonth: now.composition.other, cards: balanceCards },
     goals: asks,
-  });
+  };
+  const { points, lows } = projectBalance(scenario);
+  // In memory, no query: whether going below zero depends on the variable-spending estimate.
+  const fixedLow = Math.min(...projectBalance({ ...scenario, variable: null }).points.map((p) => p.balance));
 
   // The current month's commitments as a whole month: what was already paid plus what is still to come.
   const commitments = commits.map((c) => {
@@ -253,7 +268,7 @@ export const getProjections = cache(async (): Promise<Projections> => {
           goals: asks[1] ?? 0,
         }),
         names: new Map(cats.map((c) => [c.id, c.name])),
-        gaps: planVsUsual({ budgets, commitments: commits[1]!.byCategory, variable: averageBy(closed.map((f) => f.variableByCategory)), excluded }),
+        gaps: planVsUsual({ budgets, commitments: commits[1]!.byCategory, variable: closed.map((f) => f.variableByCategory), excluded }),
       }
     : null;
 
@@ -288,6 +303,8 @@ export const getProjections = cache(async (): Promise<Projections> => {
       points,
       lows,
       known: flow.events.map((e) => ({ date: e.date, amount: e.amount, label: e.label })),
+      cut: balanceCut(scenario),
+      fixedLow,
     },
     months: projected,
     commitments,
@@ -296,13 +313,6 @@ export const getProjections = cache(async (): Promise<Projections> => {
     plan,
   };
 });
-
-/** Per key, the mean over the months (a month without the key counts as zero). */
-function averageBy<K>(months: readonly ReadonlyMap<K, number>[]): Map<K, number> {
-  const sums = new Map<K, number>();
-  for (const m of months) for (const [k, v] of m) sums.set(k, (sums.get(k) ?? 0) + v);
-  return new Map([...sums].map(([k, v]) => [k, Math.round(v / months.length)]));
-}
 
 /** `key` is the normalized description (the same across months); `label`, one of its original spellings. */
 export type DescriptionSpending = { month: YearMonth; categoryId: string | null; key: string; label: string; spent: number };

@@ -2,11 +2,12 @@ import { addDays, formatYearMonth, type IsoDate, type YearMonth } from "@/lib/da
 
 /**
  * Automatic insights: deterministic rules that only speak when they add what the card doesn't
- * show, measured against the user's own history, with a consequence or an action in numbers.
- * When nothing qualifies, the card has none.
+ * show. What is known (realized income, recurring items, installments, bills) comes before what
+ * is estimated; a sentence that rests on an estimate says so. A one-off purchase is never read as
+ * a change of habit. When nothing qualifies, the card has none.
  */
 
-export type InsightSection = "spending" | "plan" | "balance";
+export type InsightSection = "result" | "spending" | "composition" | "savings" | "balance" | "committed" | "plan" | "goals";
 export type InsightSeverity = "alert" | "warn" | "good" | "info";
 /** Text, with amounts kept apart so the page renders them through `<Money>` (privacy mode). */
 export type InsightPart = string | { cents: number };
@@ -14,7 +15,7 @@ export type Insight = { section: InsightSection; severity: InsightSeverity; part
 
 /** Below it the scenario's balance reads as attention; below zero, as an alert. */
 export const LOW_BALANCE = 100_000;
-/** No sentence over less than R$ 100. */
+/** No sentence over less than R$ 100 (per month, where the rule reads months). */
 export const MIN_CENTS = 10_000;
 export const PER_SECTION = 2;
 
@@ -32,12 +33,38 @@ const pct = (v: number) => `${Math.round(v)}%`;
 const monthName = (m: YearMonth) => formatYearMonth(m).split(" ")[0]!;
 const shortMonth = (m: YearMonth) => monthName(m).slice(0, 3);
 const dayLabel = (d: IsoDate) => `${Number(d.slice(8, 10))} de ${shortMonth(d.slice(0, 7))}`;
-/** "set–out", or "out" for a single month. */
-const span = (months: readonly YearMonth[]) => (months.length === 1 ? shortMonth(months[0]!) : `${shortMonth(months[0]!)}–${shortMonth(months.at(-1)!)}`);
+const money = (cents: number): InsightPart => ({ cents: Math.round(cents) });
 
 /** "a, b e c" */
-function joined(items: InsightPart[][]): InsightPart[] {
-  return items.flatMap((item, i) => [...(i === 0 ? [] : [i === items.length - 1 ? " e " : ", "]), ...item]);
+const joinedNames = (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`);
+
+// ── Resultado ────────────────────────────────────────────────────────────────
+
+type Totals = { income: number; spent: number };
+
+/**
+ * Income and spending moving the same way, one making up for (or not keeping up with) the other:
+ * the crossing the card's figures don't spell out. Silent when only one of them moved (its own
+ * card says it) or when both hurt or both helped (the result's change already says it).
+ */
+export function resultInsights(now: Totals, before: Totals | null): Insight[] {
+  if (!before) return [];
+  const income = now.income - before.income;
+  const spent = now.spent - before.spent;
+  const result = income - spent;
+  if (Math.abs(income) < MIN_CENTS || Math.abs(spent) < MIN_CENTS || Math.abs(result) < 3 * MIN_CENTS) return [];
+  if (Math.sign(income) !== Math.sign(spent)) return [];
+  const better = result > 0;
+  const tail: InsightPart[] = [`: o resultado ficou `, money(Math.abs(result)), better ? " melhor." : " pior."];
+  const parts: InsightPart[] =
+    income < 0
+      ? better
+        ? ["A renda caiu ", money(-income), ", mas o gasto caiu mais (", money(-spent), ")", ...tail]
+        : ["O gasto caiu ", money(-spent), ", mas não compensou a queda de ", money(-income), " na renda", ...tail]
+      : better
+        ? ["A renda subiu ", money(income), " e o gasto só ", money(spent), ...tail]
+        : ["A renda subiu ", money(income), ", mas o gasto subiu mais (", money(spent), ")", ...tail];
+  return [{ section: "result", severity: better ? "good" : "warn", parts }];
 }
 
 // ── Gasto ────────────────────────────────────────────────────────────────────
@@ -45,117 +72,242 @@ function joined(items: InsightPart[][]): InsightPart[] {
 export type SpendingDetail = { month: YearMonth; categoryId: string | null; key: string; label: string; spent: number };
 
 export type SpendingRulesInput = {
-  /** The month read: the window's last. */
-  month: YearMonth;
-  /** The categorized months right before it, the user's own baseline. */
-  baseline: readonly YearMonth[];
-  /** Spending by month, category and merchant over the baseline and the month. */
+  /** The window's months and the compared window's, of equal length. */
+  months: readonly YearMonth[];
+  before: readonly YearMonth[];
+  /** Spending by month, category and merchant over both windows. */
   detail: readonly SpendingDetail[];
   categoryName: (id: string) => string;
   excluded: ReadonlySet<string>;
 };
 
-/** A category's change worth naming: R$ 100 and 20% over its own average (or new). */
-const notable = (change: number, average: number) => change >= MIN_CENTS && (average <= 0 || change / average >= 0.2);
+type CategoryMove = {
+  id: string;
+  now: number;
+  before: number;
+  change: number;
+  byMonth: Map<YearMonth, number>;
+  keys: Map<string, { label: string; byMonth: Map<YearMonth, number> }>;
+};
 
 /**
- * The month against the user's own average of the months before it: how far the total moved, which
- * category explains it and, inside it, which merchant. Also a category that keeps rising.
+ * The category that moved most each way against the compared period, read as one of two things:
+ * a one-off (a merchant seen in a single month explains most of it) or a habit (the category sat
+ * on the same side in at least two of the window's months). Anything else is noise and stays out.
  */
 export function spendingInsights(input: SpendingRulesInput): Insight[] {
-  const { month, baseline } = input;
-  if (baseline.length < 2) return [];
-  const n = baseline.length;
-  const inBase = new Set(baseline);
-  const rows = input.detail.filter((r) => (r.month === month || inBase.has(r.month)) && !(r.categoryId && input.excluded.has(r.categoryId)));
+  const { months, before } = input;
+  if (before.length === 0 || before.length !== months.length) return [];
+  const n = months.length;
+  const inNow = new Set(months);
+  const inBefore = new Set(before);
+  const all = [...before, ...months];
+  const year = months.at(-1)!.slice(0, 4);
+  const monthLabel = (m: YearMonth) => (m.slice(0, 4) === year ? shortMonth(m) : `${shortMonth(m)}/${m.slice(2, 4)}`);
 
-  let now = 0;
-  let base = 0;
-  const byCategory = new Map<string, Map<YearMonth, number>>();
-  for (const r of rows) {
-    if (r.month === month) now += r.spent;
-    else base += r.spent;
-    if (!r.categoryId) continue;
-    const months = byCategory.get(r.categoryId) ?? new Map<YearMonth, number>();
-    months.set(r.month, (months.get(r.month) ?? 0) + r.spent);
-    byCategory.set(r.categoryId, months);
+  const cats = new Map<string, CategoryMove>();
+  for (const r of input.detail) {
+    if (!r.categoryId || input.excluded.has(r.categoryId)) continue;
+    const side = inNow.has(r.month) ? "now" : inBefore.has(r.month) ? "before" : null;
+    if (!side) continue;
+    const c = cats.get(r.categoryId) ?? { id: r.categoryId, now: 0, before: 0, change: 0, byMonth: new Map(), keys: new Map() };
+    c[side] += r.spent;
+    c.byMonth.set(r.month, (c.byMonth.get(r.month) ?? 0) + r.spent);
+    const k = c.keys.get(r.key) ?? { label: r.label, byMonth: new Map() };
+    k.byMonth.set(r.month, (k.byMonth.get(r.month) ?? 0) + r.spent);
+    c.keys.set(r.key, k);
+    cats.set(r.categoryId, c);
   }
-  const average = base / n;
-  const change = now - average;
-  const moves = [...byCategory].map(([id, months]) => {
-    const avg = baseline.reduce((sum, m) => sum + (months.get(m) ?? 0), 0) / n;
-    return { id, average: avg, change: (months.get(month) ?? 0) - avg, months };
-  });
-  const riser = moves.filter((m) => notable(m.change, m.average)).sort((a, b) => b.change - a.change)[0];
-  const faller = moves.filter((m) => notable(-m.change, m.average)).sort((a, b) => a.change - b.change)[0];
+  const moves = [...cats.values()].map((c) => ({ ...c, change: c.now - c.before }));
+  // R$ 100 a month and 15% of what it was (a rise from nothing counts).
+  const notable = (m: CategoryMove, dir: 1 | -1) => (dir * m.change) / n >= MIN_CENTS && (m.before <= 0 ? dir > 0 : (dir * m.change) / m.before >= 0.15);
 
-  // The merchant behind the rise, when it explains at least half of it.
-  const merchant = (rise: { id: string; change: number }): InsightPart[] => {
-    const byKey = new Map<string, { label: string; change: number }>();
-    for (const r of rows) {
-      if (r.categoryId !== rise.id) continue;
-      const k = byKey.get(r.key) ?? { label: r.label, change: 0 };
-      k.change += r.month === month ? r.spent : -r.spent / n;
-      byKey.set(r.key, k);
+  const read = (m: CategoryMove, dir: 1 | -1): Insight | null => {
+    const name = input.categoryName(m.id);
+    const side = dir > 0 ? inNow : inBefore;
+    // A merchant seen in only one month of both windows, on the side that explains the move.
+    const oneOff = [...m.keys.values()]
+      .map((k) => ({ ...k, seen: all.filter((mo) => (k.byMonth.get(mo) ?? 0) > 0) }))
+      .filter((k) => k.seen.length === 1 && side.has(k.seen[0]!))
+      .map((k) => ({ label: k.label, month: k.seen[0]!, amount: k.byMonth.get(k.seen[0]!)! }))
+      .sort((a, b) => b.amount - a.amount)[0];
+    if (oneOff && oneOff.amount >= 0.6 * dir * m.change) {
+      const rest = Math.abs(dir * m.change - oneOff.amount) / n < MIN_CENTS;
+      return {
+        section: "spending",
+        severity: "info",
+        parts:
+          dir > 0
+            ? [`O aumento em ${name} vem de um gasto pontual: ${oneOff.label} (`, money(oneOff.amount), `, só em ${monthLabel(oneOff.month)}).`, ...(rest ? [" Sem ele, a categoria ficou estável."] : [])]
+            : [`A queda em ${name} é porque ${oneOff.label} (`, money(oneOff.amount), `, em ${monthLabel(oneOff.month)}) não se repetiu.`],
+      };
     }
-    const top = [...byKey.values()].sort((a, b) => b.change - a.change)[0];
-    return top && top.change >= MIN_CENTS && top.change >= rise.change / 2 ? [", principalmente ", `${top.label} (`, { cents: Math.round(top.change) }, " a mais)"] : [];
+    if (n < 2) return null;
+    const average = m.before / n;
+    const steady = months.filter((mo) => dir * ((m.byMonth.get(mo) ?? 0) - average) > 0).length;
+    if (steady < 2) return null;
+    // The merchant behind most of it.
+    const top = [...m.keys.values()]
+      .map((k) => ({ label: k.label, change: months.reduce((s, mo) => s + (k.byMonth.get(mo) ?? 0), 0) - before.reduce((s, mo) => s + (k.byMonth.get(mo) ?? 0), 0) }))
+      .sort((a, b) => dir * (b.change - a.change))[0];
+    const by = top && dir * top.change >= (dir * m.change) / 2 ? `, principalmente ${top.label}` : "";
+    return {
+      section: "spending",
+      severity: dir > 0 ? "warn" : "good",
+      parts: [
+        `${name} ${dir > 0 ? "subiu" : "caiu"} `,
+        money(Math.abs(m.change) / n),
+        ` por mês${m.before > 0 ? ` (${pct((Math.abs(m.change) / m.before) * 100)})` : ""} e ficou ${dir > 0 ? "acima" : "abaixo"} em ${steady} de ${n} meses${by}.`,
+      ],
+    };
   };
 
-  const out: Insight[] = [];
-  const name = input.categoryName;
-  const lead = `Em ${shortMonth(month)} você gastou `;
-  const against = ` que sua média de ${span(baseline)}.`;
-  if (change >= MIN_CENTS && change / average >= 0.1) {
-    out.push({
-      section: "spending",
-      severity: "warn",
-      parts: [
-        lead,
-        { cents: Math.round(change) },
-        ` a mais${against}`,
-        ...(riser
-          ? riser.change >= change
-            ? [` Só ${name(riser.id)} subiu `, { cents: Math.round(riser.change) }, ...merchant(riser), "."]
-            : [` ${name(riser.id)} responde por ${pct((riser.change / change) * 100)} disso`, ...merchant(riser), "."]
-          : []),
-      ],
-    });
-  } else if (-change >= MIN_CENTS && -change / average >= 0.1) {
-    out.push({
-      section: "spending",
-      severity: "good",
-      parts: [lead, { cents: Math.round(-change) }, ` a menos${against}`, ...(faller ? [` A maior queda foi em ${name(faller.id)} (`, { cents: Math.round(-faller.change) }, ")."] : [])],
-    });
-  } else if (riser) {
-    out.push({
-      section: "spending",
-      severity: "info",
-      parts: [
-        `O total de ${shortMonth(month)} ficou na média, mas ${name(riser.id)} subiu `,
-        { cents: Math.round(riser.change) },
-        ` (${riser.average > 0 ? pct((riser.change / riser.average) * 100) : "novo"})`,
-        ...merchant(riser),
-        ".",
-      ],
-    });
-  }
+  const riser = moves.filter((m) => notable(m, 1)).sort((a, b) => b.change - a.change)[0];
+  const faller = moves.filter((m) => notable(m, -1)).sort((a, b) => a.change - b.change)[0];
+  return [riser && read(riser, 1), faller && read(faller, -1)].filter((i): i is Insight => !!i);
+}
 
-  // A category rising every month, from the first baseline month to the month read.
-  const sequence = [...baseline, month];
-  const climbing = moves
-    .map((m) => ({ id: m.id, values: sequence.map((s) => m.months.get(s) ?? 0) }))
-    .map((m) => ({ ...m, first: m.values[0]!, last: m.values.at(-1)! }))
-    .filter((m) => m.first > 0 && m.values.every((v, i) => i === 0 || v > m.values[i - 1]!) && m.last - m.first >= MIN_CENTS && m.last >= m.first * 1.2)
-    .sort((a, b) => b.last - b.first - (a.last - a.first))[0];
-  if (climbing) {
-    out.push({
-      section: "spending",
-      severity: "warn",
-      parts: [`${name(climbing.id)} sobe há ${sequence.length - 1} meses seguidos: de `, { cents: climbing.first }, ` em ${shortMonth(sequence[0]!)} para `, { cents: climbing.last }, ` em ${shortMonth(month)}.`],
-    });
+// ── Composição ───────────────────────────────────────────────────────────────
+
+type Fixed = { recurring: number; installments: number };
+
+/**
+ * The fixed cost (recurring + installments: known, not estimated) per month against the compared
+ * period, and what it weighs on the period's income.
+ */
+export function compositionInsights(input: { months: number; now: Fixed & { income: number }; before: Fixed | null }): Insight[] {
+  const { months, now, before } = input;
+  if (!before) return [];
+  const was = (before.recurring + before.installments) / months;
+  const is = (now.recurring + now.installments) / months;
+  const change = is - was;
+  if (Math.abs(change) < MIN_CENTS || (was > 0 && Math.abs(change) / was < 0.1)) return [];
+  const installments = (now.installments - before.installments) / months;
+  const recurring = (now.recurring - before.recurring) / months;
+  const driver = Math.abs(installments) >= 0.7 * Math.abs(change) ? ", pelas parcelas" : Math.abs(recurring) >= 0.7 * Math.abs(change) ? ", pelos recorrentes" : "";
+  const share = now.income > 0 ? `; no período, ${pct(((now.recurring + now.installments) / now.income) * 100)} da renda` : "";
+  return [
+    {
+      section: "composition",
+      severity: change > 0 ? "warn" : "good",
+      parts: ["Recorrentes e parcelas passaram de ", money(was), " para ", money(is), ` por mês${driver}${share}.`],
+    },
+  ];
+}
+
+// ── Taxa de poupança ─────────────────────────────────────────────────────────
+
+/**
+ * What was left over against what actually went into investments. Only over three months or more:
+ * the result mixes cash income with accrual spending, and a shorter window can be off by a bill.
+ */
+export function savingsInsights(input: { months: number; result: number; invested: number }): Insight[] {
+  const { months, result, invested } = input;
+  if (months < 3 || result <= 0) return [];
+  const gap = result - invested;
+  if (Math.abs(gap) < 5 * MIN_CENTS) return [];
+  if (gap > 0) {
+    return [
+      {
+        section: "savings",
+        severity: "info",
+        parts:
+          invested > 0
+            ? ["Sobraram ", money(result), " no período e ", money(invested), " foram para investimentos: ", money(gap), " não foi aplicado."]
+            : ["Sobraram ", money(result), " no período, mas nada foi para investimentos."],
+      },
+    ];
   }
-  return out;
+  return [{ section: "savings", severity: "info", parts: ["Você aplicou ", money(-gap), " a mais do que sobrou no período: o excedente veio de saldo anterior."] }];
+}
+
+// ── Saldo ────────────────────────────────────────────────────────────────────
+
+export type BalanceRulesInput = {
+  income: { day: number } | null;
+  /** The scenario's daily balance, from today. */
+  points: readonly { date: IsoDate; balance: number }[];
+  /** Known cash events with what they are ("Fatura Nubank", a recurring item). */
+  known: readonly { date: IsoDate; amount: number; label: string }[];
+  /** Less variable spending per month that keeps it above zero; null when even none wouldn't. */
+  cut: number | null;
+  /** The lowest point with no variable spending at all. */
+  fixedLow: number;
+};
+
+/**
+ * The first day the scenario goes below zero, and whether that rests on the variable-spending
+ * estimate (then how much less a month avoids it) or happens with the known commitments alone.
+ * Above zero, only a thin lowest point speaks.
+ */
+export function balanceInsights(input: BalanceRulesInput): Insight[] {
+  if (!input.income || input.points.length === 0) return [];
+  const day = input.income.day;
+  const why = (date: IsoDate): InsightPart[] => {
+    // The biggest known outflow in the week up to it.
+    const cause = input.known.filter((e) => e.amount <= -MIN_CENTS && e.date <= date && e.date > addDays(date, -7)).sort((a, b) => a.amount - b.amount)[0];
+    return [
+      ...(cause ? [`, com ${cause.label} (`, money(-cause.amount), `) no dia ${Number(cause.date.slice(8, 10))}`] : []),
+      ...(Number(date.slice(8, 10)) < day ? [`, antes da renda do dia ${day}`] : []),
+    ];
+  };
+
+  const negative = input.points.find((p) => p.balance < 0);
+  if (negative) {
+    if (input.cut === null) {
+      return [
+        {
+          section: "balance",
+          severity: "alert",
+          parts: [
+            `Em ${dayLabel(negative.date)} o saldo pode ficar negativo`,
+            ...why(negative.date),
+            ". Não depende do gasto variável: só renda, compromissos e aportes das metas já levam a ",
+            money(-input.fixedLow),
+            " negativos.",
+          ],
+        },
+      ];
+    }
+    return [
+      {
+        section: "balance",
+        severity: "warn",
+        parts: [`Se o gasto variável seguir a média, o saldo fica negativo em ${dayLabel(negative.date)}`, ...why(negative.date), ". Cerca de ", money(input.cut), " a menos por mês nele evita isso."],
+      },
+    ];
+  }
+  const low = input.points.reduce((a, b) => (b.balance < a.balance ? b : a));
+  if (low.balance < LOW_BALANCE) {
+    return [{ section: "balance", severity: "warn", parts: [`O ponto mais baixo é ${dayLabel(low.date)}, com `, money(low.balance), ...why(low.date), "."] }];
+  }
+  return [];
+}
+
+// ── Renda comprometida ───────────────────────────────────────────────────────
+
+export type Freed = { month: YearMonth; amount: number; names: string[] };
+
+/**
+ * When the commitments take half the estimated income or more: when an installment's end brings
+ * it down, or that none does within the horizon. Below half, the card's figure is enough.
+ */
+export function committedInsights(input: { income: number | null; commitments: readonly { month: YearMonth; total: number }[]; freed: readonly Freed[] }): Insight[] {
+  const { income, commitments } = input;
+  const first = commitments[0];
+  if (!income || income <= 0 || !first) return [];
+  const share = first.total / income;
+  if (share < 0.5) return [];
+  const lead = share >= 1 ? "Os compromissos já passam da renda estimada" : "Mais da metade da renda estimada já sai em recorrentes e parcelas";
+  const relief = commitments.find((c) => c.month > first.month && c.total / income <= share - 0.05 && input.freed.some((f) => f.month > first.month && f.month <= c.month));
+  const parts: InsightPart[] = relief
+    ? [
+        `${lead}; cai para ${pct((relief.total / income) * 100)} em ${monthName(relief.month)} com o fim de `,
+        joinedNames(input.freed.filter((f) => f.month > first.month && f.month <= relief.month).flatMap((f) => f.names)),
+        ".",
+      ]
+    : [`${lead}, e nenhuma parcela termina até ${monthName(commitments.at(-1)!.month)}.`];
+  return [{ section: "committed", severity: share >= 1 ? "alert" : "warn", parts }];
 }
 
 // ── Planejamento ─────────────────────────────────────────────────────────────
@@ -166,13 +318,16 @@ export type PlanRulesInput = {
   left: number;
   /** The closed months the usual spending comes from. */
   basis: readonly YearMonth[];
-  /** Per category, the plan against the usual (variable average + commitments). */
-  gaps: readonly { name: string; budgeted: boolean; planned: number; usual: number }[];
+  /** Per category, the plan against the usual (median variable + commitments). */
+  gaps: readonly { name: string; budgeted: boolean; planned: number; usual: number; steady: boolean }[];
 };
 
+/** "set–out", or "out" for a single month. */
+const span = (months: readonly YearMonth[]) => (months.length === 1 ? shortMonth(months[0]!) : `${shortMonth(months[0]!)}–${shortMonth(months.at(-1)!)}`);
+
 /**
- * The plan against what usually happens: how the month really closes if spending follows the
- * recent months, and the categories where the plan is furthest from it.
+ * The plan against what usually happens (the median, so one odd month doesn't move it): how the
+ * month really closes, and the categories that miss the plan the same way month after month.
  */
 export function planInsights(input: PlanRulesInput): Insight[] {
   if (input.basis.length === 0) return [];
@@ -186,86 +341,55 @@ export function planInsights(input: PlanRulesInput): Insight[] {
       severity: real < 0 ? (input.left >= 0 ? "alert" : "warn") : total > 0 ? "warn" : "good",
       parts: [
         `Pelo que você costuma gastar (${span(input.basis)}), ${monthName(input.month)} fecha com ${state(real)}`,
-        { cents: Math.abs(real) },
+        money(Math.abs(real)),
         `, não ${state(input.left)}`,
-        { cents: Math.abs(input.left) },
+        money(Math.abs(input.left)),
         " como no plano.",
       ],
     });
   }
   const far = input.gaps
-    .filter((g) => Math.abs(g.usual - g.planned) >= MIN_CENTS)
+    .filter((g) => g.steady && Math.abs(g.usual - g.planned) >= MIN_CENTS)
     .sort((a, b) => Math.abs(b.usual - b.planned) - Math.abs(a.usual - a.planned))
     .slice(0, 3);
   if (far.length > 0) {
     const item = (g: (typeof far)[number]): InsightPart[] => {
       const d = g.usual - g.planned;
-      if (d < 0) return [`${g.name} deixa `, { cents: -d }, " sobrando"];
-      return g.budgeted ? [`${g.name} passa `, { cents: d }, " do orçado"] : [`${g.name} gasta `, { cents: d }, " sem orçamento"];
+      if (d < 0) return [`${g.name} deixa `, money(-d), " sobrando"];
+      return g.budgeted ? [`${g.name} passa `, money(d), " do orçado"] : [`${g.name} gasta `, money(d), " sem orçamento"];
     };
-    out.push({ section: "plan", severity: "info", parts: ["Por mês, em média: ", ...joined(far.map(item)), "."] });
+    const items = far.map(item);
+    out.push({
+      section: "plan",
+      severity: "info",
+      parts: ["Todo mês: ", ...items.flatMap((it, i) => [...(i === 0 ? [] : [i === items.length - 1 ? " e " : ", "]), ...it]), "."],
+    });
   }
   return out;
 }
 
-// ── Saldo ────────────────────────────────────────────────────────────────────
-
-export type BalanceRulesInput = {
-  income: { day: number } | null;
-  /** The scenario's daily balance, from today. */
-  points: readonly { date: IsoDate; balance: number }[];
-  /** Each month's lowest point, from the current one. */
-  lows: readonly { month: YearMonth; balance: number }[];
-  /** Known cash events with what they are ("Fatura Nubank", a recurring item). */
-  known: readonly { date: IsoDate; amount: number; label: string }[];
-};
+// ── Metas ────────────────────────────────────────────────────────────────────
 
 /**
- * The scenario's lowest point with what causes it and what it means: how much is missing, or how
- * much could be invested today without going below the floor. And the pace the lows move at.
+ * When the capacity to save starts or stops covering what the goals ask within the horizon, and
+ * what changes it (an installment's end). The card already says how the next month stands.
  */
-export function balanceInsights(input: BalanceRulesInput): Insight[] {
-  if (!input.income || input.points.length === 0) return [];
-  const out: Insight[] = [];
-  const low = input.points.reduce((a, b) => (b.balance < a.balance ? b : a));
-  // The biggest known outflow in the week up to it.
-  const cause = input.known.filter((e) => e.amount <= -MIN_CENTS && e.date <= low.date && e.date > addDays(low.date, -7)).sort((a, b) => a.amount - b.amount)[0];
-  const why: InsightPart[] = [
-    ...(cause ? [`, com ${cause.label} (`, { cents: -cause.amount }, `) no dia ${Number(cause.date.slice(8, 10))}`] : []),
-    ...(Number(low.date.slice(8, 10)) < input.income.day ? [`, antes da renda do dia ${input.income.day}`] : []),
-  ];
-
-  if (low.balance < 0) {
-    out.push({
-      section: "balance",
-      severity: "alert",
-      parts: [`Em ${dayLabel(low.date)} o saldo pode ficar `, { cents: -low.balance }, " negativo", ...why, ". Para não faltar, seriam ", { cents: -low.balance }, " a mais na conta até lá."],
-    });
-  } else if (low.balance < LOW_BALANCE) {
-    out.push({ section: "balance", severity: "warn", parts: [`O ponto mais baixo é ${dayLabel(low.date)}, com `, { cents: low.balance }, ...why, "."] });
-  } else if (low.balance - LOW_BALANCE >= MIN_CENTS) {
-    out.push({
-      section: "balance",
-      severity: "good",
-      parts: [`Mesmo no ponto mais baixo (${dayLabel(low.date)}) sobra folga: dá para aplicar até `, { cents: low.balance - LOW_BALANCE }, " hoje sem o saldo do cenário cair abaixo de ", { cents: LOW_BALANCE }, "."],
-    });
+export function goalsInsights(input: { rows: readonly { month: YearMonth; capacity: number; need: number }[]; freed: readonly Freed[] }): Insight[] {
+  const [first, ...rest] = input.rows;
+  if (!first || input.rows.every((r) => r.need <= 0)) return [];
+  if (first.capacity < first.need) {
+    const covers = rest.find((r) => r.capacity >= r.need);
+    if (!covers) return [];
+    const names = input.freed.filter((f) => f.month > first.month && f.month <= covers.month).flatMap((f) => f.names);
+    return [
+      {
+        section: "goals",
+        severity: "good",
+        parts: [`A partir de ${monthName(covers.month)}${names.length > 0 ? `, com o fim de ${joinedNames(names)},` : ""} a capacidade passa a cobrir o que as metas pedem.`],
+      },
+    ];
   }
-
-  // The pace of the monthly lows, over the whole months ahead.
-  const lows = input.lows.slice(1);
-  if (lows.length >= 3) {
-    const pace = Math.round((lows.at(-1)!.balance - lows[0]!.balance) / (lows.length - 1));
-    if (Math.abs(pace) >= MIN_CENTS) {
-      out.push({
-        section: "balance",
-        severity: pace < 0 ? "warn" : "info",
-        parts: [
-          `O mínimo de cada mês ${pace < 0 ? "cai" : "sobe"} cerca de `,
-          { cents: Math.abs(pace) },
-          ` por mês de ${shortMonth(lows[0]!.month)} a ${shortMonth(lows.at(-1)!.month)}${pace < 0 ? ": no cenário sai mais do que entra" : ""}.`,
-        ],
-      });
-    }
-  }
-  return out;
+  const stops = rest.find((r) => r.need - r.capacity >= MIN_CENTS);
+  if (!stops) return [];
+  return [{ section: "goals", severity: "warn", parts: [`Em ${monthName(stops.month)} a capacidade deixa de cobrir o que as metas pedem: faltam `, money(stops.need - stops.capacity), "."] }];
 }

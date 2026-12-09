@@ -14,6 +14,14 @@ export const ESTIMATE_MONTHS = 3;
 export const average = (values: readonly number[]): number | null =>
   values.length === 0 ? null : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
+/** The middle value (the mean of the two middle ones); null when empty. A one-off month doesn't move it. */
+export function median(values: readonly number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return Math.round(sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2);
+}
+
 const daysIn = (month: YearMonth) => Number(addDays(monthRange(month).end, -1).slice(8, 10));
 const dayOn = (month: YearMonth, day: number): IsoDate => `${month}-${String(Math.min(day, daysIn(month))).padStart(2, "0")}`;
 
@@ -257,28 +265,60 @@ export function planMonth(input: {
   return { month: input.month, income: input.income, planned, budgets, beyondBudget, over, goals: input.goals, left: input.income - planned - input.goals };
 }
 
-export type PlanGap = { categoryId: string | null; budgeted: boolean; planned: number; usual: number };
+export type PlanGap = {
+  categoryId: string | null;
+  budgeted: boolean;
+  planned: number;
+  usual: number;
+  /** The usual is on the same side of the plan in at least two of the basis months: not one month's accident. */
+  steady: boolean;
+};
 
 /**
  * The plan against the usual: per category, what the plan counts (max of budget and commitments)
- * and what usually happens (the average variable spending plus the month's commitments). Only the
- * categories where the two differ; excluded ones stay out.
+ * and what usually happens (the median of the months' variable spending plus the month's
+ * commitments). Only the categories where the two differ; excluded ones stay out.
  */
 export function planVsUsual(input: {
   budgets: ReadonlyMap<string, number>;
   commitments: ReadonlyMap<string | null, number>;
-  variable: ReadonlyMap<string | null, number>;
+  /** Variable spending by category, one map per basis month. */
+  variable: readonly ReadonlyMap<string | null, number>[];
   excluded: ReadonlySet<string>;
 }): PlanGap[] {
-  const ids = new Set<string | null>([...input.budgets.keys(), ...input.commitments.keys(), ...input.variable.keys()]);
+  const ids = new Set<string | null>([...input.budgets.keys(), ...input.commitments.keys(), ...input.variable.flatMap((m) => [...m.keys()])]);
   const out: PlanGap[] = [];
   for (const id of ids) {
     if (id && input.excluded.has(id)) continue;
     const commitments = input.commitments.get(id) ?? 0;
     const budget = id ? input.budgets.get(id) : undefined;
     const planned = Math.max(budget ?? 0, commitments);
-    const usual = Math.max(0, input.variable.get(id) ?? 0) + commitments;
-    if (planned !== usual) out.push({ categoryId: id, budgeted: budget !== undefined, planned, usual });
+    const months = input.variable.map((m) => Math.max(0, m.get(id) ?? 0) + commitments);
+    const usual = median(months) ?? commitments;
+    if (planned === usual) continue;
+    const side = months.filter((v) => Math.sign(v - planned) === Math.sign(usual - planned)).length;
+    out.push({ categoryId: id, budgeted: budget !== undefined, planned, usual, steady: side >= 2 });
   }
   return out;
+}
+
+const lowest = (points: readonly BalancePoint[]) => points.reduce((min, p) => Math.min(min, p.balance), Infinity);
+
+/**
+ * How much less variable spending per month (in R$ 10 steps) keeps the scenario from going below
+ * zero: 0 when it never does, null when it does even with no variable spending at all.
+ */
+export function balanceCut(input: BalanceInput): number | null {
+  const v = input.variable;
+  const at = (cut: number) => lowest(projectBalance({ ...input, variable: v && { ...v, monthly: Math.max(0, v.monthly - cut) } }).points);
+  if (at(0) >= 0) return 0;
+  if (!v || at(v.monthly) < 0) return null;
+  let lo = 0;
+  let hi = Math.ceil(v.monthly / 1000);
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (at(mid * 1000) >= 0) hi = mid;
+    else lo = mid;
+  }
+  return hi * 1000;
 }

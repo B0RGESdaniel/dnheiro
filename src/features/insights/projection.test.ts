@@ -6,6 +6,8 @@ import {
   goalAsks,
   planMonth,
   planVsUsual,
+  balanceCut,
+  median,
   projectBalance,
   restOfMonth,
   usualIncomeDay,
@@ -151,7 +153,14 @@ describe("planMonth", () => {
 });
 
 describe("planVsUsual", () => {
-  it("compares the plan with the usual variable spending plus commitments", () => {
+  it("compares the plan with the median variable spending plus commitments, and whether it misses steadily", () => {
+    const month = (food: number, fun: number, pharmacy: number) =>
+      new Map<string | null, number>([
+        ["food", food],
+        ["fun", fun],
+        ["pharmacy", pharmacy],
+        ["taxes", 90000],
+      ]);
     const gaps = planVsUsual({
       budgets: new Map([
         ["food", 100000],
@@ -160,18 +169,48 @@ describe("planVsUsual", () => {
         ["taxes", 10000],
       ]),
       commitments: new Map([["subs", 30000]]),
-      variable: new Map<string | null, number>([
-        ["food", 140000],
-        ["fun", 15000],
-        ["pharmacy", 20000],
-        ["taxes", 90000],
-      ]),
+      variable: [month(140000, 15000, 0), month(150000, 10000, 0), month(90000, 20000, 60000)],
       excluded: new Set(["taxes"]),
     });
     expect(gaps).toEqual([
-      { categoryId: "food", budgeted: true, planned: 100000, usual: 140000 },
-      { categoryId: "fun", budgeted: true, planned: 50000, usual: 15000 },
-      { categoryId: "pharmacy", budgeted: false, planned: 0, usual: 20000 },
+      { categoryId: "food", budgeted: true, planned: 100000, usual: 140000, steady: true },
+      { categoryId: "fun", budgeted: true, planned: 50000, usual: 15000, steady: true },
     ]);
+  });
+});
+
+describe("balanceCut", () => {
+  const input = (balance: number): BalanceInput => ({
+    today: "2026-12-01",
+    end: "2027-02-28",
+    balance,
+    known: [],
+    income: { monthly: 500000, day: 5, receivedThisMonth: 0 },
+    variable: { monthly: 600000, spentThisMonth: 0, debitShare: 1, cards: [] },
+    goals: [],
+  });
+
+  it("is zero when the scenario never goes below zero", () => {
+    expect(balanceCut(input(1_000_000))).toBe(0);
+  });
+
+  it("finds the monthly cut that keeps it above zero", () => {
+    const cut = balanceCut(input(100000))!;
+    expect(cut).toBeGreaterThan(0);
+    const low = (c: number) => Math.min(...projectBalance({ ...input(100000), variable: { ...input(0).variable!, monthly: 600000 - c } }).points.map((p) => p.balance));
+    expect(low(cut)).toBeGreaterThanOrEqual(0);
+    expect(low(cut - 1000)).toBeLessThan(0);
+  });
+
+  it("is null when even no variable spending would do", () => {
+    expect(balanceCut({ ...input(0), known: [{ date: "2026-12-02", amount: -100000 }] })).toBeNull();
+  });
+});
+
+describe("median", () => {
+  it("ignores one odd month", () => {
+    expect(median([100, 110, 900])).toBe(110);
+    expect(median([100, 200])).toBe(150);
+    expect(median([])).toBeNull();
   });
 });
