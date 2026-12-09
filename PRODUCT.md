@@ -79,7 +79,7 @@ Every list screen follows one pattern: a summary card on top, a list below, and 
 - **Accounts**: checking, credit card, investments (Pluggy) and brokerage accounts. Daily snapshots of each account's and holding's balance feed the charts; history starts at the first sync. A card's debt in the net worth is the balance the bank reports through Pluggy (the used limit, **future installments included**); the bills shown per card are still our own cycles.
 - Money in integer cents; dates are calendar days in America/Sao_Paulo.
 - UI copy in pt-BR; code in English.
-- Single user; not deployed yet.
+- Single user; deployed on Vercel at dnheiro.danielborges.me.
 
 ## Non-goals (for now)
 

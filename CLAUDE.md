@@ -99,4 +99,4 @@ Recorrentes: no máximo uma ocorrência por período (`YYYY-MM` ou `YYYY`), gara
 
 ## Ambiente
 
-`.env.local` (via `vercel env pull`): `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`, `CRON_SECRET`, `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` (vírgula; Meu Pluggy não lista itens). Validados em `src/lib/env.ts`. Deploy ainda não foi feito, de propósito.
+`.env.local` (via `vercel env pull`): `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`, `CRON_SECRET`, `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` (vírgula; Meu Pluggy não lista itens). Validados em `src/lib/env.ts`. Produção na Vercel em `dnheiro.danielborges.me` (deploy com `vercel --prod`; sync diário pelo cron do `vercel.json`, 9h UTC).
