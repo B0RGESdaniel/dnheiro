@@ -186,8 +186,8 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           </section>
 
           <section aria-label="Aplicações" className="flat text-row tabular-nums">
-            <h2 className="t-section flex justify-between">
-              Aplicações <span>{active.length + brokerage.length}</span>
+            <h2 className="t-section">
+              Aplicações <span className="text-muted-foreground">{active.length + brokerage.length}</span>
             </h2>
             <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs text-muted-foreground sm:grid-cols-[minmax(0,1fr)_7rem_10rem]">
               <span>Aplicação</span>

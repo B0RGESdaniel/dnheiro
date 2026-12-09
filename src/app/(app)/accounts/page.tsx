@@ -155,8 +155,8 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
           </section>
 
           <section aria-label="Contas" className="flat text-row tabular-nums">
-            <h2 className="t-section flex justify-between">
-              Contas <span><Money cents={cashAccounts.reduce((s, a) => s + (a.balance ?? 0), 0)} /></span>
+            <h2 className="t-section flex items-baseline justify-between">
+              Contas <span className="text-sm font-medium text-muted-foreground"><Money cents={cashAccounts.reduce((s, a) => s + (a.balance ?? 0), 0)} /></span>
             </h2>
             {cashAccounts.length === 0 ? (
               <EmptyState className="mt-2">Nenhuma conta corrente.</EmptyState>
@@ -179,8 +179,8 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
           </section>
 
           <section aria-label="Cartões" className="flat text-row tabular-nums">
-            <h2 className="t-section flex justify-between">
-              Cartões <span>a pagar <Money cents={toPay} /></span>
+            <h2 className="t-section flex items-baseline justify-between">
+              Cartões <span className="text-sm font-medium text-muted-foreground">a pagar <Money cents={toPay} /></span>
             </h2>
             {cards.length === 0 ? (
               <EmptyState className="mt-2">Nenhum cartão.</EmptyState>
