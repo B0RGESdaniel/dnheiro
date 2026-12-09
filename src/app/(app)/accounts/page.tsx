@@ -302,11 +302,27 @@ function CardRows({ card, today, href, selected }: { card: CardOverview; today: 
   );
 }
 
-/** Editing (name, color, card days, Open Finance connection, deleting) opens from the panel. */
+/** The panel's "⋯": Editar (name, color, card days), the Open Finance connection, Excluir. */
 async function EditAccount({ id }: { id: string }) {
   const account = (await listAccounts()).find((a) => a.id === id);
   if (!account) return null;
   return <AccountActions type={account.type} account={account} />;
+}
+
+/** Read-only: whether the bank feeds the account; connecting and disconnecting are in the "⋯". */
+async function OpenFinanceProp({ id }: { id: string }) {
+  const account = (await listAccounts()).find((a) => a.id === id);
+  if (!account) return null;
+  const a = account.type === "credit" ? "o" : "a";
+  return (
+    <PanelProp label="Open Finance">
+      <PropValue>
+        {account.source === "pluggy"
+          ? `Conectad${a}${account.providerUpdatedAt ? ` · banco lido ${formatDateTime(account.providerUpdatedAt)}` : ""}`
+          : `Não conectad${a}`}
+      </PropValue>
+    </PanelProp>
+  );
 }
 
 async function AccountDetail({ account, points }: { account: AccountOverview; points: BalancePoint[] }) {
@@ -337,6 +353,7 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
           <PanelProp label="Instituição">
             <PropValue>{account.institution}</PropValue>
           </PanelProp>
+          <OpenFinanceProp id={account.id} />
         </PanelProps>
       </PanelSection>
       <PanelSection
@@ -466,13 +483,19 @@ async function CardDetail({
         <BillsChart bars={bars} selected={current.key} hrefOf={hrefOf} />
         <PanelNote>
           {forecast === null
-            ? "Defina os dias de fechamento e vencimento no ⋯ para prever as próximas faturas."
+            ? "Defina os dias de fechamento e vencimento em Editar, no ⋯, para prever as próximas faturas."
             : card.balance !== null && (
                 <>
                   Saldo devedor <Money cents={-card.balance} />, com as parcelas futuras.
                 </>
               )}
         </PanelNote>
+      </PanelSection>
+
+      <PanelSection>
+        <PanelProps>
+          <OpenFinanceProp id={card.id} />
+        </PanelProps>
       </PanelSection>
 
       {bill && (

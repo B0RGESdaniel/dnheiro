@@ -1,26 +1,23 @@
 "use client";
 
-import { useId, useState, useTransition, type ReactNode } from "react";
-import { useConfirm } from "@/components/confirm-dialog";
+import { useId, useState, type ReactNode } from "react";
 import { Controller } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { ConnectAccount } from "@/features/sync/components/connect-account";
 import { ColorField } from "@/components/form-fields";
-import { formatDateTime } from "@/lib/dates";
+import { FormFooter } from "@/components/form-footer";
 import { DEFAULT_COLOR } from "@/lib/palette";
 import { useActionForm } from "@/lib/use-action-form";
-import { deleteAccount, saveAccount } from "../actions";
+import { saveAccount } from "../actions";
 import type { AccountListItem } from "../queries";
 import { accountInputSchema, type AccountType } from "../schema";
 
@@ -36,8 +33,8 @@ type Props = {
 };
 
 /**
- * Create (no `account`) or edit an account or card. Editing also holds the rare actions:
- * the Open Finance connection and deleting. The form mounts fresh each time it opens.
+ * Create (no `account`) or edit an account or card: every editable field and nothing else (the Open Finance
+ * connection and deleting live in the panel's "⋯"). The form mounts fresh each time it opens.
  */
 export function AccountDialog({ type, account, trigger, open: controlled, onOpenChange }: Props) {
   const [own, setOwn] = useState(false);
@@ -52,10 +49,12 @@ export function AccountDialog({ type, account, trigger, open: controlled, onOpen
           <DialogTitle>
             {account ? (isCard ? "Editar cartão" : "Editar conta") : isCard ? "Novo cartão" : "Nova conta"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className={!isCard && account ? "sr-only" : undefined}>
             {isCard
               ? "Os dias de fechamento e vencimento preenchem as faturas ao importar."
-              : "Conta corrente. Para trazer dados do Open Finance, conecte-a depois de criada."}
+              : account
+                ? "Nome, instituição e cor da conta."
+                : "Conta corrente. Para trazer dados do Open Finance, conecte-a depois de criada."}
           </DialogDescription>
         </DialogHeader>
         {open && <AccountForm type={type} account={account} onDone={() => setOpen(false)} />}
@@ -80,20 +79,7 @@ function AccountForm({ type, account, onDone }: { type: AccountType; account?: A
     action: (values) => saveAccount(values, account?.id),
     onSuccess: onDone,
   });
-  const [deleting, startDelete] = useTransition();
-  const confirm = useConfirm();
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const rootError = form.formState.errors.root?.message ?? deleteError;
-  const hasTransactions = (account?.transactionCount ?? 0) > 0;
-
-  async function remove() {
-    if (!account || !(await confirm({ title: `Excluir "${account.name}"?`, action: "Excluir", destructive: true }))) return;
-    startDelete(async () => {
-      const result = await deleteAccount(account.id);
-      if (result.ok) onDone();
-      else setDeleteError(result.message ?? "Não deu certo");
-    });
-  }
+  const rootError = form.formState.errors.root?.message;
 
   return (
     <form onSubmit={submit} className="space-y-6">
@@ -168,37 +154,12 @@ function AccountForm({ type, account, onDone }: { type: AccountType; account?: A
         )}
         <ColorField control={form.control} name="color" />
       </FieldGroup>
-      {account && (
-        <div className="space-y-2 border-t border-divider pt-4 text-sm">
-          <p className="font-medium">Open Finance</p>
-          <p className="text-muted-foreground">
-            {account.source === "pluggy"
-              ? `Conectada. Banco lido pelo Meu Pluggy ${account.providerUpdatedAt ? `em ${formatDateTime(account.providerUpdatedAt)}` : "na próxima sincronização"}.`
-              : "Manual: os dados chegam por importação de arquivo."}
-          </p>
-          <ConnectAccount accountId={account.id} accountType={account.type} connected={account.source === "pluggy"} />
-        </div>
-      )}
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter className="sm:justify-between">
-        {account ? (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={remove}
-            disabled={deleting || pending || hasTransactions}
-            title={hasTransactions ? "Não é possível excluir porque há transações" : undefined}
-            className="text-destructive"
-          >
-            Excluir
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button type="submit" disabled={pending || deleting}>
+      <FormFooter>
+        <Button type="submit" disabled={pending}>
           {account ? "Salvar" : isCard ? "Criar cartão" : "Criar conta"}
         </Button>
-      </DialogFooter>
+      </FormFooter>
     </form>
   );
 }
