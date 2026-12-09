@@ -20,9 +20,10 @@ import {
   type MonthFacts,
 } from "../history";
 import { getHistory } from "../queries";
+import { historyInsights, pick, type Insight } from "../rules";
 import { CompositionChart, GroupChart, IncomeChart, RateChart, ResultChart } from "./history-charts";
 import { COMPOSITION, type ChartSeries } from "./series";
-import { CardNote, InsightCard, Legend } from "./insight-card";
+import { CardNote, InsightCard, Insights, Legend } from "./insight-card";
 import { Segmented } from "./segmented";
 
 export type HistoryState = {
@@ -161,12 +162,13 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
   const categorizedBefore = state.comparison && state.comparison.window.from >= CATEGORIZED_SINCE;
   const drivers = prev && categorizedBefore ? groupDrivers(now.byGroup, prev.byGroup, DRIVERS) : [];
   const driverName = (key: string) => (key === UNGROUPED ? "Sem grupo" : (groupName.get(key) ?? "Grupo"));
+  const insights = historyInsights({ facts, before, categorized: Boolean(categorizedBefore), groupName: driverName, against });
 
   return (
     <div className="space-y-6">
       <Controls state={state} current={current} tabs={tabs} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ResultCard facts={facts} label={label} result={now.result} prevResult={prev?.result ?? null} against={against} href={`/transactions?${new URLSearchParams(range)}`} />
+        <ResultCard insights={pick(insights, "result")} facts={facts} label={label} result={now.result} prevResult={prev?.result ?? null} against={against} href={`/transactions?${new URLSearchParams(range)}`} />
 
         <InsightCard title="Gasto" basis="competência" link={{ href: "/categories", label: "Categorias" }}>
           <Figure cents={now.spent} />
@@ -180,6 +182,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
               </>
             )}
           </p>
+          <Insights items={pick(insights, "spending")} />
           <div className="mt-5">
             <GroupChart data={groupRows} series={series} />
           </div>
@@ -215,6 +218,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
               </>
             )}
           </p>
+          <Insights items={pick(insights, "income")} />
           <div className="mt-5">
             <IncomeChart
               data={facts.map((f, i) => ({
@@ -250,6 +254,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
               <p className="mt-2 text-[13px] text-soft">aplicado de fato (compras − resgates)</p>
             </div>
           </div>
+          <Insights items={pick(insights, "savings")} />
           <div className="mt-5">
             <RateChart data={facts.map((f) => ({ label: label(f.month), rate: savingsRate(f.income - f.spent, f.income) }))} period={now.savingsRate} />
           </div>
@@ -272,6 +277,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
               );
             })}
           </ul>
+          <Insights items={pick(insights, "composition")} />
           <div className="mt-4">
             <CompositionChart data={facts.map((f) => ({ label: label(f.month), ...f.composition }))} />
           </div>
@@ -292,6 +298,7 @@ function Figure({ cents, className }: { cents: number; className?: string }) {
 
 /** The period's cumulative result as the main figure; the months as bars under it. */
 function ResultCard({
+  insights,
   facts,
   label,
   result,
@@ -299,6 +306,7 @@ function ResultCard({
   against,
   href,
 }: {
+  insights: Insight[];
   facts: MonthFacts[];
   label: (m: YearMonth) => string;
   result: number;
@@ -320,6 +328,7 @@ function ResultCard({
           <Change change={delta(result, prevResult)} against={against} goodWhen="up" more="melhor" less="pior" /> (<Money cents={prevResult} />)
         </p>
       )}
+      <Insights items={insights} />
       <div className="mt-5">
         <ResultChart data={resultSeries(facts).map((p) => ({ ...p, label: label(p.month) }))} />
       </div>

@@ -1,6 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Money } from "@/features/privacy/components/money";
+import type { Insight } from "../rules";
 
 /** A card of the page, as on Início: a title, what basis it uses, and a link to the screen behind it. */
 export function InsightCard({
@@ -51,6 +53,23 @@ export function Legend({ items }: { items: { name: string; color: string; dashed
             style={i.dashed ? { borderColor: i.color } : { background: i.color }}
           />
           {i.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const DOT = { alert: "bg-negative", warn: "bg-warning", good: "bg-positive", info: "bg-primary" } as const;
+
+/** The card's automatic insights, beside the indicator they read: a dot in the severity's color. */
+export function Insights({ items }: { items: Insight[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="mt-4 space-y-1.5 text-[13px]">
+      {items.map((i, n) => (
+        <li key={n} className="flex items-baseline gap-2">
+          <span aria-hidden className={`size-1.5 shrink-0 translate-y-[-1px] rounded-full ${DOT[i.severity]}`} />
+          <span>{i.parts.map((p, k) => (typeof p === "string" ? p : <Money key={k} cents={p.cents} />))}</span>
         </li>
       ))}
     </ul>
