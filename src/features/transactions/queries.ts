@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { accounts, bills, categories, goalSpending, projects, recurringExpenses, splitSettlements, splits, transactions } from "@/db/schema";
@@ -100,20 +100,14 @@ export async function listTransactions(f: TransactionFilters): Promise<Transacti
   return selectTransactions(transactionsWhere(f), PAGE_SIZE, (f.page - 1) * PAGE_SIZE);
 }
 
-/** Not reviewed yet, and not already in `exclude`. */
-function unreviewed(exclude: string[]): SQL | undefined {
-  return and(isNull(transactions.reviewedAt), exclude.length > 0 ? notInArray(transactions.id, exclude) : undefined);
-}
-
 /**
- * A page of A revisar, on Início: the transactions with a question first (a handful, all loaded),
- * then the newest ones waiting for review.
+ * A page of A revisar, on Início: the transactions with a question first (a handful), then the
+ * newest ones waiting for review. One query: asked ones sort first.
  */
 export async function listReviewPage(questionIds: string[], limit: number, offset: number): Promise<TransactionListItem[]> {
-  const asked = questionIds.length > 0 ? await selectTransactions(inArray(transactions.id, questionIds)) : [];
-  const page = asked.slice(offset, offset + limit);
-  if (page.length >= limit) return page;
-  return [...page, ...(await selectTransactions(unreviewed(questionIds), limit - page.length, Math.max(0, offset - asked.length)))];
+  if (questionIds.length === 0) return selectTransactions(isNull(transactions.reviewedAt), limit, offset);
+  const asked = inArray(transactions.id, questionIds);
+  return selectTransactions(or(asked, isNull(transactions.reviewedAt)), limit, offset, desc(asked));
 }
 
 /** Every transaction waiting for review, for "mark all as reviewed": the ids as listed when the page rendered. */
@@ -122,16 +116,13 @@ export async function listUnreviewedIds(limit: number): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-/** How many transactions A revisar lists: unreviewed or with a question. */
-export async function countReviewTransactions(questionIds: string[]): Promise<number> {
-  const [row] = await db
-    .select({ count: count() })
-    .from(transactions)
-    .where(questionIds.length > 0 ? or(isNull(transactions.reviewedAt), inArray(transactions.id, questionIds)) : isNull(transactions.reviewedAt));
+/** Transactions not reviewed yet. */
+export async function countUnreviewed(): Promise<number> {
+  const [row] = await db.select({ count: count() }).from(transactions).where(isNull(transactions.reviewedAt));
   return row?.count ?? 0;
 }
 
-async function selectTransactions(where: SQL | undefined, limit?: number, offset = 0): Promise<TransactionListItem[]> {
+async function selectTransactions(where: SQL | undefined, limit?: number, offset = 0, first?: SQL): Promise<TransactionListItem[]> {
   const query = db
     .select({
       id: transactions.id,
@@ -168,7 +159,7 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
     .leftJoin(peerAccount, eq(peerAccount.id, peer.accountId))
     .leftJoin(ownSplit, eq(ownSplit.transactionId, transactions.id))
     .where(where)
-    .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
+    .orderBy(...(first ? [first] : []), desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
     .offset(offset);
   const rows = await (limit === undefined ? query : query.limit(limit));
 

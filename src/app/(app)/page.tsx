@@ -16,7 +16,7 @@ import { ReviewCard } from "@/features/review/components/review-card";
 import { getReview } from "@/features/review/queries";
 import { REVIEW_PAGE_SIZE, reviewPageHref } from "@/features/review/review-page";
 import type { PanelOptions } from "@/features/transactions/components/transaction-panel";
-import { countReviewTransactions, listCategoryOptions, listReviewPage, listUnreviewedIds } from "@/features/transactions/queries";
+import { listCategoryOptions, listReviewPage, listUnreviewedIds } from "@/features/transactions/queries";
 import { addDays, currentYearMonth, isValidYearMonth, monthRange, todayInSaoPaulo, formatShortDate, formatYearMonth, type IsoDate, type YearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
@@ -52,29 +52,26 @@ async function HomeView({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   if (typeof m === "string" && isValidYearMonth(m) && m !== month) redirect(budgetHref(m));
   const today = todayInSaoPaulo();
   const until = addDays(today, UPCOMING_DAYS);
-  const [data, averages, daily, { questions }, flow, income] = await Promise.all([
+  // One wave for everything but the page of A revisar, which needs the questions.
+  const [data, averages, daily, { questions, count: pending }, flow, income, pendingIds, categories, projects, goalOptions, accounts] = await Promise.all([
     getCategoryMonth(month),
     categoryAverages(),
     getDailySpent(month),
     getReview(),
     getCashFlow(until),
     listMonthIncome(month, INCOME_ROWS),
-  ]);
-  const questionIds = Object.keys(questions);
-  const pending = await countReviewTransactions(questionIds);
-  const lastPage = Math.max(1, Math.ceil(pending / REVIEW_PAGE_SIZE));
-  const asked = Number(revisar);
-  const page = Number.isInteger(asked) && asked > 1 ? asked : 1;
-  // Past the end once the last page is cleared.
-  if (page > lastPage) redirect(reviewPageHref(lastPage));
-  const [reviewRows, pendingIds, categories, projects, goalOptions, accounts] = await Promise.all([
-    listReviewPage(questionIds, REVIEW_PAGE_SIZE, (page - 1) * REVIEW_PAGE_SIZE),
     listUnreviewedIds(MAX_PENDING_IDS),
     listCategoryOptions(),
     listProjectOptions(),
     listGoalOptions(),
     listAccounts(),
   ]);
+  const lastPage = Math.max(1, Math.ceil(pending / REVIEW_PAGE_SIZE));
+  const asked = Number(revisar);
+  const page = Number.isInteger(asked) && asked > 1 ? asked : 1;
+  // Past the end once the last page is cleared.
+  if (page > lastPage) redirect(reviewPageHref(lastPage));
+  const reviewRows = await listReviewPage(Object.keys(questions), REVIEW_PAGE_SIZE, (page - 1) * REVIEW_PAGE_SIZE);
   const options: PanelOptions = { categories, projects, goals: goalOptions, accounts: accounts.map(({ id, name }) => ({ id, name })) };
   const days = daysIn(month);
   const day = Number(today.slice(8, 10));

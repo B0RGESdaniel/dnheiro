@@ -38,9 +38,13 @@ export function maxSettlementInflow(total: number): number {
   return total + SETTLEMENT_MARGIN;
 }
 
-/** Inflows offered as settlements: from a week before the expense (someone paid ahead) to four months after. */
+/** Settlements come from a week before the expense (someone paid ahead) to four months after. */
+export const SETTLEMENT_DAYS_BEFORE = 7;
+export const SETTLEMENT_DAYS_AFTER = 120;
+
+/** Inflows offered as settlements of an expense on `expenseDate`. */
 export function settlementWindow(expenseDate: IsoDate): { from: IsoDate; to: IsoDate } {
-  return { from: addDays(expenseDate, -7), to: addDays(expenseDate, 120) };
+  return { from: addDays(expenseDate, -SETTLEMENT_DAYS_BEFORE), to: addDays(expenseDate, SETTLEMENT_DAYS_AFTER) };
 }
 
 export type SettlementCandidate = { id: string; date: IsoDate; amount: number; linked: boolean; reimbursement: boolean };

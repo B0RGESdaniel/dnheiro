@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { questionLabel, splitReview, type ReviewExpense, type ReviewItem, type ReviewTransaction } from "./items";
 
-const tx = (id: string): ReviewTransaction => ({ id, date: "2026-11-10", amount: -1000, description: id, accountName: "Nubank", accountColor: "#000" });
+const tx = (id: string, reviewed = false): ReviewTransaction => ({ id, date: "2026-11-10", amount: -1000, description: id, accountName: "Nubank", accountColor: "#000", reviewed });
 const expense: ReviewExpense = { id: "e", chargeId: "c", name: "Aluguel", expectedAmount: 1000, cadence: "monthly" };
 
 describe("splitReview", () => {
@@ -34,6 +34,17 @@ describe("splitReview", () => {
     const { questions } = splitReview([{ key: "ambiguous:c:2026-11", kind: "ambiguous", expense, period: "2026-11", transactions: [tx("a"), tx("b"), tx("c")] }]);
     expect(Object.keys(questions)).toEqual(["a", "b", "c"]);
     expect(questions.b?.[0]).toMatchObject({ kind: "recurring", reason: "ambiguous", others: 2, key: "ambiguous:c:2026-11:b" });
+  });
+
+  it("counts the asked transactions already reviewed, once each", () => {
+    const { reviewedAsked } = splitReview([
+      { key: "check:c:2026-11", kind: "check", reason: "amount", expense, period: "2026-11", transaction: tx("a", true) },
+      { key: "project:a", kind: "project", period: "2026-11", transaction: tx("a", true), projects: [] },
+      // Only the outflow is asked: a reviewed inflow doesn't count.
+      { key: "transfer:b", kind: "transfer", period: "2026-11", outflow: tx("b"), inflows: [tx("in1", true)] },
+      { key: "ambiguous:c:2026-10", kind: "ambiguous", expense, period: "2026-10", transactions: [tx("c", true), tx("d")] },
+    ]);
+    expect(reviewedAsked).toBe(2);
   });
 });
 

@@ -2,7 +2,9 @@ import "server-only";
 import { and, asc, between, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
-import { recurringCharges, recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
+import { accounts, recurringCharges, recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
+import type { ReviewExpense } from "@/features/review/items";
+import { reviewColumns } from "@/features/review/columns";
 import { compilePattern } from "@/features/rules/engine";
 import { todayInSaoPaulo } from "@/lib/dates";
 import { candidateRanges, matchRecurring, rejectionKey, skipKey, type MatchExpense, type ReviewItem } from "./match";
@@ -30,7 +32,7 @@ async function loadMatchInput() {
     db.select().from(recurringRejections),
     db.select().from(recurringSkips),
   ]);
-  const compiled: (MatchExpense & { categoryId: string | null })[] = expenses.flatMap((e) => {
+  const compiled: (MatchExpense & { categoryId: string | null; name: string })[] = expenses.flatMap((e) => {
     const own = charges.flatMap((c) => {
       const test = c.recurringExpenseId === e.id ? compilePattern(c.matchType, c.pattern) : null;
       return test ? [{ id: c.id, expectedAmount: c.expectedAmount, tolerancePct: c.tolerancePct, test }] : [];
@@ -46,8 +48,10 @@ async function loadMatchInput() {
     ranges.length === 0
       ? []
       : await db
-          .select(matchColumns)
+          // With what the review shows: its questions are only about these.
+          .select({ ...matchColumns, ...reviewColumns })
           .from(transactions)
+          .innerJoin(accounts, eq(accounts.id, transactions.accountId))
           .where(
             and(
               isNull(transactions.recurringChargeId),
@@ -59,18 +63,34 @@ async function loadMatchInput() {
   return {
     expenses: compiled,
     transactions: [...linked, ...candidates],
+    candidates,
     rejections: new Set(rejected.map((r) => rejectionKey(r.transactionId, r.recurringExpenseId))),
     skips,
     today,
   };
 }
 
-/** What matching would do now, without writing (sync preview, review counts). */
-export async function previewRecurringMatch(): Promise<{ links: number; review: ReviewItem[] }> {
+type Candidate = NonNullable<Awaited<ReturnType<typeof loadMatchInput>>>["candidates"][number];
+
+/**
+ * What matching would do now, without writing (sync preview, review counts), with the charges and
+ * the transactions its questions are about, so the review needs no second trip.
+ */
+export async function previewRecurringMatch(): Promise<{
+  links: number;
+  review: ReviewItem[];
+  charges: Map<string, ReviewExpense>;
+  transactions: Map<string, Candidate>;
+}> {
   const input = await loadMatchInput();
-  if (!input) return { links: 0, review: [] };
+  if (!input) return { links: 0, review: [], charges: new Map(), transactions: new Map() };
   const { links, review } = matchRecurring(input);
-  return { links: links.length, review };
+  const charges = new Map(
+    input.expenses.flatMap((e) =>
+      e.charges.map((c): [string, ReviewExpense] => [c.id, { id: e.id, chargeId: c.id, name: e.name, expectedAmount: c.expectedAmount, cadence: e.cadence }]),
+    ),
+  );
+  return { links: links.length, review, charges, transactions: new Map(input.candidates.map((c) => [c.id, c])) };
 }
 
 /**

@@ -1,8 +1,16 @@
 import "server-only";
-import { and, eq, gt, gte, inArray, isNull, lte, ne, not, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, ne, not, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { splitRejections, splitSettlements, splits, transactions } from "@/db/schema";
-import { settlementRejectionKey, settlementWindow, suggestSettlements, type SettlementSuggestion } from "./split";
+import { accounts, splitRejections, splitSettlements, splits, transactions } from "@/db/schema";
+import { reviewColumns } from "@/features/review/columns";
+import {
+  SETTLEMENT_DAYS_AFTER,
+  SETTLEMENT_DAYS_BEFORE,
+  settlementRejectionKey,
+  suggestSettlements,
+  type SettlementSuggestion,
+} from "./split";
 
 export type OpenSplitItem = { id: string; description: string; date: string; expected: number; remaining: number };
 
@@ -22,24 +30,30 @@ export async function listOpenSplits(): Promise<OpenSplitItem[]> {
   return rows.flatMap(({ received, ...s }) => (s.expected > received ? [{ ...s, remaining: s.expected - received }] : []));
 }
 
-/** Inflows that may settle an open split, for the review. Derived: nothing is stored. */
-export async function previewSettlementSuggestions(open: OpenSplitItem[]): Promise<SettlementSuggestion[]> {
-  if (open.length === 0) return [];
-  const windows = open.map((s) => settlementWindow(s.date));
-  const from = windows.map((w) => w.from).sort()[0]!;
-  const to = windows.map((w) => w.to).sort().at(-1)!;
+const splitExpense = alias(transactions, "split_expense");
+/** An aggregate of the open splits' expense dates (raw SQL spells the aliased table out). */
+const openExpenseDates = (aggregate: SQL) =>
+  sql`(select ${aggregate} from ${splits} inner join ${transactions} ${splitExpense} on ${splitExpense.id} = ${splits.transactionId} where ${splits.closedAt} is null)`;
 
+/**
+ * Inflows that may settle an open split, for the review, with the splits and inflows to show
+ * them. One trip: the inflows' window comes from the open splits in a subquery. Derived: nothing is stored.
+ */
+export async function previewSettlementSuggestions() {
   const settling = db.select({ id: splitSettlements.transactionId }).from(splitSettlements);
-  const [inflows, rejections] = await Promise.all([
+  const [open, inflows, rejections] = await Promise.all([
+    listOpenSplits(),
     db
-      .select({ id: transactions.id, date: transactions.date, amount: transactions.amount })
+      .select(reviewColumns)
       .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
       .where(
         and(
           gt(transactions.amount, 0),
           ne(transactions.kind, "transfer"),
-          gte(transactions.date, from),
-          lte(transactions.date, to),
+          // Spanning every open split's window (settlementWindow); each split checks its own.
+          gte(transactions.date, openExpenseDates(sql`min(${splitExpense.date}) - ${SETTLEMENT_DAYS_BEFORE}::int`)),
+          lte(transactions.date, openExpenseDates(sql`max(${splitExpense.date}) + ${SETTLEMENT_DAYS_AFTER}::int`)),
           // An inflow already used in a settlement isn't asked about again.
           not(inArray(transactions.id, settling)),
         ),
@@ -47,11 +61,15 @@ export async function previewSettlementSuggestions(open: OpenSplitItem[]): Promi
     db
       .select({ transactionId: splitRejections.transactionId, splitId: splitRejections.splitId })
       .from(splitRejections)
-      .where(inArray(splitRejections.splitId, open.map((s) => s.id))),
+      .where(inArray(splitRejections.splitId, db.select({ id: splits.id }).from(splits).where(isNull(splits.closedAt)))),
   ]);
-  return suggestSettlements(
-    open.map(({ id, date, remaining }) => ({ id, date, remaining })),
-    inflows,
-    new Set(rejections.map((r) => settlementRejectionKey(r.transactionId, r.splitId))),
-  );
+  const suggestions: SettlementSuggestion[] =
+    open.length === 0
+      ? []
+      : suggestSettlements(
+          open.map(({ id, date, remaining }) => ({ id, date, remaining })),
+          inflows,
+          new Set(rejections.map((r) => settlementRejectionKey(r.transactionId, r.splitId))),
+        );
+  return { suggestions, open, transactions: new Map(inflows.map((t) => [t.id, t])) };
 }

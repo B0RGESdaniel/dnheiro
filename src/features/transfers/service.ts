@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, transactions, transferRejections } from "@/db/schema";
+import { reviewColumns } from "@/features/review/columns";
 import type { IsoDate } from "@/lib/dates";
 import { matchTransfers, pairKey, transferWindowStart, type TransferReview } from "./match";
 
@@ -9,7 +10,7 @@ import { matchTransfers, pairKey, transferWindowStart, type TransferReview } fro
 async function loadInput(since?: IsoDate) {
   const [candidates, rejected] = await Promise.all([
     db
-      .select({ id: transactions.id, accountId: transactions.accountId, date: transactions.date, amount: transactions.amount })
+      .select({ ...reviewColumns, accountId: transactions.accountId })
       .from(transactions)
       .innerJoin(accounts, eq(accounts.id, transactions.accountId))
       .where(
@@ -28,14 +29,23 @@ async function loadInput(since?: IsoDate) {
   return { candidates, rejections: new Set(rejected.map((r) => pairKey(r.outflowId, r.inflowId))) };
 }
 
-/** What matching would do now, without writing; with `since`, only for outflows from that date on. */
-export async function previewTransferMatch({ since }: { since?: IsoDate } = {}): Promise<{ pairs: number; review: TransferReview[] }> {
+type Candidate = Awaited<ReturnType<typeof loadInput>>["candidates"][number];
+
+/**
+ * What matching would do now, without writing; with `since`, only for outflows from that date on.
+ * `transactions` has the legs to show, so the review needs no second trip.
+ */
+export async function previewTransferMatch({ since }: { since?: IsoDate } = {}): Promise<{
+  pairs: number;
+  review: TransferReview[];
+  transactions: Map<string, Candidate>;
+}> {
   const { candidates, rejections } = await loadInput(since);
   const { pairs, review } = matchTransfers(candidates, rejections);
-  if (!since) return { pairs: pairs.length, review };
-  const dateOf = new Map(candidates.map((c) => [c.id, c.date]));
-  const inWindow = (outflowId: string) => (dateOf.get(outflowId) ?? "") >= since;
-  return { pairs: pairs.filter((p) => inWindow(p.outflowId)).length, review: review.filter((r) => inWindow(r.outflowId)) };
+  const byId = new Map(candidates.map((c) => [c.id, c]));
+  if (!since) return { pairs: pairs.length, review, transactions: byId };
+  const inWindow = (outflowId: string) => (byId.get(outflowId)?.date ?? "") >= since;
+  return { pairs: pairs.filter((p) => inWindow(p.outflowId)).length, review: review.filter((r) => inWindow(r.outflowId)), transactions: byId };
 }
 
 /**
