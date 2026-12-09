@@ -9,6 +9,7 @@ import { recordReached } from "@/features/goals/service";
 import { previewRecurringMatch, runRecurringMatch } from "@/features/recurring/service";
 import { previewTransferMatch, runTransferMatch } from "@/features/transfers/service";
 import { loadCompiledRules } from "@/features/rules/queries";
+import { SETUP, expireTags } from "@/lib/cache";
 import { addMonths, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { pluggySource } from "@/sources/pluggy/source";
 import type { TransactionKind } from "@/features/transactions/kind";
@@ -290,15 +291,18 @@ export type SyncRun = {
  *
  * An aborted `signal` stops between accounts, never in the middle of one. The automatic links
  * still run over what was written; investments and the balance snapshots are skipped, since
- * the balances would be partly stale.
+ * the balances would be partly stale. A real run expires every cached read, even when it fails
+ * halfway: whatever it wrote shows up.
  */
-export async function syncConnectedAccounts({
-  dryRun,
-  signal,
-}: {
-  dryRun: boolean;
-  signal?: AbortSignal;
-}): Promise<SyncRun> {
+export async function syncConnectedAccounts(options: { dryRun: boolean; signal?: AbortSignal }): Promise<SyncRun> {
+  try {
+    return await runSync(options);
+  } finally {
+    if (!options.dryRun) expireTags(SETUP);
+  }
+}
+
+async function runSync({ dryRun, signal }: { dryRun: boolean; signal?: AbortSignal }): Promise<SyncRun> {
   const connected = await db.select().from(accounts).where(eq(accounts.source, "pluggy"));
   const results: AccountSyncResult[] = [];
   for (const account of connected) {

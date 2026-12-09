@@ -2,6 +2,7 @@
 
 import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { investments } from "@/db/schema";
@@ -22,6 +23,7 @@ export async function setLiquidityOverride(id: string, value: string): Promise<A
     .where(eq(investments.id, parsed.data.id))
     .returning({ id: investments.id });
   if (updated.length === 0) return { ok: false, message: "Investimento não encontrado" };
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }

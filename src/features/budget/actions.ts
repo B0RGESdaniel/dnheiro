@@ -2,6 +2,7 @@
 
 import { and, eq, isNull, or, type SQL } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { SETUP, invalidate } from "@/lib/cache";
 import { db } from "@/db";
 import { budgetLines } from "@/db/schema";
 import { requireSession } from "@/lib/session";
@@ -40,6 +41,7 @@ export async function saveCap(input: { month: string; owner: BudgetOwner; scope:
     db.delete(budgetLines).where(and(ownerIs(owner.data), target === null ? defaultOrMonth(month.data) : eq(budgetLines.month, month.data))),
     db.insert(budgetLines).values({ month: target, ...owner.data, amount: parsedAmount.data }),
   ]);
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -50,6 +52,7 @@ export async function removeBudgetLine(key: BudgetKey): Promise<ActionResult> {
   const parsed = budgetKeySchema.safeParse(key);
   if (!parsed.success) return INVALID;
   await db.delete(budgetLines).where(and(monthIs(parsed.data.month), ownerIs(parsed.data.owner)));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -61,6 +64,7 @@ export async function removeCap(input: { month: string; owner: BudgetOwner }): P
   const owner = budgetOwnerSchema.safeParse(input.owner);
   if (!month.success || !owner.success) return INVALID;
   await db.delete(budgetLines).where(and(ownerIs(owner.data), defaultOrMonth(month.data)));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }

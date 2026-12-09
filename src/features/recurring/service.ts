@@ -6,7 +6,7 @@ import { accounts, recurringCharges, recurringExpenses, recurringRejections, rec
 import type { ReviewExpense } from "@/features/review/items";
 import { reviewColumns } from "@/features/review/columns";
 import { compilePattern } from "@/features/rules/engine";
-import { todayInSaoPaulo } from "@/lib/dates";
+import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { candidateRanges, matchRecurring, rejectionKey, skipKey, type MatchExpense, type ReviewItem } from "./match";
 
 const matchColumns = {
@@ -24,7 +24,7 @@ const matchColumns = {
  * Everything matching needs: the occurrences already linked, and only the unlinked outflows
  * inside the ranges where they can still matter (candidateRanges), not the whole history.
  */
-async function loadMatchInput() {
+async function loadMatchInput(today: IsoDate = todayInSaoPaulo()) {
   const [expenses, charges, linked, rejected, skipped] = await Promise.all([
     db.select().from(recurringExpenses).orderBy(asc(recurringExpenses.createdAt)),
     db.select().from(recurringCharges).orderBy(asc(recurringCharges.createdAt), asc(recurringCharges.id)),
@@ -41,7 +41,6 @@ async function loadMatchInput() {
   });
   if (compiled.length === 0) return null;
 
-  const today = todayInSaoPaulo();
   const skips = new Set(skipped.map((s) => skipKey(s.recurringExpenseId, s.period)));
   const ranges = candidateRanges({ expenses: compiled, linked, skips, today });
   const candidates =
@@ -76,13 +75,13 @@ type Candidate = NonNullable<Awaited<ReturnType<typeof loadMatchInput>>>["candid
  * What matching would do now, without writing (sync preview, review counts), with the charges and
  * the transactions its questions are about, so the review needs no second trip.
  */
-export async function previewRecurringMatch(): Promise<{
+export async function previewRecurringMatch(today: IsoDate = todayInSaoPaulo()): Promise<{
   links: number;
   review: ReviewItem[];
   charges: Map<string, ReviewExpense>;
   transactions: Map<string, Candidate>;
 }> {
-  const input = await loadMatchInput();
+  const input = await loadMatchInput(today);
   if (!input) return { links: 0, review: [], charges: new Map(), transactions: new Map() };
   const { links, review } = matchRecurring(input);
   const charges = new Map(

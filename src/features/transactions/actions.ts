@@ -2,6 +2,7 @@
 
 import { and, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { FINANCE, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { transactions } from "@/db/schema";
@@ -42,6 +43,7 @@ export async function setTransactionCategory(id: string, categoryId: string | nu
     .where(eq(transactions.id, input.data.id))
     .returning({ normalizedDescription: transactions.normalizedDescription });
   if (!updated) return { ok: false, message: "Transação não encontrada" };
+  invalidate(FINANCE);
   refresh();
 
   if (!input.data.categoryId) return { ok: true, suggestion: null };
@@ -77,6 +79,7 @@ export async function setTransactionKind(id: string, kind: TransactionKind): Pro
     .set({ ...set, ...reviewed })
     .where(and(eq(transactions.id, input.data.id), allowed))
     .returning({ normalizedDescription: transactions.normalizedDescription });
+  invalidate(FINANCE);
   refresh();
   const [row] = updated;
   if (!row) return { ok: false, suggestion: null };
@@ -97,6 +100,7 @@ export async function setTransactionProject(id: string, projectId: string | null
     .set({ projectId: input.data.projectId, ...reviewed })
     .where(eq(transactions.id, input.data.id))
     .returning({ id: transactions.id });
+  invalidate(FINANCE);
   refresh();
   return { ok: updated.length > 0 };
 }
@@ -111,6 +115,7 @@ export async function markReviewed(ids: string[]): Promise<{ ok: true; confirmed
     .set({ reviewedAt: new Date() })
     .where(and(inArray(transactions.id, input.data), isNull(transactions.reviewedAt)))
     .returning({ id: transactions.id });
+  invalidate(FINANCE);
   refresh();
   return { ok: true, confirmed: confirmed.length };
 }
@@ -125,6 +130,7 @@ export async function markUnreviewed(ids: string[]): Promise<{ ok: true; reopene
     .set({ reviewedAt: null })
     .where(and(inArray(transactions.id, input.data), isNotNull(transactions.reviewedAt)))
     .returning({ id: transactions.id });
+  invalidate(FINANCE);
   refresh();
   return { ok: true, reopened: reopened.length };
 }
@@ -205,6 +211,8 @@ export async function bulkUpdateTransactions(target: BulkTarget, change: BulkCha
       .returning({ id: transactions.id });
     rows.forEach((r) => touched.add(r.id));
   }
+
+  invalidate(FINANCE);
 
   refresh();
   return { ok: true, updated: touched.size };

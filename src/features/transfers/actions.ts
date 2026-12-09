@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { FINANCE, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { transferRejections } from "@/db/schema";
@@ -17,6 +18,7 @@ export async function pairTransfer(outflowId: string, inflowId: string): Promise
   if (!(await pairLegs(input.data.outflowId, input.data.inflowId, { reviewed: true }))) {
     return { ok: false, message: "Uma das transações já foi marcada como transferência" };
   }
+  invalidate(FINANCE);
   refresh();
   return { ok: true };
 }
@@ -32,6 +34,7 @@ export async function rejectTransfer(outflowId: string, inflowIds: string[]): Pr
     .insert(transferRejections)
     .values(input.data.inflowIds.map((inflowId) => ({ outflowId: input.data.outflowId, inflowId })))
     .onConflictDoNothing();
+  invalidate(FINANCE);
   refresh();
   return { ok: true };
 }

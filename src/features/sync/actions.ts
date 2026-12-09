@@ -2,6 +2,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
@@ -62,6 +63,7 @@ export async function connectAccount(accountId: string, externalAccountId: strin
     if (isUniqueViolation(error)) return { ok: false, message: "Essa conta da Pluggy já está ligada a outra conta" };
     throw error;
   }
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -75,6 +77,7 @@ export async function disconnectAccount(accountId: string): Promise<ConnectResul
     .update(accounts)
     .set({ source: "manual", externalId: null })
     .where(and(eq(accounts.id, id.data), eq(accounts.source, "pluggy")));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }

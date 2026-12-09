@@ -2,6 +2,7 @@
 
 import { and, eq, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { FINANCE, SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
@@ -42,6 +43,7 @@ export async function saveProject(values: ProjectFormValues, id?: string): Promi
     if (isUniqueViolation(error)) return DUPLICATE;
     throw error;
   }
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -52,6 +54,7 @@ export async function completeProject(id: string): Promise<ActionResult> {
   const target = z.uuid().safeParse(id);
   if (!target.success) return { ok: false, message: "Tag inválida" };
   await db.update(projects).set({ completedOn: todayInSaoPaulo() }).where(eq(projects.id, target.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -62,6 +65,7 @@ export async function reopenProject(id: string): Promise<ActionResult> {
   const target = z.uuid().safeParse(id);
   if (!target.success) return { ok: false, message: "Tag inválida" };
   await db.update(projects).set({ completedOn: null }).where(eq(projects.id, target.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -73,6 +77,7 @@ export async function deleteProject(_prev: ProjectFormState, formData: FormData)
   if (!id.success) return { ok: false, message: "Tag inválida" };
 
   await db.delete(projects).where(eq(projects.id, id.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -92,6 +97,7 @@ export async function saveProjectRule(
     .update(projects)
     .set({ matchType, pattern, matchDirection: direction === "any" ? null : direction, matchSince: since })
     .where(eq(projects.id, id.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -104,6 +110,7 @@ export async function removeProjectRule(projectId: string): Promise<FormResult> 
     .update(projects)
     .set({ matchType: null, pattern: null, matchDirection: null, matchSince: null })
     .where(eq(projects.id, id.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -122,6 +129,7 @@ export async function acceptProjectSuggestion(transactionId: string, projectId: 
     .set({ projectId: input.data.projectId })
     .where(and(eq(transactions.id, input.data.transactionId), isNull(transactions.projectId)))
     .returning({ id: transactions.id });
+  invalidate(FINANCE);
   refresh();
   return updated.length > 0 ? { ok: true } : { ok: false, message: "A transação já tem uma tag" };
 }
@@ -135,6 +143,7 @@ export async function rejectProjectSuggestion(transactionId: string, projectIds:
     .insert(projectRejections)
     .values(input.data.projectIds.map((projectId) => ({ transactionId: input.data.transactionId, projectId })))
     .onConflictDoNothing();
+  invalidate(FINANCE);
   refresh();
   return { ok: true };
 }

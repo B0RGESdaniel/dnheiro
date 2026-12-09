@@ -2,6 +2,7 @@
 
 import { and, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { FINANCE, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { accounts, bills, transactions } from "@/db/schema";
@@ -39,6 +40,7 @@ export async function linkBillPayment(billId: string, transactionId: string): Pr
       ),
     )
     .returning({ id: transactions.id });
+  invalidate(FINANCE);
   refresh();
   return { ok: updated.length > 0 };
 }
@@ -54,6 +56,7 @@ export async function unlinkBillPayment(transactionId: string): Promise<{ ok: bo
     .set({ paymentForBillId: null, kind: "regular" })
     .where(and(eq(transactions.id, id.data), isNotNull(transactions.paymentForBillId)))
     .returning({ id: transactions.id });
+  invalidate(FINANCE);
   refresh();
   return { ok: updated.length > 0 };
 }

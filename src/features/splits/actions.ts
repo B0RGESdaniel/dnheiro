@@ -2,6 +2,7 @@
 
 import { and, desc, eq, gt, gte, inArray, lte, ne, or, sql, type Column, type Table } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { FINANCE, SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { accounts, categories, splitRejections, splitSettlements, splits, transactions } from "@/db/schema";
@@ -221,6 +222,7 @@ export async function saveSplit(transactionId: string, values: SplitInputValues)
       : []),
     db.update(transactions).set(reviewed).where(eq(transactions.id, expense.id)),
   ]);
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -231,6 +233,7 @@ export async function removeSplit(transactionId: string): Promise<Result> {
   const id = z.uuid().safeParse(transactionId);
   if (!id.success) return { ok: false, message: "Transação inválida" };
   await db.delete(splits).where(eq(splits.transactionId, id.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -244,6 +247,7 @@ export async function setSplitClosed(splitId: string, closed: boolean): Promise<
     .update(splits)
     .set({ closedAt: closed ? todayInSaoPaulo() : null })
     .where(eq(splits.id, id.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -280,6 +284,7 @@ export async function linkSettlement(splitId: string, transactionId: string): Pr
     db.insert(splitSettlements).values({ ...input.data, amount }).onConflictDoNothing(),
     ...(whole ? [db.update(transactions).set({ categoryId: null }).where(eq(transactions.id, input.data.transactionId))] : []),
   ]);
+  invalidate(FINANCE);
   refresh();
   return { ok: true };
 }
@@ -295,6 +300,7 @@ export async function rejectSettlement(transactionId: string, splitIds: string[]
     .insert(splitRejections)
     .values(input.data.splitIds.map((splitId) => ({ transactionId: input.data.transactionId, splitId })))
     .onConflictDoNothing();
+  invalidate(FINANCE);
   refresh();
   return { ok: true };
 }

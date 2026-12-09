@@ -2,6 +2,7 @@
 
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { categoryRules, transactions } from "@/db/schema";
@@ -32,6 +33,7 @@ export async function saveRule(values: RuleFormValues, id?: string): Promise<Act
   } else {
     await db.insert(categoryRules).values(parsed.data);
   }
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -41,6 +43,7 @@ export async function deleteRule(ruleId: string): Promise<ActionResult> {
   const id = z.uuid().safeParse(ruleId);
   if (!id.success) return { ok: false, message: "Regra inválida" };
   await db.delete(categoryRules).where(eq(categoryRules.id, id.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -102,6 +105,8 @@ export async function applyRulesToUncategorized(): Promise<ApplyRulesResult> {
   for (const [categoryId, ids] of idsByCategory) categorized += await update(ids, { categoryId });
   const transfers = await update(idsByKind.transfer, { kind: "transfer" });
   const income = await update(idsByKind.income, { kind: "income" });
+
+  invalidate(SETUP);
 
   refresh();
   return { categorized, transfers, income, remaining: pending.length - categorized - transfers - income };

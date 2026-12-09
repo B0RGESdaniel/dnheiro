@@ -1,19 +1,26 @@
 import "server-only";
 import { and, asc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, bills, transactions } from "@/db/schema";
 import { billStatus } from "@/features/bills/status";
-import { todayInSaoPaulo } from "@/lib/dates";
+import { CACHE_LIFE, FINANCE, SETUP, requireOwner } from "@/lib/cache";
+import { todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 import { nextOnDayOfMonth, type UnpaidBill } from "./overview";
 
 export type AccountBalance = { id: string; name: string; color: string; balance: number; updatedAt: Date };
 
 /**
  * Current balances of Open Finance checking accounts (manual ones have none), except the ones
- * treated as investments. Deduped per request.
+ * treated as investments. Deduped per request and cached until a write (balances come from the sync).
  */
-export const listBalances = cache(async (): Promise<AccountBalance[]> => {
+export const listBalances = cache(async (): Promise<AccountBalance[]> => balancesFor(await requireOwner()));
+
+async function balancesFor(_owner: string): Promise<AccountBalance[]> {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
   const rows = await db
     .select({
       id: accounts.id,
@@ -26,7 +33,7 @@ export const listBalances = cache(async (): Promise<AccountBalance[]> => {
     .where(and(eq(accounts.type, "checking"), eq(accounts.source, "pluggy"), eq(accounts.countsAsInvestment, false)))
     .orderBy(asc(accounts.name));
   return rows.flatMap((r) => (r.balance !== null && r.updatedAt ? [{ ...r, balance: r.balance, updatedAt: r.updatedAt }] : []));
-});
+}
 
 export type CardOverview = {
   id: string;
@@ -58,8 +65,13 @@ const paid = db
  * Deduped per request: the month page and the cash-flow projection both read it. One trip for
  * every card: the open bill per card (after its last close, a subquery) and the bills with what was paid.
  */
-export const listCardOverviews = cache(async (): Promise<CardOverview[]> => {
-  const today = todayInSaoPaulo();
+export const listCardOverviews = cache(async (): Promise<CardOverview[]> => cardOverviewsFor(await requireOwner(), todayInSaoPaulo()));
+
+/** Cached until a write; today is part of the key, so the open bill rolls over at midnight. */
+async function cardOverviewsFor(_owner: string, today: IsoDate): Promise<CardOverview[]> {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const [cards, openRows, billRows] = await Promise.all([
     db
       .select({
@@ -129,4 +141,4 @@ export const listCardOverviews = cache(async (): Promise<CardOverview[]> => {
       unpaid,
     };
   });
-});
+}

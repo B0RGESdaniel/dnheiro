@@ -2,6 +2,7 @@
 
 import { and, eq, notExists } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { accounts, transactions } from "@/db/schema";
@@ -43,6 +44,7 @@ export async function saveAccount(values: AccountFormValues, id?: string): Promi
   } else {
     await db.insert(accounts).values({ ...toRow(parsed.data), source: "manual" });
   }
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -66,6 +68,7 @@ export async function deleteAccount(accountId: string): Promise<ActionResult> {
   if (deleted.length === 0) {
     return { ok: false, message: "Esta conta tem transações e não pode ser excluída" };
   }
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -81,6 +84,7 @@ export async function setCountsAsInvestment(accountId: string, value: boolean): 
     .where(and(eq(accounts.id, id.data), eq(accounts.type, "checking")))
     .returning({ id: accounts.id });
   if (updated.length === 0) return { ok: false, message: "Conta não encontrada" };
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }

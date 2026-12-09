@@ -2,6 +2,7 @@
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { accounts, bills, categories, transactions, type Account } from "@/db/schema";
@@ -212,6 +213,7 @@ async function confirmImport(formData: FormData): Promise<ImportState> {
     await autoLinkBillPayments();
     await runTransferMatch();
     await runRecurringMatch();
+    invalidate(SETUP);
     refresh();
     return { status: "done", inserted, skipped: prepared.length - inserted, linkedToBill: billId !== null };
   } catch (error) {

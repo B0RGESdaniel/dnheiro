@@ -2,6 +2,7 @@
 
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
@@ -35,6 +36,7 @@ export async function saveGoal(values: GoalFormValues, id?: string): Promise<Act
     return { ok: false, fieldErrors: { name: "Já existe uma meta com esse nome" } };
   }
   await recordReached();
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -45,6 +47,7 @@ export async function setGoalArchived(id: string, archived: boolean): Promise<Ac
   const target = uuid.safeParse(id);
   if (!target.success) return { ok: false, message: "Meta inválida" };
   await db.update(goals).set({ archivedAt: archived ? new Date() : null }).where(eq(goals.id, target.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -55,6 +58,7 @@ export async function setReactivateOnDip(id: string, value: boolean): Promise<Ac
   const target = uuid.safeParse(id);
   if (!target.success) return { ok: false, message: "Meta inválida" };
   await db.update(goals).set({ reactivateOnDip: value }).where(eq(goals.id, target.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -72,6 +76,7 @@ export async function completeGoal(id: string): Promise<ActionResult> {
   const saved = goalSaved(allocs, new Map(allocs.map((a) => [a.investmentId, a.balance])));
   if (saved <= 0) return { ok: false, message: "A meta ainda não tem dinheiro guardado" };
   await db.update(goals).set({ targetAmount: saved, reachedAt: new Date() }).where(eq(goals.id, target.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -82,6 +87,7 @@ export async function deleteGoal(id: string): Promise<ActionResult> {
   const target = uuid.safeParse(id);
   if (!target.success) return { ok: false, message: "Meta inválida" };
   await db.delete(goals).where(eq(goals.id, target.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -119,6 +125,7 @@ export async function allocateHolding(goalId: string, investmentId: string, amou
     db.update(investments).set({ goalReviewedAt: new Date() }).where(eq(investments.id, ids.data.investmentId)),
   ]);
   await recordReached();
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -128,6 +135,7 @@ export async function removeAllocation(allocationId: string): Promise<ActionResu
   const target = uuid.safeParse(allocationId);
   if (!target.success) return { ok: false, message: "Alocação inválida" };
   await db.delete(goalAllocations).where(eq(goalAllocations.id, target.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -138,6 +146,7 @@ export async function dismissHolding(investmentId: string): Promise<ActionResult
   const target = uuid.safeParse(investmentId);
   if (!target.success) return { ok: false, message: "Aplicação inválida" };
   await db.update(investments).set({ goalReviewedAt: new Date() }).where(eq(investments.id, target.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -199,6 +208,7 @@ export async function assignSpending(transactionId: string, goalId: string | nul
     ]);
   }
   await recordReached();
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -212,6 +222,7 @@ export async function markWithdrawn(transactionId: string): Promise<ActionResult
     .update(goalSpending)
     .set({ withdrawn: sql`greatest(0, -(select ${ownAmount} from ${transactions} where ${transactions.id} = ${goalSpending.transactionId}))` })
     .where(eq(goalSpending.transactionId, target.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }

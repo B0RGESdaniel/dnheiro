@@ -2,6 +2,7 @@
 
 import { eq, max } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
@@ -45,6 +46,7 @@ export async function saveCategory(
     if (isUniqueViolation(error)) return DUPLICATE;
     throw error;
   }
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -56,6 +58,7 @@ export async function deleteCategory(categoryId: string): Promise<ActionResult> 
   if (!id.success) return { ok: false, message: "Categoria inválida" };
 
   await db.delete(categories).where(eq(categories.id, id.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -84,6 +87,7 @@ export async function saveGroup(values: GroupFormValues, id?: string): Promise<A
     if (isUniqueViolation(error)) return DUPLICATE_GROUP;
     throw error;
   }
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -94,6 +98,7 @@ export async function deleteGroup(groupId: string): Promise<ActionResult> {
   const id = z.uuid().safeParse(groupId);
   if (!id.success) return { ok: false, message: "Grupo inválido" };
   await db.delete(categoryGroups).where(eq(categoryGroups.id, id.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -109,6 +114,7 @@ export async function moveToGroup(categoryId: string, groupId: string | null): P
   } catch {
     return { ok: false, message: "Grupo não encontrado" };
   }
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -119,6 +125,7 @@ export async function setExcluded(categoryId: string, excluded: boolean): Promis
   const id = z.uuid().safeParse(categoryId);
   if (!id.success) return { ok: false, message: "Categoria inválida" };
   await db.update(categories).set({ excluded }).where(eq(categories.id, id.data));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }

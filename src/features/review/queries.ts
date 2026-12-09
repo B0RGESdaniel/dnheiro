@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, gt, gte, isNull, notExists, sql } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, splitSettlements, transactions } from "@/db/schema";
@@ -12,7 +13,8 @@ import { previewTransferMatch } from "@/features/transfers/service";
 import { countUnreviewed } from "@/features/transactions/queries";
 import { reviewColumns } from "./columns";
 import { splitReview, type ReviewItem, type ReviewTransaction } from "./items";
-import { addDays, todayInSaoPaulo } from "@/lib/dates";
+import { CACHE_LIFE, FINANCE, SETUP, requireOwner } from "@/lib/cache";
+import { addDays, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
 
 /** Older ambiguous transfers aren't worth asking about (they'd flood the first run). */
 const TRANSFER_REVIEW_DAYS = 60;
@@ -30,8 +32,8 @@ const show = ({ id, date, amount, description, accountName, accountColor, review
   reviewed,
 });
 
-async function transferReview(): Promise<ReviewItem[]> {
-  const since = addDays(todayInSaoPaulo(), -TRANSFER_REVIEW_DAYS);
+async function transferReview(today: IsoDate): Promise<ReviewItem[]> {
+  const since = addDays(today, -TRANSFER_REVIEW_DAYS);
   const { review, transactions: byId } = await previewTransferMatch({ since });
   return review.flatMap((r): ReviewItem[] => {
     const outflow = byId.get(r.outflowId);
@@ -104,11 +106,11 @@ async function incomeReview(): Promise<ReviewItem[]> {
   return rows.map((transaction) => ({ key: `income:${transaction.id}`, kind: "income", period: transaction.date.slice(0, 7), transaction }));
 }
 
-/** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. Deduped per request. */
-export const listReviewItems = cache(async (): Promise<ReviewItem[]> => {
+/** Everything waiting for a decision, oldest period first. Derived on the fly: nothing is stored. */
+async function listReviewItems(today: IsoDate): Promise<ReviewItem[]> {
   const [recurring, transfers, projectItems, settlementItems, incomeItems] = await Promise.all([
-    previewRecurringMatch(),
-    transferReview(),
+    previewRecurringMatch(today),
+    transferReview(today),
     projectReview(),
     settlementReview(),
     incomeReview(),
@@ -125,17 +127,23 @@ export const listReviewItems = cache(async (): Promise<ReviewItem[]> => {
     return transaction ? [{ ...base, kind: "check", reason: r.reason, transaction: show(transaction) }] : [];
   });
   return [...items, ...transfers, ...projectItems, ...settlementItems, ...incomeItems].sort((a, b) => a.period.localeCompare(b.period));
-});
+}
 
 /**
  * Revisão for the page: questions by transaction, asked in the side panel, and how many
- * transactions A revisar lists (unreviewed or with a question). Deduped per request.
+ * transactions A revisar lists (unreviewed or with a question). Deduped per request, and cached
+ * across requests until a write; today is part of the key, so it rolls over at midnight.
  */
-export const getReview = cache(async () => {
-  const [items, unreviewed] = await Promise.all([listReviewItems(), countUnreviewed()]);
+export const getReview = cache(async () => reviewFor(await requireOwner(), todayInSaoPaulo()));
+
+async function reviewFor(_owner: string, today: IsoDate) {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
+  const [items, unreviewed] = await Promise.all([listReviewItems(today), countUnreviewed()]);
   const { questions, reviewedAsked } = splitReview(items);
   return { questions, count: unreviewed + reviewedAsked };
-});
+}
 
 /** Everything Revisão lists: transactions unreviewed or with a question. */
 export async function reviewCount(): Promise<number> {

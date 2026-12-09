@@ -2,6 +2,7 @@
 
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { FINANCE, SETUP, invalidate } from "@/lib/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
@@ -106,6 +107,7 @@ export async function createRecurring(input: RecurringInput, transactionIds: str
     ),
   ]);
   await runRecurringMatch();
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -146,6 +148,7 @@ export async function updateRecurring(id: string, input: RecurringInput): Promis
       : []),
   ]);
   await runRecurringMatch();
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -160,6 +163,7 @@ export async function setRecurringEnded(id: string, ended: boolean): Promise<Act
     .set({ endedAt: ended ? todayInSaoPaulo() : null })
     .where(eq(recurringExpenses.id, expenseId.data));
   if (!ended) await runRecurringMatch();
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -173,6 +177,7 @@ export async function deleteRecurring(id: string): Promise<ActionResult> {
     db.update(transactions).set(unlinked).where(eq(transactions.recurringExpenseId, expenseId.data)),
     db.delete(recurringExpenses).where(eq(recurringExpenses.id, expenseId.data)),
   ]);
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -192,6 +197,7 @@ export async function unlinkOccurrence(transactionId: string): Promise<ActionRes
     db.update(transactions).set(unlinked).where(eq(transactions.id, txId.data)),
   ]);
   await runRecurringMatch();
+  invalidate(FINANCE);
   refresh();
   return { ok: true };
 }
@@ -252,6 +258,7 @@ export async function linkOccurrence(
     throw error;
   }
   await runRecurringMatch();
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -266,6 +273,7 @@ export async function rejectOccurrences(transactionIds: string[], expenseId: str
     .values(input.data.ids.map((transactionId) => ({ transactionId, recurringExpenseId: input.data.expenseId })))
     .onConflictDoNothing();
   await runRecurringMatch();
+  invalidate(FINANCE);
   refresh();
   return { ok: true };
 }
@@ -276,6 +284,7 @@ export async function skipPeriod(expenseId: string, period: string): Promise<Act
   const input = z.object({ expenseId: z.uuid(), period: periodSchema }).safeParse({ expenseId, period });
   if (!input.success) return { ok: false, message: "Dados inválidos" };
   await db.insert(recurringSkips).values({ recurringExpenseId: input.data.expenseId, period: input.data.period }).onConflictDoNothing();
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
@@ -293,6 +302,7 @@ export async function endBeforePeriod(expenseId: string, period: string): Promis
     .update(recurringExpenses)
     .set({ endedAt: due.toISOString().slice(0, 10) })
     .where(eq(recurringExpenses.id, input.data.expenseId));
+  invalidate(SETUP);
   refresh();
   return { ok: true };
 }
