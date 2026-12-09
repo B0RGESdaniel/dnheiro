@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { PageStyle } from "@/components/page-style";
 import { HistoryView, type HistoryState } from "@/features/insights/components/history-view";
+import { ProjectionsView } from "@/features/insights/components/projections-view";
+import { Segmented } from "@/features/insights/components/segmented";
 import { comparisonWindow, customWindow, isHistoryPreset, presetWindow, type HistoryComparison } from "@/features/insights/history";
 import { getFirstMonth } from "@/features/insights/queries";
 import { currentYearMonth, isValidYearMonth } from "@/lib/dates";
@@ -23,6 +25,17 @@ async function InsightsView({ searchParams }: Pick<PageProps<"/insights">, "sear
   await requireSession();
   const params = await searchParams;
   const current = currentYearMonth();
+  const projections = first(params.tab) === "projections";
+  const tabs = (
+    <Segmented
+      label="Aba"
+      items={[
+        { key: "history", label: "Histórico", href: "/insights", selected: !projections },
+        { key: "projections", label: "Projeções", href: "/insights?tab=projections", selected: projections },
+      ]}
+    />
+  );
+  if (projections) return <ProjectionsView tabs={tabs} />;
   const p = first(params.p);
   const from = first(params.from);
   const to = first(params.to);
@@ -42,5 +55,5 @@ async function InsightsView({ searchParams }: Pick<PageProps<"/insights">, "sear
     comparison: window && kind ? { kind, window: comparisonWindow(window, kind) } : null,
     available,
   };
-  return <HistoryView state={state} current={current} />;
+  return <HistoryView state={state} current={current} tabs={tabs} />;
 }

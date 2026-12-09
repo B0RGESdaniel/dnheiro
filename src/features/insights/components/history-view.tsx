@@ -1,5 +1,5 @@
 import Form from "next/form";
-import Link from "next/link";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { CATEGORIZED_SINCE, listCategoryGroups } from "@/features/budget/queries";
 import { Money } from "@/features/privacy/components/money";
@@ -23,6 +23,7 @@ import { getHistory } from "../queries";
 import { CompositionChart, GroupChart, IncomeChart, RateChart, ResultChart } from "./history-charts";
 import { COMPOSITION, type ChartSeries } from "./series";
 import { CardNote, InsightCard, Legend } from "./insight-card";
+import { Segmented } from "./segmented";
 
 export type HistoryState = {
   preset: HistoryPreset | "custom";
@@ -59,33 +60,10 @@ function hrefOf(state: HistoryState, change: { p?: HistoryPreset | "custom"; cmp
   return `/insights?${params}`;
 }
 
-function Segmented({ label, items }: { label: string; items: { key: string; label: string; href: string | null; selected: boolean }[] }) {
-  return (
-    <nav aria-label={label} className="inline-flex rounded-lg border border-border bg-sunken p-0.5 text-xs">
-      {items.map((i) =>
-        i.href === null ? (
-          <span key={i.key} className="rounded-md px-2.5 py-0.5 text-faint" title="Sem dados para comparar">
-            {i.label}
-          </span>
-        ) : (
-          <Link
-            key={i.key}
-            href={i.href}
-            scroll={false}
-            aria-current={i.selected ? "true" : undefined}
-            className={`rounded-md px-2.5 py-0.5 ${i.selected ? "bg-card text-foreground shadow-sm" : "text-soft hover:text-foreground"}`}
-          >
-            {i.label}
-          </Link>
-        ),
-      )}
-    </nav>
-  );
-}
-
-function Controls({ state, current }: { state: HistoryState; current: YearMonth }) {
+function Controls({ state, current, tabs }: { state: HistoryState; current: YearMonth; tabs: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {tabs}
       <Segmented
         label="Período"
         items={(["3m", "6m", "12m", "ytd", "custom"] as const).map((p) => ({ key: p, label: PRESET_LABELS[p], href: hrefOf(state, { p }), selected: state.preset === p }))}
@@ -106,8 +84,8 @@ function Controls({ state, current }: { state: HistoryState; current: YearMonth 
       <Segmented
         label="Comparar com"
         items={[
-          { key: "prev", label: "Período anterior", href: state.available.prev ? hrefOf(state, { cmp: "prev" }) : null, selected: state.comparison?.kind === "prev" },
-          { key: "yoy", label: "Ano anterior", href: state.available.yoy ? hrefOf(state, { cmp: "yoy" }) : null, selected: state.comparison?.kind === "yoy" },
+          { key: "prev", label: "Período anterior", href: state.available.prev ? hrefOf(state, { cmp: "prev" }) : null, selected: state.comparison?.kind === "prev", off: "Sem dados para comparar" },
+          { key: "yoy", label: "Ano anterior", href: state.available.yoy ? hrefOf(state, { cmp: "yoy" }) : null, selected: state.comparison?.kind === "yoy", off: "Sem dados para comparar" },
         ]}
       />
     </div>
@@ -145,11 +123,11 @@ function Change({
 
 const pctText = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
-export async function HistoryView({ state, current }: { state: HistoryState; current: YearMonth }) {
+export async function HistoryView({ state, current, tabs }: { state: HistoryState; current: YearMonth; tabs: ReactNode }) {
   if (!state.window) {
     return (
       <div className="space-y-6">
-        <Controls state={state} current={current} />
+        <Controls state={state} current={current} tabs={tabs} />
         <p className="text-sm text-muted-foreground">Nenhum mês fechado neste período ainda.</p>
       </div>
     );
@@ -186,7 +164,7 @@ export async function HistoryView({ state, current }: { state: HistoryState; cur
 
   return (
     <div className="space-y-6">
-      <Controls state={state} current={current} />
+      <Controls state={state} current={current} tabs={tabs} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ResultCard facts={facts} label={label} result={now.result} prevResult={prev?.result ?? null} against={against} href={`/transactions?${new URLSearchParams(range)}`} />
 
