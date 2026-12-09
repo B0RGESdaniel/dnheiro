@@ -1,4 +1,6 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { and, asc, count, desc, eq, gte, inArray, lt, notExists, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
@@ -14,26 +16,47 @@ const AVERAGE_MONTHS = 3;
 /** Transactions before it are left without a category on purpose. */
 export const CATEGORIZED_SINCE: YearMonth = "2026-09";
 
+// The read* functions are uncached, for use inside other cached reads; the list* ones are cached.
+
 /** The stored budgets, by category. */
-export const listBudgetLines = cache(async (): Promise<BudgetLine[]> => {
+export async function readBudgetLines(): Promise<BudgetLine[]> {
   return db.select({ id: budgetLines.id, month: budgetLines.month, ownerId: budgetLines.categoryId, amount: budgetLines.amount }).from(budgetLines);
+}
+
+export async function readBudgetCategories(): Promise<BudgetCategory[]> {
+  return db
+    .select({ id: categories.id, name: categories.name, color: categories.color, groupId: categories.groupId, excluded: categories.excluded })
+    .from(categories)
+    .orderBy(asc(categories.name));
+}
+
+export async function readCategoryGroups(): Promise<BudgetGroup[]> {
+  return db
+    .select({ id: categoryGroups.id, name: categoryGroups.name, position: categoryGroups.position })
+    .from(categoryGroups)
+    .orderBy(asc(categoryGroups.position), asc(categoryGroups.name));
+}
+
+export const listBudgetLines = cached(async (_key: CacheKey): Promise<BudgetLine[]> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
+  return readBudgetLines();
 });
 
-export const listBudgetCategories = cache(
-  async (): Promise<BudgetCategory[]> =>
-    db
-      .select({ id: categories.id, name: categories.name, color: categories.color, groupId: categories.groupId, excluded: categories.excluded })
-      .from(categories)
-      .orderBy(asc(categories.name)),
-);
+export const listBudgetCategories = cached(async (_key: CacheKey): Promise<BudgetCategory[]> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
+  return readBudgetCategories();
+});
 
-export const listCategoryGroups = cache(
-  async (): Promise<BudgetGroup[]> =>
-    db
-      .select({ id: categoryGroups.id, name: categoryGroups.name, position: categoryGroups.position })
-      .from(categoryGroups)
-      .orderBy(asc(categoryGroups.position), asc(categoryGroups.name)),
-);
+export const listCategoryGroups = cached(async (_key: CacheKey): Promise<BudgetGroup[]> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
+  return readCategoryGroups();
+});
 
 /** Regular transactions (spending and refunds) dated in [start, end). */
 function movedIn(start: IsoDate, end: IsoDate) {
@@ -89,12 +112,15 @@ const netsByMonth = cache(async (from: YearMonth, to: YearMonth): Promise<Map<Ye
 });
 
 /** The categories, groups and budgets every month is read against. */
-const budgetSetup = () => Promise.all([listBudgetCategories(), listCategoryGroups(), listBudgetLines()]);
+const budgetSetup = () => Promise.all([readBudgetCategories(), readCategoryGroups(), readBudgetLines()]);
 
 export type IncomeItem = { id: string; date: IsoDate; description: string; amount: number; tagColor: string | null };
 
 /** The month's latest income transactions (the owner's part), with their tag's color. */
-export const listMonthIncome = cache(async (month: YearMonth, limit: number): Promise<IncomeItem[]> => {
+export const listMonthIncome = cached(async (_key: CacheKey, month: YearMonth, limit: number): Promise<IncomeItem[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const { start, end } = monthRange(month);
   const rows = await db
     .select({ id: transactions.id, date: transactions.date, description: transactions.description, amount: ownAmount, tagColor: projects.color })
@@ -109,17 +135,23 @@ export const listMonthIncome = cache(async (month: YearMonth, limit: number): Pr
 export type CategoryMonthData = BudgetMonth & { month: YearMonth };
 
 /** The month by category and group, against the budgets in force (see `budgetMonth`). */
-export const getCategoryMonth = cache(async (month: YearMonth): Promise<CategoryMonthData> => {
+export const getCategoryMonth = cached(async (_key: CacheKey, month: YearMonth): Promise<CategoryMonthData> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const [byMonth, [cats, groups, categoryLines]] = await Promise.all([netsByMonth(month, month), budgetSetup()]);
   const { nets, uncategorized, income } = byMonth.get(month)!;
   return { month, ...budgetMonth({ categories: cats, groups, nets, uncategorized, income, categoryLines, month }) };
 });
 
 /** The month's spending accumulated day by day (index 0 = day 1), as in the month's `spent`. */
-export const getDailySpent = cache(async (month: YearMonth): Promise<number[]> => {
+export const getDailySpent = cached(async (_key: CacheKey, month: YearMonth): Promise<number[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const { start, end } = monthRange(month);
   const [cats, rows] = await Promise.all([
-    listBudgetCategories(),
+    readBudgetCategories(),
     db
       .select({ date: transactions.date, categoryId: transactions.categoryId, net: sql<string>`coalesce(sum(${ownAmount}), 0)` })
       .from(transactions)
@@ -140,7 +172,10 @@ export const getDailySpent = cache(async (month: YearMonth): Promise<number[]> =
  * Average monthly spending of the last complete categorized months, by category (cents), on the
  * same basis as the month's: −net of the regular money, refunds included; key null = uncategorized.
  */
-export const categoryAverages = cache(async (): Promise<Map<string | null, number>> => {
+export const categoryAverages = cached(async (_key: CacheKey): Promise<Map<string | null, number>> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const averages = new Map<string | null, number>();
   const current = currentYearMonth();
   const window = averageWindow(current, CATEGORIZED_SINCE, AVERAGE_MONTHS);
@@ -158,7 +193,10 @@ export const categoryAverages = cache(async (): Promise<Map<string | null, numbe
  * Every month from the first categorized one (and at most since January of last year) to the
  * current one, each by category and group: the panel's history, year totals and chart.
  */
-export const getBudgetHistory = cache(async (): Promise<CategoryMonthData[]> => {
+export const getBudgetHistory = cached(async (_key: CacheKey): Promise<CategoryMonthData[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const current = currentYearMonth();
   const lastYear = `${Number(current.slice(0, 4)) - 1}-01` as YearMonth;
   const from = CATEGORIZED_SINCE > lastYear ? CATEGORIZED_SINCE : lastYear;
@@ -184,11 +222,12 @@ export type CategoryTransaction = {
  * The category's transactions in the month (the owner's part), newest first, those paid by a goal
  * included; how many there are, and what goals paid (positive cents, out of the budget).
  */
-export async function listCategoryTransactions(
-  categoryIds: string[],
+export const listCategoryTransactions = cached(async (_key: CacheKey, categoryIds: string[],
   month: YearMonth,
-  limit: number,
-): Promise<{ items: CategoryTransaction[]; total: number; paidByGoals: number }> {
+  limit: number,): Promise<{ items: CategoryTransaction[]; total: number; paidByGoals: number }> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const { start, end } = monthRange(month);
   const where = and(movedIn(start, end), categoryIds.length === 0 ? sql`false` : inArray(transactions.categoryId, categoryIds));
   const several = categoryIds.length > 1;
@@ -224,4 +263,4 @@ export async function listCategoryTransactions(
     category: several && categoryName !== null && categoryColor !== null ? { name: categoryName, color: categoryColor } : null,
   }));
   return { items, total: counted?.n ?? 0, paidByGoals: Number(counted?.paid ?? 0) };
-}
+});

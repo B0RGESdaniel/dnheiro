@@ -1,7 +1,6 @@
 import "server-only";
 import { and, eq, gt, gte, isNull, notExists, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
-import { cache } from "react";
 import { db } from "@/db";
 import { accounts, splitSettlements, transactions } from "@/db/schema";
 import { CATEGORIZED_SINCE } from "@/features/budget/queries";
@@ -13,8 +12,8 @@ import { previewTransferMatch } from "@/features/transfers/service";
 import { countUnreviewed } from "@/features/transactions/queries";
 import { reviewColumns } from "./columns";
 import { splitReview, type ReviewItem, type ReviewTransaction } from "./items";
-import { CACHE_LIFE, FINANCE, SETUP, requireOwner } from "@/lib/cache";
-import { addDays, todayInSaoPaulo, type IsoDate } from "@/lib/dates";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
+import { addDays, type IsoDate } from "@/lib/dates";
 
 /** Older ambiguous transfers aren't worth asking about (they'd flood the first run). */
 const TRANSFER_REVIEW_DAYS = 60;
@@ -134,16 +133,14 @@ async function listReviewItems(today: IsoDate): Promise<ReviewItem[]> {
  * transactions A revisar lists (unreviewed or with a question). Deduped per request, and cached
  * across requests until a write; today is part of the key, so it rolls over at midnight.
  */
-export const getReview = cache(async () => reviewFor(await requireOwner(), todayInSaoPaulo()));
-
-async function reviewFor(_owner: string, today: IsoDate) {
+export const getReview = cached(async ({ today }: CacheKey) => {
   "use cache";
   cacheTag(FINANCE, SETUP);
   cacheLife(CACHE_LIFE);
   const [items, unreviewed] = await Promise.all([listReviewItems(today), countUnreviewed()]);
   const { questions, reviewedAsked } = splitReview(items);
   return { questions, count: unreviewed + reviewedAsked };
-}
+});
 
 /** Everything Revisão lists: transactions unreviewed or with a question. */
 export async function reviewCount(): Promise<number> {

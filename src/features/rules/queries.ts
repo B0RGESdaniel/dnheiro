@@ -1,4 +1,6 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, categoryRules } from "@/db/schema";
@@ -20,7 +22,10 @@ export type RuleListItem = {
 };
 
 /** In evaluation order: priority desc, then oldest first (same as compileRules). */
-export async function listRules(): Promise<RuleListItem[]> {
+export const listRules = cached(async (_key: CacheKey): Promise<RuleListItem[]> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
   return db
     .select({
       id: categoryRules.id,
@@ -35,4 +40,4 @@ export async function listRules(): Promise<RuleListItem[]> {
     .from(categoryRules)
     .leftJoin(categories, eq(categories.id, categoryRules.categoryId))
     .orderBy(desc(categoryRules.priority), asc(categoryRules.createdAt));
-}
+});

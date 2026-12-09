@@ -1,10 +1,13 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { and, asc, desc, eq, gte, isNotNull, isNull, lt, lte } from "drizzle-orm";
-import { cache } from "react";
 import { db } from "@/db";
 import { accounts, categories, recurringCharges, recurringExpenses, recurringSkips, transactions, type RecurringCharge } from "@/db/schema";
 import { addDays, type IsoDate } from "@/lib/dates";
 import { totalExpected } from "./charges";
+import type { ReviewItem } from "./match";
+import { previewRecurringMatch } from "./service";
 
 export type Occurrence = { id: string; date: string; amount: number; description: string; period: string; chargeId: string | null };
 
@@ -22,7 +25,10 @@ export type RecurringListItem = typeof recurringExpenses.$inferSelect & {
 };
 
 /** Deduped per request: the month page and the cash-flow projection both read it. */
-export const listRecurringExpenses = cache(async (): Promise<RecurringListItem[]> => {
+export const listRecurringExpenses = cached(async (_key: CacheKey): Promise<RecurringListItem[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const [expenses, charges, linked] = await Promise.all([
     db
       .select({
@@ -66,7 +72,10 @@ export const listRecurringExpenses = cache(async (): Promise<RecurringListItem[]
 });
 
 /** Periods the user said had no occurrence, by fixed item. Deduped per request. */
-export const listRecurringSkips = cache(async (): Promise<Map<string, string[]>> => {
+export const listRecurringSkips = cached(async (_key: CacheKey): Promise<Map<string, string[]>> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
   const rows = await db
     .select({ expenseId: recurringSkips.recurringExpenseId, period: recurringSkips.period })
     .from(recurringSkips);
@@ -88,7 +97,10 @@ export type OccurrenceCandidate = {
 };
 
 /** Unlinked outflows near the expected date, to pick a late period's occurrence by hand. */
-export async function listOccurrenceCandidates(expected: IsoDate): Promise<OccurrenceCandidate[]> {
+export const listOccurrenceCandidates = cached(async (_key: CacheKey, expected: IsoDate): Promise<OccurrenceCandidate[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   return db
     .select({
       id: transactions.id,
@@ -109,7 +121,7 @@ export async function listOccurrenceCandidates(expected: IsoDate): Promise<Occur
       ),
     )
     .orderBy(transactions.date);
-}
+});
 
 /** How far back the "Novo recorrente" list looks. */
 const RECENT_DAYS = 15;
@@ -124,7 +136,10 @@ export type RecentOutflow = {
 };
 
 /** Recent regular outflows not yet in a recurring item, installments out: the starting point of a new one. Newest first. */
-export async function listRecentLooseOutflows(today: IsoDate): Promise<RecentOutflow[]> {
+export const listRecentLooseOutflows = cached(async ({ today }: CacheKey): Promise<RecentOutflow[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   return db
     .select({
       id: transactions.id,
@@ -146,4 +161,12 @@ export async function listRecentLooseOutflows(today: IsoDate): Promise<RecentOut
       ),
     )
     .orderBy(desc(transactions.date), asc(transactions.description));
-}
+});
+
+/** What matching would ask about now, missing periods included (Recorrentes shows those). */
+export const listRecurringReview = cached(async ({ today }: CacheKey): Promise<ReviewItem[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
+  return (await previewRecurringMatch(today)).review;
+});

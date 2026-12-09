@@ -1,6 +1,7 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { and, asc, eq, gt, inArray, isNull, notExists, sql } from "drizzle-orm";
-import { cache } from "react";
 import { db } from "@/db";
 import { goalAllocations, goalSpending, goals, investmentMovements, investmentSnapshots, investments, transactions } from "@/db/schema";
 import { ownAmount } from "@/features/splits/split-sql";
@@ -61,7 +62,10 @@ export type GoalsOverview = {
 };
 
 /** Every goal with what it has, what it asks this month, its allocations, spending and history. */
-export const getGoalsOverview = cache(async (): Promise<GoalsOverview> => {
+export const getGoalsOverview = cached(async (_key: CacheKey): Promise<GoalsOverview> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const month = currentYearMonth();
   const { start, end } = monthRange(month);
   const [goalRows, allocRows, spendRows] = await Promise.all([
@@ -194,9 +198,12 @@ export const getGoalsOverview = cache(async (): Promise<GoalsOverview> => {
   return { month, goals: views, totals };
 });
 
-export async function listGoalOptions(): Promise<GoalOption[]> {
+export const listGoalOptions = cached(async (_key: CacheKey): Promise<GoalOption[]> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
   return db.select({ id: goals.id, name: goals.name, color: goals.color }).from(goals).where(isNull(goals.archivedAt)).orderBy(asc(goals.name));
-}
+});
 
 export type HoldingOption = {
   id: string;
@@ -211,7 +218,10 @@ export type HoldingOption = {
 };
 
 /** Holdings with money, and what goals already take from each: the choices in "alocar aplicação". */
-export async function listHoldingOptions(): Promise<HoldingOption[]> {
+export const listHoldingOptions = cached(async (_key: CacheKey): Promise<HoldingOption[]> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
   const [rows, allocs] = await Promise.all([
     db
       .select({ id: investments.id, name: investments.name, balance: investments.balance, investedAmount: investments.investedAmount, createdAt: investments.createdAt })
@@ -228,12 +238,15 @@ export async function listHoldingOptions(): Promise<HoldingOption[]> {
       parts: mine.reduce((s, a) => s + (a.amount ?? 0), 0),
     };
   });
-}
+});
 
 export type NewHolding = { id: string; name: string; balance: number; investedAmount: number | null; firstSeen: Date };
 
 /** Holdings that arrived with money and were never given a goal nor left without one. */
-export async function listNewHoldings(): Promise<NewHolding[]> {
+export const listNewHoldings = cached(async (_key: CacheKey): Promise<NewHolding[]> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
   return db
     .select({ id: investments.id, name: investments.name, balance: investments.balance, investedAmount: investments.investedAmount, firstSeen: investments.createdAt })
     .from(investments)
@@ -245,10 +258,13 @@ export async function listNewHoldings(): Promise<NewHolding[]> {
       ),
     )
     .orderBy(asc(investments.createdAt));
-}
+});
 
 /** Each holding's goals, as its subtitle in the holdings list: "Mochilão · inteira". */
-export async function listHoldingGoalLabels(): Promise<Map<string, string>> {
+export const listHoldingGoalLabels = cached(async (_key: CacheKey): Promise<Map<string, string>> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
   const rows = await db
     .select({ investmentId: goalAllocations.investmentId, name: goals.name, amount: goalAllocations.amount })
     .from(goalAllocations)
@@ -257,4 +273,4 @@ export async function listHoldingGoalLabels(): Promise<Map<string, string>> {
   const labels = new Map<string, string[]>();
   for (const r of rows) labels.set(r.investmentId, [...(labels.get(r.investmentId) ?? []), r.amount === null ? `${r.name} · inteira` : `${r.name} · parte`]);
   return new Map([...labels].map(([id, parts]) => [id, parts.join(", ")]));
-}
+});

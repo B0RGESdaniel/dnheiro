@@ -1,4 +1,6 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
@@ -96,25 +98,34 @@ function narrowing(f: TransactionFilters): SQL[] {
   return conditions;
 }
 
-export async function listTransactions(f: TransactionFilters): Promise<TransactionListItem[]> {
+export const listTransactions = cached(async (_key: CacheKey, f: TransactionFilters): Promise<TransactionListItem[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   return selectTransactions(transactionsWhere(f), PAGE_SIZE, (f.page - 1) * PAGE_SIZE);
-}
+});
 
 /**
  * A page of A revisar, on Início: the transactions with a question first (a handful), then the
  * newest ones waiting for review. One query: asked ones sort first.
  */
-export async function listReviewPage(questionIds: string[], limit: number, offset: number): Promise<TransactionListItem[]> {
+export const listReviewPage = cached(async (_key: CacheKey, questionIds: string[], limit: number, offset: number): Promise<TransactionListItem[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   if (questionIds.length === 0) return selectTransactions(isNull(transactions.reviewedAt), limit, offset);
   const asked = inArray(transactions.id, questionIds);
   return selectTransactions(or(asked, isNull(transactions.reviewedAt)), limit, offset, desc(asked));
-}
+});
 
 /** Every transaction waiting for review, for "mark all as reviewed": the ids as listed when the page rendered. */
-export async function listUnreviewedIds(limit: number): Promise<string[]> {
+export const listUnreviewedIds = cached(async (_key: CacheKey, limit: number): Promise<string[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const rows = await db.select({ id: transactions.id }).from(transactions).where(isNull(transactions.reviewedAt)).limit(limit);
   return rows.map((r) => r.id);
-}
+});
 
 /** Transactions not reviewed yet. */
 export async function countUnreviewed(): Promise<number> {
@@ -173,7 +184,10 @@ async function selectTransactions(where: SQL | undefined, limit?: number, offset
 }
 
 /** Totals for everything matching the filters (all pages): regular money (signed) and income. Transfers don't count. */
-export async function sumTransactions(f: TransactionFilters): Promise<TransactionTotals> {
+export const sumTransactions = cached(async (_key: CacheKey, f: TransactionFilters): Promise<TransactionTotals> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const [row] = await db
     .select({
       income: sql<number>`coalesce(sum(${ownAmount}) filter (where ${transactions.kind} = 'income'), 0)::bigint`,
@@ -183,9 +197,12 @@ export async function sumTransactions(f: TransactionFilters): Promise<Transactio
     .from(transactions)
     .where(transactionsWhere(f));
   return { income: Number(row?.income ?? 0), expense: Number(row?.expense ?? 0), count: row?.count ?? 0 };
-}
+});
 
 /** For the pickers, by name. */
-export async function listCategoryOptions() {
+export const listCategoryOptions = cached(async (_key: CacheKey) => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
   return db.select({ id: categories.id, name: categories.name, color: categories.color }).from(categories).orderBy(asc(categories.name));
-}
+});

@@ -1,4 +1,6 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { and, asc, count, desc, eq, gt, gte, isNull, lt, lte, max, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
@@ -17,7 +19,10 @@ export type BillListItem = {
   payments: { id: string; date: string; description: string; amount: number; accountName: string }[];
 };
 
-export async function listBills(cardId: string): Promise<BillListItem[]> {
+export const listBills = cached(async (_key: CacheKey, cardId: string): Promise<BillListItem[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const items = db
     .select({ billId: transactions.billId, n: count().as("item_n") })
     .from(transactions)
@@ -61,7 +66,7 @@ export async function listBills(cardId: string): Promise<BillListItem[]> {
     const paidAmount = -payments.reduce((sum, p) => sum + p.amount, 0);
     return { ...bill, payments, paidAmount, status: billStatus({ ...bill, paidAmount }, today) };
   });
-}
+});
 
 export type PaymentCandidate = {
   id: string;

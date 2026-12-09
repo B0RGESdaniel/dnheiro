@@ -1,11 +1,13 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { and, eq, gte, inArray, isNull, lt, min, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { accounts, accountSnapshots, categories, investmentMovements, transactions } from "@/db/schema";
 import { listBalances, listCardOverviews } from "@/features/accounts/overview-queries";
 import { resolveCaps } from "@/features/budget/budget";
-import { listBudgetCategories, listBudgetLines, listCategoryGroups, spendingIn } from "@/features/budget/queries";
+import { listBudgetCategories, listBudgetLines, readBudgetCategories, readCategoryGroups, spendingIn } from "@/features/budget/queries";
 import { getCashFlow } from "@/features/cash-flow/queries";
 import { goalPace } from "@/features/goals/goals";
 import { getGoalsOverview } from "@/features/goals/queries";
@@ -44,7 +46,10 @@ const kindOf = sql<CompositionKind>`case
   else 'other' end`;
 
 /** Each month of the window: spending (accrual, budget basis), income (cash) and net deposits into investments. */
-export const getMonthFacts = cache(async (from: YearMonth, to: YearMonth): Promise<MonthFacts[]> => {
+export const getMonthFacts = cached(async (_key: CacheKey, from: YearMonth, to: YearMonth): Promise<MonthFacts[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const start = monthRange(from).start;
   const end = monthRange(to).end;
   const [spending, income, invested, categories, groups] = await Promise.all([
@@ -66,8 +71,8 @@ export const getMonthFacts = cache(async (from: YearMonth, to: YearMonth): Promi
       .from(investmentMovements)
       .where(and(gte(investmentMovements.date, start), lt(investmentMovements.date, end), inArray(investmentMovements.type, ["BUY", "SELL"])))
       .groupBy(sql`1`),
-    listBudgetCategories(),
-    listCategoryGroups(),
+    readBudgetCategories(),
+    readCategoryGroups(),
   ]);
   return buildMonthFacts({
     months: monthsOf({ from, to }),
@@ -80,7 +85,10 @@ export const getMonthFacts = cache(async (from: YearMonth, to: YearMonth): Promi
 });
 
 /** The month of the oldest transaction: a comparison before it has no data. Null when there is none. */
-export const getFirstMonth = cache(async (): Promise<YearMonth | null> => {
+export const getFirstMonth = cached(async (_key: CacheKey): Promise<YearMonth | null> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const [row] = await db.select({ first: min(transactions.date) }).from(transactions);
   return row?.first ? row.first.slice(0, 7) : null;
 });
@@ -300,7 +308,10 @@ function averageBy<K>(months: readonly ReadonlyMap<K, number>[]): Map<K, number>
 export type DescriptionSpending = { month: YearMonth; categoryId: string | null; key: string; label: string; spent: number };
 
 /** Spending by month, category and merchant (the normalized description), to explain a change. */
-export const getSpendingDetail = cache(async (from: YearMonth, to: YearMonth): Promise<DescriptionSpending[]> => {
+export const getSpendingDetail = cached(async (_key: CacheKey, from: YearMonth, to: YearMonth): Promise<DescriptionSpending[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const rows = await db
     .select({
       month: monthOf,

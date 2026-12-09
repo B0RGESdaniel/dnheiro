@@ -11,8 +11,7 @@ import { installmentProgress } from "@/features/installments/installments";
 import { listInstallmentPlansWithCard, listPlanInstallments, type InstallmentPlanWithCard } from "@/features/installments/queries";
 import { RecurringActions, RecurringPanel } from "@/features/recurring/components/recurring-panel";
 import { recurringOverview, timeline, yearTotals, type LateEntry } from "@/features/recurring/overview";
-import { listOccurrenceCandidates, listRecurringExpenses, listRecurringSkips, type RecurringListItem } from "@/features/recurring/queries";
-import { previewRecurringMatch } from "@/features/recurring/service";
+import { listOccurrenceCandidates, listRecurringExpenses, listRecurringReview, listRecurringSkips, type RecurringListItem } from "@/features/recurring/queries";
 import { listCategoryOptions } from "@/features/transactions/queries";
 import { formatShortDate, formatYearMonth, todayInSaoPaulo, type IsoDate, type YearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
@@ -44,10 +43,10 @@ async function RecurringView({ searchParams }: Pick<PageProps<"/recurring">, "se
   await requireSession();
   const { r, p } = await searchParams;
   const today = todayInSaoPaulo();
-  const [items, skipped, { review }, plans, accounts, categories] = await Promise.all([
+  const [items, skipped, review, plans, accounts, categories] = await Promise.all([
     listRecurringExpenses(),
     listRecurringSkips(),
-    previewRecurringMatch(),
+    listRecurringReview(),
     listInstallmentPlansWithCard(),
     listAccounts(),
     listCategoryOptions(),

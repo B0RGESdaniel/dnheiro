@@ -1,6 +1,7 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { asc, count, eq, isNull, sql } from "drizzle-orm";
-import { cache } from "react";
 import { db } from "@/db";
 import { categories, categoryRules, recurringExpenses, transactions } from "@/db/schema";
 
@@ -17,7 +18,10 @@ export type CategoryListItem = {
 };
 
 /** By name, with what depends on each (to warn before deleting). */
-export const listCategories = cache(async (): Promise<CategoryListItem[]> => {
+export const listCategories = cached(async (_key: CacheKey): Promise<CategoryListItem[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   // Aggregated subqueries joined by category (a correlated subquery would render the
   // outer column unqualified and silently bind to the inner table).
   const txCounts = db

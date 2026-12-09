@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { revalidateTag, updateTag } from "next/cache";
 import { cache } from "react";
+import { todayInSaoPaulo, type IsoDate } from "./dates";
 import { requireSession } from "./session";
 
 /**
@@ -20,13 +21,26 @@ export type CacheTag = typeof FINANCE | typeof SETUP;
 export const CACHE_LIFE = "hours";
 
 /**
- * Who the cached data belongs to. Every cached read takes it as an argument, so it is part of the
- * key and two identities never share an entry. Hashed: keys are stored in plain text.
+ * The first argument of every cached read. `owner` keeps two identities from ever sharing an
+ * entry (hashed: keys are stored in plain text). `today` (São Paulo) rolls every entry over at
+ * midnight, so a read may use the date inside without being invalidated by a write.
  */
-export const requireOwner = cache(async (): Promise<string> => {
+export type CacheKey = { owner: string; today: IsoDate };
+
+const cacheKey = cache(async (): Promise<CacheKey> => {
   const session = await requireSession();
-  return createHash("sha256").update(session.user!.email!.toLowerCase()).digest("hex").slice(0, 16);
+  const owner = createHash("sha256").update(session.user!.email!.toLowerCase()).digest("hex").slice(0, 16);
+  return { owner, today: todayInSaoPaulo() };
 });
+
+/**
+ * A read cached across requests: `read` starts with `"use cache"`, its tags and CACHE_LIFE, and
+ * takes the CacheKey first; callers pass only the rest. Deduped per request too. The key comes
+ * from the session, so a cached read must never call another one: compose them outside.
+ */
+export function cached<A extends unknown[], R>(read: (key: CacheKey, ...args: A) => Promise<R>): (...args: A) => Promise<R> {
+  return cache(async (...args: A) => read(await cacheKey(), ...args));
+}
 
 /** After a write in a server action: the next render waits for fresh data (read-your-own-writes). */
 export function invalidate(...tags: CacheTag[]): void {

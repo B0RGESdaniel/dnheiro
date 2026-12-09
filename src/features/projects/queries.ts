@@ -1,6 +1,7 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { and, asc, count, desc, isNotNull, isNull, ne, sql } from "drizzle-orm";
-import { cache } from "react";
 import type { MatchType } from "@/features/rules/engine";
 import type { IsoDate } from "@/lib/dates";
 import { db } from "@/db";
@@ -22,16 +23,22 @@ export type ProjectListItem = ProjectOption & {
 };
 
 /** Active projects, for pickers and filters. */
-export const listProjectOptions = cache(async (): Promise<ProjectOption[]> =>
-  db
+export const listProjectOptions = cached(async (_key: CacheKey): Promise<ProjectOption[]> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
+  return db
     .select({ id: projects.id, name: projects.name, color: projects.color })
     .from(projects)
     .where(isNull(projects.completedOn))
-    .orderBy(asc(projects.name)),
-);
+    .orderBy(asc(projects.name));
+});
 
 /** Every project with its totals; transfers don't count, as everywhere else. */
-export async function listProjects(): Promise<ProjectListItem[]> {
+export const listProjects = cached(async (_key: CacheKey): Promise<ProjectListItem[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   const month = sql<string>`to_char(${transactions.date}, 'YYYY-MM')`;
   const [rows, monthly] = await Promise.all([
     db
@@ -68,4 +75,4 @@ export async function listProjects(): Promise<ProjectListItem[]> {
     rule: matchType && pattern && since ? { matchType, pattern, direction, since } : null,
     summary: summaries.get(p.id) ?? emptySummary(),
   }));
-}
+});

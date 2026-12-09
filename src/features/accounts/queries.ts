@@ -1,6 +1,7 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_LIFE, FINANCE, SETUP, cached, type CacheKey } from "@/lib/cache";
 import { asc, count, desc, eq } from "drizzle-orm";
-import { cache } from "react";
 import { db } from "@/db";
 import { accounts, transactions } from "@/db/schema";
 import type { AccountType } from "./schema";
@@ -19,7 +20,10 @@ export type AccountListItem = {
 };
 
 // Deduped per request: the page renders contas and cartões from the same query.
-export const listAccounts = cache(async (): Promise<AccountListItem[]> => {
+export const listAccounts = cached(async (_key: CacheKey): Promise<AccountListItem[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   return db
     .select({
       id: accounts.id,
@@ -51,7 +55,10 @@ export type AccountOverview = {
 };
 
 /** Every account with its stored balance, for Contas. */
-export async function listAccountOverviews(): Promise<AccountOverview[]> {
+export const listAccountOverviews = cached(async (_key: CacheKey): Promise<AccountOverview[]> => {
+  "use cache";
+  cacheTag(SETUP);
+  cacheLife(CACHE_LIFE);
   return db
     .select({
       id: accounts.id,
@@ -65,16 +72,19 @@ export async function listAccountOverviews(): Promise<AccountOverview[]> {
     })
     .from(accounts)
     .orderBy(asc(accounts.name));
-}
+});
 
 export type RecentTransaction = { id: string; date: string; description: string; amount: number };
 
 /** The account's latest transactions, newest first. */
-export async function listRecentTransactions(accountId: string, limit = 5): Promise<RecentTransaction[]> {
+export const listRecentTransactions = cached(async (_key: CacheKey, accountId: string, limit: number = 5): Promise<RecentTransaction[]> => {
+  "use cache";
+  cacheTag(FINANCE, SETUP);
+  cacheLife(CACHE_LIFE);
   return db
     .select({ id: transactions.id, date: transactions.date, description: transactions.description, amount: transactions.amount })
     .from(transactions)
     .where(eq(transactions.accountId, accountId))
     .orderBy(desc(transactions.date), desc(transactions.createdAt))
     .limit(limit);
-}
+});
