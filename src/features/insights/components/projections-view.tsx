@@ -1,10 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Money } from "@/features/privacy/components/money";
-import { CATEGORIZED_SINCE, getBudgetHistory } from "@/features/budget/queries";
-import { formatYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
+import { formatYearMonth, type YearMonth } from "@/lib/dates";
 import { getProjections, PROJECTION_MONTHS } from "../queries";
-import { LOW_BALANCE, pick, projectionInsights, slackBudgets, type Insight } from "../rules";
+import { balanceInsights, LOW_BALANCE, pick, planInsights, type Insight } from "../rules";
 import { CardNote, InsightCard, Insights, Legend } from "./insight-card";
 import { BalanceChart, CapacityChart, CommitChart, MonthlyChart, type BalanceLow, type BalanceRow } from "./projection-charts";
 
@@ -19,30 +18,19 @@ function Limited({ children }: { children: ReactNode }) {
 }
 
 export async function ProjectionsView({ tabs }: { tabs: ReactNode }) {
-  const [p, history] = await Promise.all([getProjections(), getBudgetHistory()]);
+  const p = await getProjections();
   const current = p.today.slice(0, 7);
   const next = p.commitments[1]!.month;
   const estimated = p.income !== null && p.variable !== null;
-  const insights = projectionInsights({
-    months: p.commitments.map((c) => c.month),
-    income: p.income,
-    points: p.balance.points,
-    lows: p.balance.lows,
-    totals: estimated
-      ? p.months
-          .filter((m) => m.month >= current)
-          .map((m) => ({ month: m.month, income: m.realized.income + (m.estimated?.income ?? 0), spent: m.realized.spent + m.known + (m.estimated?.spent ?? 0) }))
-      : null,
-    commitments: p.commitments,
-    freed: p.freed,
-    capacity: capacityRows(p),
-    plan: p.plan && { ...p.plan, over: p.plan.over.map((o) => ({ ...o, name: o.categoryId ? (p.plan!.names.get(o.categoryId) ?? "Categoria") : "Sem categoria" })) },
-    slack: slackBudgets(
-      history
-        .filter((h) => h.month < current && h.month >= shiftYearMonth(current, -3) && h.month >= CATEGORIZED_SINCE)
-        .map((h) => ({ categories: [...h.groups.flatMap((g) => g.categories), ...h.ungrouped].map((c) => ({ id: c.id, name: c.name, spent: c.spent, budget: c.budget?.amount ?? null })) })),
-    ),
-  });
+  const balance = balanceInsights({ income: p.income, points: p.balance.points, lows: p.balance.lows, known: p.balance.known });
+  const plan =
+    p.plan &&
+    planInsights({
+      month: p.plan.month,
+      left: p.plan.left,
+      basis: p.basis,
+      gaps: p.plan.gaps.map((g) => ({ ...g, name: g.categoryId ? (p.plan!.names.get(g.categoryId) ?? "Categoria") : "Sem categoria" })),
+    });
   const basisText = p.basis.length > 0 ? `${short(p.basis[0]!)}–${short(p.basis.at(-1)!)}` : null;
 
   return (
@@ -60,10 +48,9 @@ export async function ProjectionsView({ tabs }: { tabs: ReactNode }) {
         </p>
       )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <BalanceCard p={p} insights={pick(insights, "balance")} />
+        <BalanceCard p={p} insights={pick(balance, "balance")} />
 
         <InsightCard title="Renda e gasto por mês" basis="competência">
-          <Insights items={pick(insights, "monthly")} />
           <div className="mt-5">
             <MonthlyChart
               data={p.months.map((m) => ({
@@ -88,9 +75,9 @@ export async function ProjectionsView({ tabs }: { tabs: ReactNode }) {
           <CardNote>Em {monthName(current)}, o que já aconteceu mais a estimativa só do restante do mês.</CardNote>
         </InsightCard>
 
-        <CommitCard p={p} next={next} insights={pick(insights, "commitments")} />
-        <PlanCard p={p} insights={pick(insights, "plan")} />
-        <GoalsCard p={p} insights={pick(insights, "goals")} />
+        <CommitCard p={p} next={next} />
+        <PlanCard p={p} insights={plan ? pick(plan, "plan") : []} />
+        <GoalsCard p={p} />
 
         <section aria-label="Premissas" className="text-[13px] text-soft lg:col-span-2">
           <h2 className="text-[15px] font-normal text-foreground">Premissas</h2>
@@ -182,7 +169,7 @@ function BalanceCard({ p, insights }: { p: P; insights: Insight[] }) {
   );
 }
 
-function CommitCard({ p, next, insights }: { p: P; next: YearMonth; insights: Insight[] }) {
+function CommitCard({ p, next }: { p: P; next: YearMonth }) {
   const monthly = p.income?.monthly ?? null;
   const share = (total: number) => (monthly ? (total / monthly) * 100 : null);
   const nextRow = p.commitments[1]!;
@@ -211,7 +198,6 @@ function CommitCard({ p, next, insights }: { p: P; next: YearMonth; insights: In
           <p className="mt-2 text-[13px] text-soft">em {monthName(lastRow.month)}</p>
         </div>
       </div>
-      <Insights items={insights} />
       <div className="mt-5">
         <CommitChart data={p.commitments.map((c) => ({ label: short(c.month), recurring: c.recurring, installments: c.installments, share: share(c.total) }))} />
       </div>
@@ -322,7 +308,7 @@ function capacityRows(p: P) {
   return p.commitments.slice(1).map((c, i) => ({ month: c.month, capacity: income.monthly - variable.monthly - c.total, need: p.goals[i + 1] ?? 0 }));
 }
 
-function GoalsCard({ p, insights }: { p: P; insights: Insight[] }) {
+function GoalsCard({ p }: { p: P }) {
   const months = p.commitments.slice(1);
   const any = p.goals.slice(1).some((a) => a > 0);
   const rows = capacityRows(p)?.map((r) => ({ ...r, label: short(r.month) })) ?? null;
@@ -356,7 +342,6 @@ function GoalsCard({ p, insights }: { p: P; insights: Insight[] }) {
             {gap < 0 ? "Faltam" : "Sobram"} <Money cents={Math.abs(gap)} />
             /mês para o conjunto das metas
           </p>
-          <Insights items={insights} />
           <div className="mt-5">
             <CapacityChart data={rows} />
           </div>

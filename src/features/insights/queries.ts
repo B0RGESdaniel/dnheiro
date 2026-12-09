@@ -22,6 +22,7 @@ import {
   freedByMonth,
   goalAsks,
   planMonth,
+  planVsUsual,
   projectBalance,
   restOfMonth,
   usualIncomeDay,
@@ -31,6 +32,7 @@ import {
   type MonthCommitments,
   type MonthLow,
   type MonthPlan,
+  type PlanGap,
 } from "./projection";
 
 const monthOf = sql<string>`to_char(${transactions.date}, 'YYYY-MM')`;
@@ -114,7 +116,7 @@ export type Projections = {
   /** Null without history. */
   income: { monthly: number; day: number } | null;
   variable: { monthly: number; debitShare: number } | null;
-  balance: { today: number; past: BalancePoint[]; points: BalancePoint[]; lows: MonthLow[] };
+  balance: { today: number; past: BalancePoint[]; points: BalancePoint[]; lows: MonthLow[]; known: { date: IsoDate; amount: number; label: string }[] };
   /** Closed basis months, the current one and the ones ahead. */
   months: ProjectedMonth[];
   /** The current month and the ones ahead: whole months (the current one counts what already happened). */
@@ -123,7 +125,7 @@ export type Projections = {
   /** What the active goals ask, from the current month on (the current one: what is still missing). */
   goals: number[];
   /** Next month's plan; null without income history. */
-  plan: (MonthPlan & { names: Map<string, string> }) | null;
+  plan: (MonthPlan & { names: Map<string, string>; gaps: PlanGap[] }) | null;
 };
 
 const variableKind = and(
@@ -231,18 +233,19 @@ export const getProjections = cache(async (): Promise<Projections> => {
 
   const next = months[1]!;
   const excluded = new Set(cats.filter((c) => c.excluded).map((c) => c.id));
-  const caps = resolveCaps(lines, next);
+  const budgets = new Map([...resolveCaps(lines, next)].map(([id, v]) => [id, v.amount]));
   const plan = income
     ? {
         ...planMonth({
           month: next,
           income: income.monthly,
-          budgets: new Map([...caps].map(([id, v]) => [id, v.amount])),
+          budgets,
           commitments: commits[1]!.byCategory,
           excluded,
           goals: asks[1] ?? 0,
         }),
         names: new Map(cats.map((c) => [c.id, c.name])),
+        gaps: planVsUsual({ budgets, commitments: commits[1]!.byCategory, variable: averageBy(closed.map((f) => f.variableByCategory)), excluded }),
       }
     : null;
 
@@ -271,11 +274,43 @@ export const getProjections = cache(async (): Promise<Projections> => {
     basis,
     income,
     variable,
-    balance: { today: balanceToday, past: past.map((p) => ({ date: p.date, balance: Number(p.balance) })), points, lows },
+    balance: {
+      today: balanceToday,
+      past: past.map((p) => ({ date: p.date, balance: Number(p.balance) })),
+      points,
+      lows,
+      known: flow.events.map((e) => ({ date: e.date, amount: e.amount, label: e.label })),
+    },
     months: projected,
     commitments,
     freed: freedByMonth(commitPlans, months),
     goals: asks,
     plan,
   };
+});
+
+/** Per key, the mean over the months (a month without the key counts as zero). */
+function averageBy<K>(months: readonly ReadonlyMap<K, number>[]): Map<K, number> {
+  const sums = new Map<K, number>();
+  for (const m of months) for (const [k, v] of m) sums.set(k, (sums.get(k) ?? 0) + v);
+  return new Map([...sums].map(([k, v]) => [k, Math.round(v / months.length)]));
+}
+
+/** `key` is the normalized description (the same across months); `label`, one of its original spellings. */
+export type DescriptionSpending = { month: YearMonth; categoryId: string | null; key: string; label: string; spent: number };
+
+/** Spending by month, category and merchant (the normalized description), to explain a change. */
+export const getSpendingDetail = cache(async (from: YearMonth, to: YearMonth): Promise<DescriptionSpending[]> => {
+  const rows = await db
+    .select({
+      month: monthOf,
+      categoryId: transactions.categoryId,
+      key: transactions.normalizedDescription,
+      label: sql<string>`min(${transactions.description})`,
+      net: sql<string>`sum(${ownAmount})`,
+    })
+    .from(transactions)
+    .where(spendingIn(monthRange(from).start, monthRange(to).end))
+    .groupBy(monthOf, transactions.categoryId, transactions.normalizedDescription);
+  return rows.map((r) => ({ month: r.month, categoryId: r.categoryId, key: r.key, label: r.label, spent: -Number(r.net) }));
 });

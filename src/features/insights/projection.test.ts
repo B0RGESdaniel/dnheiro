@@ -5,6 +5,7 @@ import {
   freedByMonth,
   goalAsks,
   planMonth,
+  planVsUsual,
   projectBalance,
   restOfMonth,
   usualIncomeDay,
@@ -146,5 +147,31 @@ describe("planMonth", () => {
     expect(plan.planned).toBe(250000);
     expect(plan.left).toBe(600000 - 250000 - 180000);
     expect(plan.over.map((o) => o.categoryId)).toEqual(["health", "subs"]);
+  });
+});
+
+describe("planVsUsual", () => {
+  it("compares the plan with the usual variable spending plus commitments", () => {
+    const gaps = planVsUsual({
+      budgets: new Map([
+        ["food", 100000],
+        ["fun", 50000],
+        ["subs", 30000],
+        ["taxes", 10000],
+      ]),
+      commitments: new Map([["subs", 30000]]),
+      variable: new Map<string | null, number>([
+        ["food", 140000],
+        ["fun", 15000],
+        ["pharmacy", 20000],
+        ["taxes", 90000],
+      ]),
+      excluded: new Set(["taxes"]),
+    });
+    expect(gaps).toEqual([
+      { categoryId: "food", budgeted: true, planned: 100000, usual: 140000 },
+      { categoryId: "fun", budgeted: true, planned: 50000, usual: 15000 },
+      { categoryId: "pharmacy", budgeted: false, planned: 0, usual: 20000 },
+    ]);
   });
 });

@@ -66,6 +66,8 @@ export type MonthFacts = {
   composition: Record<CompositionKind, number>;
   /** Net deposits into investments (buys − sells). Never spending. */
   invested: number;
+  /** The "other" slice (not installment, not recurring) by category (null = none). */
+  variableByCategory: Map<string | null, number>;
 };
 
 /**
@@ -91,6 +93,7 @@ export function buildMonthFacts(input: {
         byGroup: new Map(),
         composition: { installments: 0, recurring: 0, other: 0 },
         invested: input.invested.get(month) ?? 0,
+        variableByCategory: new Map(),
       },
     ]),
   );
@@ -105,6 +108,10 @@ export function buildMonthFacts(input: {
     f.spent += spent;
     f.byGroup.set(key, (f.byGroup.get(key) ?? 0) + spent);
     f.composition[row.kind] += spent;
+    if (row.kind === "other") {
+      const id = category ? category.id : null;
+      f.variableByCategory.set(id, (f.variableByCategory.get(id) ?? 0) + spent);
+    }
   }
   return [...facts.values()];
 }

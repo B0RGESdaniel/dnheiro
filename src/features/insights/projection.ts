@@ -256,3 +256,29 @@ export function planMonth(input: {
   const planned = budgets + beyondBudget;
   return { month: input.month, income: input.income, planned, budgets, beyondBudget, over, goals: input.goals, left: input.income - planned - input.goals };
 }
+
+export type PlanGap = { categoryId: string | null; budgeted: boolean; planned: number; usual: number };
+
+/**
+ * The plan against the usual: per category, what the plan counts (max of budget and commitments)
+ * and what usually happens (the average variable spending plus the month's commitments). Only the
+ * categories where the two differ; excluded ones stay out.
+ */
+export function planVsUsual(input: {
+  budgets: ReadonlyMap<string, number>;
+  commitments: ReadonlyMap<string | null, number>;
+  variable: ReadonlyMap<string | null, number>;
+  excluded: ReadonlySet<string>;
+}): PlanGap[] {
+  const ids = new Set<string | null>([...input.budgets.keys(), ...input.commitments.keys(), ...input.variable.keys()]);
+  const out: PlanGap[] = [];
+  for (const id of ids) {
+    if (id && input.excluded.has(id)) continue;
+    const commitments = input.commitments.get(id) ?? 0;
+    const budget = id ? input.budgets.get(id) : undefined;
+    const planned = Math.max(budget ?? 0, commitments);
+    const usual = Math.max(0, input.variable.get(id) ?? 0) + commitments;
+    if (planned !== usual) out.push({ categoryId: id, budgeted: budget !== undefined, planned, usual });
+  }
+  return out;
+}
