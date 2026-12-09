@@ -22,15 +22,17 @@ export async function ProjectionsView({ tabs }: { tabs: ReactNode }) {
   const current = p.today.slice(0, 7);
   const next = p.commitments[1]!.month;
   const estimated = p.income !== null && p.variable !== null;
-  const balance = balanceInsights({ income: p.income, points: p.balance.points, known: p.balance.known, cut: p.balance.cut, fixedLow: p.balance.fixedLow });
+  const balance = balanceInsights({ income: p.income, points: p.balance.points, known: p.balance.known, cut: p.balance.cut, fixedLow: p.balance.fixedLow, goals: p.goals[1] ?? 0 });
   const committed = committedInsights({ income: p.income?.monthly ?? null, commitments: p.commitments.slice(1), freed: p.freed });
-  const capacity = capacityRows(p);
-  const goals = capacity ? goalsInsights({ rows: capacity, freed: p.freed }) : [];
+  const goals = p.capacity ? goalsInsights({ rows: p.capacity, freed: p.freed }) : [];
+  const usual = p.capacity?.[0];
   const plan =
     p.plan &&
+    usual &&
     planInsights({
       month: p.plan.month,
       left: p.plan.left,
+      usualLeft: usual.capacity - usual.need,
       basis: p.basis,
       gaps: p.plan.gaps.map((g) => ({ ...g, name: g.categoryId ? (p.plan!.names.get(g.categoryId) ?? "Categoria") : "Sem categoria" })),
     });
@@ -53,7 +55,7 @@ export async function ProjectionsView({ tabs }: { tabs: ReactNode }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <BalanceCard p={p} insights={pick(balance, "balance")} />
 
-        <InsightCard title="Renda e gasto por mês" basis="competência">
+        <InsightCard title="Renda e gasto por mês" basis="gasto por competência · renda por caixa">
           <div className="mt-5">
             <MonthlyChart
               data={p.months.map((m) => ({
@@ -165,7 +167,10 @@ function BalanceCard({ p, insights }: { p: P; insights: Insight[] }) {
               </li>
             ))}
           </ul>
-          <CardNote>É um cenário: a renda e o gasto variável são médias, e o dia a dia real vai variar. Leia o mínimo de cada mês, não o valor de um dia.</CardNote>
+          <CardNote>
+            É um cenário pelo caixa: as faturas saem no vencimento (com compras de meses anteriores) e os aportes das metas no dia da renda. A renda e o gasto variável são
+            médias, e o dia a dia real vai variar. Leia o mínimo de cada mês, não o valor de um dia.
+          </CardNote>
         </>
       )}
     </InsightCard>
@@ -216,7 +221,7 @@ function CommitCard({ p, next, insights }: { p: P; next: YearMonth; insights: In
           {p.freed.map((f) => (
             <li key={f.month} className="flex items-center gap-3 py-1.5">
               <span className="w-10 text-xs text-muted-foreground">{short(f.month)}</span>
-              <span className="min-w-0 flex-1 truncate">fim de {f.names.join(", ")}</span>
+              <span className="min-w-0 flex-1 truncate">fim de {f.names.length > 2 ? `${f.names.length} compras parceladas` : f.names.join(" e ")}</span>
               <span className="font-medium text-positive">
                 libera <Money cents={f.amount} />
                 /mês
@@ -305,17 +310,10 @@ function Row({ label, sub, value }: { label: string; sub?: ReactNode; value: Rea
   );
 }
 
-/** From the next month: what can be set aside (income − variable − commitments) and what the goals ask. */
-function capacityRows(p: P) {
-  if (!p.income || !p.variable) return null;
-  const { income, variable } = p;
-  return p.commitments.slice(1).map((c, i) => ({ month: c.month, capacity: income.monthly - variable.monthly - c.total, need: p.goals[i + 1] ?? 0 }));
-}
-
 function GoalsCard({ p, insights }: { p: P; insights: Insight[] }) {
   const months = p.commitments.slice(1);
   const any = p.goals.slice(1).some((a) => a > 0);
-  const rows = capacityRows(p)?.map((r) => ({ ...r, label: short(r.month) })) ?? null;
+  const rows = p.capacity?.map((r) => ({ ...r, label: short(r.month) })) ?? null;
   const first = rows?.[0];
   const gap = first ? first.capacity - first.need : 0;
   return (
@@ -356,7 +354,7 @@ function GoalsCard({ p, insights }: { p: P; insights: Insight[] }) {
               { name: "metas pedem", color: "var(--soft)", dashed: true },
             ]}
           />
-          <CardNote>Capacidade = renda estimada − (gasto variável estimado + recorrentes + parcelas). Sem data por meta: isso dependeria de como dividir o dinheiro entre elas.</CardNote>
+          <CardNote>Capacidade = renda estimada − (gasto variável estimado + recorrentes + parcelas), sem categorias excluídas. Sem data por meta: isso dependeria de como dividir o dinheiro entre elas.</CardNote>
         </>
       )}
     </InsightCard>

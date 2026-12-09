@@ -221,6 +221,28 @@ export function projectBalance(input: BalanceInput): { points: BalancePoint[]; l
   return { points, lows: [...lows.values()] };
 }
 
+export type CapacityRow = { month: YearMonth; capacity: number; need: number };
+
+/**
+ * The one "what is left after the usual spending" scenario, month by month: income − variable
+ * spending − the commitments outside excluded categories, against what the goals ask. Viabilidade
+ * das metas reads every month; Planejamento's insight reads the first.
+ */
+export function capacityByMonth(input: {
+  income: number;
+  variable: number;
+  commitments: readonly MonthCommitments[];
+  excluded: ReadonlySet<string>;
+  /** Aligned with `commitments`. */
+  goals: readonly number[];
+}): CapacityRow[] {
+  return input.commitments.map((c, i) => {
+    let counted = 0;
+    for (const [id, amount] of c.byCategory) if (!(id && input.excluded.has(id))) counted += amount;
+    return { month: c.month, capacity: input.income - input.variable - counted, need: input.goals[i] ?? 0 };
+  });
+}
+
 export type MonthPlan = {
   month: YearMonth;
   income: number;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   average,
+  capacityByMonth,
   commitmentsByMonth,
   freedByMonth,
   goalAsks,
@@ -212,5 +213,23 @@ describe("median", () => {
     expect(median([100, 110, 900])).toBe(110);
     expect(median([100, 200])).toBe(150);
     expect(median([])).toBeNull();
+  });
+});
+
+describe("capacityByMonth", () => {
+  const month = (m: string, byCategory: [string | null, number][]) => ({ month: m, recurring: 0, installments: 0, byCategory: new Map(byCategory) });
+
+  it("is income − variable − commitments, leaving excluded categories out", () => {
+    const rows = capacityByMonth({
+      income: 1000000,
+      variable: 400000,
+      commitments: [month("2027-01", [["rent", 300000], ["excluded", 50000], [null, 20000]]), month("2027-02", [["rent", 300000]])],
+      excluded: new Set(["excluded"]),
+      goals: [100000],
+    });
+    expect(rows).toEqual([
+      { month: "2027-01", capacity: 280000, need: 100000 },
+      { month: "2027-02", capacity: 300000, need: 0 },
+    ]);
   });
 });

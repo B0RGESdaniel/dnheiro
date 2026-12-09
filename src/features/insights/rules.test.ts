@@ -139,21 +139,26 @@ describe("balanceInsights", () => {
   };
 
   it("when it rests on the estimate, says how much less a month avoids it", () => {
-    const out = balanceInsights({ ...base, cut: 40000, fixedLow: 20000 });
+    const out = balanceInsights({ ...base, cut: 40000, fixedLow: 20000, goals: 0 });
     expect(out[0]!.severity).toBe("warn");
     expect(out.map(text)).toEqual([
-      "Se o gasto variável seguir a média, o saldo fica negativo em 3 de jan, com Fatura Nubank (R$2300) no dia 3, antes da renda do dia 5. Cerca de R$400 a menos por mês nele evita isso.",
+      "Se o gasto variável seguir a média, o saldo fica negativo no início de janeiro, com Fatura Nubank (R$2300) no dia 3, antes da renda do dia 5. Cerca de R$400 a menos por mês nele evita isso.",
     ]);
   });
 
+  it("says the goals' asks are in the scenario, which Renda e gasto doesn't show", () => {
+    const out = balanceInsights({ ...base, points: [{ date: "2027-01-28", balance: 50000 }], known: [], cut: 0, fixedLow: 90000, goals: 80000 });
+    expect(out.map(text)).toEqual(["O ponto mais baixo fica no fim de janeiro, com R$500. O cenário também tira R$800/mês de aportes das metas, que Renda e gasto não mostra."]);
+  });
+
   it("when the known commitments alone do it, alerts", () => {
-    const out = balanceInsights({ ...base, cut: null, fixedLow: -30000 });
+    const out = balanceInsights({ ...base, cut: null, fixedLow: -30000, goals: 0 });
     expect(out[0]!.severity).toBe("alert");
     expect(text(out[0]!)).toContain("Não depende do gasto variável: só renda, compromissos e aportes das metas já levam a R$300 negativos.");
   });
 
   it("stays silent with room to spare", () => {
-    expect(balanceInsights({ ...base, points: [{ date: "2027-01-03", balance: 600000 }], cut: 0, fixedLow: 900000 })).toEqual([]);
+    expect(balanceInsights({ ...base, points: [{ date: "2027-01-03", balance: 600000 }], cut: 0, fixedLow: 900000, goals: 80000 })).toEqual([]);
   });
 });
 
@@ -164,9 +169,9 @@ describe("committedInsights", () => {
     { month: "2027-03", total: 450000 },
   ];
 
-  it("over half the income, names the end that brings it down", () => {
+  it("over half the income, says when installments ending bring it down and what they free", () => {
     const out = committedInsights({ income: 1000000, commitments, freed: [{ month: "2027-03", amount: 150000, names: ["Geladeira", "Sofá"] }] });
-    expect(out.map(text)).toEqual(["Mais da metade da renda estimada já sai em recorrentes e parcelas; cai para 45% em março com o fim de Geladeira e Sofá."]);
+    expect(out.map(text)).toEqual(["Mais da metade da renda estimada já sai em recorrentes e parcelas; cai para 45% em março com o fim de parcelas que liberam R$1500/mês."]);
   });
 
   it("stays silent below half", () => {
@@ -180,8 +185,9 @@ describe("goalsInsights", () => {
       { month: "2027-01", capacity: 50000, need: 100000 },
       { month: "2027-02", capacity: 150000, need: 100000 },
     ];
-    const out = goalsInsights({ rows, freed: [{ month: "2027-02", amount: 100000, names: ["Notebook"] }] });
-    expect(out.map(text)).toEqual(["A partir de fevereiro, com o fim de Notebook, a capacidade passa a cobrir o que as metas pedem."]);
+    const out = goalsInsights({ rows, freed: [{ month: "2027-02", amount: 100000, names: ["Notebook", "Sofá", "TV"] }] });
+    expect(out.map(text)).toEqual(["Com o fim de parcelas, que liberam R$1000/mês, a capacidade de guardar passa a cobrir os aportes das metas a partir de fevereiro."]);
+    expect(goalsInsights({ rows, freed: [] }).map(text)).toEqual(["A partir de fevereiro a capacidade de guardar passa a cobrir os aportes das metas."]);
   });
 
   it("says when it stops covering them", () => {
@@ -189,7 +195,7 @@ describe("goalsInsights", () => {
       { month: "2027-01", capacity: 150000, need: 100000 },
       { month: "2027-02", capacity: 150000, need: 200000 },
     ];
-    expect(goalsInsights({ rows, freed: [] }).map(text)).toEqual(["Em fevereiro a capacidade deixa de cobrir o que as metas pedem: faltam R$500."]);
+    expect(goalsInsights({ rows, freed: [] }).map(text)).toEqual(["Em fevereiro a capacidade de guardar deixa de cobrir os aportes das metas: faltam R$500."]);
   });
 });
 
@@ -198,6 +204,7 @@ describe("planInsights", () => {
     const out = planInsights({
       month: "2027-01",
       left: 10000,
+      usualLeft: -15000,
       basis: ["2026-09", "2026-10", "2026-11"],
       gaps: [
         { name: "Mercado", budgeted: true, planned: 100000, usual: 140000, steady: true },
@@ -210,6 +217,16 @@ describe("planInsights", () => {
       "Pelo que você costuma gastar (set–nov), janeiro fecha com falta de R$150, não sobra de R$100 como no plano.",
       "Todo mês: Mercado passa R$400 do orçado e Lazer deixa R$350 sobrando.",
     ]);
+  });
+
+  it("closes the month with the same figure as Viabilidade das metas", () => {
+    const row = { capacity: 297210, need: 347489 };
+    const out = planInsights({ month: "2027-01", left: 20000, usualLeft: row.capacity - row.need, basis: ["2026-11"], gaps: [] });
+    expect(text(out[0]!)).toContain("falta de R$502.79");
+  });
+
+  it("stays silent when the usual spending matches the plan", () => {
+    expect(planInsights({ month: "2027-01", left: 20000, usualLeft: 15000, basis: ["2026-11"], gaps: [] })).toEqual([]);
   });
 });
 

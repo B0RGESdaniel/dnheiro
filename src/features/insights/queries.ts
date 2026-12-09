@@ -20,6 +20,7 @@ import { buildMonthFacts, monthsOf, type CompositionKind, type HistoryWindow, ty
 import {
   ESTIMATE_MONTHS,
   average,
+  capacityByMonth,
   commitmentsByMonth,
   freedByMonth,
   goalAsks,
@@ -32,6 +33,7 @@ import {
   usualIncomeDay,
   type BalanceCard,
   type BalancePoint,
+  type CapacityRow,
   type CommitPlan,
   type MonthCommitments,
   type MonthLow,
@@ -144,6 +146,8 @@ export type Projections = {
   freed: { month: YearMonth; amount: number; names: string[] }[];
   /** What the active goals ask, from the current month on (the current one: what is still missing). */
   goals: number[];
+  /** From the next month: what can be set aside against what the goals ask; null without history. */
+  capacity: CapacityRow[] | null;
   /** Next month's plan; null without income history. */
   plan: (MonthPlan & { names: Map<string, string>; gaps: PlanGap[] }) | null;
 };
@@ -272,6 +276,11 @@ export const getProjections = cache(async (): Promise<Projections> => {
       }
     : null;
 
+  const capacity =
+    income && variable
+      ? capacityByMonth({ income: income.monthly, variable: variable.monthly, commitments: commits.slice(1), excluded, goals: asks.slice(1) })
+      : null;
+
   const projected: ProjectedMonth[] = [
     ...closed.map((f) => ({ month: f.month, realized: { income: f.income, spent: f.spent }, known: 0, estimated: null })),
     ...months.map((month, i) => {
@@ -310,6 +319,7 @@ export const getProjections = cache(async (): Promise<Projections> => {
     commitments,
     freed: freedByMonth(commitPlans, months),
     goals: asks,
+    capacity,
     plan,
   };
 });

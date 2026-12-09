@@ -32,11 +32,12 @@ export function pick(insights: readonly Insight[], section: InsightSection): Ins
 const pct = (v: number) => `${Math.round(v)}%`;
 const monthName = (m: YearMonth) => formatYearMonth(m).split(" ")[0]!;
 const shortMonth = (m: YearMonth) => monthName(m).slice(0, 3);
-const dayLabel = (d: IsoDate) => `${Number(d.slice(8, 10))} de ${shortMonth(d.slice(0, 7))}`;
+/** An estimated day reads as part of its month: "no início de janeiro", "em meados de", "no fim de". */
+const roughly = (d: IsoDate) => {
+  const day = Number(d.slice(8, 10));
+  return `${day <= 10 ? "no início" : day <= 20 ? "em meados" : "no fim"} de ${monthName(d.slice(0, 7))}`;
+};
 const money = (cents: number): InsightPart => ({ cents: Math.round(cents) });
-
-/** "a, b e c" */
-const joinedNames = (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`);
 
 // ── Resultado ────────────────────────────────────────────────────────────────
 
@@ -233,6 +234,8 @@ export type BalanceRulesInput = {
   cut: number | null;
   /** The lowest point with no variable spending at all. */
   fixedLow: number;
+  /** What the goals ask a month: it leaves checking in the scenario, not in Renda e gasto. */
+  goals: number;
 };
 
 /**
@@ -252,6 +255,9 @@ export function balanceInsights(input: BalanceRulesInput): Insight[] {
     ];
   };
 
+  // Why the balance can fall while income beats spending in Renda e gasto.
+  const goals: InsightPart[] = input.goals >= MIN_CENTS ? [" O cenário também tira ", money(input.goals), "/mês de aportes das metas, que Renda e gasto não mostra."] : [];
+
   const negative = input.points.find((p) => p.balance < 0);
   if (negative) {
     if (input.cut === null) {
@@ -260,7 +266,7 @@ export function balanceInsights(input: BalanceRulesInput): Insight[] {
           section: "balance",
           severity: "alert",
           parts: [
-            `Em ${dayLabel(negative.date)} o saldo pode ficar negativo`,
+            `O saldo pode ficar negativo ${roughly(negative.date)}`,
             ...why(negative.date),
             ". Não depende do gasto variável: só renda, compromissos e aportes das metas já levam a ",
             money(-input.fixedLow),
@@ -273,13 +279,20 @@ export function balanceInsights(input: BalanceRulesInput): Insight[] {
       {
         section: "balance",
         severity: "warn",
-        parts: [`Se o gasto variável seguir a média, o saldo fica negativo em ${dayLabel(negative.date)}`, ...why(negative.date), ". Cerca de ", money(input.cut), " a menos por mês nele evita isso."],
+        parts: [
+          `Se o gasto variável seguir a média, o saldo fica negativo ${roughly(negative.date)}`,
+          ...why(negative.date),
+          ". Cerca de ",
+          money(input.cut),
+          " a menos por mês nele evita isso.",
+          ...goals,
+        ],
       },
     ];
   }
   const low = input.points.reduce((a, b) => (b.balance < a.balance ? b : a));
   if (low.balance < LOW_BALANCE) {
-    return [{ section: "balance", severity: "warn", parts: [`O ponto mais baixo é ${dayLabel(low.date)}, com `, money(low.balance), ...why(low.date), "."] }];
+    return [{ section: "balance", severity: "warn", parts: [`O ponto mais baixo fica ${roughly(low.date)}, com `, money(low.balance), ...why(low.date), ".", ...goals] }];
   }
   return [];
 }
@@ -287,6 +300,10 @@ export function balanceInsights(input: BalanceRulesInput): Insight[] {
 // ── Renda comprometida ───────────────────────────────────────────────────────
 
 export type Freed = { month: YearMonth; amount: number; names: string[] };
+
+/** What the installments ending after `from` and up to `to` free per month. */
+const freedBetween = (freed: readonly Freed[], from: YearMonth, to: YearMonth) =>
+  freed.filter((f) => f.month > from && f.month <= to).reduce((sum, f) => sum + f.amount, 0);
 
 /**
  * When the commitments take half the estimated income or more: when an installment's end brings
@@ -302,9 +319,9 @@ export function committedInsights(input: { income: number | null; commitments: r
   const relief = commitments.find((c) => c.month > first.month && c.total / income <= share - 0.05 && input.freed.some((f) => f.month > first.month && f.month <= c.month));
   const parts: InsightPart[] = relief
     ? [
-        `${lead}; cai para ${pct((relief.total / income) * 100)} em ${monthName(relief.month)} com o fim de `,
-        joinedNames(input.freed.filter((f) => f.month > first.month && f.month <= relief.month).flatMap((f) => f.names)),
-        ".",
+        `${lead}; cai para ${pct((relief.total / income) * 100)} em ${monthName(relief.month)} com o fim de parcelas que liberam `,
+        money(freedBetween(input.freed, first.month, relief.month)),
+        "/mês.",
       ]
     : [`${lead}, e nenhuma parcela termina até ${monthName(commitments.at(-1)!.month)}.`];
   return [{ section: "committed", severity: share >= 1 ? "alert" : "warn", parts }];
@@ -316,6 +333,8 @@ export type PlanRulesInput = {
   month: YearMonth;
   /** income − planned − goals. */
   left: number;
+  /** The same month with the usual spending: capacity − what the goals ask (Viabilidade das metas). */
+  usualLeft: number;
   /** The closed months the usual spending comes from. */
   basis: readonly YearMonth[];
   /** Per category, the plan against the usual (median variable + commitments). */
@@ -326,19 +345,19 @@ export type PlanRulesInput = {
 const span = (months: readonly YearMonth[]) => (months.length === 1 ? shortMonth(months[0]!) : `${shortMonth(months[0]!)}–${shortMonth(months.at(-1)!)}`);
 
 /**
- * The plan against what usually happens (the median, so one odd month doesn't move it): how the
- * month really closes, and the categories that miss the plan the same way month after month.
+ * The plan against what usually happens: how the month really closes (the same scenario as
+ * Viabilidade das metas, so both say the same), and the categories that miss the plan the same way
+ * month after month (per category the median, so one odd month doesn't move it).
  */
 export function planInsights(input: PlanRulesInput): Insight[] {
   if (input.basis.length === 0) return [];
   const out: Insight[] = [];
-  const total = input.gaps.reduce((sum, g) => sum + g.usual - g.planned, 0);
-  const real = input.left - total;
-  if (Math.abs(total) >= MIN_CENTS) {
+  const real = input.usualLeft;
+  if (Math.abs(input.left - real) >= MIN_CENTS) {
     const state = (v: number) => (v < 0 ? "falta de " : "sobra de ");
     out.push({
       section: "plan",
-      severity: real < 0 ? (input.left >= 0 ? "alert" : "warn") : total > 0 ? "warn" : "good",
+      severity: real < 0 ? (input.left >= 0 ? "alert" : "warn") : real < input.left ? "warn" : "good",
       parts: [
         `Pelo que você costuma gastar (${span(input.basis)}), ${monthName(input.month)} fecha com ${state(real)}`,
         money(Math.abs(real)),
@@ -380,16 +399,19 @@ export function goalsInsights(input: { rows: readonly { month: YearMonth; capaci
   if (first.capacity < first.need) {
     const covers = rest.find((r) => r.capacity >= r.need);
     if (!covers) return [];
-    const names = input.freed.filter((f) => f.month > first.month && f.month <= covers.month).flatMap((f) => f.names);
+    const freed = freedBetween(input.freed, first.month, covers.month);
     return [
       {
         section: "goals",
         severity: "good",
-        parts: [`A partir de ${monthName(covers.month)}${names.length > 0 ? `, com o fim de ${joinedNames(names)},` : ""} a capacidade passa a cobrir o que as metas pedem.`],
+        parts:
+          freed > 0
+            ? ["Com o fim de parcelas, que liberam ", money(freed), `/mês, a capacidade de guardar passa a cobrir os aportes das metas a partir de ${monthName(covers.month)}.`]
+            : [`A partir de ${monthName(covers.month)} a capacidade de guardar passa a cobrir os aportes das metas.`],
       },
     ];
   }
   const stops = rest.find((r) => r.need - r.capacity >= MIN_CENTS);
   if (!stops) return [];
-  return [{ section: "goals", severity: "warn", parts: [`Em ${monthName(stops.month)} a capacidade deixa de cobrir o que as metas pedem: faltam `, money(stops.need - stops.capacity), "."] }];
+  return [{ section: "goals", severity: "warn", parts: [`Em ${monthName(stops.month)} a capacidade de guardar deixa de cobrir os aportes das metas: faltam `, money(stops.need - stops.capacity), "."] }];
 }
