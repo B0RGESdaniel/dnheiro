@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
+import { DangerButton, FormFooter } from "@/components/form-footer";
 import { SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -64,11 +65,22 @@ function ProjectRuleForm({ projectId, rule, today, onDone }: Omit<Props, "trigge
   const { control } = form;
   const rootError = form.formState.errors.root?.message;
 
-  function remove() {
+  const confirm = useConfirm();
+
+  async function remove() {
+    if (
+      !(await confirm({
+        title: "Excluir a regra da tag?",
+        description: "As transações já marcadas continuam com a tag; só param as sugestões em A revisar.",
+        action: "Excluir",
+        destructive: true,
+      }))
+    )
+      return;
     startRemoving(async () => {
       const result = await removeProjectRule(projectId);
       if (result.ok) onDone();
-      else form.setError("root", { message: result.message ?? "Não foi possível remover" });
+      else form.setError("root", { message: result.message ?? "Não foi possível excluir" });
     });
   }
 
@@ -102,18 +114,19 @@ function ProjectRuleForm({ projectId, rule, today, onDone }: Omit<Props, "trigge
         </div>
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter className="sm:justify-between">
-        {rule ? (
-          <Button type="button" variant="ghost" className="text-destructive" disabled={pending || removing} onClick={remove}>
-            Remover regra
-          </Button>
-        ) : (
-          <span />
-        )}
+      <FormFooter
+        danger={
+          rule && (
+            <DangerButton disabled={pending || removing} onClick={remove}>
+              Excluir regra
+            </DangerButton>
+          )
+        }
+      >
         <Button type="submit" disabled={pending || removing}>
           Salvar regra
         </Button>
-      </DialogFooter>
+      </FormFooter>
     </form>
   );
 }

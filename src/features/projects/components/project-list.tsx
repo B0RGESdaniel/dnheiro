@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { MoreHorizontal } from "lucide-react";
 import { startTransition, useActionState, useState, useTransition } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { ColorDot } from "@/components/color-dot";
@@ -10,8 +9,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { MoreButton } from "@/components/more-button";
 import { addDays, monthRange, type IsoDate, type YearMonth } from "@/lib/dates";
 import { completeProject, deleteProject, reopenProject } from "../actions";
 import type { ProjectListItem } from "../queries";
@@ -57,7 +56,7 @@ function ProjectRow({ project: p, today }: { project: ProjectListItem; today: Is
     const effects =
       summary.count > 0
         ? `${summary.count} ${summary.count === 1 ? "transação ficará" : "transações ficarão"} sem tag (a categoria não muda).`
-        : undefined;
+        : "Nenhuma transação tem a tag.";
     if (await confirm({ title: `Excluir a tag "${p.name}"?`, description: effects, action: "Excluir", destructive: true })) {
       const data = new FormData();
       data.set("id", p.id);
@@ -69,7 +68,7 @@ function ProjectRow({ project: p, today }: { project: ProjectListItem; today: Is
     if (
       !p.completedOn &&
       !(await confirm({
-        title: `Concluir "${p.name}"?`,
+        title: `Concluir a tag "${p.name}"?`,
         description: "Sai dos seletores e das sugestões; as transações continuam com a tag.",
         action: "Concluir",
       }))
@@ -107,19 +106,15 @@ function ProjectRow({ project: p, today }: { project: ProjectListItem; today: Is
         </div>
       )}
       <div className="flex w-full items-center gap-3 sm:ml-auto sm:w-auto">
-        {error && <span className="text-xs text-destructive">{error}</span>}
+        {error && <span className="text-xs text-negative">{error}</span>}
         <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`Ações da tag ${p.name}`}
-            disabled={pending}
-            className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <MoreHorizontal className="size-4" aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40">
+          <span className="ml-auto">
+            <MoreButton disabled={pending} label={`Ações da tag ${p.name}`} />
+          </span>
+          <DropdownMenuContent align="end" className="min-w-48">
             <DropdownMenuItem onSelect={() => setDialog("edit")}>Editar</DropdownMenuItem>
             {!p.completedOn && (
-              <DropdownMenuItem onSelect={() => setDialog("rule")}>{rule ? "Padrão" : "Criar padrão"}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setDialog("rule")}>{rule ? "Editar regra" : "Nova regra"}</DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={toggleCompleted}>{p.completedOn ? "Reabrir" : "Concluir"}</DropdownMenuItem>
             <DropdownMenuSeparator />

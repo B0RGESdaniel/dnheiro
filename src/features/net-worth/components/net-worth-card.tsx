@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Area, AreaChart, ReferenceLine, XAxis, YAxis } from "recharts";
 import { BigAmount } from "@/components/detail-panel";
 import { ColorDot } from "@/components/color-dot";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -175,12 +176,10 @@ export function NetWorthSettings({ view, viewHrefs, items }: { view: NetWorthVie
   const go = (href: string) => router.push(href, { scroll: false });
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label="Ajustar gráfico"
-        title="Ajustar gráfico"
-        className="grid size-7 place-items-center rounded-lg border border-border text-soft hover:text-foreground"
-      >
-        <Settings className="size-3.5" aria-hidden />
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="Ajustar gráfico" title="Ajustar gráfico" className="text-muted-foreground">
+          <Settings aria-hidden />
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Mostrar</DropdownMenuLabel>

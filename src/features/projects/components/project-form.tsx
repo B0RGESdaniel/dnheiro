@@ -2,12 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import { ColorField, TextField } from "@/components/form-fields";
+import { FormFooter } from "@/components/form-footer";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -62,11 +62,11 @@ function ProjectForm({ project, onDone }: { project?: ProjectOption; onDone: () 
         <ColorField control={form.control} name="color" />
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter>
+      <FormFooter>
         <Button type="submit" disabled={pending}>
           {project ? "Salvar" : "Criar tag"}
         </Button>
-      </DialogFooter>
+      </FormFooter>
     </form>
   );
 }
