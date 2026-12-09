@@ -175,19 +175,11 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
           <section aria-label="Alocação" className="flat text-row tabular-nums">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="t-section">Alocação</h2>
-              <nav aria-label="Mostrar em" className="ml-auto inline-flex rounded-lg border border-border bg-sunken p-0.5 text-xs">
-                {VIEWS.map((view) => (
-                  <Link
-                    key={view}
-                    href={hrefFor(state, { view })}
-                    scroll={false}
-                    aria-current={state.view === view ? "true" : undefined}
-                    className={`rounded-md px-2.5 py-0.5 ${state.view === view ? "bg-card text-foreground shadow-sm" : "text-soft hover:text-foreground"}`}
-                  >
-                    {ALLOCATION_VIEW_LABELS[view]}
-                  </Link>
-                ))}
-              </nav>
+              <Segmented
+                label="Mostrar em"
+                className="ml-auto"
+                items={VIEWS.map((view) => ({ key: view, label: ALLOCATION_VIEW_LABELS[view], href: hrefFor(state, { view }), selected: state.view === view }))}
+              />
             </div>
             {slices.length === 0 ? <p className="text-[13px] text-muted-foreground">Nenhuma aplicação com saldo.</p> : <DistributionBar slices={slices} view={state.view} />}
           </section>
