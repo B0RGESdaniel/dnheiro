@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
-import { useConfirm } from "@/components/confirm-dialog";
+import { useState, type ReactNode } from "react";
 import { ColorField, SelectField, TextField } from "@/components/form-fields";
+import { FormFooter } from "@/components/form-footer";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import { toReais } from "@/lib/money";
 import { DEFAULT_COLOR } from "@/lib/palette";
 import { useActionForm } from "@/lib/use-action-form";
-import { deleteGoal, saveGoal } from "../actions";
+import { saveGoal } from "../actions";
 import type { ProgressMode } from "../goals";
 import { goalInputSchema } from "../schema";
 
@@ -24,7 +24,7 @@ export type EditableGoal = {
 };
 
 
-/** Create (no `goal`) or edit a goal. The form mounts fresh each time it opens. */
+/** Create (no `goal`) or edit a goal; deleting is in the panel's "⋯". The form mounts fresh each time it opens. */
 export function GoalDialog({
   goal,
   trigger,
@@ -45,7 +45,7 @@ export function GoalDialog({
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{goal ? goal.name : "Nova meta"}</DialogTitle>
+          <DialogTitle>{goal ? "Editar meta" : "Nova meta"}</DialogTitle>
           <DialogDescription>
             Com data final, o app diz quanto guardar por mês. Com aporte mensal, você diz quanto guarda e o app mostra quando chega.
           </DialogDescription>
@@ -71,26 +71,7 @@ function GoalForm({ goal, onDone }: { goal?: EditableGoal; onDone: () => void })
     onSuccess: onDone,
   });
   const mode = form.watch("progressMode");
-  const [deleting, startDelete] = useTransition();
-  const confirm = useConfirm();
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const rootError = form.formState.errors.root?.message ?? deleteError;
-
-  async function remove() {
-    if (!goal) return;
-    const confirmed = await confirm({
-      title: `Excluir a meta "${goal.name}"?`,
-      description: "As alocações saem (as aplicações continuam) e os gastos pagos por ela voltam ao orçamento.",
-      action: "Excluir",
-      destructive: true,
-    });
-    if (!confirmed) return;
-    startDelete(async () => {
-      const result = await deleteGoal(goal.id);
-      if (result.ok) onDone();
-      else setDeleteError(result.message ?? "Não deu certo");
-    });
-  }
+  const rootError = form.formState.errors.root?.message;
 
   return (
     <form onSubmit={submit} className="space-y-6">
@@ -117,18 +98,11 @@ function GoalForm({ goal, onDone }: { goal?: EditableGoal; onDone: () => void })
         )}
       </FieldGroup>
       {rootError && <FieldError>{rootError}</FieldError>}
-      <DialogFooter className="sm:justify-between">
-        {goal ? (
-          <Button type="button" variant="ghost" onClick={remove} disabled={deleting || pending} className="text-destructive">
-            Excluir
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button type="submit" disabled={pending || deleting}>
+      <FormFooter>
+        <Button type="submit" disabled={pending}>
           {goal ? "Salvar" : "Criar meta"}
         </Button>
-      </DialogFooter>
+      </FormFooter>
     </form>
   );
 }
