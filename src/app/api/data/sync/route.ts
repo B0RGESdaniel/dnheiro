@@ -4,6 +4,9 @@ import type { SyncState } from "@/features/sync/state";
 import { requireSession } from "@/lib/session";
 import { pluggySource } from "@/sources/pluggy/source";
 
+/** Pluggy sync across every account plus the auto-links; the Hobby plan caps at 300s. */
+export const maxDuration = 300;
+
 const body = z.object({ intent: z.enum(["preview", "sync"]) });
 
 /**

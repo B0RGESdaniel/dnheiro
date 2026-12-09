@@ -3,6 +3,9 @@ import { hasBearerToken } from "@/lib/bearer";
 import { env } from "@/lib/env";
 import { pluggySource } from "@/sources/pluggy/source";
 
+/** Pluggy sync across every account plus the auto-links; the Hobby plan caps at 300s. */
+export const maxDuration = 300;
+
 /**
  * Scheduled sync entry point (e.g. a daily Vercel Schedule calling it with CRON_SECRET).
  * Outside the auth proxy: it authenticates itself with the bearer token.
