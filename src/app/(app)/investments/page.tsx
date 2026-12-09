@@ -118,7 +118,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
         <div className="grid min-w-0 grid-cols-1 gap-11">
           <section aria-label="Investido" className="card tabular-nums">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="t-section">Investido</h2>
+              <h2 className="t-section">{state.chart === "earned" ? "Rendeu" : "Investido"}</h2>
               <div className="ml-auto">
                 <Segmented
                   label="Gráfico"
@@ -128,7 +128,11 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
               </div>
             </div>
             <div className="flex items-center gap-2.5">
-              <BigAmount cents={total} />
+              {state.chart === "earned" && last && series.length > 1 ? (
+                <BigAmount cents={last.earned} />
+              ) : (
+                <BigAmount cents={total} />
+              )}
               {first && last && series.length > 1 && (
                 <span
                   title={`rendimento ${signedText(last.earned)} · aportes ${signedText(last.contributed)} desde ${formatShortDate(first.date)}`}
