@@ -376,7 +376,10 @@ function BulkBar({
   return (
     <div className="pointer-events-none sticky bottom-6 z-20 flex flex-col items-center gap-2">
       {count > 0 && (
-        <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border border-border bg-popover py-2 pr-2 pl-3 text-sm shadow-lg">
+        <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border border-border bg-popover px-2 py-2 text-sm shadow-lg">
+          <Button size="icon-sm" variant="ghost" onClick={onDone} disabled={pending} aria-label="Limpar seleção" title="Limpar seleção">
+            <X aria-hidden />
+          </Button>
           <span className="mr-1 font-medium">
             {count} {count === 1 ? "selecionada" : "selecionadas"}
           </span>
@@ -445,9 +448,6 @@ function BulkBar({
           ) : (
             more()
           )}
-          <Button size="icon-sm" variant="ghost" onClick={onDone} disabled={pending} aria-label="Limpar seleção" title="Limpar seleção">
-            <X aria-hidden />
-          </Button>
         </div>
       )}
       {message && <p className={`pointer-events-auto rounded-lg border border-border bg-popover px-3 py-1.5 text-sm shadow-lg ${message.error ? "text-destructive" : "text-positive"}`}>{message.text}</p>}
