@@ -315,7 +315,11 @@ export function RecurringPanel({
 
       <PanelBlocks>
         <PanelBlock label="Conta">
-          <span className={`truncate ${item.accountName ? "" : "text-muted-foreground"}`}>{item.accountName ?? "Qualquer conta"}</span>
+          {item.accountName && item.accountColor ? (
+            <AccountName name={item.accountName} color={item.accountColor} />
+          ) : (
+            <span className="truncate text-muted-foreground">Qualquer conta</span>
+          )}
         </PanelBlock>
       </PanelBlocks>
 

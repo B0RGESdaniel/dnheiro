@@ -16,6 +16,7 @@ export type RecurringListItem = typeof recurringExpenses.$inferSelect & {
   categoryName: string | null;
   categoryColor: string | null;
   accountName: string | null;
+  accountColor: string | null;
   /** Newest first. */
   occurrences: Occurrence[];
 };
@@ -29,6 +30,7 @@ export const listRecurringExpenses = cache(async (): Promise<RecurringListItem[]
         categoryName: categories.name,
         categoryColor: categories.color,
         accountName: accounts.name,
+        accountColor: accounts.color,
       })
       .from(recurringExpenses)
       .leftJoin(categories, eq(categories.id, recurringExpenses.categoryId))

@@ -20,6 +20,7 @@ import { KIND_LABELS, TRANSACTION_KINDS, type TransactionKind } from "../kind";
 import type { TransactionListItem } from "../queries";
 import { MakeRecurring } from "./make-recurring";
 import { dayLabel, type CategoryOption } from "./transaction-columns";
+import { AccountName } from "@/features/accounts/components/account-name";
 import { Money } from "@/features/privacy/components/money";
 import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/option-select";
@@ -271,7 +272,7 @@ export function TransactionPanel({
         <PanelBlocks>
           <PanelBlock label="Conta">
             <span className="flex min-w-0 items-center gap-2">
-              <ChipValue dot={tx.accountColor}>{tx.accountName}</ChipValue>
+              <AccountName name={tx.accountName} color={tx.accountColor} />
             </span>
           </PanelBlock>
           {kind !== "income" && !tx.paysBill && (

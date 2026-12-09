@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
+import { AccountName } from "@/features/accounts/components/account-name";
 import { Suspense } from "react";
 import { ColorPill } from "@/components/color-pill";
 import { GaugeSummary } from "@/components/gauge-summary";
@@ -400,7 +401,7 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
             </PropValue>
           </PanelProp>
           <PanelProp label="Cartão">
-            <PropValue>{plan.account.name}</PropValue>
+            <AccountName name={plan.account.name} color={plan.account.color} />
           </PanelProp>
           <PanelProp label="Compra">
             <PropValue>{formatShortDate(plan.purchaseDate)}/{plan.purchaseDate.slice(0, 4)}</PropValue>

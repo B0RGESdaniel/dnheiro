@@ -25,3 +25,15 @@ export function inPalette(color: string): boolean {
   const lower = color.toLowerCase();
   return PALETTE.some((c) => c.hex === lower);
 }
+
+/** Text color that reads on a solid fill of `hex`: near-black on light tones, white on dark ones. */
+export function textOn(hex: string): "black" | "white" {
+  const digits = /^#?([0-9a-f]{6})$/i.exec(hex)?.[1];
+  if (!digits) return "white";
+  const n = parseInt(digits, 16);
+  const linear = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const channel = (shift: number) => linear(((n >> shift) & 255) / 255);
+  const luminance = 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
+  // Pick whichever side has the higher contrast ratio.
+  return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? "black" : "white";
+}
