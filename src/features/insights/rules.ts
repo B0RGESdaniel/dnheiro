@@ -1,3 +1,4 @@
+import { formatPct as pct } from "./format";
 import { addDays, formatYearMonth, type IsoDate, type YearMonth } from "@/lib/dates";
 
 /**
@@ -29,7 +30,6 @@ export function pick(insights: readonly Insight[], section: InsightSection): Ins
     .slice(0, PER_SECTION);
 }
 
-const pct = (v: number) => `${Math.round(v)}%`;
 const monthName = (m: YearMonth) => formatYearMonth(m).split(" ")[0]!;
 const shortMonth = (m: YearMonth) => monthName(m).slice(0, 3);
 /** An estimated day reads as part of its month: "no início de janeiro", "em meados de", "no fim de". */

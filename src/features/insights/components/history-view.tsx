@@ -20,9 +20,10 @@ import {
   type MonthFacts,
 } from "../history";
 import { getHistory, getSpendingDetail } from "../queries";
+import { formatPct as pctText } from "../format";
 import { compositionInsights, pick, resultInsights, savingsInsights, spendingInsights, type Insight } from "../rules";
 import { CompositionChart, GroupChart, IncomeChart, RateChart, ResultChart } from "./history-charts";
-import { COMPOSITION, type ChartSeries } from "./series";
+import { COMPOSITION, shortMonth as short, type ChartSeries } from "./series";
 import { CardNote, InsightCard, Insights, Legend } from "./insight-card";
 import { Segmented } from "@/components/segmented";
 
@@ -39,7 +40,6 @@ const PRESET_LABELS: Record<HistoryPreset | "custom", string> = { "3m": "3M", "6
 const GROUP_COLORS = ["var(--chart-4)", "var(--chart-8)", "var(--chart-6)", "var(--chart-5)", "var(--chart-7)"];
 const DRIVERS = 3;
 
-const short = (m: YearMonth) => formatYearMonth(m).slice(0, 3);
 const lastDay = (m: YearMonth) => addDays(monthRange(m).end, -1);
 
 /** "jun" and, when the window spans years, "jan/27" at each January. */
@@ -121,8 +121,6 @@ function Change({
     </>
   );
 }
-
-const pctText = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
 export async function HistoryView({ state, current, tabs }: { state: HistoryState; current: YearMonth; tabs: ReactNode }) {
   if (!state.window) {
@@ -292,7 +290,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
                   <span className="font-medium">
                     <Money cents={v} />
                   </span>
-                  <span className="w-12 text-right text-xs text-muted-foreground">{now.spent > 0 ? `${Math.round((v / now.spent) * 100)}%` : ""}</span>
+                  <span className="w-12 text-right text-xs text-muted-foreground">{now.spent > 0 ? pctText((v / now.spent) * 100) : ""}</span>
                 </li>
               );
             })}

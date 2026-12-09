@@ -5,9 +5,9 @@ import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/
 import { Money } from "@/features/privacy/components/money";
 import { Box } from "./chart-box";
 import { ChartTable } from "./chart-table";
+import { AXIS, BAR } from "./series";
+import { formatPct as pct } from "../format";
 
-const AXIS = { tickLine: false, axisLine: { stroke: "var(--border)" }, tickMargin: 8, fontSize: 12 } as const;
-const BAR = 22;
 
 export type BalanceRow = { date: string; label: string; past: number | null; scenario: number | null };
 export type BalanceLow = { date: string; balance: number; tone: "negative" | "warning" | "plain"; label: string };
@@ -58,7 +58,6 @@ export type MonthlyRow = {
   spentReal: number;
   spentKnown: number;
   spentEst: number;
-  current: boolean;
 };
 
 /** Income and spending per month: realized solid, known commitments faded, estimates dashed. */
@@ -125,7 +124,7 @@ export function CommitChart({ data }: { data: CommitRow[] }) {
                   rows={[
                     { color: "var(--chart-5)", name: "Parcelas", value: <Money cents={p.installments} /> },
                     { color: "var(--chart-4)", name: "Recorrentes", value: <Money cents={p.recurring} /> },
-                    { name: "Da renda estimada", value: p.share === null ? "—" : `${Math.round(p.share)}%` },
+                    { name: "Da renda estimada", value: p.share === null ? "—" : pct(p.share) },
                   ]}
                 />
               );
@@ -135,7 +134,7 @@ export function CommitChart({ data }: { data: CommitRow[] }) {
           <Bar dataKey="installments" stackId="c" fill="var(--color-installments)" barSize={BAR} radius={[4, 4, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ChartContainer>
-      <ChartTable caption="Renda comprometida por mês" rows={data} columns={[{ label: "Recorrentes", value: (d) => <Money cents={d.recurring} /> }, { label: "Parcelas", value: (d) => <Money cents={d.installments} /> }, { label: "Da renda estimada", value: (d) => (d.share === null ? "—" : `${Math.round(d.share)}%`) }]} />
+      <ChartTable caption="Renda comprometida por mês" rows={data} columns={[{ label: "Recorrentes", value: (d) => <Money cents={d.recurring} /> }, { label: "Parcelas", value: (d) => <Money cents={d.installments} /> }, { label: "Da renda estimada", value: (d) => (d.share === null ? "—" : pct(d.share)) }]} />
     </>
   );
 }

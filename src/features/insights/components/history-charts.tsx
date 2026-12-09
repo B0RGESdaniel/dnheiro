@@ -6,16 +6,14 @@ import { Money } from "@/features/privacy/components/money";
 
 import { Box } from "./chart-box";
 import { ChartTable } from "./chart-table";
-import { COMPOSITION, type ChartSeries } from "./series";
+import { formatPct as pct } from "../format";
+import { AXIS as BASE_AXIS, BAR, COMPOSITION, type ChartSeries } from "./series";
 
 export type { ChartSeries };
 
-const AXIS = { tickLine: false, axisLine: { stroke: "var(--border)" }, tickMargin: 8, fontSize: 12, interval: 0 } as const;
-const BAR = 22;
+const AXIS = { ...BASE_AXIS, interval: 0 } as const;
 
 type Row = { label: string };
-
-const pct = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
 export type ResultPoint = Row & { result: number; cumulative: number };
 
@@ -174,7 +172,7 @@ export function CompositionChart({ data }: { data: CompositionPoint[] }) {
                   title={label}
                   rows={[...COMPOSITION].reverse().map((s) => {
                     const v = row[s.key as keyof Omit<CompositionPoint, "label">];
-                    return { color: s.color, name: s.name, value: <>{total > 0 ? `${Math.round((v / total) * 100)}% · ` : ""}<Money cents={v} /></> };
+                    return { color: s.color, name: s.name, value: <>{total > 0 ? `${pct((v / total) * 100)} · ` : ""}<Money cents={v} /></> };
                   })}
                 />
               );

@@ -20,7 +20,7 @@ export function InsightCard({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className={`min-w-0 rounded-2xl border border-border bg-card p-5 tabular-nums lg:px-7 lg:py-6 ${className ?? ""}`}>
+    <section aria-label={title} className={`card min-w-0 tabular-nums ${className ?? ""}`}>
       {/* On the phone the basis drops under the title, so the title and the link share one line. */}
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h2 className="t-section">{title}</h2>
@@ -64,6 +64,8 @@ export function Legend({ items }: { items: { name: string; color: string; dashed
 }
 
 const DOT = { alert: "bg-negative", warn: "bg-warning", good: "bg-positive", info: "bg-primary" } as const;
+// The dot's meaning, for screen readers.
+const SEVERITY = { alert: "Alerta", warn: "Atenção", good: "Bom sinal", info: "Nota" } as const;
 
 /** The card's automatic insights, beside the indicator they read: a dot in the severity's color. */
 export function Insights({ items }: { items: Insight[] }) {
@@ -73,7 +75,10 @@ export function Insights({ items }: { items: Insight[] }) {
       {items.map((i, n) => (
         <li key={n} className="flex items-baseline gap-2">
           <span aria-hidden className={`size-1.5 shrink-0 translate-y-[-1px] rounded-full ${DOT[i.severity]}`} />
-          <span>{i.parts.map((p, k) => (typeof p === "string" ? p : <Money key={k} cents={p.cents} />))}</span>
+          <span>
+            <span className="sr-only">{SEVERITY[i.severity]}: </span>
+            {i.parts.map((p, k) => (typeof p === "string" ? p : <Money key={k} cents={p.cents} />))}
+          </span>
         </li>
       ))}
     </ul>

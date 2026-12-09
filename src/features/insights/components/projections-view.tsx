@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 import { Money } from "@/features/privacy/components/money";
 import { formatYearMonth, type YearMonth } from "@/lib/dates";
 import { getProjections, PROJECTION_MONTHS } from "../queries";
+import { formatPct as pctText } from "../format";
+import { shortMonth as short } from "./series";
 import { balanceInsights, committedInsights, goalsInsights, LOW_BALANCE, pick, planInsights, type Insight } from "../rules";
 import { CardNote, InsightCard, Insights, Legend } from "./insight-card";
 import { BalanceChart, CapacityChart, CommitChart, MonthlyChart, type BalanceLow, type BalanceRow } from "./projection-charts";
 
-const short = (m: YearMonth) => formatYearMonth(m).slice(0, 3);
 const monthName = (m: YearMonth) => formatYearMonth(m).split(" ")[0]!;
-const pctText = (v: number) => `${Math.round(v)}%`;
 const toneOf = (balance: number): BalanceLow["tone"] => (balance < 0 ? "negative" : balance < LOW_BALANCE ? "warning" : "plain");
 const TONE_TEXT = { negative: "text-negative", warning: "text-warning", plain: "" } as const;
 
@@ -65,7 +65,6 @@ export async function ProjectionsView({ tabs }: { tabs: ReactNode }) {
                 spentReal: m.realized.spent,
                 spentKnown: m.known,
                 spentEst: m.estimated?.spent ?? 0,
-                current: m.month === current,
               }))}
             />
           </div>

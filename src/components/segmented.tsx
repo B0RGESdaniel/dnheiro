@@ -9,8 +9,9 @@ export function Segmented({ label, items, className }: { label: string; items: S
     <nav aria-label={label} className={`inline-flex w-fit items-center rounded-lg border border-border bg-sunken p-0.5 ${className ?? ""}`}>
       {items.map((i) =>
         i.href === null ? (
-          <span key={i.key} className={`${item} text-faint`} title={i.off}>
+          <span key={i.key} aria-disabled="true" className={`${item} text-faint`} title={i.off}>
             {i.label}
+            {i.off && <span className="sr-only"> ({i.off})</span>}
           </span>
         ) : (
           <Link
