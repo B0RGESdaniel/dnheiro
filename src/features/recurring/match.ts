@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/lib/dates";
+import { addDays, type IsoDate } from "@/lib/dates";
 import {
   amountMatches,
   daysBetween,
@@ -126,3 +126,45 @@ export function matchRecurring({ expenses, transactions, rejections, skips = new
   }
   return { links, review };
 }
+
+export type DateRange = { from: IsoDate; to: IsoDate };
+
+/**
+ * Where an unlinked transaction can still change matching: around each due, unskipped period
+ * that some charge hasn't got yet, as far as review looks (the larger of the window and
+ * NEAR_DAYS). Outside these ranges matchRecurring ignores it, so loading only them gives the
+ * same result as the whole history, however long it gets. Overlapping ranges are merged.
+ */
+export function candidateRanges({
+  expenses,
+  linked,
+  skips = new Set(),
+  today,
+}: {
+  expenses: MatchExpense[];
+  linked: readonly { recurringChargeId: string | null; recurringPeriod: Period | null }[];
+  skips?: ReadonlySet<string>;
+  today: IsoDate;
+}): DateRange[] {
+  const taken = new Set(linked.map((t) => `${t.recurringChargeId}:${t.recurringPeriod}`));
+  const ranges: DateRange[] = [];
+  for (const expense of expenses) {
+    const radius = Math.max(expense.windowDays, NEAR_DAYS);
+    for (const period of duePeriods(expense, today)) {
+      if (skips.has(skipKey(expense.id, period))) continue;
+      if (expense.charges.every((c) => taken.has(`${c.id}:${period}`))) continue;
+      const expected = expectedDate(expense, period);
+      ranges.push({ from: addDays(expected, -radius), to: addDays(expected, radius) });
+    }
+  }
+  ranges.sort((a, b) => a.from.localeCompare(b.from));
+  const merged: DateRange[] = [];
+  for (const range of ranges) {
+    const last = merged.at(-1);
+    if (last && range.from <= addDays(last.to, 1)) {
+      if (range.to > last.to) last.to = range.to;
+    } else merged.push({ ...range });
+  }
+  return merged;
+}
+

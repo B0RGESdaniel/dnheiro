@@ -1,8 +1,17 @@
 import { daysBetween } from "@/features/recurring/schedule";
-import type { IsoDate } from "@/lib/dates";
+import { addDays, type IsoDate } from "@/lib/dates";
 
 /** A transfer can land up to this many days after (or before) it left. */
 export const TRANSFER_MAX_DAYS = 2;
+
+/**
+ * Candidates from this date on settle every outflow from `since` on exactly as the whole history
+ * would: its inflows are at most TRANSFER_MAX_DAYS away, and the other outflows competing for
+ * those inflows at most as many days further.
+ */
+export function transferWindowStart(since: IsoDate): IsoDate {
+  return addDays(since, -2 * TRANSFER_MAX_DAYS);
+}
 
 /** A checking-account transaction still free to pair (not a transfer, bill payment or fixed expense). */
 export type TransferCandidate = { id: string; accountId: string; date: IsoDate; amount: number };

@@ -35,7 +35,7 @@ const txColumns = {
 
 async function transferReview() {
   const since = shiftDays(todayInSaoPaulo(), -TRANSFER_REVIEW_DAYS);
-  const { review } = await previewTransferMatch();
+  const { review } = await previewTransferMatch({ since });
   if (review.length === 0) return [];
   const ids = [...new Set(review.flatMap((r) => [r.outflowId, ...r.inflowIds]))];
   const rows = await db
@@ -46,7 +46,7 @@ async function transferReview() {
   const byId = new Map(rows.map((r) => [r.id, r]));
   return review.flatMap((r): ReviewItem[] => {
     const outflow = byId.get(r.outflowId);
-    if (!outflow || outflow.date < since) return [];
+    if (!outflow) return [];
     return [
       {
         key: `transfer:${r.outflowId}`,

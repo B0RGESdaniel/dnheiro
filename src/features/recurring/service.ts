@@ -1,22 +1,34 @@
 import "server-only";
-import { and, asc, eq, gte, isNull, ne, or, isNotNull, sql } from "drizzle-orm";
+import { and, asc, between, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
 import { recurringCharges, recurringExpenses, recurringRejections, recurringSkips, transactions } from "@/db/schema";
 import { compilePattern } from "@/features/rules/engine";
 import { todayInSaoPaulo } from "@/lib/dates";
-import { matchRecurring, NEAR_DAYS, rejectionKey, skipKey, type MatchExpense, type ReviewItem } from "./match";
+import { candidateRanges, matchRecurring, rejectionKey, skipKey, type MatchExpense, type ReviewItem } from "./match";
 
-function shiftDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
+const matchColumns = {
+  id: transactions.id,
+  accountId: transactions.accountId,
+  date: transactions.date,
+  amount: transactions.amount,
+  normalizedDescription: transactions.normalizedDescription,
+  recurringExpenseId: transactions.recurringExpenseId,
+  recurringChargeId: transactions.recurringChargeId,
+  recurringPeriod: transactions.recurringPeriod,
+};
 
+/**
+ * Everything matching needs: the occurrences already linked, and only the unlinked outflows
+ * inside the ranges where they can still matter (candidateRanges), not the whole history.
+ */
 async function loadMatchInput() {
-  const [expenses, charges] = await Promise.all([
+  const [expenses, charges, linked, rejected, skipped] = await Promise.all([
     db.select().from(recurringExpenses).orderBy(asc(recurringExpenses.createdAt)),
     db.select().from(recurringCharges).orderBy(asc(recurringCharges.createdAt), asc(recurringCharges.id)),
+    db.select(matchColumns).from(transactions).where(isNotNull(transactions.recurringChargeId)),
+    db.select().from(recurringRejections),
+    db.select().from(recurringSkips),
   ]);
   const compiled: (MatchExpense & { categoryId: string | null })[] = expenses.flatMap((e) => {
     const own = charges.flatMap((c) => {
@@ -27,35 +39,29 @@ async function loadMatchInput() {
   });
   if (compiled.length === 0) return null;
 
-  const earliest = compiled.reduce((min, e) => (e.startDate < min ? e.startDate : min), compiled[0]!.startDate);
-  const [rows, rejected, skipped] = await Promise.all([
-    db
-      .select({
-        id: transactions.id,
-        accountId: transactions.accountId,
-        date: transactions.date,
-        amount: transactions.amount,
-        normalizedDescription: transactions.normalizedDescription,
-        recurringExpenseId: transactions.recurringExpenseId,
-        recurringChargeId: transactions.recurringChargeId,
-        recurringPeriod: transactions.recurringPeriod,
-      })
-      .from(transactions)
-      .where(
-        or(
-          isNotNull(transactions.recurringChargeId),
-          and(ne(transactions.amount, 0), gte(transactions.date, shiftDays(earliest, -NEAR_DAYS))),
-        ),
-      ),
-    db.select().from(recurringRejections),
-    db.select().from(recurringSkips),
-  ]);
+  const today = todayInSaoPaulo();
+  const skips = new Set(skipped.map((s) => skipKey(s.recurringExpenseId, s.period)));
+  const ranges = candidateRanges({ expenses: compiled, linked, skips, today });
+  const candidates =
+    ranges.length === 0
+      ? []
+      : await db
+          .select(matchColumns)
+          .from(transactions)
+          .where(
+            and(
+              isNull(transactions.recurringChargeId),
+              // Recurring items are outflows only (matchRecurring ignores the rest).
+              lt(transactions.amount, 0),
+              or(...ranges.map((r) => between(transactions.date, r.from, r.to))),
+            ),
+          );
   return {
     expenses: compiled,
-    transactions: rows,
+    transactions: [...linked, ...candidates],
     rejections: new Set(rejected.map((r) => rejectionKey(r.transactionId, r.recurringExpenseId))),
-    skips: new Set(skipped.map((s) => skipKey(s.recurringExpenseId, s.period))),
-    today: todayInSaoPaulo(),
+    skips,
+    today,
   };
 }
 
