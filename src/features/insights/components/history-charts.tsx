@@ -72,7 +72,7 @@ export function GroupChart({ data, series }: { data: (Row & Record<string, numbe
               const row = payload[0]!.payload as Record<string, number>;
               const rows = series
                 .filter((s) => row[s.key])
-                .reverse()
+                .sort((a, b) => row[b.key]! - row[a.key]!)
                 .map((s) => ({ color: s.color, name: s.name, value: <Money cents={row[s.key]!} /> }));
               const total = series.reduce((sum, s) => sum + (row[s.key] ?? 0), 0);
               return <Box title={label} rows={[...rows, { name: "Total", value: <Money cents={total} /> }]} />;
