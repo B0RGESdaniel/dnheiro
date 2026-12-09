@@ -11,6 +11,11 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => (v ?? "").split(",").map((id) => id.trim()).filter(Boolean)),
+  // Development: logs the database round trips of each page render (src/db/query-log.ts).
+  DEBUG_QUERIES: z
+    .string()
+    .optional()
+    .transform((v) => v === "1"),
 });
 
 export const env = schema.parse(process.env);
