@@ -25,16 +25,16 @@ export function RuleList({ rules, categories }: { rules: RuleListItem[]; categor
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar por padrão ou categoria"
-          className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
+          className="min-w-0 flex-1 bg-transparent text-caption outline-none placeholder:text-faint"
         />
       </label>
       {groups.length === 0 ? (
-        <p className="mt-4 text-[13px] text-muted-foreground">Nenhuma regra encontrada.</p>
+        <p className="mt-4 text-caption text-muted-foreground">Nenhuma regra encontrada.</p>
       ) : (
         <div className="mt-5 space-y-6">
           {groups.map((group) => (
             <section key={group.key} aria-label={group.name}>
-              <h3 className="mb-1 flex items-center gap-2 text-[13px]">
+              <h3 className="mb-1 flex items-center gap-2 text-caption">
                 {group.color ? <ColorPill color={group.color}>{group.name}</ColorPill> : <span className="text-muted-foreground">{group.name}</span>}
                 <span className="text-xs text-muted-foreground">{group.rules.length}</span>
               </h3>
@@ -48,7 +48,7 @@ export function RuleList({ rules, categories }: { rules: RuleListItem[]; categor
                         <button type="button" className="flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left hover:bg-muted">
                           <span className="w-14 shrink-0 text-xs text-muted-foreground">{MATCH_TYPE_LABELS[rule.matchType]}</span>
                           <span className="min-w-0 flex-1">
-                            <code className="block w-fit max-w-full truncate rounded-md border border-border bg-sunken px-2 py-0.5 font-mono text-[12.5px]">{rule.pattern}</code>
+                            <code className="block w-fit max-w-full truncate rounded-md border border-border bg-sunken px-2 py-0.5 font-mono text-xs">{rule.pattern}</code>
                           </span>
                           <span className="text-xs text-muted-foreground">prioridade {rule.priority}</span>
                         </button>

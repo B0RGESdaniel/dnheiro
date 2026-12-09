@@ -117,7 +117,7 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
             <section key={date} aria-label={dayLabel(date)}>
               <h4 className={`flex items-baseline justify-between px-4 ${i === 0 ? "pt-0" : "pt-7"} pb-2 text-sm font-semibold text-muted-foreground tabular-nums`}>
                 <span className="first-letter:uppercase">{dayLabel(date)}</span>
-                <span className="text-[13px] font-normal"><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
+                <span className="text-caption font-normal"><Money cents={dayRows.reduce((sum, r) => (r.original.kind === "transfer" ? sum : sum + r.original.amount), 0)} /></span>
               </h4>
               <ul className="divide-y divide-divider">
                 {dayRows.map((row) => (
@@ -207,7 +207,7 @@ function TransactionRow({
           <span className="truncate">{tx.description}</span>
           <Badges tx={tx} />
         </span>
-        <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-[13px]">
+        <span className="col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:col-start-auto md:row-start-auto md:text-caption">
           {tx.kind === "regular" ? (
             <ColorPill color={category?.color}>{category?.name ?? "Sem categoria"}</ColorPill>
           ) : (
@@ -447,7 +447,7 @@ function BulkBar({
           )}
         </div>
       )}
-      {message && <p className={`pointer-events-auto rounded-lg border border-border bg-popover px-3 py-1.5 text-sm shadow-lg ${message.error ? "text-destructive" : "text-positive"}`}>{message.text}</p>}
+      {message && <p className={`pointer-events-auto rounded-lg border border-border bg-popover px-3 py-1.5 text-sm shadow-lg ${message.error ? "text-negative" : "text-positive"}`}>{message.text}</p>}
     </div>
   );
 }

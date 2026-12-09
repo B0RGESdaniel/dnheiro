@@ -22,10 +22,10 @@ export function InsightCard({
   return (
     <section aria-label={title} className={`min-w-0 rounded-2xl border border-border bg-card p-5 tabular-nums lg:px-7 lg:py-6 ${className ?? ""}`}>
       <div className="flex items-baseline gap-2">
-        <h2 className="text-[15px] font-normal">{title}</h2>
+        <h2 className="t-section">{title}</h2>
         {basis && <span className="text-xs text-muted-foreground">{basis}</span>}
         {link && (
-          <Link href={link.href} className="ml-auto flex items-center gap-0.5 text-[13px] text-muted-foreground hover:text-foreground">
+          <Link href={link.href} className="ml-auto flex items-center gap-0.5 text-caption text-muted-foreground hover:text-foreground">
             {link.label}
             <ChevronRight aria-hidden className="size-3.5" />
           </Link>
@@ -65,7 +65,7 @@ const DOT = { alert: "bg-negative", warn: "bg-warning", good: "bg-positive", inf
 export function Insights({ items }: { items: Insight[] }) {
   if (items.length === 0) return null;
   return (
-    <ul className="mt-4 space-y-1.5 text-[13px]">
+    <ul className="mt-4 space-y-1.5 text-caption">
       {items.map((i, n) => (
         <li key={n} className="flex items-baseline gap-2">
           <span aria-hidden className={`size-1.5 shrink-0 translate-y-[-1px] rounded-full ${DOT[i.severity]}`} />

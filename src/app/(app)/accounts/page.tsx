@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/empty-state";
 import Link from "next/link";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
@@ -158,7 +159,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
               Contas <span><Money cents={cashAccounts.reduce((s, a) => s + (a.balance ?? 0), 0)} /></span>
             </h2>
             {cashAccounts.length === 0 ? (
-              <p className="mt-2 text-[13px] text-muted-foreground">Nenhuma conta corrente.</p>
+              <EmptyState className="mt-2">Nenhuma conta corrente.</EmptyState>
             ) : (
               <ul className="mt-3">
                 {cashAccounts.map((account) => (
@@ -182,7 +183,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
               Cartões <span>a pagar <Money cents={toPay} /></span>
             </h2>
             {cards.length === 0 ? (
-              <p className="mt-2 text-[13px] text-muted-foreground">Nenhum cartão.</p>
+              <EmptyState className="mt-2">Nenhum cartão.</EmptyState>
             ) : (
               <ul className="mt-3">
                 {cards.map((card) => (
@@ -340,7 +341,7 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
         {points.length > 1 ? (
           <BalanceChart data={points} />
         ) : (
-          <p className="text-[13px] text-muted-foreground">O gráfico do saldo aparece depois de duas sincronizações em dias diferentes.</p>
+          <p className="text-caption text-muted-foreground">O gráfico do saldo aparece depois de duas sincronizações em dias diferentes.</p>
         )}
       </PanelSection>
       <PanelSection>
@@ -359,7 +360,7 @@ async function AccountDetail({ account, points }: { account: AccountOverview; po
       <PanelSection
         title="Transações"
         aside={
-          <Link href={`/transactions?account=${account.id}`} className="text-[13px] text-primary hover:underline">
+          <Link href={`/transactions?account=${account.id}`} className="text-caption text-primary hover:underline">
             Ver todas ›
           </Link>
         }
@@ -520,7 +521,7 @@ async function CardDetail({
           aside={
             <Link
               href={`/transactions?account=${card.id}&bill=${bill ? bill.id : OPEN_BILL}`}
-              className="text-[13px] text-primary hover:underline"
+              className="text-caption text-primary hover:underline"
             >
               Ver todas ›
             </Link>

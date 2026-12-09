@@ -210,7 +210,7 @@ export function RuleForm({ categories, rule, defaults, onDone, inline = false }:
 }
 
 function PatternTest({ result }: { result: PatternTestResult }) {
-  if (!result.ok) return <p className="text-xs text-destructive">{result.error}</p>;
+  if (!result.ok) return <p className="text-xs text-negative">{result.error}</p>;
   if (result.matches === 0) return <p className="text-xs text-muted-foreground">Não casa com nenhuma descrição existente.</p>;
   return (
     <p className="text-xs text-muted-foreground">

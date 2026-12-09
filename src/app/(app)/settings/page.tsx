@@ -29,7 +29,7 @@ export default function SettingsPage() {
         </SyncPanel>
         <section aria-label="Importar arquivo" className="card">
           <h2 className="t-section">Importar arquivo</h2>
-          <p className="mt-1.5 mb-4 text-[13px] text-muted-foreground">
+          <p className="mt-1.5 mb-4 text-caption text-muted-foreground">
             Extratos e faturas do C6 e do Nubank (CSV) ou qualquer OFX. Reimportar o mesmo arquivo não duplica nada.
           </p>
           <Suspense fallback={<Loading />}>
@@ -69,7 +69,7 @@ export default function SettingsPage() {
 
 async function SignedIn() {
   const session = await requireSession();
-  return <span className="text-[13px] text-muted-foreground">{session.user?.email}</span>;
+  return <span className="text-caption text-muted-foreground">{session.user?.email}</span>;
 }
 
 function Loading() {
@@ -136,7 +136,7 @@ function Tags({ projects }: { projects: ProjectListItem[] }) {
       <ProjectList projects={active} today={today} />
       {done.length > 0 && (
         <details className="mt-2 border-t border-divider pt-3">
-          <summary className="cursor-pointer text-[13px] font-medium text-soft">Concluídas ({done.length})</summary>
+          <summary className="cursor-pointer text-caption font-medium text-soft">Concluídas ({done.length})</summary>
           <ProjectList projects={done} today={today} />
         </details>
       )}
@@ -166,7 +166,7 @@ async function BankReads() {
             <span className="block truncate text-xs text-muted-foreground">{bank.names.join(" · ")}</span>
           </span>
           <span className="text-right text-xs text-muted-foreground">
-            <b className="block text-[13px] font-medium text-foreground tabular-nums">
+            <b className="block text-caption font-medium text-foreground tabular-nums">
               {bank.read ? formatDateTime(bank.read) : "—"}
             </b>
             última leitura do banco

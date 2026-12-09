@@ -54,7 +54,7 @@ function SplitLoader({ transactionId, onClose }: { transactionId: string; onClos
         </DialogDescription>
       </DialogHeader>
       {error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <p className="text-sm text-negative">{error}</p>
       ) : state ? (
         <SplitForm state={state} onClose={onClose} />
       ) : (
@@ -206,7 +206,7 @@ function SplitForm({ state, onClose }: { state: SplitState; onClose: () => void 
             {received > 0 && ` · ${KIND_LABELS[splitKind({ received, total, sameCard })]}`}
           </span>
         </div>
-        {overInflow && <p className="text-xs text-destructive">Uma entrada não pode abater mais do que tem livre.</p>}
+        {overInflow && <p className="text-xs text-negative">Uma entrada não pode abater mais do que tem livre.</p>}
         {candidates.length === 0 ? (
           <p className="text-muted-foreground">Nenhuma entrada perto da data da despesa. Quando ela chegar, vincule aqui (a Revisão pergunta se o valor for o que falta).</p>
         ) : (

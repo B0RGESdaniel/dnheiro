@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/empty-state";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -216,7 +217,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
       </ul>
       {idle.length > 0 && (
         <details className="group/idle">
-          <summary className="cursor-pointer py-2.5 text-[13px] text-muted-foreground marker:text-faint">
+          <summary className="cursor-pointer py-2.5 text-caption text-muted-foreground marker:text-faint">
             {idle.length} sem gasto no mês
           </summary>
           <ul>
@@ -229,7 +230,7 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
 
       <h3 className="t-section pt-11 pb-3">Fora do gasto</h3>
       {data.excluded.length === 0 ? (
-        <p className="pt-2.5 text-[13px] text-muted-foreground">Nenhuma.</p>
+        <EmptyState className="pt-2.5">Nenhuma categoria fora do gasto.</EmptyState>
       ) : (
         <ul className="text-muted-foreground">
           {data.excluded.map((k) => (
@@ -395,7 +396,7 @@ function TransactionRows({ items, total, month, href }: { items: CategoryTransac
       count={total}
       aside={
         total > 0 && (
-          <Link href={href} className="text-[13px] text-primary hover:underline">
+          <Link href={href} className="text-caption text-primary hover:underline">
             Ver todas ›
           </Link>
         )

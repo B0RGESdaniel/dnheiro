@@ -41,7 +41,7 @@ export function MakeRecurring({
   return (
     <>
       {children({ onClick: start, disabled: pending })}
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {error && <span className="text-xs text-negative">{error}</span>}
       <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>

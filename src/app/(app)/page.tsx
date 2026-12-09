@@ -131,12 +131,12 @@ function Cell({ className, children }: { className?: string; children: ReactNode
 function CellTitle({ title, count, link, className }: { title: string; count?: number; link?: { href: string; label: string }; className?: string }) {
   return (
     <div className={`flex items-baseline justify-between gap-2 ${className ?? ""}`}>
-      <h2 className="text-[15px] font-normal">
+      <h2 className="t-section">
         {title}
         {count !== undefined && <span className="ml-1.5 text-muted-foreground tabular-nums">{count}</span>}
       </h2>
       {link && (
-        <Link href={link.href} className="flex items-center gap-0.5 text-[13px] text-muted-foreground hover:text-foreground">
+        <Link href={link.href} className="flex items-center gap-0.5 text-caption text-muted-foreground hover:text-foreground">
           {link.label}
           <ChevronRight aria-hidden className="size-3.5" />
         </Link>
@@ -168,14 +168,14 @@ function SpentCell({ data, daily, days, className }: { data: CategoryMonthData; 
           {budget > 0 && <span className="text-xl text-muted-foreground">{over ? "acima" : "restantes"}</span>}
         </div>
         {budget === 0 ? (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             gasto no mês ·{" "}
             <Link href={link.href} className="text-primary hover:underline">
               Defina orçamentos em Categorias
             </Link>
           </p>
         ) : (
-          <p className="text-[13px] text-muted-foreground tabular-nums">
+          <p className="text-caption text-muted-foreground tabular-nums">
             de <Money cents={budget} /> orçados
           </p>
         )}
@@ -227,7 +227,7 @@ function IncomeCell({ month, total, items }: { month: YearMonth; total: number; 
   return (
     <Cell>
       <CellTitle title="Entradas do mês" link={{ href: `/transactions?${new URLSearchParams({ m: month, kind: "income" })}`, label: "Transações" }} />
-      <Figure cents={total} className={`mt-4 block text-[36px] leading-none tracking-[-0.035em] ${total > 0 ? "text-positive" : "text-muted-foreground"}`} />
+      <Figure cents={total} className={`mt-4 t-figure block ${total > 0 ? "text-positive" : "text-muted-foreground"}`} />
       {items.length === 0 ? (
         <p className="mt-3.5 pb-3 text-sm text-muted-foreground">Nenhuma entrada ainda.</p>
       ) : (

@@ -59,7 +59,7 @@ export function TransactionQuestions({
           <Question question={q} transactionId={transactionId} amount={amount} pending={pending} answer={(action) => answer(q.key, action)} />
         </Callout>
       ))}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p className="text-sm text-negative">{error}</p>}
     </div>
   );
 }

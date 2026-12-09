@@ -129,7 +129,7 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
           </section>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider px-5 py-3 text-[13px] lg:px-7">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider px-5 py-3 text-caption lg:px-7">
         <nav aria-label="Páginas de A revisar" className="flex items-center gap-1.5 text-muted-foreground tabular-nums">
           <PageLink page={page - 1} disabled={page <= 1} label="Página anterior">
             ‹
@@ -152,7 +152,7 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
           </Button>
         </div>
       </div>
-      {error && <p className="px-5 py-2 text-sm text-destructive lg:px-7">{error}</p>}
+      {error && <p className="px-5 py-2 text-sm text-negative lg:px-7">{error}</p>}
 
       {open && (
         <PanelFrame open overlay label="Detalhe da transação">
@@ -250,7 +250,7 @@ function ReviewRow({
             <span
               title={`Pergunta: ${question}`}
               aria-label="Tem pergunta"
-              className="grid size-4 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-medium text-primary ring-1 ring-primary/30"
+              className="grid size-4 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-medium text-primary ring-1 ring-primary/30"
             >
               ?
             </span>
@@ -268,7 +268,7 @@ function ReviewRow({
         </span>
       </button>
       {tx.kind !== "regular" ? (
-        <span className="truncate px-2.5 text-[13px] text-muted-foreground max-sm:hidden">{kindLabel(tx)}</span>
+        <span className="truncate px-2.5 text-caption text-muted-foreground max-sm:hidden">{kindLabel(tx)}</span>
       ) : (
         <CategoryPicker value={categoryId} categories={categories} disabled={disabled} label={`Categoria de ${tx.description}`} onChange={onCategory} />
       )}
@@ -311,7 +311,7 @@ function CategoryPicker({
       pill
       searchable
       options={categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))}
-      className="h-8 w-full gap-2 border-transparent bg-transparent px-2.5 text-[13px] text-soft shadow-none hover:border-input hover:bg-card data-[size=default]:h-8 max-sm:hidden dark:bg-transparent [&_svg]:size-3 [&_svg]:text-faint"
+      className="h-8 w-full gap-2 border-transparent bg-transparent px-2.5 text-caption text-soft shadow-none hover:border-input hover:bg-card data-[size=default]:h-8 max-sm:hidden dark:bg-transparent [&_svg]:size-3 [&_svg]:text-faint"
     />
   );
 }

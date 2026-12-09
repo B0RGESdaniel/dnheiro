@@ -93,7 +93,7 @@ export type MoneyLink = { href: string; name: string; color: string; sub?: strin
 export function MoneyLinks({ links }: { links: MoneyLink[] }) {
   const { isMobile, setOpenMobile } = useSidebar();
   return (
-    <ul className="text-[13px] tabular-nums">
+    <ul className="text-caption tabular-nums">
       {links.map((link) => (
         <li key={link.href}>
           <Link

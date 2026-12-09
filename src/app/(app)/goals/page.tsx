@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/empty-state";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
@@ -82,9 +83,9 @@ async function GoalsView({ searchParams }: Pick<PageProps<"/goals">, "searchPara
           <section aria-label="Metas" className="flat text-row tabular-nums">
             {newHoldings.length > 0 && <NewHoldingsNotice holdings={newHoldings} view={view} />}
             <ListHead title="Ativas" note={active.length > 0 ? <><Money cents={overview.totals.saved} /> de <Money cents={overview.totals.target} /></> : undefined} first />
-            {active.length === 0 ? <Empty>Nenhuma. Crie uma meta e aloque aplicações nela.</Empty> : <ul>{active.map(row)}</ul>}
+            {active.length === 0 ? <EmptyState className="py-1.5">Nenhuma meta ativa. Crie uma e aloque aplicações nela.</EmptyState> : <ul>{active.map(row)}</ul>}
             <ListHead title="Prontas para gastar" />
-            {ready.length === 0 ? <Empty>Nenhuma. Uma meta fica pronta quando o guardado chega ao valor dela.</Empty> : <ul>{ready.map(row)}</ul>}
+            {ready.length === 0 ? <EmptyState className="py-1.5">Nenhuma meta pronta. Uma meta fica pronta quando o guardado chega ao valor dela.</EmptyState> : <ul>{ready.map(row)}</ul>}
             {archived.length > 0 ? (
               <details>
                 <summary className="mt-11 mb-3 flex cursor-pointer items-baseline gap-2 t-section">
@@ -150,17 +151,13 @@ function ListHead({ title, note, first }: { title: string; note?: ReactNode; fir
   );
 }
 
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-1.5 text-[13px] text-muted-foreground">{children}</p>;
-}
-
 function NewHoldingsNotice({ holdings, view }: { holdings: NewHolding[]; view: View }) {
   const [first] = holdings;
   return (
     <Link
       href={hrefFor(view, { kind: "holding", id: first!.id })}
       scroll={false}
-      className="mb-4 flex items-center gap-2.5 rounded-lg border border-dashed border-primary/45 bg-brand-soft/50 px-3 py-2.5 text-[13px] hover:bg-brand-soft"
+      className="mb-4 flex items-center gap-2.5 rounded-lg border border-dashed border-primary/45 bg-brand-soft/50 px-3 py-2.5 text-caption hover:bg-brand-soft"
     >
       <ColorDot color="var(--primary)" className="size-2" />
       <span className="min-w-0 truncate">

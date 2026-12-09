@@ -76,7 +76,7 @@ export function HoldingGoalProp({ holding, label, goals }: { holding: HoldingOpt
             <DialogDescription>A aplicação inteira acompanha o saldo e o rendimento; uma parte é um valor fixo. Para tirar de uma meta, abra a meta.</DialogDescription>
           </DialogHeader>
           {taken ? (
-            <p className="text-[13px] text-muted-foreground">Ela já é inteira de uma meta.</p>
+            <p className="text-caption text-muted-foreground">Ela já é inteira de uma meta.</p>
           ) : (
             <div className="grid gap-2">
               <OptionSelect
@@ -279,13 +279,13 @@ export function NewHoldingChoice({ investmentId, balance, goals, onDone }: { inv
             type="button"
             aria-pressed={goalId === g.id}
             onClick={() => setGoalId(g.id)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] ${goalId === g.id ? "border-primary bg-brand-soft text-primary" : "border-border hover:border-primary"}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption ${goalId === g.id ? "border-primary bg-brand-soft text-primary" : "border-border hover:border-primary"}`}
           >
             <ColorDot color={g.color} className="size-2" />
             {g.name}
           </button>
         ))}
-        {goals.length === 0 && <p className="text-[13px] text-muted-foreground">Nenhuma meta ativa ainda.</p>}
+        {goals.length === 0 && <p className="text-caption text-muted-foreground">Nenhuma meta ativa ainda.</p>}
       </div>
       {goalId && <AmountChoice whole={whole} setWhole={setWhole} amount={amount} setAmount={setAmount} max={balance} />}
       {error && <p className="text-xs text-negative">{error}</p>}

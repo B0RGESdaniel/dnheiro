@@ -68,7 +68,7 @@ export function BillPayments({ bill }: { bill: BillListItem }) {
   const visible = showAll || exact.length === 0 ? (candidates ?? []) : exact;
 
   return (
-    <div className={`space-y-1.5 text-[13px] ${pending ? "opacity-60" : ""}`}>
+    <div className={`space-y-1.5 text-caption ${pending ? "opacity-60" : ""}`}>
       {bill.paidAmount > 0 && owed > 0 && (
         <p className="text-xs text-warning">
           Falta pagar <Money cents={owed} />
@@ -90,7 +90,7 @@ export function BillPayments({ bill }: { bill: BillListItem }) {
         </ul>
       )}
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p className="text-sm text-negative">{error}</p>}
 
       {bill.status !== "paid" && candidates === null && (
         <Button variant="outline" size="sm" onClick={openCandidates} disabled={pending}>

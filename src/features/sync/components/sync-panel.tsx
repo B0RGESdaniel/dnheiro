@@ -52,7 +52,7 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-48 flex-1">
           <h2 className="t-section">Open Finance</h2>
-          <p className="mt-1.5 text-[13px] text-muted-foreground">
+          <p className="mt-1.5 text-caption text-muted-foreground">
             O Meu Pluggy relê os bancos a cada 24h. Sincronizar traz o que for novo; repetir não duplica.
           </p>
         </div>
@@ -93,7 +93,7 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
             : "Sincronização cancelada. As contas já processadas foram gravadas; a que estava em andamento termina de ser gravada inteira."}
         </p>
       )}
-      {state.status === "error" && !pending && <p className="text-sm text-destructive">{state.message}</p>}
+      {state.status === "error" && !pending && <p className="text-sm text-negative">{state.message}</p>}
       {state.status === "done" && !pending && (
         <p className="rounded-md bg-positive-soft px-3 py-2 text-sm text-positive">
           {run?.cancelled ? "Sincronização interrompida" : "Sincronizado"}: {totalNew} transações novas
@@ -111,7 +111,7 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
         </p>
       )}
       {run?.investments?.error && !pending && (
-        <p className="text-sm text-destructive">Investimentos: {run.investments.error}</p>
+        <p className="text-sm text-negative">Investimentos: {run.investments.error}</p>
       )}
       {state.status === "preview" && !pending && run?.investments && !run.investments.error && (
         <p className="text-sm text-soft">
@@ -136,7 +136,7 @@ export function SyncPanel({ children }: { children?: ReactNode }) {
               <p>
                 <span className="font-medium">{r.accountName}</span>
                 {r.error ? (
-                  <span className="ml-2 text-destructive">{r.error}</span>
+                  <span className="ml-2 text-negative">{r.error}</span>
                 ) : (
                   <span className="ml-2 text-soft">
                     {r.newCount} novas · {r.existingCount} já existentes

@@ -15,7 +15,7 @@ export function DistributionBar({ slices, view }: { slices: Slice[]; view: Alloc
           <span key={s.label} className={shade(i)} style={{ width: `${s.share * 100}%` }} title={`${s.label}: ${formatBRL(s.total)}`} />
         ))}
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-caption">
         {slices.map((s, i) => (
           <li key={s.label} className="flex items-center gap-1.5">
             <span className={`size-2.5 shrink-0 rounded-full ${shade(i)}`} />

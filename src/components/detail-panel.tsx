@@ -136,7 +136,7 @@ export function PanelTop({
   if (aside)
     return (
       <div className="grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto_auto] items-start gap-x-6 gap-y-1.5">
-        <div className="col-start-1 mb-0.5 flex min-h-5 min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">{kicker}</div>
+        <div className="col-start-1 mb-0.5 flex min-h-5 min-w-0 items-center gap-1.5 text-caption text-muted-foreground">{kicker}</div>
         {nameLine}
         <div className="col-start-1 mt-1.5 flex min-w-0 flex-wrap gap-2">{meta}</div>
         {aside}
@@ -146,7 +146,7 @@ export function PanelTop({
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-1.5">
       {(kicker || label) && (
         <>
-          <div className="mb-0.5 flex min-h-5 min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">{kicker}</div>
+          <div className="mb-0.5 flex min-h-5 min-w-0 items-center gap-1.5 text-caption text-muted-foreground">{kicker}</div>
           <p className="mb-0.5 self-end text-right text-xs text-muted-foreground">{label}</p>
         </>
       )}
@@ -164,7 +164,7 @@ export function PanelTop({
 
 /** A chip under the panel's name (a transaction's tag, its installment); `empty` is dashed and muted. */
 export const metaChip = (empty = false) =>
-  `inline-flex h-[26px] w-auto max-w-full items-center gap-1.5 rounded-full border border-input bg-transparent px-2.5 text-[12.5px] tabular-nums shadow-none outline-none dark:bg-transparent dark:hover:bg-muted hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-[size=sm]:h-[26px] ${empty ? "border-dashed text-muted-foreground" : "text-foreground"}`;
+  `inline-flex h-[26px] w-auto max-w-full items-center gap-1.5 rounded-full border border-input bg-transparent px-2.5 text-xs tabular-nums shadow-none outline-none dark:bg-transparent dark:hover:bg-muted hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-[size=sm]:h-[26px] ${empty ? "border-dashed text-muted-foreground" : "text-foreground"}`;
 
 /**
  * The item's attributes as blocks, two per row: the label above, the value below. A value that edits is a
@@ -172,7 +172,7 @@ export const metaChip = (empty = false) =>
  * arrow (`<ChipValue link>`), a read-only one plain text.
  */
 export function PanelBlocks({ children }: { children: ReactNode }) {
-  return <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 text-[13px]">{children}</dl>;
+  return <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 text-caption">{children}</dl>;
 }
 
 export function PanelBlock({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
@@ -186,11 +186,11 @@ export function PanelBlock({ label, wide = false, children }: { label: string; w
 
 /** A block's editable value: a bordered chip, dashed and muted when empty. Also a select's trigger. */
 export const chipClass = (empty = false) =>
-  `inline-flex h-8 w-auto max-w-full min-w-0 items-center gap-2 rounded-lg border border-input pr-2 pl-2.5 text-[13px] tabular-nums shadow-none outline-none hover:bg-muted dark:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-[size=sm]:h-8 ${empty ? "border-dashed bg-transparent text-muted-foreground dark:bg-transparent" : "bg-sunken text-foreground dark:bg-sunken"}`;
+  `inline-flex h-8 w-auto max-w-full min-w-0 items-center gap-2 rounded-lg border border-input pr-2 pl-2.5 text-caption tabular-nums shadow-none outline-none hover:bg-muted dark:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-[size=sm]:h-8 ${empty ? "border-dashed bg-transparent text-muted-foreground dark:bg-transparent" : "bg-sunken text-foreground dark:bg-sunken"}`;
 
 /** A category select in a block: the pill alone, with its chevron. */
 export const pillTrigger =
-  "h-8 w-auto max-w-full gap-1.5 border-0 bg-transparent px-0 text-[13px] shadow-none hover:bg-transparent dark:bg-transparent dark:hover:bg-transparent data-[size=sm]:h-8";
+  "h-8 w-auto max-w-full gap-1.5 border-0 bg-transparent px-0 text-caption shadow-none hover:bg-transparent dark:bg-transparent dark:hover:bg-transparent data-[size=sm]:h-8";
 
 /** A chip's content; `link` adds the arrow of something that leads elsewhere. */
 export function ChipValue({ dot, link = false, children }: { dot?: string | null; link?: boolean; children: ReactNode }) {
@@ -316,7 +316,7 @@ export function PanelTxRows({ rows, empty, format = "brl" }: { rows: PanelTxRow[
 /** Members shown by name and color only, as pills (a group's categories). */
 export function PanelChips({ items }: { items: { id: string; name: string; color: string | null }[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-2 gap-y-2 text-[13px]">
+    <ul className="flex flex-wrap gap-x-2 gap-y-2 text-caption">
       {items.map((i) => (
         <li key={i.id} className="flex min-w-0">
           <ColorPill color={i.color}>{i.name}</ColorPill>

@@ -13,7 +13,7 @@ export function InvestmentToggle({ accountId, value }: { accountId: string; valu
   const { pending, error, run } = useRun();
   return (
     <span className="flex items-center gap-2">
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {error && <span className="text-xs text-negative">{error}</span>}
       <OptionSelect
         aria-label="Conta como investimento"
         size="sm"

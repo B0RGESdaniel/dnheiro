@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/empty-state";
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { AccountName } from "@/features/accounts/components/account-name";
@@ -187,7 +188,7 @@ function RecurringRow({
     <li>
       <Link href={hrefFor(selected ? null : { kind: "recurring", id: item.id })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(REC_ROW, selected)}>
         <NameCell name={item.name} category={item.categoryName ? { name: item.categoryName, color: item.categoryColor } : null} />
-        <span className={`flex items-center justify-end gap-1 text-[13px] ${exception ? "text-warning" : "text-muted-foreground"}`}>
+        <span className={`flex items-center justify-end gap-1 text-caption ${exception ? "text-warning" : "text-muted-foreground"}`}>
           {paid && <Check role="img" aria-label="pago" strokeWidth={2.5} className="size-3.5 shrink-0 text-positive" />}
           {when}
         </span>
@@ -231,7 +232,7 @@ function RecurringList({ overview, selection }: { overview: ReturnType<typeof re
   const future = overview.future.filter((f) => !yearlyNow.some((r) => r.item.id === f.item.id));
   const yearlyCount = yearlyNow.length + future.length;
   const { ended } = overview;
-  if (monthly.length + yearlyCount + ended.length === 0) return <p className="px-3 text-sm text-muted-foreground">Nenhum recorrente ainda.</p>;
+  if (monthly.length + yearlyCount + ended.length === 0) return <EmptyState className="px-3">Nenhum recorrente ainda.</EmptyState>;
   return (
     <>
       {monthly.length > 0 && (
@@ -287,7 +288,7 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
         columns={[{ label: "Progresso" }, { label: "Termina", mobile: false }, { label: "Parcela" }]}
       />
       {plans.length === 0 ? (
-        <p className="px-3 pt-2.5 text-[13px] text-muted-foreground">Nenhuma compra parcelada em andamento.</p>
+        <EmptyState className="px-3 pt-2.5">Nenhuma compra parcelada em andamento.</EmptyState>
       ) : (
         <ul>
           {plans.map((p) => {
@@ -299,7 +300,7 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
                 <Link href={hrefFor(selected ? null : { kind: "plan", key: p.key })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(PLAN_ROW, selected)}>
                   <NameCell name={p.description} category={category ?? null} />
                   <Progress current={current} total={p.total} />
-                  <span className="text-right text-[13px] text-muted-foreground max-sm:hidden">{shortMonth(p.upcoming.at(-1)!.date)}</span>
+                  <span className="text-right text-caption text-muted-foreground max-sm:hidden">{shortMonth(p.upcoming.at(-1)!.date)}</span>
                   <span className="text-right font-semibold">
                     <Money cents={p.amount} format="amount" />
                   </span>
@@ -320,7 +321,7 @@ function Progress({ current, total }: { current: number; total: number }) {
       <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-bar-soft max-sm:hidden">
         <span className="block h-full rounded-full bg-bar-muted" style={{ width: `${(current / total) * 100}%` }} />
       </span>
-      <span aria-hidden className="min-w-[2.6rem] text-right text-[13px] text-soft">
+      <span aria-hidden className="min-w-[2.6rem] text-right text-caption text-soft">
         {current}/{total}
       </span>
     </span>
@@ -413,7 +414,7 @@ async function PlanDetail({ plan, categories, today }: { plan: InstallmentPlanWi
         title="Já lançadas"
         count={seen.length}
         aside={
-          <Link href={`/accounts?card=${plan.accountId}`} className="text-[13px] text-primary hover:underline">
+          <Link href={`/accounts?card=${plan.accountId}`} className="text-caption text-primary hover:underline">
             Ver faturas ›
           </Link>
         }

@@ -195,7 +195,7 @@ function CategoryPill({ item, categories }: { item: RecurringListItem; categorie
   return (
     <>
       {item.categoryName ? (
-        <button type="button" className="flex min-w-0 items-center gap-1.5 rounded-full text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50" onClick={() => setOpen(true)}>
+        <button type="button" className="flex min-w-0 items-center gap-1.5 rounded-full text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring/50" onClick={() => setOpen(true)}>
           <ColorPill color={item.categoryColor}>{item.categoryName}</ColorPill>
           <ChevronDown className="size-3.5 shrink-0 text-faint" aria-hidden />
         </button>
@@ -470,7 +470,7 @@ function Timeline({ points, currentYear }: { points: TimelinePoint[]; currentYea
               />
             )}
             <span aria-hidden className={`relative size-3 rounded-full bg-card ${DOT[p.state]}`} />
-            <span className={`text-[11px] ${p.state === "current" ? "text-foreground" : "text-muted-foreground"}`}>{periodShort(p.period, currentYear)}</span>
+            <span className={`text-xs ${p.state === "current" ? "text-foreground" : "text-muted-foreground"}`}>{periodShort(p.period, currentYear)}</span>
             <span className="sr-only">{STATE_LABEL[p.state]}</span>
           </li>
         );

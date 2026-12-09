@@ -126,7 +126,7 @@ export function BudgetFigure({ monthShort, label, figure, note }: { monthShort: 
         <span className="t-panel-figure whitespace-nowrap">{figure}</span>
       )}
       <span className="text-xs whitespace-nowrap text-soft">
-        {!edit?.editing ? note : edit.error && <span className="text-destructive">{edit.error}</span>}
+        {!edit?.editing ? note : edit.error && <span className="text-negative">{edit.error}</span>}
       </span>
     </div>
   );

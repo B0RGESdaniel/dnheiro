@@ -14,7 +14,7 @@ const toneOf = (balance: number): BalanceLow["tone"] => (balance < 0 ? "negative
 const TONE_TEXT = { negative: "text-negative", warning: "text-warning", plain: "" } as const;
 
 function Limited({ children }: { children: ReactNode }) {
-  return <p className="mt-4 rounded-lg bg-sunken px-3 py-6 text-center text-[13px] text-muted-foreground">{children}</p>;
+  return <p className="mt-4 rounded-lg bg-sunken px-3 py-6 text-center text-caption text-muted-foreground">{children}</p>;
 }
 
 export async function ProjectionsView({ tabs }: { tabs: ReactNode }) {
@@ -43,7 +43,7 @@ export async function ProjectionsView({ tabs }: { tabs: ReactNode }) {
         </span>
       </div>
       {!estimated && (
-        <p className="rounded-lg bg-sunken px-3 py-2 text-[13px] text-soft">
+        <p className="rounded-lg bg-sunken px-3 py-2 text-caption text-soft">
           Ainda não há meses fechados com renda e gasto para estimar o futuro. Os compromissos conhecidos (recorrentes, parcelas e faturas) aparecem mesmo assim.
         </p>
       )}
@@ -79,8 +79,8 @@ export async function ProjectionsView({ tabs }: { tabs: ReactNode }) {
         <PlanCard p={p} insights={plan ? pick(plan, "plan") : []} />
         <GoalsCard p={p} />
 
-        <section aria-label="Premissas" className="text-[13px] text-soft lg:col-span-2">
-          <h2 className="text-[15px] font-normal text-foreground">Premissas</h2>
+        <section aria-label="Premissas" className="text-caption text-soft lg:col-span-2">
+          <h2 className="t-section">Premissas</h2>
           <ul className="mt-3 list-disc space-y-1.5 pl-5">
             <li>
               Renda estimada:{" "}
@@ -139,7 +139,7 @@ function BalanceCard({ p, insights }: { p: P; insights: Insight[] }) {
               <Money cents={lowest.balance} />
             </span>
           </div>
-          <p className="mt-2 text-[13px] text-soft">
+          <p className="mt-2 text-caption text-soft">
             menor saldo previsto, em {formatYearMonth(lowest.month)} · hoje <Money cents={p.balance.today} /> nas contas correntes
           </p>
           <Insights items={insights} />
@@ -178,10 +178,10 @@ function CommitCard({ p, next }: { p: P; next: YearMonth }) {
     <InsightCard title="Renda comprometida" basis="recorrentes + parcelas" link={{ href: "/recurring", label: "Recorrentes" }}>
       <div className="mt-4 flex flex-wrap items-end gap-x-10 gap-y-4">
         <div>
-          <span className="text-[36px] leading-none font-light tracking-[-0.035em]">
+          <span className="t-figure">
             {monthly ? pctText(share(nextRow.total)!) : <Money cents={nextRow.total} />}
           </span>
-          <p className="mt-2 text-[13px] text-soft">
+          <p className="mt-2 text-caption text-soft">
             {monthly ? (
               <>
                 <Money cents={nextRow.total} /> de <Money cents={monthly} /> estimados em {monthName(next)}
@@ -195,7 +195,7 @@ function CommitCard({ p, next }: { p: P; next: YearMonth }) {
           <span className="text-[28px] leading-none font-light tracking-[-0.035em]">
             {monthly ? pctText(share(lastRow.total)!) : <Money cents={lastRow.total} />}
           </span>
-          <p className="mt-2 text-[13px] text-soft">em {monthName(lastRow.month)}</p>
+          <p className="mt-2 text-caption text-soft">em {monthName(lastRow.month)}</p>
         </div>
       </div>
       <div className="mt-5">
@@ -324,21 +324,21 @@ function GoalsCard({ p }: { p: P }) {
         <>
           <div className="mt-4 flex flex-wrap items-end gap-x-10 gap-y-4">
             <div>
-              <span className={`text-[36px] leading-none font-light tracking-[-0.035em] ${first.capacity < 0 ? "text-negative" : ""}`}>
+              <span className={`t-figure ${first.capacity < 0 ? "text-negative" : ""}`}>
                 <Money cents={first.capacity} />
               </span>
-              <span className="ml-1.5 text-[15px] text-muted-foreground">/mês</span>
-              <p className="mt-2 text-[13px] text-soft">dá para guardar em {monthName(months[0]!.month)}</p>
+              <span className="ml-1.5 text-group text-muted-foreground">/mês</span>
+              <p className="mt-2 text-caption text-soft">dá para guardar em {monthName(months[0]!.month)}</p>
             </div>
             <div>
               <span className="text-[28px] leading-none font-light tracking-[-0.035em]">
                 <Money cents={first.need} />
               </span>
-              <span className="ml-1.5 text-[15px] text-muted-foreground">/mês</span>
-              <p className="mt-2 text-[13px] text-soft">as metas pedem</p>
+              <span className="ml-1.5 text-group text-muted-foreground">/mês</span>
+              <p className="mt-2 text-caption text-soft">as metas pedem</p>
             </div>
           </div>
-          <p className={`mt-3 text-[13px] ${gap < 0 ? "text-negative" : "text-positive"}`}>
+          <p className={`mt-3 text-caption ${gap < 0 ? "text-negative" : "text-positive"}`}>
             {gap < 0 ? "Faltam" : "Sobram"} <Money cents={Math.abs(gap)} />
             /mês para o conjunto das metas
           </p>

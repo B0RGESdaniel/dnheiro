@@ -187,7 +187,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
 
         <InsightCard title="Gasto" basis="competência" link={{ href: "/categories", label: "Categorias" }}>
           <Figure cents={now.spent} />
-          <p className="mt-2 text-[13px] text-soft">
+          <p className="mt-2 text-caption text-soft">
             média <Money cents={Math.round(now.spent / months)} />
             /mês
             {prev && (
@@ -223,7 +223,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
 
         <InsightCard title="Renda" basis="caixa" link={{ href: `/transactions?${new URLSearchParams({ ...range, kind: "income" })}`, label: "Transações" }}>
           <Figure cents={now.income} className={now.income > 0 ? "text-positive" : "text-muted-foreground"} />
-          <p className="mt-2 text-[13px] text-soft">
+          <p className="mt-2 text-caption text-soft">
             média <Money cents={Math.round(now.income / months)} />
             /mês
             {prev && (
@@ -249,8 +249,8 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
         <InsightCard title="Taxa de poupança" basis="resultado ÷ renda" link={{ href: "/investments", label: "Investimentos" }}>
           <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
             <div>
-              <span className="text-[36px] leading-none font-light tracking-[-0.035em]">{now.savingsRate === null ? "—" : pctText(now.savingsRate)}</span>
-              <p className="mt-2 text-[13px] text-soft">
+              <span className="t-figure">{now.savingsRate === null ? "—" : pctText(now.savingsRate)}</span>
+              <p className="mt-2 text-caption text-soft">
                 {now.savingsRate === null ? (
                   "sem renda no período"
                 ) : (
@@ -265,7 +265,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
               <span className="text-[28px] leading-none font-light tracking-[-0.035em]">
                 <Money cents={now.invested} />
               </span>
-              <p className="mt-2 text-[13px] text-soft">aplicado de fato (compras − resgates)</p>
+              <p className="mt-2 text-caption text-soft">aplicado de fato (compras − resgates)</p>
             </div>
           </div>
           <div className="mt-5">
@@ -302,7 +302,7 @@ export async function HistoryView({ state, current, tabs }: { state: HistoryStat
 
 function Figure({ cents, className }: { cents: number; className?: string }) {
   return (
-    <span className={`mt-4 block text-[36px] leading-none font-light tracking-[-0.035em] ${className ?? ""}`}>
+    <span className={`mt-4 block t-figure ${className ?? ""}`}>
       <Money cents={cents} />
     </span>
   );
@@ -334,7 +334,7 @@ function ResultCard({
         <span className="text-xl text-muted-foreground">{short ? "faltaram" : "sobraram"}</span>
       </div>
       {prevResult !== null && (
-        <p className="mt-2 text-[13px] text-soft">
+        <p className="mt-2 text-caption text-soft">
           <Change change={delta(result, prevResult)} against={against} goodWhen="up" more="melhor" less="pior" /> (<Money cents={prevResult} />)
         </p>
       )}

@@ -91,7 +91,7 @@ export function NetWorthCard({
           <div className="ml-auto text-right">
             <p className="text-xs text-muted-foreground">Líquido</p>
             <p className="t-figure-sm mt-1.5 text-soft"><Money cents={current.netWorth} /></p>
-            <p className="min-h-5 text-[13px] text-muted-foreground">{point ? formatIsoDate(point.date) : period}</p>
+            <p className="min-h-5 text-caption text-muted-foreground">{point ? formatIsoDate(point.date) : period}</p>
           </div>
         </div>
       )}
@@ -100,7 +100,7 @@ export function NetWorthCard({
           <Chart data={data} view={view} onHover={setHover} />
         </div>
       ) : (
-        <p className="mt-3 rounded-lg bg-sunken px-3 py-6 text-center text-[13px] text-muted-foreground">
+        <p className="mt-3 rounded-lg bg-sunken px-3 py-6 text-center text-caption text-muted-foreground">
           O histórico é gravado a cada sincronização e começa na primeira depois desta versão. Volte depois de alguns dias.
         </p>
       )}

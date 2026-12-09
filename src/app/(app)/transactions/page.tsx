@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/empty-state";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -80,7 +81,7 @@ async function AllList({ filters, options, filterOptions, current }: ListProps) 
       {narrowed && <ActiveFilters filters={filters} current={current} totals={totals} {...filterOptions} />}
       {rows.length === 0 ? (
         <>
-          <p className="text-sm text-muted-foreground">Nenhuma transação encontrada.</p>
+          <EmptyState>Nenhuma transação encontrada.</EmptyState>
           {/* The panel column stays even when no row matches. */}
           <PanelFrame open={false} label="Detalhe da transação">
             <PanelEmpty hint="Clique numa transação para mudar a categoria, a tag, o recorrente ou dividir." />

@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/empty-state";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BigAmount, DetailPanel, LoadingWithPanel, PanelFigure, PanelNote, PanelProp, PanelProps, PanelSection, PanelTop, PanelTxRows, PropValue } from "@/components/detail-panel";
@@ -137,7 +138,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
               {first && last && series.length > 1 && (
                 <span
                   title={`rendimento ${signedText(last.earned)} · aportes ${signedText(last.contributed)} desde ${formatShortDate(first.date)}`}
-                  className={`rounded-full px-2 py-0.5 text-[13px] font-medium tabular-nums ${last.twr < 0 ? "bg-negative-soft text-negative" : "bg-positive-soft text-positive"}`}
+                  className={`rounded-full px-2 py-0.5 text-caption font-medium tabular-nums ${last.twr < 0 ? "bg-negative-soft text-negative" : "bg-positive-soft text-positive"}`}
                 >
                   {last.twr < 0 ? "▼" : "▲"} {percent(last.twr)}
                 </span>
@@ -152,7 +153,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
                 )}
               </div>
             ) : (
-              <p className="mt-3 rounded-lg bg-sunken px-3 py-6 text-center text-[13px] text-muted-foreground">
+              <p className="mt-3 rounded-lg bg-sunken px-3 py-6 text-center text-caption text-muted-foreground">
                 O saldo é gravado a cada sincronização. O gráfico aparece a partir do segundo dia gravado.
               </p>
             )}
@@ -181,7 +182,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
                 items={VIEWS.map((view) => ({ key: view, label: ALLOCATION_VIEW_LABELS[view], href: hrefFor(state, { view }), selected: state.view === view }))}
               />
             </div>
-            {slices.length === 0 ? <p className="text-[13px] text-muted-foreground">Nenhuma aplicação com saldo.</p> : <DistributionBar slices={slices} view={state.view} />}
+            {slices.length === 0 ? <EmptyState>Nenhuma aplicação com saldo.</EmptyState> : <DistributionBar slices={slices} view={state.view} />}
           </section>
 
           <section aria-label="Aplicações" className="flat text-row tabular-nums">
@@ -196,7 +197,7 @@ async function InvestmentsView({ searchParams }: Pick<PageProps<"/investments">,
               <span className="text-right">Saldo</span>
             </div>
             {active.length + brokerage.length === 0 ? (
-              <p className="mt-2 text-[13px] text-muted-foreground">Nenhuma aplicação com saldo.</p>
+              <EmptyState className="mt-2">Nenhuma aplicação com saldo.</EmptyState>
             ) : (
               <ul className="mt-1">
                 {active.map((h) => (
@@ -320,7 +321,7 @@ async function HoldingDetail({
             <PanelNote>Desde a primeira foto, em {formatShortDate(points[0]!.date)}.</PanelNote>
           </>
         ) : (
-          <p className="text-[13px] text-muted-foreground">O gráfico aparece depois de duas sincronizações em dias diferentes.</p>
+          <p className="text-caption text-muted-foreground">O gráfico aparece depois de duas sincronizações em dias diferentes.</p>
         )}
       </PanelSection>
 
