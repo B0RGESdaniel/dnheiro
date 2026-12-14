@@ -240,7 +240,7 @@ A month switcher (segmented: out · nov · dez) sits on the right of the title.
 
 **Where actions live.** Create sits in the screen header. Every action on the selected item (Editar regra, Mudar categoria, Encerrar, Excluir) lives in the panel's "⋯" menu; Excluir last, after a separator, in red. If one action is the obvious next step, it can stay visible as a button beside the "⋯". Rarely used settings are never laid out in the panel body (a recurring item's rule and a category's rules are the exceptions, as chips). There are no inline "+ add" buttons in the body: a child joins its parent through its own property (a category's group, a holding's goal), and creating one with no other place (a category's new rule) is in the "⋯".
 
-**Phone.** One column, the hero at 44px, the chart 100px tall, cells become separate blocks, A revisar rows put the category under the description. Touch targets at least 44px.
+**Phone.** The detail panel is a modal sheet from the bottom (92% of the height, over the tab bar, with a grab handle; tap outside or Esc closes it). One column, the hero at 44px, the chart 100px tall, cells become separate blocks, A revisar rows put the category under the description. Touch targets at least 44px.
 
 ## Elevation & Depth
 

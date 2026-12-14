@@ -4,6 +4,7 @@ import { ColorPill } from "@/components/color-pill";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageStyle } from "@/components/page-style";
+import { PanelShell } from "@/components/panel-shell";
 import { maskMoney } from "@/features/privacy/privacy";
 import { formatBRL } from "@/lib/money";
 import { formatShortDate, type IsoDate } from "@/lib/dates";
@@ -12,18 +13,15 @@ import type { MoneyFormat } from "@/features/privacy/privacy";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/page-skeleton";
 
-const frame = (open: boolean) =>
-  `flex flex-col bg-card max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[85dvh] max-lg:pb-[env(safe-area-inset-bottom)] max-lg:rounded-t-xl max-lg:border max-lg:border-border max-lg:shadow-lg lg:fixed lg:inset-y-0 lg:right-0 lg:z-20 lg:w-(--detail-panel) lg:border-l lg:border-border ${open ? "" : "max-lg:hidden"}`;
-
 /**
  * The right detail panel: from lg a full-height column on the window's right edge (the layout sets its width,
  * `--detail-panel`, and makes room for it),
- * below lg over the list from the bottom. Its header holds the title, actions and the close button; the body scrolls.
+ * below lg a sheet over the list from the bottom (`PanelShell`). Its header holds the title, actions and the close button; the body scrolls.
  * Without `children` it shows the empty state, and on the phone it stays hidden.
  */
 export function DetailPanel({ title, actions, closeHref, hint, children }: { title?: ReactNode; actions?: ReactNode; closeHref: string; hint: string; children?: ReactNode }) {
   return (
-    <PanelFrame open={!!children}>
+    <PanelFrame open={!!children} closeHref={closeHref}>
       {children ? (
         <>
           <PanelHeader
@@ -48,16 +46,33 @@ export function DetailPanel({ title, actions, closeHref, hint, children }: { tit
 
 /**
  * The panel's container; from lg it makes room for itself on the layout's right. An `overlay`
- * panel (Início's) takes no room: it opens over the page, with a shadow.
+ * panel (Início's) takes no room: it opens over the page, with a shadow. On the phone an open panel is a
+ * modal sheet, closed by `onClose` or by going to `closeHref`.
  */
 const PANEL_ROOM = `@media (width >= 64rem) { [data-slot="sidebar-inset"] { padding-right: var(--detail-panel); } }`;
 
-export function PanelFrame({ open, label = "Detalhes", overlay = false, children }: { open: boolean; label?: string; overlay?: boolean; children: ReactNode }) {
+export function PanelFrame({
+  open,
+  label = "Detalhes",
+  overlay = false,
+  onClose,
+  closeHref,
+  children,
+}: {
+  open: boolean;
+  label?: string;
+  overlay?: boolean;
+  onClose?: () => void;
+  closeHref?: string;
+  children: ReactNode;
+}) {
   return (
-    <aside aria-label={label} className={`${frame(open)} ${overlay ? "lg:shadow-xl" : ""}`}>
+    <>
       {overlay ? null : <PageStyle css={PANEL_ROOM} />}
-      {children}
-    </aside>
+      <PanelShell open={open} label={label} overlay={overlay} onClose={onClose} closeHref={closeHref}>
+        {children}
+      </PanelShell>
+    </>
   );
 }
 

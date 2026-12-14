@@ -136,7 +136,7 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
           ))}
         </div>
         {/* Always on the right edge from lg, with the empty state; on the phone it opens over the list with a row. */}
-        <PanelFrame open={!!open} label="Detalhe da transação">
+        <PanelFrame open={!!open} label="Detalhe da transação" onClose={() => show(null)}>
           {open ? (
             <TransactionPanel
               key={open.id}

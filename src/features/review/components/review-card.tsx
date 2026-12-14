@@ -155,7 +155,7 @@ export function ReviewCard({ rows, questions, options, page, total, pendingIds }
       {error && <p className="px-5 py-2 text-sm text-negative lg:px-7">{error}</p>}
 
       {open && (
-        <PanelFrame open overlay label="Detalhe da transação">
+        <PanelFrame open overlay label="Detalhe da transação" onClose={() => show(null)}>
           <TransactionPanel
             key={open.id}
             tx={open}
