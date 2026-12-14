@@ -104,7 +104,7 @@ export function TransactionPanel({
     <>
       {reviewed ? (
         <>
-          <span className="text-xs text-muted-foreground">✓ revisada</span>
+          <span className="whitespace-nowrap text-xs text-muted-foreground">✓ revisada</span>
           {step && (
             <Button variant="outline" size="sm" onClick={onNext}>
               Próxima ›
