@@ -338,7 +338,8 @@ export function RecurringPanel({
               description: o.description,
               amount: o.amount,
               amountClassName: differs ? "text-warning" : "",
-              amountTitle: differs ? `Diferente do valor esperado (${hidden ? maskMoney(expected, "brl") : formatBRL(expected)})` : undefined,
+              // Said in a line, not a tooltip: a tooltip never shows on touch.
+              sub: differs ? `Esperado ${hidden ? maskMoney(expected, "brl") : formatBRL(expected)}` : undefined,
               action: (
                 <Button
                   variant="quiet"

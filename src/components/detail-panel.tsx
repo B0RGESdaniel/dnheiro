@@ -293,7 +293,6 @@ export type PanelTxRow = {
   action?: ReactNode;
   /** Overrides the amount's color ("text-warning"). */
   amountClassName?: string;
-  amountTitle?: string;
   /** A second line, only when the row needs one (a goal's withdrawal state). */
   sub?: ReactNode;
 };
@@ -317,7 +316,7 @@ export function PanelTxRows({ rows, empty, format = "brl" }: { rows: PanelTxRow[
               </span>
             )}
             {t.action}
-            <span className={`shrink-0 font-semibold whitespace-nowrap ${t.amountClassName ?? (t.amount > 0 ? "text-positive" : "")}`} title={t.amountTitle}>
+            <span className={`shrink-0 font-semibold whitespace-nowrap ${t.amountClassName ?? (t.amount > 0 ? "text-positive" : "")}`}>
               <Money cents={Math.abs(t.amount)} format={format} />
             </span>
           </div>
@@ -364,7 +363,7 @@ export function BigAmount({ cents, className = "" }: { cents: number; className?
     <p className={`t-figure mt-3 mb-2 ${className}`}>
       <span className="privacy:hidden">
         {text.slice(0, comma)}
-        <span className="text-[24px] text-muted-foreground">{text.slice(comma)}</span>
+        <span className="text-[0.6em] text-muted-foreground">{text.slice(comma)}</span>
       </span>
       <span className="hidden privacy:inline">{maskMoney(cents, "brl")}</span>
     </p>

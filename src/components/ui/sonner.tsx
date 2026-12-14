@@ -31,6 +31,9 @@ export function Toaster(props: ToasterProps) {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--input)",
           "--border-radius": "var(--radius)",
+          // A modal (the panel sheet on the phone) turns pointer events off on <body>; the toaster inherits it
+          // and Desfazer stops answering.
+          pointerEvents: "auto",
         } as CSSProperties
       }
       {...props}
