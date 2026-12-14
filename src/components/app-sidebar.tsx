@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { LogoMark } from "@/components/logo";
 import { ActiveNavLinks, MoneyLinks, NavLinks, type MoneyLink } from "@/components/nav-links";
 import {
   Sidebar,
@@ -43,8 +44,9 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <Link href="/" className="px-2 py-1 text-base font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
-          <span className="text-primary">dn</span>heiro
+        <Link href="/" aria-label="dnheiro" className="flex items-center gap-2 px-2 py-1 text-base font-semibold tracking-tight group-data-[collapsible=icon]:px-0">
+          <LogoMark size={20} className="shrink-0" />
+          <span className="group-data-[collapsible=icon]:hidden">dnheiro</span>
         </Link>
       </SidebarHeader>
       <SidebarContent>
