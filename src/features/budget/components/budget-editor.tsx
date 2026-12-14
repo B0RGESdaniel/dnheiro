@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
+import { topCell } from "@/components/detail-panel";
 import { Button } from "@/components/ui/button";
 import { parseMoney, toReais } from "@/lib/money";
 import { removeCap, saveCap } from "../actions";
@@ -110,25 +111,20 @@ export function BudgetEditActions({ children }: { children: ReactNode }) {
 }
 
 /**
- * The right column of the panel's top (label, figure, note) on the grid's subgrid; while the budget
+ * The figure column of the panel's top (label, figure, note) in `PanelTop`'s cells; while the budget
  * is edited, the figure is its input. Enter saves, Esc cancels. Without the provider, just the figure.
  */
 export function BudgetFigure({ monthShort, label, figure, note }: { monthShort: string; label: ReactNode; figure: ReactNode; note: ReactNode }) {
   const edit = useContext(BudgetEditContext);
+  const shownNote = !edit?.editing ? note : edit.error && <span className="text-negative">{edit.error}</span>;
   return (
-    <div className="col-start-2 row-span-3 row-start-1 grid grid-rows-subgrid gap-y-1.5 text-right">
-      <span className="mb-0.5 self-end text-xs text-muted-foreground">
+    <>
+      <span className={topCell.label}>
         {edit?.editing ? `Orçamento em ${monthShort}${edit.value?.source === "month" ? " (só este mês)" : ""}` : label}
       </span>
-      {edit?.editing ? (
-        <BudgetInput edit={edit} />
-      ) : (
-        <span className="t-panel-figure whitespace-nowrap">{figure}</span>
-      )}
-      <span className="text-xs whitespace-nowrap text-soft">
-        {!edit?.editing ? note : edit.error && <span className="text-negative">{edit.error}</span>}
-      </span>
-    </div>
+      {edit?.editing ? <BudgetInput edit={edit} /> : <span className={topCell.figure}>{figure}</span>}
+      <span className={topCell.note(Boolean(shownNote))}>{shownNote}</span>
+    </>
   );
 }
 
@@ -152,7 +148,7 @@ function BudgetInput({ edit: { suggestion, text, error, pending, setText, cancel
         if (e.key === "Enter") save();
         if (e.key === "Escape") cancel();
       }}
-      className={`t-panel-figure justify-self-end bg-transparent text-right tabular-nums outline-none placeholder:text-faint ${error ? "text-negative" : ""}`}
+      className={`${topCell.figure} min-w-0 bg-transparent tabular-nums sm:justify-self-end outline-none placeholder:text-faint ${error ? "text-negative" : ""}`}
     />
   );
 }

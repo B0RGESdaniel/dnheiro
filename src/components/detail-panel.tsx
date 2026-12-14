@@ -119,8 +119,10 @@ export function PanelEmpty({ hint }: { hint: string }) {
  * The top of every panel: the name on the left and the figure on the right, at one size. Above the name a
  * line of context (`kicker`: a transaction's date, a recurring item's category); above the figure its label
  * ("Gasto em dez"), below it one note. Under the name, `meta` chips (a transaction's tag and installment).
- * Nothing here repeats a property. `aside` replaces the right column (label, figure, note) with a client
- * component that draws those three rows itself on the grid's subgrid (the category's inline budget).
+ * Nothing here repeats a property. On the phone it stacks: the name alone on its line, the figure under it,
+ * then label and note as one line ("Gasto em dez · restam R$ 266"), then the chips. `aside` replaces label,
+ * figure and note with a client component that places its own three cells (`topCell`; the category's inline
+ * budget).
  */
 export function PanelTop({
   name,
@@ -142,40 +144,34 @@ export function PanelTop({
   meta?: ReactNode;
   aside?: ReactNode;
 }) {
-  const nameLine = (
-    <p className="t-panel-name col-start-1 flex min-w-0 items-center gap-2.5">
-      {dot !== undefined && <ColorDot color={dot} />}
-      <span className="min-w-0 break-words">{name}</span>
-    </p>
-  );
-  if (aside)
-    return (
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto_auto] items-start gap-x-6 gap-y-1.5">
-        <div className="col-start-1 mb-0.5 flex min-h-5 min-w-0 items-center gap-1.5 text-caption text-muted-foreground">{kicker}</div>
-        {nameLine}
-        <div className="col-start-1 mt-1.5 flex min-w-0 flex-wrap gap-2">{meta}</div>
-        {aside}
-      </div>
-    );
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-1.5">
-      {(kicker || label) && (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-1.5 [grid-template-areas:'kicker_kicker'_'name_name'_'figure_figure'_'label_note'_'meta_meta'] sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6 sm:gap-y-1.5 sm:[grid-template-areas:'kicker_label'_'name_figure'_'meta_note']">
+      {(kicker || label || aside) && (
+        <div className={`mb-0.5 flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground [grid-area:kicker] ${kicker ? "min-h-5" : "sm:min-h-5"}`}>{kicker}</div>
+      )}
+      <p className="t-panel-name flex min-w-0 items-center gap-2.5 [grid-area:name]">
+        {dot !== undefined && <ColorDot color={dot} />}
+        <span className="min-w-0 break-words">{name}</span>
+      </p>
+      {aside ?? (
         <>
-          <div className="mb-0.5 flex min-h-5 min-w-0 items-center gap-1.5 text-caption text-muted-foreground">{kicker}</div>
-          <p className="mb-0.5 self-end text-right text-xs text-muted-foreground">{label}</p>
+          {label && <p className={topCell.label}>{label}</p>}
+          <div className={topCell.figure}>{figure}</div>
+          {note && <div className={topCell.note(Boolean(label))}>{note}</div>}
         </>
       )}
-      {nameLine}
-      <div className="t-panel-figure text-right whitespace-nowrap">{figure}</div>
-      {(meta || note) && (
-        <>
-          <div className="mt-1.5 flex min-w-0 flex-wrap gap-2">{meta}</div>
-          <div className="text-right text-xs whitespace-nowrap text-soft">{note}</div>
-        </>
-      )}
+      {meta && <div className="flex min-w-0 flex-wrap gap-2 [grid-area:meta] max-sm:mt-3.5 sm:mt-1.5">{meta}</div>}
     </div>
   );
 }
+
+/** The cells of `PanelTop`'s figure column, for an `aside` that draws them itself. On the phone `afterLabel` joins label and note with a dot; without a label the note takes the whole line. */
+export const topCell = {
+  label: "text-xs text-muted-foreground [grid-area:label] max-sm:mt-1 sm:mb-0.5 sm:self-end sm:text-right",
+  figure: "t-panel-figure whitespace-nowrap [grid-area:figure] max-sm:mt-2.5 sm:text-right",
+  note: (afterLabel: boolean) =>
+    `text-xs text-soft [grid-area:note] max-sm:mt-1 sm:text-right sm:whitespace-nowrap ${afterLabel ? "max-sm:before:mr-1.5 max-sm:before:text-faint max-sm:before:content-['·']" : "max-sm:[grid-column:1/-1]"}`,
+};
 
 /** A chip under the panel's name (a transaction's tag, its installment); `empty` is dashed and muted. */
 export const metaChip = (empty = false) =>
