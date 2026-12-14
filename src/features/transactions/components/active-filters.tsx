@@ -18,8 +18,9 @@ export function ActiveFilters({ filters, current, totals, ...options }: Props) {
 
   return (
     // A band right under the top bar, ruled off from the list; its content lines up with the rows.
-    <div className="-mx-6 -mt-8 mb-8 bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-10 py-2.5">
+    // On the phone the chips stay on one line that scrolls sideways; the filter button in the top bar adds more.
+    <div className="-mx-4 -mt-6 mb-6 bg-card sm:-mx-6 sm:-mt-8 sm:mb-8">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-border px-8 py-2.5 [scrollbar-width:none] sm:px-10 md:flex-wrap">
         {shown.month !== current && <Chip icon={Calendar} label={periodLabel(shown)} onRemove={() => go({ ...shown, month: current, period: null })} />}
         {filterLists(options).map(({ key, label, icon, options: list, extra = [] }) => {
           const selected = shown[key];
@@ -29,7 +30,7 @@ export function ActiveFilters({ filters, current, totals, ...options }: Props) {
         })}
         {shown.q && <Chip icon={Search} label={`“${shown.q}”`} onRemove={() => go({ ...shown, q: "" })} />}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+          <DropdownMenuTrigger asChild className="max-md:hidden">
             <Button variant="ghost" size="sm" className="text-muted-foreground">
               <Plus aria-hidden />
               Filtro
@@ -38,7 +39,7 @@ export function ActiveFilters({ filters, current, totals, ...options }: Props) {
           <FilterMenuContent current={current} nav={nav} {...options} />
         </DropdownMenu>
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-border px-10 py-3 text-sm tabular-nums">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-border px-8 py-3 text-sm tabular-nums sm:px-10">
         <span className="font-semibold">
           {totals.count} {totals.count === 1 ? "transação" : "transações"}
         </span>
@@ -69,10 +70,10 @@ export function ActiveFilters({ filters, current, totals, ...options }: Props) {
 
 function Chip({ icon: Icon, label, onRemove }: { icon: LucideIcon; label: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex h-8 max-w-64 items-center gap-1.5 rounded-full border border-border pr-1 pl-3 text-sm">
+    <span className="inline-flex h-8 max-w-64 shrink-0 items-center gap-1.5 rounded-full border border-border pr-1 pl-3 text-sm">
       <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       <span className="truncate font-medium first-letter:uppercase">{label}</span>
-      <button type="button" onClick={onRemove} aria-label={`Remover filtro ${label}`} className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+      <button type="button" onClick={onRemove} aria-label={`Remover filtro ${label}`} className="relative rounded-full p-1 text-muted-foreground after:absolute after:-inset-1.5 hover:bg-muted hover:text-foreground">
         <X className="size-3.5" aria-hidden />
       </button>
     </span>

@@ -21,7 +21,7 @@ export default function AppLayout({ children, header }: LayoutProps<"/">) {
       <ConfirmProvider>
         <HeaderLeadProvider>
           <SidebarInset className="[--detail-panel:26rem] xl:[--detail-panel:32rem] 2xl:[--detail-panel:38rem]">
-            <header className="flex h-14 items-center gap-4 border-b border-border bg-background px-4 max-lg:sticky max-lg:top-0 max-lg:z-10">
+            <header className="relative flex h-14 items-center gap-4 border-b border-border bg-background px-4 max-lg:sticky max-lg:top-0 max-lg:z-10">
               <SidebarTrigger aria-label="Mostrar ou esconder o menu" className="max-md:hidden" />
               <HeaderLead />
               <Suspense>

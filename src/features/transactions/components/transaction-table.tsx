@@ -1,8 +1,11 @@
 "use client";
 
 import { useTable, type RowSelectionState } from "@tanstack/react-table";
-import { useEffect, useState, useTransition } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type MouseEvent, type PointerEvent } from "react";
+import { Check, CircleCheck, Ellipsis, Shapes, Tag, X, type LucideIcon } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { BottomSheet, SheetBar, SheetOptionList, SheetScroll } from "@/components/bottom-sheet";
+import { MORE_ROW } from "@/components/more-row";
 import { useConfirm } from "@/components/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { MoreButton } from "@/components/more-button";
@@ -80,14 +83,33 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
     setRowSelection({});
   }
 
-  // "Select the page" sits in the top bar, before the title.
+  // On the phone a long press starts selecting: taps then check rows, and the top bar counts them.
+  const isMobile = useIsMobile();
+  const selecting = isMobile && selectedIds.length > 0;
+
+  // "Select the page" sits in the top bar, before the title; on the phone, the selection covers the top bar.
   useHeaderLead(
-    <Checkbox
-      aria-label="Selecionar a página"
-      title="Selecionar a página · Shift+clique numa linha seleciona um intervalo"
-      checked={pageSelected || (table.getIsSomeRowsSelected() && "indeterminate")}
-      onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
-    />,
+    selecting ? (
+      <div className="absolute inset-0 z-10 flex items-center gap-1 bg-background pr-2 pl-1">
+        <Button variant="ghost" size="icon" onClick={clear} aria-label="Sair da seleção">
+          <X className="size-5" aria-hidden />
+        </Button>
+        <span className="mr-auto text-[17px] font-semibold tabular-nums">
+          {allMatching ? total : selectedIds.length} {(allMatching ? total : selectedIds.length) === 1 ? "selecionada" : "selecionadas"}
+        </span>
+        <Button variant="ghost" className="text-primary" onClick={() => (pageSelected ? clear() : table.toggleAllRowsSelected(true))}>
+          {pageSelected ? "Nenhuma" : "Todas"}
+        </Button>
+      </div>
+    ) : (
+      <Checkbox
+        aria-label="Selecionar a página"
+        title="Selecionar a página · Shift+clique numa linha seleciona um intervalo"
+        checked={pageSelected || (table.getIsSomeRowsSelected() && "indeterminate")}
+        onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
+        className="max-md:hidden"
+      />
+    ),
   );
 
 
@@ -129,6 +151,8 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
                     categories={options.categories}
                     open={row.id === openId}
                     onOpen={() => show(row.id === openId ? null : row.original)}
+                    touch={isMobile}
+                    selecting={selecting}
                   />
                 ))}
               </ul>
@@ -159,6 +183,7 @@ export function TransactionTable({ rows, total, search, ...options }: Props) {
         total={total}
         options={options}
         selectedRows={rows.filter((r) => rowSelection[r.id])}
+        phone={isMobile}
         onDone={clear}
         onSplit={setSplitting}
       />
@@ -180,13 +205,22 @@ function TransactionRow({
   categories,
   open,
   onOpen,
+  touch,
+  selecting,
 }: {
   row: TransactionTableRow;
   categories: CategoryOption[];
   open: boolean;
   onOpen: () => void;
+  /** On the phone: a long press selects the row. */
+  touch: boolean;
+  /** On the phone, with rows selected: a tap checks the row instead of opening it. */
+  selecting: boolean;
 }) {
   const tx = row.original;
+  const selected = row.getIsSelected();
+  const toggle = () => row.getToggleSelectedHandler()({ target: { checked: !selected }, shiftKey: false });
+  const longPress = useLongPress(() => !selected && toggle(), touch);
   const category = categories.find((c) => c.id === tx.categoryId);
   const muted = tx.kind === "transfer" || (tx.settles !== null && tx.settles.amount >= tx.amount);
 
@@ -194,17 +228,33 @@ function TransactionRow({
     <li className={`flex items-center gap-3 px-4 hover:bg-brand-soft/50 ${open ? "bg-brand-soft hover:bg-brand-soft" : row.getIsSelected() ? "bg-sunken" : ""}`}>
       <Checkbox
         aria-label={`Selecionar ${tx.description}`}
-        checked={row.getIsSelected()}
-        onClick={(e) => row.getToggleSelectedHandler()({ target: { checked: !row.getIsSelected() }, shiftKey: e.shiftKey })}
+        checked={selected}
+        onClick={(e) => row.getToggleSelectedHandler()({ target: { checked: !selected }, shiftKey: e.shiftKey })}
+        className="max-md:hidden"
       />
       <button
         type="button"
-        onClick={onOpen}
-        aria-expanded={open}
-        // Beside the panel (from lg) the account column gives way.
-        className="grid min-w-0 flex-1 grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2.5 text-left text-sm md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem] lg:grid-cols-[0.5rem_minmax(0,1fr)_9rem_7rem]"
+        {...longPress.handlers}
+        onClick={() => {
+          if (longPress.takeFired()) return;
+          if (selecting) toggle();
+          else onOpen();
+        }}
+        aria-expanded={selecting ? undefined : open}
+        aria-pressed={selecting ? selected : undefined}
+        // Beside the panel (from lg) the account column gives way. On the phone, held: sinks a little, no text callout.
+        className={`grid min-w-0 flex-1 ${selecting ? "grid-cols-[1.375rem_minmax(0,1fr)_auto]" : "grid-cols-[0.5rem_minmax(0,1fr)_auto]"} items-center gap-x-3 gap-y-0.5 py-2.5 text-left text-sm md:grid-cols-[0.5rem_minmax(0,1fr)_10rem_8rem_7rem] lg:grid-cols-[0.5rem_minmax(0,1fr)_9rem_7rem] max-md:transition-transform max-md:select-none max-md:[-webkit-touch-callout:none] max-md:active:scale-[0.985]`}
       >
-        <span aria-label={tx.reviewed ? undefined : "A revisar"} className={`size-2 rounded-full ${tx.reviewed ? "" : "bg-primary"}`} />
+        {selecting ? (
+          <span
+            aria-hidden
+            className={`grid size-5.5 place-items-center rounded-full border-[1.5px] ${selected ? "border-primary bg-primary text-primary-foreground" : "border-faint"}`}
+          >
+            {selected && <Check className="size-3.5" strokeWidth={3} />}
+          </span>
+        ) : (
+          <span aria-label={tx.reviewed ? undefined : "A revisar"} className={`size-2 rounded-full ${tx.reviewed ? "" : "bg-primary"}`} />
+        )}
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
           <span className="truncate">{tx.description}</span>
           <Badges tx={tx} />
@@ -230,6 +280,51 @@ function TransactionRow({
       </button>
     </li>
   );
+}
+
+const LONG_PRESS_MS = 500;
+
+/** A held touch (not a mouse) that doesn't move: fires once, and the click that ends it is swallowed (takeFired). */
+function useLongPress(onLongPress: () => void, enabled: boolean) {
+  const timer = useRef<number | null>(null);
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(false);
+  const cancel = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    origin.current = null;
+  };
+  const handlers = enabled
+    ? {
+        onPointerDown: (e: PointerEvent<HTMLElement>) => {
+          if (e.pointerType === "mouse") return;
+          fired.current = false;
+          origin.current = { x: e.clientX, y: e.clientY };
+          timer.current = window.setTimeout(() => {
+            timer.current = null;
+            fired.current = true;
+            if ("vibrate" in navigator) navigator.vibrate(10);
+            onLongPress();
+          }, LONG_PRESS_MS);
+        },
+        // A scroll cancels the pointer; a small drag before it does too.
+        onPointerMove: (e: PointerEvent<HTMLElement>) => {
+          if (origin.current && Math.hypot(e.clientX - origin.current.x, e.clientY - origin.current.y) > 10) cancel();
+        },
+        onPointerUp: cancel,
+        onPointerCancel: cancel,
+        onPointerLeave: cancel,
+        onContextMenu: (e: MouseEvent<HTMLElement>) => e.preventDefault(),
+      }
+    : {};
+  return {
+    handlers,
+    takeFired: () => {
+      const was = fired.current;
+      fired.current = false;
+      return was;
+    },
+  };
 }
 
 function transferLabel(tx: TransactionListItem): string {
@@ -279,6 +374,7 @@ function BulkBar({
   total,
   options,
   selectedRows,
+  phone,
   onDone,
   onSplit,
 }: {
@@ -288,6 +384,8 @@ function BulkBar({
   options: PanelOptions;
   /** Selected rows on this page (empty in "all matching" mode). */
   selectedRows: TransactionListItem[];
+  /** Four big targets over the tab bar; the pickers open in sheets. */
+  phone: boolean;
   onDone: () => void;
   onSplit: (transactionId: string) => void;
 }) {
@@ -381,6 +479,85 @@ function BulkBar({
       </DropdownMenu>
     );
 
+  if (phone) {
+    const pick = (run: () => void) => {
+      setOpenMenu(null);
+      run();
+    };
+    const sheet = (name: "category" | "tag" | "more") => ({ open: openMenu === name, onOpenChange: (open: boolean) => setOpenMenu(open ? name : null) });
+    const phoneBar = (makeRecurring?: { onClick: () => void; disabled: boolean }) => (
+      <>
+        {count > 0 && (
+          <div className="pointer-events-auto grid grid-cols-4 rounded-2xl border border-input bg-popover p-1.5 shadow-lg">
+            <BarAction icon={Shapes} label="Categoria" onClick={() => setOpenMenu("category")} disabled={pending} />
+            <BarAction icon={Tag} label="Tag" onClick={() => setOpenMenu("tag")} disabled={pending} />
+            <BarAction icon={CircleCheck} label="Revisar" onClick={review} disabled={pending || unreviewed.length === 0} />
+            <BarAction icon={Ellipsis} label="Mais" onClick={() => setOpenMenu("more")} disabled={pending} />
+          </div>
+        )}
+        <BottomSheet title="Categoria para as selecionadas" {...sheet("category")}>
+          <SheetBar title="Categoria" />
+          <SheetOptionList
+            label="Categoria"
+            options={categories.map((c) => ({ id: c.id, name: c.name, color: c.color }))}
+            extra={[{ id: NONE, name: "Sem categoria", color: null }]}
+            pill
+            selected={[]}
+            onPick={(id) => pick(() => apply({ categoryId: id === NONE ? null : id }))}
+          />
+        </BottomSheet>
+        <BottomSheet title="Tag para as selecionadas" {...sheet("tag")}>
+          <SheetBar title="Tag" />
+          <SheetOptionList
+            label="Tag"
+            options={projects.map((p) => ({ id: p.id, name: p.name, color: p.color }))}
+            extra={[{ id: NONE, name: "Sem tag", color: null }]}
+            selected={[]}
+            onPick={(id) => pick(() => apply({ projectId: id === NONE ? null : id }))}
+          />
+        </BottomSheet>
+        <BottomSheet title="Mais ações" {...sheet("more")}>
+          <SheetScroll>
+            <p className="px-5 pt-1 pb-1 text-xs text-muted-foreground">Marcar como</p>
+            {TRANSACTION_KINDS.map((k) => (
+              <button key={k} type="button" className={MORE_ROW} onClick={() => pick(() => apply({ kind: k }))}>
+                {KIND_LABELS[k]}
+              </button>
+            ))}
+            <div className="mx-5 my-1.5 h-px bg-input" />
+            {makeRecurring && (
+              <button type="button" className={MORE_ROW} disabled={makeRecurring.disabled} onClick={() => pick(makeRecurring.onClick)}>
+                Tornar recorrente
+              </button>
+            )}
+            {splittable && (
+              <button type="button" className={MORE_ROW} onClick={() => pick(() => onSplit(splittable.id))}>
+                {splittable.split ? "Editar divisão" : "Dividir"}
+              </button>
+            )}
+            {reviewed.length > 0 && (
+              <button type="button" className={MORE_ROW} onClick={() => pick(reopen)}>
+                Desfazer revisão
+              </button>
+            )}
+          </SheetScroll>
+        </BottomSheet>
+      </>
+    );
+
+    return (
+      <div className="pointer-events-none sticky bottom-[calc(var(--bottom-chrome)+0.75rem)] z-20">
+        {target.kind === "ids" ? (
+          <MakeRecurring ids={target.ids} categoryId={shared.size === 1 ? (onlyCategory ?? null) : null} accounts={accounts} categories={categories} onDone={() => done("Recorrente criado em Recorrentes")}>
+            {phoneBar}
+          </MakeRecurring>
+        ) : (
+          phoneBar()
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="pointer-events-none sticky bottom-[max(1.5rem,calc(var(--bottom-chrome)+0.75rem))] z-20 flex flex-col items-center gap-2">
       {count > 0 && (
@@ -459,5 +636,22 @@ function BulkBar({
         </div>
       )}
     </div>
+  );
+}
+
+/** Sentinel for "Sem categoria"/"Sem tag" in a phone picker (null outside). */
+const NONE = "__none__";
+
+function BarAction({ icon: Icon, label, onClick, disabled }: { icon: LucideIcon; label: string; onClick: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex flex-col items-center gap-1 rounded-xl py-1.5 text-xs text-soft outline-none active:bg-muted focus-visible:bg-muted disabled:opacity-40"
+    >
+      <Icon className="size-5 text-foreground" aria-hidden />
+      {label}
+    </button>
   );
 }

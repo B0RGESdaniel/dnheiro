@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { MORE_ROW, MORE_ROW_ACTIVE } from "@/components/more-row";
 import { NavLabel, PHONE_MORE, PHONE_TABS, SETTINGS_ITEM, inArea, type NavItem } from "@/components/nav-links";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { BottomSheet } from "@/components/bottom-sheet";
+import { SheetTrigger } from "@/components/ui/sheet";
 import { Ellipsis } from "lucide-react";
 
 const tabClass = (active: boolean) =>
@@ -44,28 +45,25 @@ export function TabBar({ pathname, badge, extras }: TabBarProps & { pathname: st
           {item.href === "/" && badge}
         </Link>
       ))}
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger className={tabClass(moreActive)}>
-          <Ellipsis aria-hidden />
-          Mais
-        </SheetTrigger>
-        <SheetContent
-          side="bottom"
-          showCloseButton={false}
-          aria-describedby={undefined}
-          onClick={closeOnLink}
-          className="gap-0 rounded-t-2xl border-input bg-popover pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]"
-        >
-          <SheetTitle className="sr-only">Mais</SheetTitle>
-          <div aria-hidden className="mx-auto mb-2 h-1.25 w-9 rounded-full bg-input" />
-          {PHONE_MORE.map((item) => (
-            <MoreLink key={item.href} item={item} active={inArea(pathname, item.href)} />
-          ))}
-          <div className="h-3" />
-          {extras}
-          <MoreLink item={SETTINGS_ITEM} active={inArea(pathname, SETTINGS_ITEM.href)} />
-        </SheetContent>
-      </Sheet>
+      <BottomSheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Mais"
+        onClick={closeOnLink}
+        trigger={
+          <SheetTrigger className={tabClass(moreActive)}>
+            <Ellipsis aria-hidden />
+            Mais
+          </SheetTrigger>
+        }
+      >
+        {PHONE_MORE.map((item) => (
+          <MoreLink key={item.href} item={item} active={inArea(pathname, item.href)} />
+        ))}
+        <div className="h-3" />
+        {extras}
+        <MoreLink item={SETTINGS_ITEM} active={inArea(pathname, SETTINGS_ITEM.href)} />
+      </BottomSheet>
     </nav>
   );
 }
