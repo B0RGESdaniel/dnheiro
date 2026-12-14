@@ -207,6 +207,17 @@ body {
   }
 }
 
+/* What covers the page's bottom edge: the tab bar below md (the sidebar's mobile breakpoint), else only the home indicator.
+   Floating bars and toasts sit 12px above it. */
+:root {
+  --bottom-chrome: env(safe-area-inset-bottom);
+}
+@media (width < 48rem) {
+  :root {
+    --bottom-chrome: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

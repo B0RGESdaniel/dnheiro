@@ -8,11 +8,8 @@ import type { SyncState } from "../state";
 
 type Status = { kind: "idle" } | { kind: "running" } | { kind: "done"; added: number } | { kind: "error"; message: string };
 
-/**
- * Syncs right from the menu, without the preview (repeating a sync never duplicates). The preview,
- * cancelling and the per-bank details stay in Ajustes.
- */
-export function SyncButton({ lastSync }: { lastSync: string }) {
+/** A sync without the preview (repeating a sync never duplicates), and the note under its label. */
+function useSync(lastSync: string) {
   const router = useRouter();
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const running = status.kind === "running";
@@ -44,6 +41,14 @@ export function SyncButton({ lastSync }: { lastSync: string }) {
         ? "falhou · detalhes em Ajustes"
         : `última: ${lastSync}`;
 
+  return { status, running, note: running ? "trazendo o que for novo" : note, sync };
+}
+
+/**
+ * Syncs right from the menu, without the preview. The preview, cancelling and the per-bank details stay in Ajustes.
+ */
+export function SyncButton({ lastSync }: { lastSync: string }) {
+  const { status, running, note, sync } = useSync(lastSync);
   return (
     <SidebarMenuButton
       type="button"
@@ -58,9 +63,23 @@ export function SyncButton({ lastSync }: { lastSync: string }) {
       <span className="flex flex-col leading-tight">
         <span>{running ? "Sincronizando…" : "Sincronizar"}</span>
         <span role="status" className={`text-xs ${status.kind === "error" ? "text-negative" : "text-muted-foreground"}`}>
-          {running ? "trazendo o que for novo" : note}
+          {note}
         </span>
       </span>
     </SidebarMenuButton>
+  );
+}
+
+/** The same sync as a row of the phone's Mais sheet: the label on the left, the note on the right. */
+export function SyncRow({ lastSync, className }: { lastSync: string; className: string }) {
+  const { status, running, note, sync } = useSync(lastSync);
+  return (
+    <button type="button" onClick={sync} disabled={running} aria-busy={running} className={`${className} disabled:opacity-100`}>
+      <RefreshCw className={running ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden />
+      {running ? "Sincronizando…" : "Sincronizar"}
+      <span role="status" className={`ml-auto truncate text-[13px] ${status.kind === "error" ? "text-negative" : "text-muted-foreground"}`}>
+        {note}
+      </span>
+    </button>
   );
 }

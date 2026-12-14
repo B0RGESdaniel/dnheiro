@@ -10,8 +10,10 @@ export function Toaster(props: ToasterProps) {
       theme="dark"
       position="bottom-center"
       visibleToasts={1}
-      // Above the home indicator on the phone (the viewport is `cover`).
-      mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 16px)" }}
+      // Above the tab bar and the home indicator on the phone (the viewport is `cover`); sonner's mobile
+      // offset stops at 600px, the tab bar at 768px, so both offsets read the same variable.
+      offset={{ bottom: "max(24px, calc(var(--bottom-chrome) + 12px))" }}
+      mobileOffset={{ bottom: "calc(var(--bottom-chrome) + 12px)" }}
       className="toaster group"
       toastOptions={{
         classNames: {

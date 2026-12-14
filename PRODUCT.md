@@ -44,7 +44,7 @@ This section is the reference. Any change to it is a product decision, not an im
 
 ## Screens
 
-Sidebar (flat, no submenus): **Início · Insights · Transações · Categorias · Recorrentes · Metas · Contas · Investimentos**; below them the accounts with balance and the cards with their current bill; at the bottom Ajustes, Esconder valores and Sincronizar (with the last sync time). Sign-out lives at the end of Ajustes. The app is dark only.
+Sidebar (flat, no submenus): **Início · Insights · Transações · Categorias · Recorrentes · Metas · Contas · Investimentos**; below them the accounts with balance and the cards with their current bill; at the bottom Ajustes, Esconder valores and Sincronizar (with the last sync time). Sign-out lives at the end of Ajustes. On the phone a bottom tab bar replaces the sidebar: Início, Transações, Categorias, Contas and Mais (the other screens, Esconder valores, Sincronizar, Ajustes). The app is dark only.
 
 **Privacy mode** (Esconder valores, ⌥H) shows every amount as `R$ •••••`, keeping only the sign; it stays on between visits on that device. Chart shapes, percentages and progress bars stay; amounts inside edit forms and confirmations stay visible.
 

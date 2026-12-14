@@ -37,3 +37,18 @@ export function PrivacyToggle() {
     </SidebarMenuButton>
   );
 }
+
+/** The same toggle as a row of the phone's Mais sheet, with a switch drawn from the `privacy` class. ⌥H stays with the sidebar's. */
+export function PrivacyRow({ className }: { className: string }) {
+  return (
+    <button type="button" onClick={toggle} className={className}>
+      <EyeOff className="privacy:hidden" aria-hidden />
+      <Eye className="hidden privacy:block" aria-hidden />
+      <span className="privacy:hidden">Esconder valores</span>
+      <span className="hidden privacy:inline">Mostrar valores</span>
+      <span aria-hidden className="relative ml-auto h-6.5 w-10.5 shrink-0 rounded-full bg-input transition-colors privacy:bg-primary motion-reduce:transition-none">
+        <span className="absolute top-0.5 left-0.5 size-5.5 rounded-full bg-foreground transition-transform privacy:translate-x-4 motion-reduce:transition-none" />
+      </span>
+    </button>
+  );
+}

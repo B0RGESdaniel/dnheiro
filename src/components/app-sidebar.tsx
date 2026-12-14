@@ -23,7 +23,7 @@ import { lastSyncAt } from "@/features/sync/queries";
 import { formatShortDate, todayInSaoPaulo } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 
-const syncedAt = new Intl.DateTimeFormat("pt-BR", {
+export const syncedAt = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
   hour: "2-digit",

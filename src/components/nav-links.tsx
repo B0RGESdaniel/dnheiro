@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 
-type NavItem = { href: string; label: string; icon: LucideIcon };
+export type NavItem = { href: string; label: string; icon: LucideIcon };
 
 // The screens on top; Ajustes sits in the footer, beside Sincronizar.
 const MENUS: Record<"main" | "footer", NavItem[]> = {
@@ -27,7 +27,20 @@ const MENUS: Record<"main" | "footer", NavItem[]> = {
 
 export type NavMenu = keyof typeof MENUS;
 
-function inArea(pathname: string | null, href: string): boolean {
+const byHref = (href: string): NavItem => {
+  const item = Object.values(MENUS)
+    .flat()
+    .find((i) => i.href === href);
+  if (!item) throw new Error(`No menu item for ${href}`);
+  return item;
+};
+
+/** On the phone: four screens in the tab bar; the rest, with Ajustes, in the Mais sheet. */
+export const PHONE_TABS = ["/", "/transactions", "/categories", "/accounts"].map(byHref);
+export const PHONE_MORE = ["/insights", "/recurring", "/goals", "/investments"].map(byHref);
+export const SETTINGS_ITEM = byHref("/settings");
+
+export function inArea(pathname: string | null, href: string): boolean {
   if (!pathname) return false;
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -64,7 +77,7 @@ export function NavLinks({ menu, pathname, badges = {} }: { menu: NavMenu; pathn
 }
 
 /** The item's label; pulses from the click until the screen arrives (useLinkStatus reads the enclosing Link). */
-function NavLabel({ label }: { label: string }) {
+export function NavLabel({ label }: { label: string }) {
   const { pending } = useLinkStatus();
   return (
     <span data-pending={pending || undefined} className="data-pending:animate-pulse motion-reduce:animate-none">
