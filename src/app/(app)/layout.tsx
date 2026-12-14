@@ -11,6 +11,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 // navigation keeps the previous page hidden in the DOM.
 // `header`: the screen's actions in the top bar, right-aligned (the @header slot, one page per screen).
 // ConfirmProvider wraps the header too: its dialogs can ask for confirmation.
+// On the phone the top bar stays at the top while the page scrolls.
 // HeaderLead: a spot before the title the page's client content fills (Transações' "select the page").
 export default function AppLayout({ children, header }: LayoutProps<"/">) {
   return (
@@ -19,7 +20,7 @@ export default function AppLayout({ children, header }: LayoutProps<"/">) {
       <ConfirmProvider>
         <HeaderLeadProvider>
           <SidebarInset className="[--detail-panel:26rem] xl:[--detail-panel:32rem] 2xl:[--detail-panel:38rem]">
-            <header className="flex h-14 items-center gap-4 border-b border-border px-4">
+            <header className="flex h-14 items-center gap-4 border-b border-border bg-background px-4 max-lg:sticky max-lg:top-0 max-lg:z-10">
               <SidebarTrigger aria-label="Mostrar ou esconder o menu" />
               <HeaderLead />
               <Suspense>
@@ -27,7 +28,7 @@ export default function AppLayout({ children, header }: LayoutProps<"/">) {
               </Suspense>
               <div className="ml-auto flex min-w-0 items-center">{header}</div>
             </header>
-            <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">{children}</main>
+            <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
           </SidebarInset>
         </HeaderLeadProvider>
       </ConfirmProvider>

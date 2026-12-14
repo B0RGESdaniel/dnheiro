@@ -342,7 +342,7 @@ export function RecurringPanel({
               action: (
                 <Button
                   variant="quiet"
-                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                  className="pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100"
                   disabled={pending}
                   title="Não é deste recorrente (não será reconhecida de novo)"
                   onClick={async () => {

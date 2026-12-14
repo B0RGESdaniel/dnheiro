@@ -191,6 +191,22 @@ body {
   --sidebar-ring: #4c7dff;
 }
 
+/* Outside the layers so no utility beats it: with touch as the main input, a field under 16px makes iOS zoom in on focus and stay there. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* viewport-fit=cover: in landscape the content keeps clear of the notch. From lg the inset's right padding is the detail panel's room. */
+@media (width < 64rem) {
+  [data-slot="sidebar-inset"] {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

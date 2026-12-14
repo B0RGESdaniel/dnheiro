@@ -382,7 +382,7 @@ function BulkBar({
     );
 
   return (
-    <div className="pointer-events-none sticky bottom-6 z-20 flex flex-col items-center gap-2">
+    <div className="pointer-events-none sticky bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] z-20 flex flex-col items-center gap-2">
       {count > 0 && (
         <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border border-border bg-popover px-2 py-2 text-sm shadow-lg">
           <Button size="icon-sm" variant="ghost" onClick={onDone} disabled={pending} aria-label="Limpar seleção" title="Limpar seleção">

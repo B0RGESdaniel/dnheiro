@@ -10,6 +10,8 @@ export function Toaster(props: ToasterProps) {
       theme="dark"
       position="bottom-center"
       visibleToasts={1}
+      // Above the home indicator on the phone (the viewport is `cover`).
+      mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 16px)" }}
       className="toaster group"
       toastOptions={{
         classNames: {

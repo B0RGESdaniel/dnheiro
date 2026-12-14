@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -18,6 +18,12 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "dnheiro",
   description: "Finanças pessoais",
+};
+
+// cover: the page reaches under the notch and the home indicator; fixed and sticky bars keep clear with env(safe-area-inset-*).
+export const viewport: Viewport = {
+  themeColor: "#0b0b0c",
+  viewportFit: "cover",
 };
 
 // The app is dark only: `dark` is fixed on <html> so shadcn's `dark:` variants apply.
