@@ -64,15 +64,15 @@ export function RecurringForm({ defaults, accounts, categories, submitLabel, not
                 <SelectField control={control} name={`charges.${i}.matchType`} label="Reconhecer" options={MATCH_TYPES} />
                 <TextField control={control} name={`charges.${i}.pattern`} label="Padrão na descrição" className="font-mono" />
               </div>
-              <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
+              <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
                 <TextField control={control} name={`charges.${i}.expectedAmount`} label="Valor (R$)" inputMode="decimal" className="tabular-nums" />
                 <TextField control={control} name={`charges.${i}.tolerancePct`} label="Variação %" type="number" min={0} max={100} />
                 {charges.fields.length > 1 ? (
-                  <Button type="button" variant="ghost" size="sm" className="text-negative" onClick={() => charges.remove(i)}>
+                  <Button type="button" variant="ghost" size="sm" className="justify-self-start text-negative max-sm:col-span-2 max-sm:-ml-2.5" onClick={() => charges.remove(i)}>
                     Remover
                   </Button>
                 ) : (
-                  <span />
+                  <span className="max-sm:hidden" />
                 )}
               </div>
             </div>
