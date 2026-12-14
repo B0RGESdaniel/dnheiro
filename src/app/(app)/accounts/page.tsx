@@ -19,6 +19,8 @@ import { NetWorthCard, NetWorthSettings } from "@/features/net-worth/components/
 import {
   cardDebtOf,
   changeSince,
+  availableRanges,
+  historyStart,
   netWorthSeries,
   RANGE_LABELS,
   RANGE_PHRASES,
@@ -104,9 +106,12 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
     ...cards.map((c) => ({ key: c.id, name: c.name, color: c.color, now: -cardDebtOf([c]), points: history.get(c.id) ?? [] })),
   ];
   const shown = items.filter((i) => !state.hidden.includes(i.key));
+  // A range the history does not reach is off; the chart then shows all of it (the URL keeps the choice).
+  const ranges = availableRanges(historyStart(shown.map((i) => i.points)), today);
+  const range = ranges.includes(state.range) ? state.range : "all";
   const series = netWorthSeries(
     shown.map((i) => i.points),
-    rangeStart(state.range, today),
+    rangeStart(range, today),
   );
   const assets = shown.reduce((s, i) => s + Math.max(0, i.now), 0);
   const debts = shown.reduce((s, i) => s - Math.min(0, i.now), 0);
@@ -117,7 +122,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
   const cashAccounts = checking.filter((a) => !a.countsAsInvestment);
   const toPay = cards.reduce((s, c) => s + cardToPay(c), 0);
   // Each account's sparkline and change follow the chart's range.
-  const from = rangeStart(state.range, today);
+  const from = rangeStart(range, today);
   const inRange = (points: BalancePoint[]) => (from ? points.filter((p) => p.date >= from) : points);
   const changeInRange = (points: BalancePoint[]) => changeSince(points, from ?? points[0]?.date ?? today);
   const selectedAccount = checking.find((a) => a.id === state.account);
@@ -135,7 +140,13 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
               <Segmented
                 label="Período"
                 className="ml-auto"
-                items={RANGES.map((range) => ({ key: range, label: RANGE_LABELS[range], href: hrefFor(state, { range }), selected: state.range === range }))}
+                items={RANGES.map((r) => ({
+                  key: r,
+                  label: RANGE_LABELS[r],
+                  href: ranges.includes(r) ? hrefFor(state, { range: r }) : null,
+                  selected: range === r,
+                  off: "O histórico ainda não chega a esse período",
+                }))}
               />
               <NetWorthSettings
                 view={state.view}
@@ -143,7 +154,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
                 items={items.map((i) => ({ key: i.key, name: i.name, color: i.color, now: i.now, shown: !state.hidden.includes(i.key), href: toggleHref(i.key) }))}
               />
             </div>
-            <NetWorthCard data={series} view={state.view} now={{ assets, debts }} period={RANGE_PHRASES[state.range]} />
+            <NetWorthCard data={series} view={state.view} now={{ assets, debts }} period={RANGE_PHRASES[range]} />
             {hiddenItems.length > 0 && (
               <p className="mt-3 text-xs text-muted-foreground">
                 Fora do patrimônio: {hiddenItems.map((i) => i.name).join(", ")} ·{" "}
@@ -168,7 +179,7 @@ async function AccountsView({ searchParams }: Pick<PageProps<"/accounts">, "sear
                     account={account}
                     points={inRange(history.get(account.id) ?? [])}
                     change={changeInRange(history.get(account.id) ?? [])}
-                    period={RANGE_PHRASES[state.range]}
+                    period={RANGE_PHRASES[range]}
                     excluded={state.hidden.includes(account.id)}
                     href={hrefFor(state, { account: state.account === account.id ? null : account.id, card: null })}
                     selected={state.account === account.id}

@@ -56,23 +56,38 @@ function valueOn(points: readonly BalancePoint[], date: IsoDate): number | undef
   return value;
 }
 
+/** The first recorded day across the series; null without data. */
+export function historyStart(input: readonly (readonly BalancePoint[])[]): IsoDate | null {
+  const dates = input.flatMap((s) => s.map((p) => p.date)).sort();
+  return dates[0] ?? null;
+}
+
+/** The ranges the history reaches back to; "all" always. */
+export function availableRanges(start: IsoDate | null, today: IsoDate): Range[] {
+  return RANGES.filter((range) => {
+    const from = rangeStart(range, today);
+    return from === null || (start !== null && start <= from);
+  });
+}
+
 /**
  * Net worth per recorded day from `from` on, summing the given series (accounts, the investments'
- * total). It starts when every non-empty series has a balance, so a series that only began later
- * never shows up as a jump; positive values are assets, negative ones debts.
+ * total). It starts at the first recorded day of any series; before its own first balance a series
+ * counts with that first balance, so an account added later neither shortens the history nor shows
+ * up as a jump. Positive values are assets, negative ones debts.
  */
 export function netWorthSeries(input: readonly (readonly BalancePoint[])[], from: IsoDate | null): NetWorthPoint[] {
   const series = input.map((s) => [...s].sort((a, b) => a.date.localeCompare(b.date))).filter((s) => s.length > 0);
-  if (series.length === 0) return [];
-  const firstCommon = series.map((s) => s[0]!.date).sort().at(-1)!;
-  const start = from && from > firstCommon ? from : firstCommon;
+  const first = historyStart(series);
+  if (first === null) return [];
+  const start = from && from > first ? from : first;
   const dates = new Set(series.flatMap((s) => s.map((p) => p.date)).filter((d) => d >= start));
   dates.add(start);
   return [...dates].sort().map((date) => {
     let assets = 0;
     let debts = 0;
     for (const s of series) {
-      const value = valueOn(s, date)!;
+      const value = valueOn(s, date) ?? s[0]!.balance;
       if (value >= 0) assets += value;
       else debts -= value;
     }

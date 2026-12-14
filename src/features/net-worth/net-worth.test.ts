@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  availableRanges,
   cardDebtOf,
   changeSince,
   netWorthSeries,
@@ -45,8 +46,9 @@ describe("netWorthSeries", () => {
     { date: "2026-11-13", balance: -500 },
   ];
 
-  it("starts when every series has a balance and carries the last one forward", () => {
+  it("starts at the first balance of any series, backfilling the others with their first one", () => {
     expect(netWorthSeries([checking, card], null)).toEqual([
+      { date: "2026-11-10", assets: 1000, debts: 300, netWorth: 700 },
       { date: "2026-11-11", assets: 1000, debts: 300, netWorth: 700 },
       { date: "2026-11-12", assets: 800, debts: 300, netWorth: 500 },
       { date: "2026-11-13", assets: 800, debts: 500, netWorth: 300 },
@@ -64,9 +66,27 @@ describe("netWorthSeries", () => {
     ]);
   });
 
+  it("keeps the history when an account starts later, without a jump", () => {
+    const savings = [{ date: "2026-11-13", balance: 5000 }];
+    expect(netWorthSeries([checking, savings], null).map((p) => [p.date, p.netWorth])).toEqual([
+      ["2026-11-10", 6000],
+      ["2026-11-12", 5800],
+      ["2026-11-13", 5800],
+    ]);
+  });
+
   it("ignores empty series and returns nothing without data", () => {
     expect(netWorthSeries([checking, []], null)).toHaveLength(2);
     expect(netWorthSeries([], null)).toEqual([]);
+  });
+});
+
+describe("availableRanges", () => {
+  it("keeps the ranges the history reaches, and always all", () => {
+    expect(availableRanges("2026-10-01", "2026-12-14")).toEqual(["1m", "all"]);
+    expect(availableRanges("2026-09-14", "2026-12-14")).toEqual(["1m", "3m", "all"]);
+    expect(availableRanges("2025-01-01", "2026-12-14")).toEqual(["1m", "3m", "ytd", "1y", "all"]);
+    expect(availableRanges(null, "2026-12-14")).toEqual(["all"]);
   });
 });
 
