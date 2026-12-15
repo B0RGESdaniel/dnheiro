@@ -33,10 +33,12 @@ export function TabBar({ pathname, badge, extras }: TabBarProps & { pathname: st
     if (event.target instanceof Element && event.target.closest("a")) setOpen(false);
   }
 
+  // transform-gpu: its own compositing layer. Without it iOS (the PWA) redraws the fixed bar with the page when a
+  // navigation changes the page's height a lot, and the bar slides away and back.
   return (
     <nav
       aria-label="Telas"
-      className="fixed inset-x-0 bottom-0 z-20 grid h-(--bottom-chrome) grid-cols-5 border-t border-border bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] md:hidden"
+      className="fixed inset-x-0 transform-gpu bottom-0 z-20 grid h-(--bottom-chrome) grid-cols-5 border-t border-border bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] md:hidden"
     >
       {PHONE_TABS.map((item) => (
         <Link key={item.href} href={item.href} aria-current={inArea(pathname, item.href) ? "page" : undefined} className={tabClass(inArea(pathname, item.href))}>
