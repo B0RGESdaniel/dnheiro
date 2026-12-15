@@ -133,18 +133,24 @@ function Summary({ overview, plans, month }: { overview: ReturnType<typeof recur
 }
 
 /** Like Categorias: one line per item, columns labelled in the section's header row. */
-const REC_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_7rem_6.5rem]";
-const PLAN_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_9rem_5rem_6.5rem]";
+// On the phone two lines: the name and the amount, then the category and the details (PhoneSub) under them.
+const REC_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_7rem_6.5rem]";
+const PLAN_ROW = "relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_9rem_5rem_6.5rem]";
+/** The amount stays on the name's line on the phone. */
+const AMOUNT_CELL = "text-right font-semibold max-sm:col-start-2 max-sm:row-start-1";
+/** The second line on the phone: the whole width, under the name. */
+const PHONE_SUB = "max-sm:col-span-2 max-sm:row-start-2 max-sm:justify-start";
 const rowClass = (grid: string, selected: boolean) => `${grid} px-3 py-2.5 ${selected ? "bg-brand-soft" : "hover:bg-sunken"}`;
 
-function SectionHead({ id, grid, title, count, columns }: { id?: string; grid: string; title: string; count: number; columns: { label: string; mobile?: boolean }[] }) {
+/** The section title and, from sm, its column labels (the phone's two-line rows have no columns). */
+function SectionHead({ id, grid, title, count, columns }: { id?: string; grid: string; title: string; count: number; columns: { label: string }[] }) {
   return (
     <div className={`${grid} px-3 pb-3`}>
       <h3 id={id} className="t-section">
         {title} <span className="text-muted-foreground">{count}</span>
       </h3>
       {columns.map((c) => (
-        <span key={c.label} className={`text-right text-xs text-muted-foreground ${c.mobile === false ? "max-sm:hidden" : ""}`}>
+        <span key={c.label} className="text-right text-xs text-muted-foreground max-sm:hidden">
           {c.label}
         </span>
       ))}
@@ -164,6 +170,16 @@ function NameCell({ name, category }: { name: string; category: { name: string; 
           <ColorPill color={category.color}>{category.name}</ColorPill>
         </span>
       )}
+    </span>
+  );
+}
+
+/** The category on the phone's second line; from sm it sits beside the name (NameCell). */
+function PhonePill({ category }: { category: { name: string; color: string | null } | null }) {
+  if (!category) return null;
+  return (
+    <span className="flex max-w-[50%] min-w-0 shrink-0 text-xs sm:hidden">
+      <ColorPill color={category.color}>{category.name}</ColorPill>
     </span>
   );
 }
@@ -188,11 +204,12 @@ function RecurringRow({
     <li>
       <Link href={hrefFor(selected ? null : { kind: "recurring", id: item.id })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(REC_ROW, selected)}>
         <NameCell name={item.name} category={item.categoryName ? { name: item.categoryName, color: item.categoryColor } : null} />
-        <span className={`flex items-center justify-end gap-1 text-caption ${exception ? "text-warning" : "text-muted-foreground"}`}>
+        <span className={`flex min-w-0 items-center justify-end gap-1 text-caption ${PHONE_SUB} ${exception ? "text-warning" : "text-muted-foreground"}`}>
+          <PhonePill category={item.categoryName ? { name: item.categoryName, color: item.categoryColor } : null} />
           {paid && <Check role="img" aria-label="pago" strokeWidth={2.5} className="size-3.5 shrink-0 text-positive" />}
           {when}
         </span>
-        <span className="text-right font-semibold">
+        <span className={AMOUNT_CELL}>
           <Money cents={item.expectedAmount} format="amount" />
         </span>
       </Link>
@@ -285,7 +302,7 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
         grid={PLAN_ROW}
         title="Parcelas"
         count={plans.length}
-        columns={[{ label: "Progresso" }, { label: "Termina", mobile: false }, { label: "Parcela" }]}
+        columns={[{ label: "Progresso" }, { label: "Termina" }, { label: "Parcela" }]}
       />
       {plans.length === 0 ? (
         <EmptyState className="px-3 pt-2.5">Nenhuma compra parcelada em andamento.</EmptyState>
@@ -299,9 +316,13 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
               <li key={p.key}>
                 <Link href={hrefFor(selected ? null : { kind: "plan", key: p.key })} scroll={false} aria-current={selected ? "true" : undefined} className={rowClass(PLAN_ROW, selected)}>
                   <NameCell name={p.description} category={category ?? null} />
-                  <Progress current={current} total={p.total} />
+                  <span className={`flex min-w-0 items-center gap-2 ${PHONE_SUB}`}>
+                    <PhonePill category={category ?? null} />
+                    <Progress current={current} total={p.total} />
+                    <span className="text-caption whitespace-nowrap text-muted-foreground sm:hidden">até {shortMonth(p.upcoming.at(-1)!.date)}</span>
+                  </span>
                   <span className="text-right text-caption text-muted-foreground max-sm:hidden">{shortMonth(p.upcoming.at(-1)!.date)}</span>
-                  <span className="text-right font-semibold">
+                  <span className={AMOUNT_CELL}>
                     <Money cents={p.amount} format="amount" />
                   </span>
                 </Link>
@@ -317,8 +338,8 @@ function InstallmentList({ plans, categories, selection }: { plans: InstallmentP
 /** The current installment over the total: a neutral bar (not a status) and "3/10". */
 function Progress({ current, total }: { current: number; total: number }) {
   return (
-    <span className="flex items-center justify-end gap-2" aria-label={`parcela ${current} de ${total}`}>
-      <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-bar-soft max-sm:hidden">
+    <span className="flex min-w-0 flex-1 items-center justify-end gap-2" aria-label={`parcela ${current} de ${total}`}>
+      <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-bar-soft">
         <span className="block h-full rounded-full bg-bar-muted" style={{ width: `${(current / total) * 100}%` }} />
       </span>
       <span aria-hidden className="min-w-[2.6rem] text-right text-caption text-soft">
