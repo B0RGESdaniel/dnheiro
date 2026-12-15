@@ -19,7 +19,8 @@ export function CardTabs({ label, tabs }: { label: string; tabs: CardTab[] }) {
             </TabsTrigger>
           ))}
         </TabsList>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {/* On the phone the actions take their own line, under the tabs. */}
+        {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-end">{actions}</div>}
       </div>
       {tabs.map((t) => (
         <TabsContent key={t.value} value={t.value}>

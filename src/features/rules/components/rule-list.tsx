@@ -45,12 +45,15 @@ export function RuleList({ rules, categories }: { rules: RuleListItem[]; categor
                       rule={rule}
                       categories={categories}
                       trigger={
-                        <button type="button" className="flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left hover:bg-muted">
-                          <span className="w-14 shrink-0 text-xs text-muted-foreground">{MATCH_TYPE_LABELS[rule.matchType]}</span>
-                          <span className="min-w-0 flex-1">
-                            <code className="block w-fit max-w-full truncate rounded-md border border-border bg-sunken px-2 py-0.5 font-mono text-xs">{rule.pattern}</code>
+                        // On the phone two lines: the whole pattern, then its type and priority.
+                        <button type="button" className="flex w-full flex-col items-start gap-1 rounded-[10px] px-2.5 py-2 text-left hover:bg-muted sm:flex-row sm:items-center sm:gap-3">
+                          <span className="w-14 shrink-0 text-xs text-muted-foreground max-sm:hidden">{MATCH_TYPE_LABELS[rule.matchType]}</span>
+                          <span className="w-full min-w-0 sm:flex-1">
+                            <code className="block w-fit max-w-full rounded-md border border-border bg-sunken px-2 py-0.5 font-mono text-xs break-all sm:truncate">{rule.pattern}</code>
                           </span>
-                          <span className="text-xs text-muted-foreground">prioridade {rule.priority}</span>
+                          <span className="text-xs text-muted-foreground">
+                            <span className="sm:hidden">{MATCH_TYPE_LABELS[rule.matchType]} · </span>prioridade {rule.priority}
+                          </span>
                         </button>
                       }
                     />
