@@ -1,7 +1,7 @@
 import { EmptyState } from "@/components/empty-state";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { ColorDot } from "@/components/color-dot";
 import { GaugeSummary } from "@/components/gauge-summary";
 import { DetailPanel, LoadingWithPanel, PanelChips, PanelFigure, PanelNote, PanelSection, PanelTop, PanelTxRows, chipClass } from "@/components/detail-panel";
@@ -19,6 +19,7 @@ import { UNCATEGORIZED } from "@/features/transactions/filters";
 import { currentYearMonth, formatYearMonth, isValidYearMonth, shiftYearMonth, type YearMonth } from "@/lib/dates";
 import { requireSession } from "@/lib/session";
 import { Money } from "@/features/privacy/components/money";
+import { formatReais } from "@/lib/money";
 import { RowsSkeleton } from "@/components/page-skeleton";
 
 export default function CategoriesPage({ searchParams }: PageProps<"/categories">) {
@@ -172,7 +173,21 @@ type RowContext = {
   max: number;
 };
 
-const ROW = "relative grid grid-cols-[minmax(0,1fr)_auto_6.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1fr)_6.5rem]";
+// On the phone whole reais (ListAmount) leave room for the bar, and the figures' columns are as wide as the month's
+// longest one (figureColumns): the bar sits between spending and budget with the same gap on each side, every row aligned.
+// With values hidden the mask is wider than short figures: at least its width.
+const ROW =
+  "relative grid grid-cols-[minmax(0,1fr)_max(var(--spent-w),var(--mask-w,0ch))_4.5rem_max(var(--budget-w),var(--mask-w,0ch))] items-center gap-x-2.5 sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1fr)_6.5rem] sm:gap-x-3";
+
+/** The phone's figure columns, in ch (tabular digits are 1ch): the longest spending and budget of the list, in whole reais. */
+function figureColumns(data: CategoryMonthData): CSSProperties {
+  const width = (values: number[]) => `${Math.max(1, ...values.map((v) => formatReais(v).length))}ch`;
+  const categories = [...data.ungrouped, ...data.groups.flatMap((g) => g.categories)];
+  return {
+    "--spent-w": width([...categories.map((k) => k.spent), ...data.groups.map((g) => g.spent), data.uncategorized.spent, ...data.excluded.map((k) => -k.net)]),
+    "--budget-w": width([...categories.flatMap((k) => (k.budget ? [k.budget.amount] : [])), ...data.groups.flatMap((g) => (g.budget !== null ? [g.budget] : []))]),
+  } as CSSProperties;
+}
 /** The leading slot of a row, the color dot or a group's chevron, so names line up. */
 const LEAD = "flex w-3.5 shrink-0 justify-center";
 
@@ -190,28 +205,28 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
   const idle = data.ungrouped.filter((k) => k.spent === 0 && k.budget === null);
 
   return (
-    <section aria-label="Categorias do mês" className="flat text-row text-sm tabular-nums">
+    <section aria-label="Categorias do mês" className="flat text-row text-sm tabular-nums privacy:[--mask-w:3ch]" style={figureColumns(data)}>
       <div className={`${ROW} pb-3`}>
         <h3 className="t-section">Categorias</h3>
         <span className="text-right text-xs text-muted-foreground">Gasto</span>
-        <span className="max-sm:hidden" />
-        <span className="text-right sm:text-left text-xs text-muted-foreground">Orçado</span>
+        <span />
+        <span className="text-xs text-muted-foreground">Orçado</span>
       </div>
       <ul>
         {items.map((item) =>
           item.kind === "group" ? <GroupRows key={item.group.id} group={item.group} ctx={ctx} /> : <CategoryRow key={item.category.id} category={item.category} ctx={ctx} />,
         )}
         {data.uncategorized.spent !== 0 && (
-          <li className={`${ROW} py-2.5`}>
+          <li className={`${ROW} py-3 sm:py-2.5`}>
             <Link href={transactionsHref(data.month, [UNCATEGORIZED])} className="flex items-center gap-2 text-muted-foreground hover:underline">
               <span className={LEAD}>
                 <ColorDot color={null} className="size-2" />
               </span>
               Sem categoria
             </Link>
-            <span className="text-right font-semibold"><Money cents={data.uncategorized.spent} format="amount" /></span>
-            <span className="max-sm:hidden" />
-            <span className="text-right sm:text-left text-muted-foreground">—</span>
+            <span className="text-right sm:font-semibold"><ListAmount cents={data.uncategorized.spent} /></span>
+            <span />
+            <span className="text-muted-foreground max-sm:hidden">—</span>
           </li>
         )}
       </ul>
@@ -234,9 +249,9 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
       ) : (
         <ul className="text-muted-foreground">
           {data.excluded.map((k) => (
-            <li key={k.id} className={`${ROW} py-2.5 hover:bg-sunken ${selectedClass(ctx, k.id)}`}>
+            <li key={k.id} className={`${ROW} py-3 sm:py-2.5 hover:bg-sunken ${selectedClass(ctx, k.id)}`}>
               <RowLink href={hrefFor(ctx.month, { kind: "category", id: k.id })} category={k} />
-              <span className="text-right font-semibold">{k.net === 0 ? "—" : <Money cents={-k.net} format="amount" />}</span>
+              <span className="text-right sm:font-semibold">{k.net === 0 ? "—" : <ListAmount cents={-k.net} />}</span>
             </li>
           ))}
         </ul>
@@ -248,9 +263,10 @@ function CategoryList({ data, ctx }: { data: CategoryMonthData; ctx: RowContext 
 const selectedClass = (ctx: RowContext, id: string) => (ctx.selection?.id === id ? "bg-brand-soft hover:bg-brand-soft" : "");
 
 /** The name as a link stretched over the whole row; controls in the row sit above it. */
-function RowLink({ href, category }: { href: string; category: { name: string; color: string } }) {
+/** A group's category indents only its name: the figures stay in their columns. */
+function RowLink({ href, category, indent = false }: { href: string; category: { name: string; color: string }; indent?: boolean }) {
   return (
-    <Link href={href} className="flex min-w-0 items-center gap-2 after:absolute after:inset-0 after:content-['']">
+    <Link href={href} className={`flex min-w-0 items-center gap-2 after:absolute after:inset-0 after:content-[''] ${indent ? "pl-5" : ""}`}>
       <span className={LEAD}>
         <ColorDot color={category.color} className="size-2" />
       </span>
@@ -261,7 +277,17 @@ function RowLink({ href, category }: { href: string; category: { name: string; c
 
 /** The month's budget, as text: it is edited in the panel. */
 function BudgetCell({ value }: { value: number | null }) {
-  return <span className="text-right sm:text-left text-soft">{value !== null ? <Money cents={value} format="amount" /> : <span className="text-muted-foreground">—</span>}</span>;
+  return <span className="text-muted-foreground sm:text-soft">{value !== null ? <ListAmount cents={value} /> : <span className="max-sm:hidden">—</span>}</span>;
+}
+
+/** A list amount: whole reais on the phone, where cents would squeeze the row; with cents from sm. */
+function ListAmount({ cents }: { cents: number }) {
+  return (
+    <>
+      <span className="sm:hidden"><Money cents={cents} format="reais" /></span>
+      <span className="max-sm:hidden"><Money cents={cents} format="amount" /></span>
+    </>
+  );
 }
 
 /** Spent, the bar against the budget (muted without one) and the budget. */
@@ -269,8 +295,8 @@ function Figures({ spent, cap, ctx }: { spent: number; cap: number | null; ctx: 
   const bar = categoryBar({ spent, cap, average: 0 }, ctx.max);
   return (
     <>
-      <span className="text-right font-semibold"><Money cents={spent} format="amount" /></span>
-      <span className="max-sm:hidden">
+      <span className="text-right sm:font-semibold"><ListAmount cents={spent} /></span>
+      <span>
         <Bar fill={bar.fill} status={cap === null ? null : budgetStatus(spent, cap)} />
       </span>
       <BudgetCell value={cap} />
@@ -280,8 +306,8 @@ function Figures({ spent, cap, ctx }: { spent: number; cap: number | null; ctx: 
 
 function CategoryRow({ category, ctx, child = false }: { category: CategoryMonth; ctx: RowContext; child?: boolean }) {
   return (
-    <li className={`${ROW} py-2.5 hover:bg-sunken ${child ? "pl-5" : ""} ${selectedClass(ctx, category.id)}`}>
-      <RowLink href={hrefFor(ctx.month, { kind: "category", id: category.id })} category={category} />
+    <li className={`${ROW} py-3 sm:py-2.5 hover:bg-sunken ${selectedClass(ctx, category.id)}`}>
+      <RowLink href={hrefFor(ctx.month, { kind: "category", id: category.id })} category={category} indent={child} />
       <Figures spent={category.spent} cap={category.budget?.amount ?? null} ctx={ctx} />
     </li>
   );
@@ -292,7 +318,7 @@ function GroupRows({ group, ctx }: { group: GroupMonth; ctx: RowContext }) {
   return (
     <li>
       <details open className="group/grp">
-        <summary className={`${ROW} cursor-pointer list-none py-2.5 font-medium hover:bg-sunken [&::-webkit-details-marker]:hidden ${selectedClass(ctx, group.id)}`}>
+        <summary className={`${ROW} cursor-pointer list-none py-3 sm:py-2.5 font-medium hover:bg-sunken [&::-webkit-details-marker]:hidden ${selectedClass(ctx, group.id)}`}>
           <span className="flex min-w-0 items-center gap-2">
             <span className={`${LEAD} relative z-10`}>
               <ChevronRight aria-hidden className="size-3.5 text-muted-foreground transition-transform group-open/grp:rotate-90" />

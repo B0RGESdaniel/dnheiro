@@ -46,7 +46,8 @@ const reais = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 
 /** Whole reais without the symbol ("1.081"), for a secondary reference next to a full amount. */
 export function formatReais(cents: number): string {
-  return reais.format(Math.round(cents / 100));
+  // `+ 0`: a small negative net (-30 cents) rounds to -0, which would show as "-0".
+  return reais.format(Math.round(cents / 100) + 0);
 }
 
 const amount = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

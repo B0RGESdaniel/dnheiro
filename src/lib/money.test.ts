@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBRL, parseMoney } from "./money";
+import { formatBRL, formatReais, parseMoney } from "./money";
 
 describe("parseMoney", () => {
   it.each([
@@ -35,5 +35,15 @@ describe("formatBRL", () => {
     expect(formatBRL(123456).replace(/\s/g, " ")).toBe("R$ 1.234,56");
     expect(formatBRL(-1290).replace(/\s/g, " ")).toBe("-R$ 12,90");
     expect(formatBRL(-0).replace(/\s/g, " ")).toBe("R$ 0,00");
+  });
+});
+
+describe("formatReais", () => {
+  it("rounds to whole reais", () => {
+    expect(formatReais(184230)).toBe("1.842");
+  });
+  it("never shows -0 for a small negative amount", () => {
+    expect(formatReais(-30)).toBe("0");
+    expect(formatReais(-0)).toBe("0");
   });
 });
