@@ -18,8 +18,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "dnheiro",
   description: "Finanças pessoais",
-  // Installed on iOS: full screen under a translucent status bar (the safe areas already keep content clear).
-  appleWebApp: { capable: true, title: "dnheiro", statusBarStyle: "black-translucent" },
+  // Installed on iOS: an opaque status bar, the page starts below it. Under a translucent one, iOS 26 blurs the
+  // content beneath it a little past its edge, over the header's title.
+  appleWebApp: { capable: true, title: "dnheiro", statusBarStyle: "black" },
 };
 
 // cover: the page reaches under the notch and the home indicator; fixed and sticky bars keep clear with env(safe-area-inset-*).
