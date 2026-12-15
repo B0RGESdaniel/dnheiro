@@ -70,12 +70,12 @@ function Controls({ state, current, tabs }: { state: HistoryState; current: Year
         items={(["3m", "6m", "12m", "ytd", "custom"] as const).map((p) => ({ key: p, label: PRESET_LABELS[p], href: hrefOf(state, { p }), selected: state.preset === p }))}
       />
       {state.preset === "custom" && (
-        <Form action="/insights" scroll={false} className="flex items-center gap-1.5 text-xs">
+        <Form action="/insights" scroll={false} className="flex items-center gap-1.5 text-xs max-sm:w-full">
           <input type="hidden" name="p" value="custom" />
           {state.comparison?.kind === "yoy" && <input type="hidden" name="cmp" value="yoy" />}
-          <input name="from" type="month" required aria-label="De" pattern="\d{4}-\d{2}" placeholder="AAAA-MM" title="Mês no formato AAAA-MM" defaultValue={state.window?.from} max={current} className="input w-36 py-1 text-xs" />
+          <input name="from" type="month" required aria-label="De" pattern="\d{4}-\d{2}" placeholder="AAAA-MM" title="Mês no formato AAAA-MM" defaultValue={state.window?.from} max={current} className="input w-36 min-w-0 py-1 text-xs max-sm:flex-1" />
           <span className="text-muted-foreground">até</span>
-          <input name="to" type="month" required aria-label="Até" pattern="\d{4}-\d{2}" placeholder="AAAA-MM" title="Mês no formato AAAA-MM" defaultValue={state.window?.to} max={current} className="input w-36 py-1 text-xs" />
+          <input name="to" type="month" required aria-label="Até" pattern="\d{4}-\d{2}" placeholder="AAAA-MM" title="Mês no formato AAAA-MM" defaultValue={state.window?.to} max={current} className="input w-36 min-w-0 py-1 text-xs max-sm:flex-1" />
           <Button type="submit" variant="outline" size="sm">
             Aplicar
           </Button>

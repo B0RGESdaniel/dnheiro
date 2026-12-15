@@ -200,10 +200,13 @@ body {
   }
 }
 
-/* viewport-fit=cover: in landscape the content keeps clear of the notch. From lg the inset's right padding is the detail panel's room. */
+/* viewport-fit=cover: in landscape the content keeps clear of the notch. From lg the inset's right padding is the detail panel's room.
+   clip: nothing wider than the screen widens the page (iOS would then pan and zoom it, the tab bar with it); clip, not
+   hidden, so the inset is no scroll container and the sticky header keeps working. */
 @media (width < 64rem) {
   [data-slot="sidebar-inset"] {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    overflow-x: clip;
   }
 }
 
