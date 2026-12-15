@@ -12,12 +12,11 @@ const config = { balance: { label: "Saldo", color: "var(--primary)" } } satisfie
 export function BalanceChart({ data, sparkline = false }: { data: BalancePoint[]; sparkline?: boolean }) {
   if (sparkline) {
     return (
-      <ChartContainer config={config} className="aspect-auto h-7 w-24" initialDimension={{ width: 96, height: 28 }} aria-hidden>
-        <LineChart data={data} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
-          <YAxis hide domain={["dataMin", "dataMax"]} />
-          <Line dataKey="balance" type="monotone" stroke="var(--bar-muted)" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-        </LineChart>
-      </ChartContainer>
+      // Fixed size, no ResponsiveContainer: the row hides it on the phone, where measuring would give 0×0.
+      <LineChart width={96} height={28} data={data} margin={{ top: 2, right: 2, bottom: 2, left: 2 }} aria-hidden>
+        <YAxis hide domain={["dataMin", "dataMax"]} />
+        <Line dataKey="balance" type="monotone" stroke="var(--bar-muted)" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+      </LineChart>
     );
   }
   return (
