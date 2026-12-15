@@ -1,3 +1,4 @@
+import { HeaderActions } from "@/components/header-actions";
 import { Suspense } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { NewRecurring } from "@/features/recurring/components/new-recurring";
@@ -8,9 +9,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function RecurringHeader() {
   return (
-    <Suspense fallback={<Skeleton aria-hidden className="size-8 rounded-lg" />}>
-      <RecurringActions />
-    </Suspense>
+    <HeaderActions>
+      <Suspense fallback={<Skeleton aria-hidden className="size-8 rounded-lg" />}>
+        <RecurringActions />
+      </Suspense>
+    </HeaderActions>
   );
 }
 

@@ -1,3 +1,4 @@
+import { HeaderActions } from "@/components/header-actions";
 import { Suspense } from "react";
 import { RebalanceButton } from "@/features/budget/components/rebalance-dialog";
 import { getCategoryMonth, listCategoryGroups } from "@/features/budget/queries";
@@ -9,9 +10,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function CategoriesHeader({ searchParams }: PageProps<"/categories">) {
   return (
-    <Suspense fallback={<Skeleton aria-hidden className="size-8 rounded-lg" />}>
-      <CategoriesActions searchParams={searchParams} />
-    </Suspense>
+    <HeaderActions>
+      <Suspense fallback={<Skeleton aria-hidden className="size-8 rounded-lg" />}>
+        <CategoriesActions searchParams={searchParams} />
+      </Suspense>
+    </HeaderActions>
   );
 }
 

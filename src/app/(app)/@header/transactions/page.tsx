@@ -1,3 +1,4 @@
+import { HeaderActions } from "@/components/header-actions";
 import { Suspense } from "react";
 import { listAccounts } from "@/features/accounts/queries";
 import { listProjectOptions } from "@/features/projects/queries";
@@ -12,11 +13,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default function TransactionsHeader({ searchParams }: Props) {
+  // A placeholder the size of the search and the filter button, so the bar doesn't jump.
   return (
-    // A placeholder the size of the search and the filter button, so the bar doesn't jump.
-    <Suspense fallback={<Skeleton aria-hidden className="h-8 w-56 rounded-lg sm:w-96" />}>
-      <TransactionsFilters searchParams={searchParams} />
-    </Suspense>
+    <HeaderActions>
+      <Suspense fallback={<Skeleton aria-hidden className="h-8 w-56 rounded-lg sm:w-96" />}>
+        <TransactionsFilters searchParams={searchParams} />
+      </Suspense>
+    </HeaderActions>
   );
 }
 
