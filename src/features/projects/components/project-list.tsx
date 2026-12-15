@@ -83,29 +83,30 @@ function ProjectRow({ project: p, today }: { project: ProjectListItem; today: Is
   }
 
   return (
-    <li className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-3 ${p.completedOn ? "opacity-75" : ""}`}>
+    // On the phone a grid: the name with its menu on the first line, the amounts under the name.
+    <li className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 sm:flex sm:flex-wrap sm:gap-x-4 ${p.completedOn ? "opacity-75" : ""}`}>
       <ColorDot color={p.color} className="size-2.5" />
       <div className="min-w-0 flex-1 sm:max-w-md">
         <p className="truncate font-medium">{p.name}</p>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 truncate text-xs text-muted-foreground">
           {rule && "com padrão · "}
           {summary.count === 0 ? (
             "nenhuma transação"
           ) : (
-            <Link href={transactionsHref(p.id, summary.first, summary.last)} className="text-primary hover:underline">
+            <Link href={transactionsHref(p.id, summary.first, summary.last)} className="whitespace-nowrap text-primary hover:underline">
               {summary.count} {summary.count === 1 ? "transação" : "transações"} ›
             </Link>
           )}
         </p>
       </div>
       {summary.count > 0 && (
-        <div className="flex gap-5 text-right text-sm tabular-nums">
+        <div className="flex gap-5 text-right text-sm tabular-nums max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2 max-sm:justify-between">
           <Amount label="Entrou" value={summary.income} className={summary.income > 0 ? "text-positive" : ""} />
           <Amount label="Saiu" value={-summary.expense} />
           <Amount label="Resultado" value={summary.net} className="w-28 font-medium" signed />
         </div>
       )}
-      <div className="flex w-full items-center gap-3 sm:ml-auto sm:w-auto">
+      <div className="flex items-center gap-3 max-sm:col-start-3 max-sm:row-start-1 sm:ml-auto">
         {error && <span className="text-xs text-negative">{error}</span>}
         <DropdownMenu>
           <span className="ml-auto">
